@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.chunking.definition import decorators_of, signature_of
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
 from coderag.parsing.python import line_range, parse
@@ -114,13 +115,20 @@ class _FileChunks:
         last_line: int,
         context: tuple[str, ...],
         unchunked: list[tuple[str, int]] | None = None,
+        definition: _Definition | None = None,
     ) -> None:
         """Add the unit on lines first_line..last_line, as several parts if it is too big.
 
         Blank edges are dropped, and a range of blank lines adds nothing. unchunked lists
         (name, line) of definitions that have no chunk of their own; each part records the
-        ones that start inside it in its defined_names.
+        ones that start inside it in its defined_names. definition is the function or class
+        the unit is made of, if any: what it says about itself goes on every part.
         """
+        signature = None
+        decorators: tuple[str, ...] = ()
+        if definition is not None:
+            signature = signature_of(definition.node, self._source) or None
+            decorators = decorators_of(definition.outer, self._source)
         parts = self._splitter.split(first_line, last_line)
         for number, (part_first, part_last) in enumerate(parts, start=1):
             raw = b"\n".join(self._lines[part_first - 1 : part_last])
@@ -144,6 +152,8 @@ class _FileChunks:
                     ),
                     part=number,
                     part_count=len(parts),
+                    signature=signature,
+                    decorators=decorators,
                 )
             )
 
@@ -165,6 +175,7 @@ class _FileChunks:
                     member.first_line,
                     member.last_line,
                     (self._path, name),
+                    definition=member.definition,
                 )
             next_line = member.last_line + 1
         self.add(ChunkKind.MODULE, None, next_line, len(self._lines), (self._path,), unchunked)
@@ -188,6 +199,7 @@ class _FileChunks:
                 cls.last_line,
                 (self._path, qualname),
                 unchunked,
+                cls.definition,
             )
             return
 
@@ -202,6 +214,7 @@ class _FileChunks:
             members[0].first_line - 1,
             (self._path, qualname, *methods),
             unchunked,
+            cls.definition,
         )
         block_context = (self._path, qualname, signature)
         next_line = members[0].first_line
@@ -224,6 +237,7 @@ class _FileChunks:
                     member.first_line,
                     member.last_line,
                     (self._path, member_name, signature),
+                    definition=member.definition,
                 )
             next_line = member.last_line + 1
         self.add(

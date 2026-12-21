@@ -1,0 +1,118 @@
+"""What a definition says about itself: its signature and its decorators (decision K1).
+
+Both are rendered on one line. Whitespace between tokens is collapsed (string literals are
+left alone), padding inside brackets is dropped, comments are dropped, and the trailing
+comma of a parameter or argument list goes. The long description of a parameter,
+Annotated[int, Doc("...")], is shortened to Doc(...), and so is the text of a
+deprecated("...") next to it: FastAPI.__init__ alone has a 30 KB signature, nearly all of
+it these descriptions.
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from tree_sitter import Node
+
+_OPENING = frozenset({b"(", b"[", b"{"})
+_CLOSING = frozenset({b")", b"]", b"}"})
+# A trailing comma in these lists never changes the meaning (unlike in a tuple).
+_TRAILING_COMMA_LISTS = frozenset({"parameters", "lambda_parameters", "argument_list"})
+# In a subscript only with two or more items: x[a,] is a tuple index, x[a, b,] is x[a, b].
+_TRAILING_COMMA_SUBSCRIPTS = frozenset({"subscript", "type_parameter"})
+# Calls whose arguments are a long description text.
+_DESCRIPTIONS = frozenset({b"Doc", b"deprecated"})
+
+
+@dataclass(frozen=True, slots=True)
+class _Piece:
+    """A token, or a string literal, of the source."""
+
+    start: int
+    end: int
+    text: bytes
+
+
+def _is_description_call(node: Node) -> bool:
+    if node.type != "call":
+        return False
+    function = node.child_by_field_name("function")
+    arguments = node.child_by_field_name("arguments")
+    return (
+        function is not None
+        and function.text is not None
+        and function.text.split(b".")[-1] in _DESCRIPTIONS
+        and arguments is not None
+        and arguments.type == "argument_list"
+        and bool(arguments.named_children)
+    )
+
+
+def _pieces(root: Node) -> Iterator[_Piece]:
+    """The pieces of a node in source order, without comments and trailing commas."""
+    # Iterative, because long expression chains make very deep trees.
+    stack: list[Node | _Piece] = [root]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, _Piece):
+            yield item
+            continue
+        node = item
+        if node.type == "comment":
+            continue
+        if node.child_count == 0 or node.type == "string":
+            yield _Piece(node.start_byte, node.end_byte, node.text or b"")
+            continue
+        if _is_description_call(node):
+            arguments = node.child_by_field_name("arguments")
+            assert arguments is not None  # _is_description_call checked it
+            stack.append(_Piece(arguments.start_byte, arguments.end_byte, b"(...)"))
+            stack.append(node.children[0])
+            continue
+        children = list(node.children)
+        if len(children) >= 3 and children[-2].type == ",":
+            commas = sum(child.type == "," for child in children)
+            if (node.type in _TRAILING_COMMA_LISTS and children[-1].type == ")") or (
+                node.type in _TRAILING_COMMA_SUBSCRIPTS and children[-1].type == "]" and commas >= 2
+            ):
+                del children[-2]
+        stack.extend(reversed(children))
+
+
+def _render(nodes: list[Node], source: bytes) -> str:
+    """The nodes on one line: the gaps between pieces become one space, or nothing."""
+    out: list[bytes] = []
+    previous: _Piece | None = None
+    for node in nodes:
+        for piece in _pieces(node):
+            if previous is not None:
+                # Whitespace, a comment or a line continuation between two pieces. A dropped
+                # trailing comma only ever sits in front of a closing bracket, i.e. tight.
+                gap = source[previous.end : piece.start]
+                tight = previous.text in _OPENING or piece.text in _CLOSING
+                if gap and not tight:
+                    out.append(b" ")
+            out.append(piece.text)
+            previous = piece
+    return b"".join(out).decode("utf-8", errors="replace").strip()
+
+
+def signature_of(definition: Node, source: bytes) -> str:
+    """The def or class line(s) of a function_definition or class_definition, on one line."""
+    body = definition.child_by_field_name("body")
+    header = [
+        child for child in definition.children if body is None or child.start_byte < body.start_byte
+    ]
+    return _render(header, source)
+
+
+def decorators_of(outer: Node, source: bytes) -> tuple[str, ...]:
+    """The decorators of a decorated_definition, without the "@"; none for another node."""
+    if outer.type != "decorated_definition":
+        return ()
+    found = []
+    for decorator in outer.named_children:
+        if decorator.type != "decorator":
+            continue
+        expression = [child for child in decorator.named_children if child.type != "comment"]
+        found.append(_render(expression, source))
+    return tuple(found)

@@ -3,7 +3,8 @@
 Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
-Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). 1. adım (model) yapıldı.
+Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`) ve 2 (imza,
+decorator) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -19,7 +20,7 @@ Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağı
 |---|---|---|
 | (ek) | `CLAUDE.md`: güncel sprint S04 | `48d541c chore: start sprint 04` |
 | 1 | Notlar ve `Chunk` alanları, `Route` / `Dependency` kayıtları | `feat(chunking): add metadata fields to chunk` |
-| 2 | İmza ve decorator listesi | |
+| 2 | İmza ve decorator listesi | `feat(chunking): add signature and decorators` |
 | 3 | Docstring (fonksiyon, sınıf, modül) | |
 | 4 | Kullanılan import'lar | |
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması | |
@@ -97,7 +98,7 @@ Başlık + sınıf bağlamı + kullanılan import'lar (+ sonraki parçalarda dec
 ## Kararlar (sahip onaylı)
 | # | Karar | Gerekçe |
 |---|---|---|
-| K1 | `signature`: boşluğu sıkıştırılmış imza, `Doc("...")` içeriği `Doc(...)` yapılmış (p99 248, en çok 1 356) | Ham imza 30 KB; yalnız adlar türleri kaybeder |
+| K1 | `signature`: boşluğu sıkıştırılmış imza, `Doc("...")` içeriği `Doc(...)` yapılmış (uygulamada `deprecated("...")` da, bkz. adım 2) | Ham imza 30 KB; yalnız adlar türleri kaybeder |
 | K2 | **Bölünen birimlerde ikili kural** (aşağıya bak) | Bölünmüş bir handler'ın her parçası hangi endpoint'e ait olduğunu taşısın |
 | K3 | `docstring`: `inspect.cleandoc` ile girintisi temizlenmiş tam metin; parametre içi `Doc(...)` bu sprintte çıkarılmaz | Ham metin `text`'te zaten var |
 | K4 | `calls`: gövdedeki çağrıların yazıldığı gibi adı, tekrarsız, ilk görülme sırasıyla; imzadaki ve decorator'daki çağrılar hariç; builtin'ler dahil; çözümlenebilirlik sınıflandırması chunk'ta saklanmaz, yardımcı fonksiyon (ölçüm ve S08 için) | İmza ve decorator zaten `signature`, `routes`, `dependencies` ile örtülüyor |
@@ -131,6 +132,22 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
   `DependencyKind` (`Depends`, `Security`) ve `DependencyVia` sıralı enum'lar.
 - Doğrulamalar: yöntem büyük harf, işleyici boş değil, satır ≥ 1; imza/docstring `None` ya da boş olmayan metin; `module` ve
   `class_block` imza ve decorator taşıyamaz.
+
+### Adım 2: imza ve decorator'lar (`chunking/definition.py`)
+- `signature_of(tanım, kaynak)` ve `decorators_of(dış düğüm, kaynak)`; `_FileChunks.add(..., definition=...)` bunları birimin
+  **her parçasına** aynen yazar. `function`, `method`, `class`, `class_header` imza taşır; `module` ve `class_block` taşımaz.
+- Tek satıra indirme **metin üzerinde regex ile değil, tree-sitter yaprakları arasındaki boşluklar üzerinden** yapılır: string
+  literal'lerin içi değişmez, yorumlar atılır, parantez içi dolgu (`( a )` → `(a)`) temizlenir.
+- Sondaki virgül atılır: parametre ve çağrı listelerinde her zaman; `Annotated[x, Doc(...),]` gibi köşeli parantezlerde yalnızca
+  iki ya da daha çok öğe varsa (`x[a,]` bir demettir, anlamı değişirdi). Demet ve liste literal'lerine dokunulmaz.
+- **K1'den küçük sapma:** `Doc("...")`'in yanı sıra `deprecated("...")` çağrılarının argümanı da `(...)` olur. Aynı amaç
+  (parametre açıklama metni), klonda 9 imzada `deprecated("""...""")` satır sonlarıyla imzayı çok satırlı bırakıyordu.
+- **Planlama tahmini yanlıştı:** "p99 248, en çok 1 356" `Doc(...)` çağrısını tamamen çıkaran bir hesaptı. Gerçek sonuç
+  (klon, ilk parçalar): `FastAPI.__init__` **30 166 → 2 603 bayt**, `Path`/`Query`/`Body`/... ~1 700–1 770; 1 000 baytı aşan
+  39 imza, 2 000'i aşan yalnızca 1. Klon testi sınırı 3 000 bayt.
+- Hatalı sözdiziminde çıkarma çökmez; imza boş çıkarsa `None` olur.
+- Testler: birim testleri (`tests/test_definition.py`) ve klon testleri (imza tek satır ve `def`/`class` ile başlayıp `:` ile
+  biter, yalnız tanım chunk'larında var; her parçada aynı; decorator sayısı metindeki `@` satırlarıyla bağımsız olarak eşleşir).
 
 ## Açık işler
 1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.

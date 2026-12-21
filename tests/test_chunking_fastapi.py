@@ -139,6 +139,54 @@ def test_every_function_and_method_has_its_own_chunk(repo):
         assert found == expected_units(parse(source).tree.root_node), path
 
 
+DEFINITION_KINDS = (ChunkKind.FUNCTION, ChunkKind.METHOD, ChunkKind.CLASS, ChunkKind.CLASS_HEADER)
+
+
+def test_signatures_are_one_line_definitions_and_only_definitions_have_them(repo):
+    problems = []
+    for chunk in repo.all_chunks():
+        where = f"{chunk.path}:{chunk.start_line}"
+        if chunk.kind not in DEFINITION_KINDS:
+            if chunk.signature is not None or chunk.decorators:
+                problems.append(f"{where} {chunk.kind} has a signature")
+            continue
+        signature = chunk.signature or ""
+        keyword = "class " if chunk.kind in (ChunkKind.CLASS, ChunkKind.CLASS_HEADER) else ""
+        starts = signature.startswith(keyword or ("def ", "async def "))
+        if not (starts and signature.endswith(":") and "\n" not in signature):
+            problems.append(f"{where} bad signature {signature[:60]!r}")
+        if len(signature.encode()) > 3_000:
+            problems.append(f"{where} signature of {len(signature)} bytes")
+    assert problems == []
+
+
+def test_signature_and_decorators_are_the_same_on_every_part_of_a_unit(repo):
+    for path, chunks in repo.chunks.items():
+        first = None
+        for chunk in chunks:
+            if chunk.part == 1:
+                first = chunk
+            if chunk.part_count > 1:
+                assert first is not None
+                assert (chunk.signature, chunk.decorators) == (first.signature, first.decorators), (
+                    f"{path}:{chunk.start_line}"
+                )
+
+
+def test_decorators_match_the_decorator_lines_of_the_text(repo):
+    """Counted from the text, independently of the syntax tree."""
+    for chunk in repo.all_chunks():
+        if chunk.kind not in DEFINITION_KINDS or chunk.part != 1:
+            continue
+        at_lines = 0
+        for line in chunk.text.split("\n"):
+            stripped = line.lstrip()
+            if stripped.startswith(("def ", "async def ", "class ")):
+                break
+            at_lines += stripped.startswith("@")
+        assert len(chunk.decorators) == at_lines, f"{chunk.path}:{chunk.start_line}"
+
+
 def test_parameters_that_fit_are_never_cut_in_half(repo):
     cut = []
     for path, source in repo.sources.items():
