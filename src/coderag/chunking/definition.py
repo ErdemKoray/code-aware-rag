@@ -111,23 +111,32 @@ def signature_of(definition: Node, source: bytes) -> str:
     return _render(header, source)
 
 
+def literal_string(node: Node) -> str | None:
+    """The value of a string literal node, as Python reads it; None for anything else.
+
+    Escapes are resolved and neighbouring strings joined ("a" "b" is "ab"). An f-string
+    or a bytes literal has no fixed text, so it gives None. An odd escape such as "\\d"
+    only warns, and the warning is not shown.
+    """
+    if node.type not in ("string", "concatenated_string") or node.text is None:
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            value = ast.literal_eval(node.text.decode("utf-8", errors="replace"))
+    except (ValueError, SyntaxError, MemoryError, RecursionError):
+        return None
+    return value if isinstance(value, str) else None
+
+
 def _docstring_in(scope: Node) -> tuple[str, int] | None:
     """(cleaned text, 1-based first line) of the string a block or module starts with."""
     first = next((child for child in scope.named_children if child.type != "comment"), None)
     if first is None or first.type != "expression_statement" or not first.named_children:
         return None
     literal = first.named_children[0]
-    if literal.type not in ("string", "concatenated_string") or literal.text is None:
-        return None
-    try:
-        # The literal as Python reads it: escapes resolved, neighbours joined; an f-string
-        # or bytes literal is no docstring. An odd escape such as "\d" only warns.
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            value = ast.literal_eval(literal.text.decode("utf-8", errors="replace"))
-    except (ValueError, SyntaxError, MemoryError, RecursionError):
-        return None
-    if not isinstance(value, str):
+    value = literal_string(literal)
+    if value is None:
         return None
     cleaned = inspect.cleandoc(value)
     return (cleaned, literal.start_point.row + 1) if cleaned else None

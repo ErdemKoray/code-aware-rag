@@ -316,6 +316,86 @@ def test_calls_on_chunks_are_one_line_names_without_repeats(repo):
         )
 
 
+ROUTE_VERBS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+
+
+def route_decorators(function: ast.FunctionDef | ast.AsyncFunctionDef):
+    """(line, method, path) of the route decorators of a function, by Python's own parser."""
+    for decorator in function.decorator_list:
+        if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)):
+            continue
+        name = decorator.func.attr
+        if name not in ROUTE_VERBS | {"websocket", "api_route"}:
+            continue
+        keywords = {k.arg: k.value for k in decorator.keywords}
+        path = decorator.args[0] if decorator.args else keywords.get("path")
+        if not (isinstance(path, ast.Constant) and isinstance(path.value, str)):
+            continue
+        methods = [name.upper()]
+        if name == "websocket":
+            methods = ["WEBSOCKET"]
+        elif name == "api_route":
+            given = keywords.get("methods")
+            if given is None:
+                methods = ["GET"]
+            elif isinstance(given, ast.List | ast.Tuple | ast.Set):
+                methods = [
+                    e.value.upper()
+                    for e in given.elts
+                    if isinstance(e, ast.Constant) and isinstance(e.value, str) and e.value
+                ]
+        for method in methods:
+            yield decorator.lineno, method, path.value
+
+
+def expected_routes(tree: ast.Module):
+    """(all routes as (line, method, path, handler), own route lines by qualified name)."""
+    every: set[tuple[int, str, str, str]] = set()
+    own: dict[str, set[int]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            for line, method, path in route_decorators(node):
+                every.add((line, method, path, node.name))
+    stack: list[tuple[str, ast.AST]] = [("", tree)]
+    while stack:
+        prefix, parent = stack.pop()
+        for node in ast.iter_child_nodes(parent):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                own[f"{prefix}{node.name}"] = {line for line, _, _ in route_decorators(node)}
+            elif isinstance(node, ast.ClassDef):
+                stack.append((f"{prefix}{node.name}.", node))
+    return every, own
+
+
+def test_routes_are_the_ones_python_s_parser_sees(repo):
+    problems = []
+    for path, source in repo.sources.items():
+        every, own = expected_routes(ast.parse(source))
+        found = {(r.line, r.method, r.path, r.handler) for c in repo.chunks[path] for r in c.routes}
+        if found != every:
+            problems.append(f"{path}: {sorted(found ^ every)[:3]}")
+        for line, method, route_path, handler in every:
+            holders = [c for c in repo.chunks[path] if c.start_line <= line <= c.end_line]
+            ok = any(
+                (line, method, route_path, handler)
+                in {(r.line, r.method, r.path, r.handler) for r in c.routes}
+                for c in holders
+            )
+            if not ok:
+                problems.append(f"{path}:{line} not on the chunk that holds it")
+        for chunk in repo.chunks[path]:
+            lines = own.get(chunk.qualname or "", set())
+            if chunk.kind in (ChunkKind.FUNCTION, ChunkKind.METHOD):
+                missing = lines - {r.line for r in chunk.routes}
+                if missing:
+                    problems.append(f"{path}:{chunk.start_line} part lacks own routes {missing}")
+            for route in chunk.routes:
+                inside = chunk.start_line <= route.line <= chunk.end_line
+                if not inside and route.line not in lines:
+                    problems.append(f"{path}:{chunk.start_line} foreign route at {route.line}")
+    assert problems == []
+
+
 def test_parameters_that_fit_are_never_cut_in_half(repo):
     cut = []
     for path, source in repo.sources.items():

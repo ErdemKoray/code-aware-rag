@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`) ve 5 (çağrılar) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`) ve 6 (route'lar) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -24,7 +24,7 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`) ve 5 
 | 3 | Docstring (fonksiyon, sınıf, modül) | `feat(chunking): add docstrings` |
 | 4 | Kullanılan import'lar | `feat(chunking): add used imports` |
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması (ve performans düzeltmesi) | `feat(chunking): add calls` |
-| 6 | FastAPI route'ları | |
+| 6 | FastAPI route'ları | `feat(chunking): add fastapi routes` |
 | 7 | `Depends` / `Security` hedefleri | |
 | 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | |
 | 9 | `chunk-debug` yeni alanlar | |
@@ -208,6 +208,28 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - Chunk başına tekrarsız ad: p50 2, p90 4, p99 13, en çok 30; 1 805 chunk'ta hiç çağrı yok.
 - Klon testi: dosyadaki çağrı satırları (çoklu küme olarak) Python'un `ast` modülünün imza ve decorator dışında saydığı
   `Call` satırlarıyla birebir eşit; chunk'taki adlarda boşluk ve tekrar yok.
+
+### Adım 6: route'lar (`chunking/fastapi.py`)
+- `FileRoutes(kök)`: tüm `decorator` düğümlerini sorguyla alır; işlevin (`function_definition`) `@<alıcı>.<ad>("<yol>", ...)`
+  biçimindeki decorator'ları route'tur. Ad: `get/put/post/delete/options/head/patch/trace` → yöntem büyük harfle,
+  `websocket` → `WEBSOCKET`, `api_route` → `methods=` listesindeki her string için bir route (`methods` yoksa FastAPI'deki gibi
+  `GET`; kaynakta `APIRoute` için varsayılan doğrulandı). Alıcı denetlenmez, yazıldığı gibi `Route.receiver`'a yazılır.
+- **Yol:** ilk konumsal argüman ya da `path=`, **düz string literal** ise (`"a" "b"` bitişik literal dahil; Python'un okuduğu
+  değer). f-string, değişken, bytes ya da yolsuz kullanım route vermez; `methods=` okunamayan (`[method]`, değişken, boş) bir
+  `api_route` da vermez. Yol decorator'daki gibidir, `prefix` uygulanmaz.
+- **Bilinen sınır:** alıcı adı denetlenmediği için `@cache.get("anahtar")` gibi benzer bir decorator route sayılırdı
+  (korpusta yok); `@app.route(...)` (Starlette) sayılmaz.
+- **K2 uygulaması:** bir chunk, kendi birimine ait decorator'ların route'larını (birimin her parçasında) ve kendi satırlarında
+  bildirilen route'ları (ör. testin içinde tanımlanan `@app.get`) taşır. Karşılaştırma `Route.line` ile: satırı parçanın
+  `start_line..end_line` aralığı dışında kalan kayıt birimden devralınmıştır.
+- `literal_string` (string değerini veren yardımcı) `definition.py`'ye çıkarıldı; docstring çıkarımı da onu kullanır.
+- **Klon:** **985 ayrı route** (planlama 989'du: `@app.route` 1, f-string 1 ve `methods=[method]` değişkenli 2 `api_route`
+  kural gereği dışarıda): GET 712, POST 224, WEBSOCKET 40, PUT 3, DELETE 2, PATCH/TRACE/OPTIONS/HEAD 1'er; **hepsi testte**
+  (kaynakta 0); **926 chunk** route taşıyor (hepsi `function`). Klonda bölünen route işleyicisi yok, bu yüzden "devralınan
+  kayıt" yolu yalnız birim testlerinde sınanıyor.
+- Klon testi `ast` ile bağımsız karşılaştırır: bulunan route kümesi birebir aynı; her route satırını içeren chunk'ta var;
+  her `function`/`method` chunk'ı kendi birimindeki route'ları taşır; hiçbir chunk ne içeriğinde ne biriminde olan bir route
+  taşımaz.
 
 ### Performans (adım 4 ve 5 sırasında)
 - Ağacı her adımda Python'da düğüm düğüm gezmek `chunk_source`'u klonda 1,3 sn'den ~5,9 sn'ye çıkardı (aynı makine o gün

@@ -11,6 +11,7 @@ from coderag.chunking.definition import (
     module_docstring_of,
     signature_of,
 )
+from coderag.chunking.fastapi import FileRoutes
 from coderag.chunking.imports import FileImports
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
@@ -110,6 +111,7 @@ class _FileChunks:
         self._module_docstring = module_docstring_of(root)
         self._imports = FileImports(root)
         self._calls = FileCalls(root)
+        self._routes = FileRoutes(root)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
@@ -171,6 +173,9 @@ class _FileChunks:
                     decorators=decorators,
                     imports=self._imports.used_in(part_first, part_last),
                     calls=self._calls.names_in(part_first, part_last),
+                    routes=self._routes.in_part(
+                        part_first, part_last, definition.outer if definition else None
+                    ),
                 )
             )
 
