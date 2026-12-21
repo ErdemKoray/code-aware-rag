@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`), 7 (bağımlılıklar, `82d822c`) ve 8 (embedding metni) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`), 7 (bağımlılıklar, `82d822c`) ve 8 (embedding metni, `32cbf2e`) ve 9 (`chunk-debug`) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -27,7 +27,7 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (�
 | 6 | FastAPI route'ları | `feat(chunking): add fastapi routes` |
 | 7 | `Depends` / `Security` hedefleri | `feat(chunking): add fastapi dependencies` |
 | 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | `feat(embed): add embedding text builder` |
-| 9 | `chunk-debug` yeni alanlar | |
+| 9 | `chunk-debug` yeni alanlar | `feat(cli): show chunk metadata in chunk-debug` |
 | 10 | Klon genelinde kalıcı testler, son ölçümler, README | |
 
 ## S05 golden set ve S13 eval için önemli
@@ -269,6 +269,14 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - **Klon:** ek bayt p50 126, p90 209, p99 389, en çok 883; embedding metni en çok 4 498 bayt. 4 000'i aşan **143 chunk**
   (kaynak 24, test 119), 4 500'ü aşan yok (planlama ölçümüyle aynı). Ek satırlar `max_chunk_bytes` sınırına sayılmaz; sınır
   `text` içindir.
+
+### Adım 9: `rag chunk-debug` (K8)
+- Satıra, yalnız değer varsa eklenir (mevcut satırlar bu yüzden değişmedi): `imports=N`, `calls=N`,
+  `routes: GET /yol, POST /x`, `deps: get_db, Security(auth), get_session (alias)` (hedefi olmayan `?`); `defines:` hep sonda.
+  K8'deki "sayılar" yalnız sıfır değilken yazılıyor (sıfır sayılarla satırları uzatmamak için).
+- `--details`: her satırın altına değeri olan tüm alanlar (imza, decorator'lar, docstring, import'lar, çağrılar, route'lar,
+  bağımlılıklar); `--embed-text`: altına `| ` ile girintili embedding metni. Bayraksız çıktı yalnız satırlardan oluşur.
+- Gerçek dosyada (`tests/test_dependency_class.py`) elle denendi; README örneği o çıktıdır.
 
 ### Performans (adım 4 ve 5 sırasında)
 - Ağacı her adımda Python'da düğüm düğüm gezmek `chunk_source`'u klonda 1,3 sn'den ~5,9 sn'ye çıkardı (aynı makine o gün
