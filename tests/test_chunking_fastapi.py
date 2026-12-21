@@ -16,6 +16,7 @@ from coderag.chunking.calls import FileCalls
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, ChunkKind
 from coderag.config import Settings
+from coderag.embed.text import embedding_text
 from coderag.parsing.python import line_range, parse
 from coderag.scan import scan
 
@@ -525,6 +526,16 @@ def test_dependencies_are_the_ones_python_s_parser_sees(repo):
                         f"{path}:{chunk.start_line} foreign dependency {dependency.line}"
                     )
     assert problems == []
+
+
+def test_embedding_text_adds_a_short_preamble_and_keeps_the_text(repo):
+    overheads = []
+    for chunk in repo.all_chunks():
+        text = embedding_text(chunk)
+        assert text.endswith("\n" + chunk.text), f"{chunk.path}:{chunk.start_line}"
+        assert text.startswith(f"# {chunk.path}"), f"{chunk.path}:{chunk.start_line}"
+        overheads.append(len(text.encode()) - chunk.size_bytes)
+    assert max(overheads) < 1_500
 
 
 def test_parameters_that_fit_are_never_cut_in_half(repo):

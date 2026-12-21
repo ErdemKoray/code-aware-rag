@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`) ve 7 (bağımlılıklar) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`), 7 (bağımlılıklar, `82d822c`) ve 8 (embedding metni) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -26,7 +26,7 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (�
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması (ve performans düzeltmesi) | `feat(chunking): add calls` |
 | 6 | FastAPI route'ları | `feat(chunking): add fastapi routes` |
 | 7 | `Depends` / `Security` hedefleri | `feat(chunking): add fastapi dependencies` |
-| 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | |
+| 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | `feat(embed): add embedding text builder` |
 | 9 | `chunk-debug` yeni alanlar | |
 | 10 | Klon genelinde kalıcı testler, son ölçümler, README | |
 
@@ -256,6 +256,19 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - Klon testi `ast` ile bağımsız karşılaştırır: (satır, tür, biçim) kümesi birebir aynı; Python'un düz ad gördüğü her hedef bizde
   aynı; her kayıt satırını içeren chunk'ta var; her `function`/`method` chunk'ı kendi imza ve decorator bağımlılıklarını
   taşır; hiçbir chunk ne içeriğinde ne biriminde olan bir kayıt taşımaz.
+
+### Adım 8: embedding metni (`embed/text.py`)
+- `embedding_text(chunk) -> str` saf fonksiyon, embedding yok. Çıktı: başlık satırı
+  `# yol :: nitelikli ad [tür] Lx-y (parça i/n)` (modül chunk'ında ad yok, parça yalnız bölünmüşse), sınıf bağlamı, kullanılan
+  import'lar, 2. ve sonraki parçalarda decorator'lar (`@...`), sonra `text` **olduğu gibi** (K7).
+- Sınıf bağlamı: `method` ve `class_block` için `# in class A(B, C):` (çok satırlı imza tek satıra), `class_header` için
+  `# methods: def f, async def g`; metodu olmayan `class` chunk'ında ek satır yok.
+- Import satırı chunk metninde aynen bir satırsa tekrar edilmez (modül chunk'ında `import os` hem metinde hem listede olabilir).
+  Çok satırlı `from x import (...)` metinde tek satır olarak geçmediği için o durumda tekrar kalır (zararsız).
+- İmza, docstring, route ve bağımlılıklar embedding metnine **girmez**: ilgili parçanın metninde zaten var.
+- **Klon:** ek bayt p50 126, p90 209, p99 389, en çok 883; embedding metni en çok 4 498 bayt. 4 000'i aşan **143 chunk**
+  (kaynak 24, test 119), 4 500'ü aşan yok (planlama ölçümüyle aynı). Ek satırlar `max_chunk_bytes` sınırına sayılmaz; sınır
+  `text` içindir.
 
 ### Performans (adım 4 ve 5 sırasında)
 - Ağacı her adımda Python'da düğüm düğüm gezmek `chunk_source`'u klonda 1,3 sn'den ~5,9 sn'ye çıkardı (aynı makine o gün
