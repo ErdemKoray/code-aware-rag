@@ -6,8 +6,9 @@ import typer
 from tree_sitter import Node
 
 from coderag.chunking.chunker import chunk_source
-from coderag.chunking.model import Chunk
+from coderag.chunking.model import Chunk, Dependency, DependencyKind, DependencyVia, Route
 from coderag.config import Settings
+from coderag.embed.text import embedding_text
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
 
@@ -112,8 +113,75 @@ def parse_debug(path: Annotated[Path, typer.Argument(help="Python file to parse.
     typer.echo(format_parse_debug(parse(source)))
 
 
-def format_chunk_debug(chunks: tuple[Chunk, ...], has_error: bool, max_chunk_bytes: int) -> str:
-    """Render one line per chunk: kind, lines, size, name, part and unchunked names."""
+def _route_text(route: Route) -> str:
+    return f"{route.method} {route.path}"
+
+
+def _dependency_text(dependency: Dependency) -> str:
+    target = dependency.target if dependency.target is not None else "?"
+    if dependency.kind is DependencyKind.SECURITY:
+        target = f"Security({target})"
+    return f"{target} (alias)" if dependency.via is DependencyVia.ALIAS else target
+
+
+def _chunk_summary(chunk: Chunk) -> list[str]:
+    """What the chunk's metadata adds to its line; each item only when there is something."""
+    items = []
+    if chunk.imports:
+        items.append(f"imports={len(chunk.imports)}")
+    if chunk.calls:
+        items.append(f"calls={len(chunk.calls)}")
+    if chunk.routes:
+        items.append("routes: " + ", ".join(_route_text(route) for route in chunk.routes))
+    if chunk.dependencies:
+        items.append("deps: " + ", ".join(_dependency_text(d) for d in chunk.dependencies))
+    return items
+
+
+def _chunk_details(chunk: Chunk) -> list[str]:
+    """Every metadata field of a chunk that has a value, under the chunk's line."""
+    indent = "    "
+    lines = []
+    if chunk.signature:
+        lines.append(f"{indent}signature: {chunk.signature}")
+    if chunk.decorators:
+        lines.append(f"{indent}decorators: " + ", ".join(f"@{d}" for d in chunk.decorators))
+    if chunk.docstring:
+        lines.append(f"{indent}docstring:")
+        lines += [f"{indent}  {line}".rstrip() for line in chunk.docstring.split("\n")]
+    if chunk.imports:
+        lines.append(f"{indent}imports:")
+        lines += [f"{indent}  {line}" for line in chunk.imports]
+    if chunk.calls:
+        lines.append(f"{indent}calls: " + ", ".join(chunk.calls))
+    if chunk.routes:
+        lines.append(f"{indent}routes:")
+        lines += [
+            f"{indent}  {_route_text(r)} -> {r.handler} (on {r.receiver}, line {r.line})"
+            for r in chunk.routes
+        ]
+    if chunk.dependencies:
+        lines.append(f"{indent}dependencies:")
+        lines += [
+            f"{indent}  {d.kind.value} {d.target or '?'} [{d.via.value}] (line {d.line})"
+            for d in chunk.dependencies
+        ]
+    return lines
+
+
+def format_chunk_debug(
+    chunks: tuple[Chunk, ...],
+    has_error: bool,
+    max_chunk_bytes: int,
+    *,
+    details: bool = False,
+    embed_text: bool = False,
+) -> str:
+    """Render one line per chunk: kind, lines, size, name, part, what it uses and declares.
+
+    details adds every metadata field under the line; embed_text adds the text that would go
+    to the embedding model.
+    """
     lines = [
         f"has_error: {has_error}",
         f"chunks: {len(chunks)} (max size: {max_chunk_bytes} bytes)",
@@ -131,19 +199,37 @@ def format_chunk_debug(chunks: tuple[Chunk, ...], has_error: bool, max_chunk_byt
             line += f"  {chunk.qualname}"
         if chunk.part_count > 1:
             line += f"  [{chunk.part}/{chunk.part_count}]"
+        for item in _chunk_summary(chunk):
+            line += f"  {item}"
         if chunk.defined_names:
             line += f"  defines: {', '.join(chunk.defined_names)}"
         lines.append(line)
+        if details:
+            lines += _chunk_details(chunk)
+        if embed_text:
+            lines.append("    embedding text:")
+            lines += [f"    | {text_line}" for text_line in embedding_text(chunk).split("\n")]
     return "\n".join(lines)
 
 
 @app.command("chunk-debug")
-def chunk_debug(path: Annotated[Path, typer.Argument(help="Python file to chunk.")]) -> None:
-    """Print the chunks of a Python file with their line ranges and sizes."""
+def chunk_debug(
+    path: Annotated[Path, typer.Argument(help="Python file to chunk.")],
+    details: Annotated[
+        bool, typer.Option("--details", help="Show every metadata field of each chunk.")
+    ] = False,
+    embed_text: Annotated[
+        bool, typer.Option("--embed-text", help="Show the text that would be embedded.")
+    ] = False,
+) -> None:
+    """Print the chunks of a Python file with their line ranges, sizes and metadata."""
     source = _read_source(path)
     max_chunk_bytes = Settings().max_chunk_bytes
     chunks = chunk_source(source, path.as_posix(), max_chunk_bytes)
-    typer.echo(format_chunk_debug(chunks, parse(source).has_error, max_chunk_bytes))
+    report = format_chunk_debug(
+        chunks, parse(source).has_error, max_chunk_bytes, details=details, embed_text=embed_text
+    )
+    typer.echo(report)
 
 
 @app.command()

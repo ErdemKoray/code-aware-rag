@@ -4,10 +4,21 @@ from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.chunking.calls import FileCalls
+from coderag.chunking.definition import (
+    decorators_of,
+    docstring_of,
+    module_docstring_of,
+    signature_of,
+)
+from coderag.chunking.fastapi import FileDependencies, FileRoutes
+from coderag.chunking.imports import FileImports
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
-from coderag.parsing.python import line_range, parse
+from coderag.parsing.python import capture, compile_query, line_range, parse
 from coderag.scan import is_test_path
+
+_COMMENTS = compile_query("(comment) @comment")
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,16 +69,11 @@ def _outermost_definitions(scope: Node) -> Iterator[_Definition]:
 def _comment_only_lines(root: Node, lines: list[bytes]) -> frozenset[int]:
     """1-based numbers of the lines that hold a comment and nothing before it."""
     found: set[int] = set()
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        if node.type == "comment":
-            row, column = node.start_point
-            # tree-sitter knows a "#" inside a string is not a comment.
-            if not lines[row][:column].strip():
-                found.add(row + 1)
-        else:
-            stack.extend(node.children)
+    # tree-sitter knows a "#" inside a string is not a comment.
+    for node in capture(_COMMENTS, root).get("comment", ()):
+        row, column = node.start_point
+        if not lines[row][:column].strip():
+            found.add(row + 1)
     return frozenset(found)
 
 
@@ -102,6 +108,11 @@ class _FileChunks:
         self._splitter = LineSplitter(root, self._lines, self._comment_lines, max_chunk_bytes)
         self._path = path
         self._has_error = has_error
+        self._module_docstring = module_docstring_of(root)
+        self._imports = FileImports(root)
+        self._calls = FileCalls(root)
+        self._routes = FileRoutes(root)
+        self._dependencies = FileDependencies(root, source)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
@@ -114,14 +125,30 @@ class _FileChunks:
         last_line: int,
         context: tuple[str, ...],
         unchunked: list[tuple[str, int]] | None = None,
+        definition: _Definition | None = None,
     ) -> None:
         """Add the unit on lines first_line..last_line, as several parts if it is too big.
 
         Blank edges are dropped, and a range of blank lines adds nothing. unchunked lists
         (name, line) of definitions that have no chunk of their own; each part records the
-        ones that start inside it in its defined_names.
+        ones that start inside it in its defined_names. definition is the function or class
+        the unit is made of, if any: what it says about itself goes on every part.
         """
+        signature = None
+        docstring = None
+        decorators: tuple[str, ...] = ()
+        # What the decorators and the signature of the unit declare goes on every part.
+        owner = definition.outer if definition is not None else None
+        if definition is not None:
+            signature = signature_of(definition.node, self._source) or None
+            docstring = docstring_of(definition.node)
+            decorators = decorators_of(definition.outer, self._source)
         parts = self._splitter.split(first_line, last_line)
+        if kind is ChunkKind.MODULE and self._module_docstring is not None and parts:
+            # The module docstring goes with the module chunk it is in, on every part.
+            text, line = self._module_docstring
+            if parts[0][0] <= line <= parts[-1][1]:
+                docstring = text
         for number, (part_first, part_last) in enumerate(parts, start=1):
             raw = b"\n".join(self._lines[part_first - 1 : part_last])
             text = raw.decode("utf-8", errors="replace")
@@ -144,6 +171,13 @@ class _FileChunks:
                     ),
                     part=number,
                     part_count=len(parts),
+                    signature=signature,
+                    docstring=docstring,
+                    decorators=decorators,
+                    imports=self._imports.used_in(part_first, part_last),
+                    calls=self._calls.names_in(part_first, part_last),
+                    routes=self._routes.in_part(part_first, part_last, owner),
+                    dependencies=self._dependencies.in_part(part_first, part_last, owner),
                 )
             )
 
@@ -165,6 +199,7 @@ class _FileChunks:
                     member.first_line,
                     member.last_line,
                     (self._path, name),
+                    definition=member.definition,
                 )
             next_line = member.last_line + 1
         self.add(ChunkKind.MODULE, None, next_line, len(self._lines), (self._path,), unchunked)
@@ -188,6 +223,7 @@ class _FileChunks:
                 cls.last_line,
                 (self._path, qualname),
                 unchunked,
+                cls.definition,
             )
             return
 
@@ -202,6 +238,7 @@ class _FileChunks:
             members[0].first_line - 1,
             (self._path, qualname, *methods),
             unchunked,
+            cls.definition,
         )
         block_context = (self._path, qualname, signature)
         next_line = members[0].first_line
@@ -224,6 +261,7 @@ class _FileChunks:
                     member.first_line,
                     member.last_line,
                     (self._path, member_name, signature),
+                    definition=member.definition,
                 )
             next_line = member.last_line + 1
         self.add(

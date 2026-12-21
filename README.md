@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The file scanner, the tree-sitter parser and the structure-aware chunker work; chunk metadata and validation of the chunker are next. Indexing, retrieval and answering are not implemented yet.
+> **Status:** Early development. The file scanner, the tree-sitter parser and the structure-aware chunker work, and chunks carry metadata (signature, docstring, decorators, used imports, calls, FastAPI routes and dependencies) and can render the text for embedding. Indexing, retrieval and answering are not implemented yet.
 
 ## Why
 
@@ -149,6 +149,34 @@ Chunks follow the code structure:
 
 Every non-blank line belongs to exactly one chunk. Exit codes are the same as for `parse-debug`.
 
+Each chunk also carries metadata, and its line shows what there is:
+
+```text
+function  L51-55  166 B  get_callable_dependency_class  imports=1  calls=1  routes: GET /callable-dependency-class  deps: CallableDependency
+```
+
+- `imports=N` and `calls=N`: the imports the chunk uses (only those names, not the whole file's imports) and the callees it calls; shown when not zero.
+- `routes:` the FastAPI route decorators (`@app.get("/items")`) of the chunk's function, or declared inside it; `deps:` its `Depends(...)` / `Security(...)` targets, also through `Annotated[...]` and same-file aliases (`Security(...)` and `(alias)` are marked). A bare `Depends()` shows the annotated class.
+- `--details` prints every field under the line (signature, decorators, docstring, imports, calls, routes, dependencies).
+- `--embed-text` prints, under the line, the text that would be embedded: a header with path, name, kind and lines, the class context, the used imports and, on later parts of a split unit, the decorators, then the chunk's text unchanged.
+
+```bash
+uv run rag chunk-debug data/repos/fastapi/tests/test_dependency_class.py --details
+```
+
+```text
+function  L51-55  166 B  get_callable_dependency_class  imports=1  calls=1  routes: GET /callable-dependency-class  deps: CallableDependency
+    signature: async def get_callable_dependency_class(value: str, instance: CallableDependency = Depends()):
+    decorators: @app.get("/callable-dependency-class")
+    imports:
+      from fastapi import Depends
+    calls: instance
+    routes:
+      GET /callable-dependency-class -> get_callable_dependency_class (on app, line 51)
+    dependencies:
+      Depends CallableDependency [default] (line 53)
+```
+
 `rag index`, `rag search` and `rag ask` are not implemented yet.
 
 ## Target repository
@@ -169,9 +197,15 @@ src/coderag/
   parsing/
     python.py     # tree-sitter parser and line ranges
   chunking/
-    model.py      # the Chunk record and its ids
+    model.py      # the Chunk record (with Route and Dependency) and its ids
     chunker.py    # splits a file along its structure
-    split.py      # cuts oversized chunks at syntax boundaries
+    split.py      # cuts oversized chunks into parts of similar size at syntax boundaries
+    definition.py # signature, decorators and docstring of a definition
+    imports.py    # which imports a piece of code uses
+    calls.py      # the calls a piece of code makes, and how far they can be resolved
+    fastapi.py    # FastAPI routes and Depends / Security dependencies
+  embed/
+    text.py       # the text that goes to the embedding model for a chunk
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

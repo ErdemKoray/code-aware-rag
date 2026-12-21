@@ -143,17 +143,24 @@ class LineSplitter:
         Of the groupings with the fewest parts, the one with the smallest sum of squared
         sizes wins; on a tie the later part is the shorter one.
         """
+        totals = self._totals  # inlined _size: this loop runs a million times on a big file
+        limit = self._max_bytes
         # best[n], for the first n atoms: (parts, sum of squares, first atom of last part).
         best = [(0, 0, 0)]
         for end in range(1, len(atoms) + 1):
-            choices = []
+            last_line = atoms[end - 1][1]
+            winner = (len(atoms) + 1, 0, end - 1)  # worse than any real grouping
             for start in range(end - 1, -1, -1):
-                size = self._size(atoms[start][0], atoms[end - 1][1])
-                if size > self._max_bytes and start < end - 1:
+                first_line = atoms[start][0]
+                size = totals[last_line] - totals[first_line - 1] + last_line - first_line
+                if size > limit and start < end - 1:
                     break
                 parts, squares, _ = best[start]
-                choices.append((parts + 1, squares + size * size, start))
-            best.append(min(choices, key=lambda choice: choice[:2]))
+                parts += 1
+                squares += size * size
+                if parts < winner[0] or (parts == winner[0] and squares < winner[1]):
+                    winner = (parts, squares, start)
+            best.append(winner)
 
         grouped: list[tuple[int, int]] = []
         end = len(atoms)

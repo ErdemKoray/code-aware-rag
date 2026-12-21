@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from coderag.cli import app, format_parse_debug, format_scan_report
+from coderag.chunking.model import Dependency, DependencyKind, DependencyVia
+from coderag.cli import _dependency_text, app, format_parse_debug, format_scan_report
 from coderag.parsing.python import parse
 from coderag.scan import ExcludedFile, ExclusionReason, IncludedFile, ScanResult
 
@@ -294,6 +295,81 @@ def test_chunk_debug_empty_file(tmp_path):
         "has_error: False",
         "chunks: 0 (max size: 4000 bytes)",
     ]
+
+
+FASTAPI_SAMPLE = (
+    b"from fastapi import Depends, FastAPI\n"
+    b"\n"
+    b"app = FastAPI()\n"
+    b"\n"
+    b'@app.get("/items")\n'
+    b"def read(db=Depends(get_db)):\n"
+    b'    """Read the items."""\n'
+    b"    return load(db)\n"
+)
+
+
+def sample_rows(tmp_path, *flags):
+    source_file = tmp_path / "sample.py"
+    source_file.write_bytes(FASTAPI_SAMPLE)
+    result = runner.invoke(app, ["chunk-debug", str(source_file), *flags])
+    assert result.exit_code == 0
+    return result.output.splitlines()
+
+
+def test_chunk_debug_row_shows_counts_routes_and_dependencies_only_when_there_are_any(tmp_path):
+    lines = sample_rows(tmp_path)
+
+    module, function = lines[2:]
+    assert module.endswith("imports=1  calls=1")
+    assert "routes" not in module and "deps" not in module
+    assert function.split("  read  ")[1] == ("imports=1  calls=1  routes: GET /items  deps: get_db")
+
+
+def test_chunk_debug_without_flags_prints_no_detail_lines(tmp_path):
+    assert not any(line.startswith(" ") for line in sample_rows(tmp_path))
+
+
+def test_chunk_debug_details_show_every_field_that_has_a_value(tmp_path):
+    lines = sample_rows(tmp_path, "--details")
+
+    start = next(i for i, line in enumerate(lines) if "  read  " in line)
+    assert lines[start + 1 :] == [
+        "    signature: def read(db=Depends(get_db)):",
+        '    decorators: @app.get("/items")',
+        "    docstring:",
+        "      Read the items.",
+        "    imports:",
+        "      from fastapi import Depends",
+        "    calls: load",
+        "    routes:",
+        "      GET /items -> read (on app, line 5)",
+        "    dependencies:",
+        "      Depends get_db [default] (line 6)",
+    ]
+
+
+def test_chunk_debug_embed_text_shows_what_would_be_embedded(tmp_path):
+    lines = sample_rows(tmp_path, "--embed-text")
+
+    start = next(i for i, line in enumerate(lines) if "  read  " in line)
+    assert lines[start + 1] == "    embedding text:"
+    assert lines[start + 2].startswith("    | # ") and "[function] L5-8" in lines[start + 2]
+    assert lines[start + 3] == "    | from fastapi import Depends"
+    assert lines[-1] == "    |     return load(db)"
+
+
+@pytest.mark.parametrize(
+    ("kind", "target", "via", "expected"),
+    [
+        (DependencyKind.DEPENDS, "g", DependencyVia.DEFAULT, "g"),
+        (DependencyKind.SECURITY, "g", DependencyVia.ANNOTATED, "Security(g)"),
+        (DependencyKind.DEPENDS, "g", DependencyVia.ALIAS, "g (alias)"),
+        (DependencyKind.DEPENDS, None, DependencyVia.DEFAULT, "?"),
+    ],
+)
+def test_dependency_text_names_the_target_kind_and_alias(kind, target, via, expected):
+    assert _dependency_text(Dependency(kind=kind, target=target, via=via, line=1)) == expected
 
 
 @pytest.mark.parametrize("name", ["nope.py", "."])
