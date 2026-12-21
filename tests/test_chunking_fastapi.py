@@ -396,6 +396,137 @@ def test_routes_are_the_ones_python_s_parser_sees(repo):
     assert problems == []
 
 
+def _head_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def expected_dependencies(tree: ast.Module):
+    """Dependencies as (line, kind, via, target) and, for the ones in the decorators or the
+    signature of a function, the qualified name of that function; from Python's own parser.
+
+    The target is the written name for a simple one and "*" for anything else.
+    """
+    parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
+
+    def simple(node: ast.AST | None) -> str:
+        return ast.unparse(node) if isinstance(node, ast.Name | ast.Attribute) else "*"
+
+    def owner_of(node: ast.AST):
+        child, parent = node, parents.get(node)
+        while parent is not None:
+            if isinstance(parent, ast.FunctionDef | ast.AsyncFunctionDef):
+                return None if child in parent.body else parent
+            if isinstance(parent, ast.ClassDef):
+                return None
+            child, parent = parent, parents.get(parent)
+        return None
+
+    records: list[tuple[tuple[int, str, str, str], ast.AST | None]] = []
+    aliases: dict[str, list[tuple[int, list[tuple[str, str]]]]] = {}
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _head_name(node.func) in ("Depends", "Security")):
+            continue
+        kind = _head_name(node.func)
+        child, parent, via, annotated = node, parents.get(node), None, None
+        while parent is not None:
+            if isinstance(parent, ast.keyword) and parent.arg == "dependencies":
+                via = "dependencies"
+            elif isinstance(parent, ast.Subscript) and _head_name(parent.value) == "Annotated":
+                via, annotated = "annotated", parent
+            elif isinstance(parent, ast.arguments) and (
+                child in parent.defaults or child in parent.kw_defaults
+            ):
+                via = "default"
+            elif isinstance(parent, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                break
+            if via:
+                break
+            child, parent = parent, parents.get(parent)
+        if via is None:
+            continue
+        keywords = {k.arg: k.value for k in node.keywords}
+        argument = node.args[0] if node.args else keywords.get("dependency")
+        target = simple(argument) if argument is not None else "*"
+        records.append(((node.lineno, kind, via, target), owner_of(node)))
+        holder = parents.get(annotated) if annotated is not None else None
+        if isinstance(holder, ast.Assign | ast.AnnAssign) and holder.value is annotated:
+            targets = holder.targets if isinstance(holder, ast.Assign) else [holder.target]
+            if len(targets) == 1 and isinstance(targets[0], ast.Name):
+                definitions = aliases.setdefault(targets[0].id, [])
+                if not definitions or definitions[-1][0] != holder.lineno:
+                    definitions.append((holder.lineno, []))
+                definitions[-1][1].append((kind, target))
+    for function in ast.walk(tree):
+        if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        args = function.args
+        every = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
+        for argument in filter(None, every):
+            for name in ast.walk(argument.annotation) if argument.annotation else ():
+                if isinstance(name, ast.Name) and name.id in aliases:
+                    definitions = sorted(aliases[name.id], key=lambda item: item[0])
+                    chosen = [d for d in definitions if d[0] <= name.lineno][-1:] or definitions[:1]
+                    for kind, _ in chosen[0][1]:
+                        records.append(((name.lineno, kind, "alias", "*"), function))
+    qualnames: dict[ast.AST, str] = {}
+    stack: list[tuple[str, ast.AST]] = [("", tree)]
+    while stack:
+        prefix, parent = stack.pop()
+        for node in ast.iter_child_nodes(parent):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                qualnames[node] = f"{prefix}{node.name}"
+                if isinstance(node, ast.ClassDef):
+                    stack.append((f"{qualnames[node]}.", node))
+    every_record = {record for record, _ in records}
+    own: dict[str, set[int]] = {}
+    for (line, *_), function in records:
+        if function in qualnames:
+            own.setdefault(qualnames[function], set()).add(line)
+    return every_record, own
+
+
+def test_dependencies_are_the_ones_python_s_parser_sees(repo):
+    problems = []
+    for path, source in repo.sources.items():
+        expected, own = expected_dependencies(ast.parse(source))
+
+        def key(d):
+            return (d.line, d.kind.value, d.via.value)
+
+        found = {key(d) for c in repo.chunks[path] for d in c.dependencies}
+        wanted = {record[:3] for record in expected}
+        if found != wanted:
+            problems.append(f"{path}: {sorted(found ^ wanted)[:3]}")
+        # Where Python's parser sees a plain name as the target, so do we.
+        targets: dict[tuple[int, str, str], set[str | None]] = {}
+        for chunk in repo.chunks[path]:
+            for d in chunk.dependencies:
+                targets.setdefault(key(d), set()).add(d.target)
+        for line, kind, via, target in expected:
+            if target != "*" and target not in targets.get((line, kind, via), set()):
+                problems.append(f"{path}:{line} target {target!r} not found")
+            holders = [c for c in repo.chunks[path] if c.start_line <= line <= c.end_line]
+            if not any((line, kind, via) in {key(d) for d in c.dependencies} for c in holders):
+                problems.append(f"{path}:{line} not on the chunk that holds it")
+        for chunk in repo.chunks[path]:
+            lines = own.get(chunk.qualname or "", set())
+            if chunk.kind in (ChunkKind.FUNCTION, ChunkKind.METHOD):
+                missing = lines - {d.line for d in chunk.dependencies}
+                if missing:
+                    problems.append(
+                        f"{path}:{chunk.start_line} part lacks own dependencies {missing}"
+                    )
+            for dependency in chunk.dependencies:
+                inside = chunk.start_line <= dependency.line <= chunk.end_line
+                if not inside and dependency.line not in lines:
+                    problems.append(
+                        f"{path}:{chunk.start_line} foreign dependency {dependency.line}"
+                    )
+    assert problems == []
+
+
 def test_parameters_that_fit_are_never_cut_in_half(repo):
     cut = []
     for path, source in repo.sources.items():

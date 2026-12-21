@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`) ve 6 (route'lar) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`) ve 7 (bağımlılıklar) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -25,7 +25,7 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (�
 | 4 | Kullanılan import'lar | `feat(chunking): add used imports` |
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması (ve performans düzeltmesi) | `feat(chunking): add calls` |
 | 6 | FastAPI route'ları | `feat(chunking): add fastapi routes` |
-| 7 | `Depends` / `Security` hedefleri | |
+| 7 | `Depends` / `Security` hedefleri | `feat(chunking): add fastapi dependencies` |
 | 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | |
 | 9 | `chunk-debug` yeni alanlar | |
 | 10 | Klon genelinde kalıcı testler, son ölçümler, README | |
@@ -230,6 +230,32 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - Klon testi `ast` ile bağımsız karşılaştırır: bulunan route kümesi birebir aynı; her route satırını içeren chunk'ta var;
   her `function`/`method` chunk'ı kendi birimindeki route'ları taşır; hiçbir chunk ne içeriğinde ne biriminde olan bir route
   taşımaz.
+
+### Adım 7: `Depends` / `Security` (`chunking/fastapi.py`)
+- `FileDependencies(kök, kaynak)`: dosyadaki `Depends(...)` / `Security(...)` çağrılarını (çağıran ad `Depends`/`Security`, ya da
+  `x.Depends`/`params.Security`) AST'den alır; metinde bu sözcükler hiç geçmeyen dosyada sorgu çalışmaz. Dört bağlam sayılır:
+  `default` (parametre varsayılanı), `annotated` (`Annotated[T, Depends(f)]`, takma ad tanımının kendisi dahil), `dependencies`
+  (`dependencies=[...]`: route decorator'ı, `FastAPI()`, `APIRouter()`, `include_router()`), `alias` (aşağıda).
+- **Sayılmayanlar:** düz atama (`x = Depends(f)`), çerçevenin kendi fabrikasındaki `return params.Depends(...)`, başka çağrının
+  argümanı, string/docstring/yorum içindeki `Depends(`. Klonda bunlar 10 çağrı (2'si `param_functions.py`'deki fabrikalar, 8'i
+  testte atama ya da `Depends(dependencies[index])` gibi başka anahtar kelime). K6'daki dört `via` değeri korundu, beşincisi eklenmedi.
+- **Hedef:** ilk konumsal argüman ya da `dependency=`, yazıldığı gibi ve tek satıra indirilmiş (`deps.get_db`, `Settings()`,
+  `partial(f, "x")`, `dependencies[0]`, `lambda: 1`); 100 karakterden uzunsa `...` ile kesilir. Boş `Depends()` için hedef
+  parametrenin tür açıklaması (`a: Settings = Depends()` ve `Annotated[Settings, Depends()]` → `Settings`); açıklama yoksa `None`.
+  `scopes`, `scope`, `use_cache` saklanmaz.
+- **Takma adlar (aynı dosya):** değerinin tamamı `Annotated[..., Depends(...)]` olan `Ad = ...`, `Ad: TypeAlias = ...` ya da `type Ad = ...`
+  bir takma ad tanımıdır. Parametre açıklamasında geçen her takma ad (`Optional[Ad]`, `list[Ad]` dahil) kullanım satırında tanımın
+  bağımlılıklarını `alias` olarak üretir; aynı ad dosyada birden çok tanımlıysa kullanımdan önceki en yakın tanım, yoksa ilki.
+  Değerin yalnız bir parçası olan (`list[Annotated[...]]`) ya da başka dosyadan gelen takma ad izlenmez.
+- **K2 uygulaması (route'larla aynı):** bir chunk, birimin kendi decorator'ları ve imzasındaki bağımlılıkları (birimin her
+  parçasında) ve kendi satırlarında bildirilen bağımlılıkları taşır. İç içe fonksiyonun imzası, o satırı tutan chunk'ın
+  içeriğidir (dış fonksiyonun kendisinin değil). `Dependency.line` ile ayırt edilir.
+- **Klon:** **339 ayrı kayıt**: `default` 164, `annotated` 80 (58 parametre açıklaması + 22 takma ad tanımı), `dependencies` 60,
+  `alias` 35; `Depends` 286, `Security` 53; hedefi olmayan 0 (8 boş `Depends()`'in hepsinin açıklaması var). **289 chunk**
+  (hepsi testte; kaynakta 0, çünkü `fastapi/`'deki 2 çağrı fabrikadır) bağımlılık taşıyor. Doğrudan çağrı 304 = AST'deki 314 − 10.
+- Klon testi `ast` ile bağımsız karşılaştırır: (satır, tür, biçim) kümesi birebir aynı; Python'un düz ad gördüğü her hedef bizde
+  aynı; her kayıt satırını içeren chunk'ta var; her `function`/`method` chunk'ı kendi imza ve decorator bağımlılıklarını
+  taşır; hiçbir chunk ne içeriğinde ne biriminde olan bir kayıt taşımaz.
 
 ### Performans (adım 4 ve 5 sırasında)
 - Ağacı her adımda Python'da düğüm düğüm gezmek `chunk_source`'u klonda 1,3 sn'den ~5,9 sn'ye çıkardı (aynı makine o gün

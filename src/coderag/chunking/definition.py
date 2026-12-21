@@ -102,6 +102,11 @@ def _render(nodes: list[Node], source: bytes) -> str:
     return b"".join(out).decode("utf-8", errors="replace").strip()
 
 
+def one_line(node: Node, source: bytes) -> str:
+    """The source of any node on one line, the way a signature is written."""
+    return _render([node], source)
+
+
 def signature_of(definition: Node, source: bytes) -> str:
     """The def or class line(s) of a function_definition or class_definition, on one line."""
     body = definition.child_by_field_name("body")
