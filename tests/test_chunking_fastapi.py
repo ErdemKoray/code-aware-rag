@@ -5,6 +5,7 @@ missing, e.g. in CI.
 """
 
 import ast
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -218,6 +219,66 @@ def test_docstrings_match_python_s_own_parser(repo):
         holders = {c.docstring for c in repo.chunks[path] if c.kind is ChunkKind.MODULE} - {None}
         assert holders == ({ast.get_docstring(tree)} - {None}), path
     assert problems == []
+
+
+def bound_by_imports(tree: ast.Module) -> set[str]:
+    """Names bound by imports outside functions and classes, from Python's own parser."""
+    names: set[str] = set()
+    stack: list[ast.AST] = list(ast.iter_child_nodes(tree))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            continue
+        if isinstance(node, ast.Import):
+            names.update(a.asname or a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module != "__future__":
+                names.update(a.asname or a.name for a in node.names if a.name != "*")
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return names
+
+
+def names_bound_by(import_lines: tuple[str, ...]) -> set[str]:
+    names: set[str] = set()
+    for line in import_lines:
+        for statement in ast.parse(line).body:
+            assert isinstance(statement, ast.Import | ast.ImportFrom), line
+            names.update(
+                a.asname or (a.name.split(".")[0] if isinstance(statement, ast.Import) else a.name)
+                for a in statement.names
+            )
+    return names
+
+
+def test_imports_cover_every_use_python_s_parser_sees(repo):
+    """Every name that ast reads in a chunk's lines has its import listed; anything extra
+    comes from a string annotation or a name that is also assigned there."""
+    missed: list[str] = []
+    extra: list[str] = []
+    for path, source in repo.sources.items():
+        tree = ast.parse(source)
+        bound = bound_by_imports(tree)
+        reads: dict[int, set[str]] = {}
+        loosely: dict[int, set[str]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in bound:
+                target = reads if isinstance(node.ctx, ast.Load) else loosely
+                target.setdefault(node.lineno, set()).add(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                for token in re.findall(r"[A-Za-z_]\w*", node.value):
+                    if token in bound:
+                        loosely.setdefault(node.lineno, set()).add(token)
+        for chunk in repo.chunks[path]:
+            lines = range(chunk.start_line, chunk.end_line + 1)
+            expected = set().union(*(reads.get(n, set()) for n in lines))
+            allowed = expected.union(*(loosely.get(n, set()) for n in lines))
+            listed = names_bound_by(chunk.imports)
+            where = f"{path}:{chunk.start_line}"
+            missed += [f"{where} {name}" for name in sorted(expected - listed)]
+            extra += [f"{where} {name}" for name in sorted(listed - allowed)]
+    assert missed == []
+    assert extra == []
 
 
 def test_parameters_that_fit_are_never_cut_in_half(repo):

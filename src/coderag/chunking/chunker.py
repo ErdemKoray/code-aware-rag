@@ -10,6 +10,7 @@ from coderag.chunking.definition import (
     module_docstring_of,
     signature_of,
 )
+from coderag.chunking.imports import FileImports
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
 from coderag.parsing.python import line_range, parse
@@ -109,6 +110,7 @@ class _FileChunks:
         self._path = path
         self._has_error = has_error
         self._module_docstring = module_docstring_of(root)
+        self._imports = FileImports(root)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
@@ -168,6 +170,7 @@ class _FileChunks:
                     signature=signature,
                     docstring=docstring,
                     decorators=decorators,
+                    imports=self._imports.used_in(part_first, part_last),
                 )
             )
 

@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`) ve 3 (docstring) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`) ve 4 (import'lar) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -22,7 +22,7 @@ decorator, `f265d38`) ve 3 (docstring) yapıldı.
 | 1 | Notlar ve `Chunk` alanları, `Route` / `Dependency` kayıtları | `feat(chunking): add metadata fields to chunk` |
 | 2 | İmza ve decorator listesi | `feat(chunking): add signature and decorators` |
 | 3 | Docstring (fonksiyon, sınıf, modül) | `feat(chunking): add docstrings` |
-| 4 | Kullanılan import'lar | |
+| 4 | Kullanılan import'lar | `feat(chunking): add used imports` |
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması | |
 | 6 | FastAPI route'ları | |
 | 7 | `Depends` / `Security` hedefleri | |
@@ -160,6 +160,28 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - Klon: **156 birim** docstring taşıyor (function 72, method 38, class_header 27, class 10, module 9; planlama ölçümüyle aynı),
   231 chunk'a yazılıyor (bölünen birimlerin 99 parçası dahil). Temizlenmiş boyut p50 197, p90 630, en çok 2 688 bayt.
 - Klon testi Python'un kendi `ast.get_docstring`'iyle her tanım chunk'ını ve modül docstring'ini bağımsız olarak karşılaştırır.
+
+### Adım 4: kullanılan import'lar (`chunking/imports.py`)
+- `FileImports(kök)` dosyayı bir kez gezer: fonksiyon ve sınıf dışındaki import'ların bağladığı adları (`if`/`try`/
+  `TYPE_CHECKING` içindekiler dahil) ve bu adların **kullanım satırlarını** toplar. `used_in(ilk, son)` bir parçanın satırlarında
+  kullanılan adların import satırlarını verir (parçanın kendi içeriği, K2).
+- Çıktı satırları yalnız kullanılan adları yazar: `from fastapi import Depends, FastAPI`, `import a.b.c`, `import d.e as f`,
+  `from ..m import n`. Aynı modülden gelen adlar tek satırda, kaynaktaki sırayla; birden çok bağlayan ad (`try`/`except
+  ImportError` yedekleri) için hepsi listelenir. `from x import *` ve `from __future__ import ...` listelenmez.
+- **Kullanım sayılmayanlar:** nitelik adı (`obj.Depends`), anahtar sözcük adı, tanım adı, parametre adı, atama/`for`/`with`
+  hedefi, yorum ve sıradan string. **Sayılanlar:** `a.b.c` zincirinin kökü, decorator, varsayılan, açıklama, f-string içindeki ifade.
+- **String açıklamalar (ileri başvuru):** `x: "Foo"`, `list["Foo"]`, `a | "Foo"` kullanım sayılır; `Literal["..."]`, `Annotated`'ın
+  ilk öğeden sonraki metaverisi ve `Doc("...")` gibi çağrı argümanları sayılmaz. Klonda `Literal["validation"]` gibi çok sayıda
+  string var; her string'e bakan yöntem sahte import üretirdi. Noktalı adda yalnız kök sayılır (`"mod.Foo"` → `mod`).
+- **Bilinen sınır:** fonksiyon içi import'lar listelenmez (o fonksiyonun metninde); bölünmüş bir fonksiyonda sonraki parça,
+  ilk parçadaki yerel import'u kullanıyorsa o parçanın listesinde yok. Adlar kapsam çözümlemesi olmadan yazımıyla eşlenir:
+  import adıyla aynı adlı parametre ya da yerel değişken kullanım sayılır (fazla bildirir, kaçırmaz; ~1/200 chunk).
+- Alan **eksiksizdir**: parçanın kendi satırlarındaki import da (örn. modül chunk'ında hem `import os` hem `os.sep`) listelenir;
+  embedding metninde tekrar edeni elemek 8. adımın işi.
+- Klon: 5 604 chunk'ın 3 805'i en az bir import kullanıyor; chunk başına ortanca 1, p90 3, en çok 16 satır; yazılan bayt p50 54,
+  p90 125, p99 342, en çok 774.
+- Klon testi `ast` ile bağımsız karşılaştırır: `ast`'ın okuma olarak gördüğü her import adı listede olmalı (kaçırma 0); listede
+  fazladan yalnız string içinde geçen ya da atanan ad olabilir (fazlalık 0).
 
 ## Açık işler
 1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.
