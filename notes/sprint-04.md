@@ -3,8 +3,10 @@
 Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
-Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (çağrılar, `769ae61`), 6 (route'lar, `27c8a47`), 7 (bağımlılıklar, `82d822c`) ve 8 (embedding metni, `32cbf2e`) ve 9 (`chunk-debug`) yapıldı.
+**Kapsamdaki on adımın hepsi bitti (2026-12-21).** Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, bkz.
+K2). `chunk_source()` her chunk'a imza, docstring, decorator, kullanılan import'lar, çağrılar, route'lar ve bağımlılıklar
+ekliyor; chunk'ın `text`'i, kimliği ve satır aralığı **değişmedi** (S04 öncesi kodla klonda bayt bayt karşılaştırıldı). Embedding
+metni üretiliyor, `rag chunk-debug` yeni alanları gösteriyor. Push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -27,8 +29,8 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`), 5 (�
 | 6 | FastAPI route'ları | `feat(chunking): add fastapi routes` |
 | 7 | `Depends` / `Security` hedefleri | `feat(chunking): add fastapi dependencies` |
 | 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | `feat(embed): add embedding text builder` |
-| 9 | `chunk-debug` yeni alanlar | `feat(cli): show chunk metadata in chunk-debug` |
-| 10 | Klon genelinde kalıcı testler, son ölçümler, README | |
+| 9 | `chunk-debug` yeni alanlar | `db2ccc1 feat(cli): show chunk metadata in chunk-debug` |
+| 10 | Klon genelinde kalıcı testler (adım adım eklendi), kimlik testi, son ölçümler, README | `test(chunking): check metadata on fastapi` |
 
 ## S05 golden set ve S13 eval için önemli
 - **Route decorator'ları yalnızca test dosyalarında.** İndekslenen 668 dosyada 989 route decorator var, `fastapi/` içinde
@@ -290,6 +292,67 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - **Sonuç (aynı makine, art arda):** S04 başlangıcı 1,90 sn → şimdi 2,33 sn (+%23) ile 5 604 chunk; imza, docstring, import ve
   çağrı çıkarımının toplam maliyeti ~0,4 sn.
 
+### Adım 10: doğrulama
+- **Kimlik, satır, metin değişmedi:** S04 başlangıç commit'i (`48d541c`) geçici bir worktree'de çalıştırıldı; 5 604 chunk'ın
+  kimliği, türü, adı, satır aralığı, parça numarası, bağlamı, `defined_names`'i ve metin özeti şimdikiyle bayt bayt aynı.
+  Kalıcı testi: `test_ids_come_from_path_name_kind_and_text_alone` (kimlik yalnız yol, ad, tür ve metinden gelir).
+- Klon genelindeki kalıcı testler `tests/test_chunking_fastapi.py` içinde, her biri adım sırasında eklendi ve Python'un `ast`
+  modülüyle bağımsız karşılaştırır: imzalar tek satır ve `def`/`class` ile başlar; decorator sayısı metindeki `@` satırlarıyla
+  eşit; docstring'ler `ast.get_docstring` ile aynı; import'lar `ast`'ın okuma saydığı adların hiçbirini kaçırmaz; çağrı satırları
+  `ast`'ınkiyle eşit; route ve bağımlılık kümeleri `ast`'ınkiyle eşit, birimin her parçası kendi kayıtlarını taşır, hiçbir chunk
+  yabancı kayıt taşımaz; embedding metni `text` ile biter.
+
+## Sonuçlar (S04 sonu)
+
+`data/repos/fastapi` 0.143.0, `max_chunk_bytes = 4000`, 2026-12-21. Betik `data/out/s04_final.py` (repoya girmedi).
+
+**668 dosya → 5 604 chunk** (kaynak 678, test 4 926; adım 8'den bu yana değişmedi). `chunk_source` klon genelinde ortanca
+**2,19 sn** (S04 başlangıcı aynı makinede 1,90 sn; bkz. Performans).
+
+| Alan | Kaynak chunk | Test chunk | Toplam |
+|---|---|---|---|
+| `signature` (tanım chunk'ları, her parça) | 605 | 4 110 | 4 715 |
+| `docstring` | 160 | 71 | 231 |
+| `decorators` | 42 | 1 504 | 1 546 |
+| `imports` | 538 | 3 267 | 3 805 |
+| `calls` | 424 | 3 375 | 3 799 |
+| `routes` | **0** | 926 | **926** |
+| `dependencies` | **0** | 289 | **289** |
+
+**İstenen üç ölçüm:**
+1. **Route'lu chunk:** **926** (%16,5), 985 ayrı route (GET 712, POST 224, WEBSOCKET 40, PUT 3, DELETE 2, PATCH/TRACE/OPTIONS/HEAD 1'er).
+   Hepsi test dosyalarında.
+2. **Bulunan `Depends` hedefi:** **339** kayıt, **289** chunk'ta (%5,2): `default` 164, `annotated` 80, `dependencies` 60, `alias` 35;
+   `Depends` 286, `Security` 53; hedefi olmayan 0. Kaynakta (`fastapi/`) 0.
+3. **Çözümlenemeyen çağrı oranı:** 12 152 çağrının **%50,7**'si (kaynak %30,7, test %54,7); ada bakarak çözülen %49,0 (kaynak %67,8,
+   test %45,2); `super()` 44. Çözülemeyenlerin neredeyse tamamı örnek metodu (`response.json`, `client.get`) ve zincirli çağrı.
+   Sınıflandırma sezgisel, tür çıkarımı yok; bu oran üst sınırdır (S08'de tür bilgisiyle düşebilir).
+
+Diğer: imza p50 46 bayt, en çok 2 603 (`FastAPI.__init__`; ham 30 166); chunk başına tekrarsız çağrı adı p50 2, p90 4, en çok 30;
+import satırı p50 1, p90 3, en çok 16; embedding ek baytı p50 126, p90 209, en çok 883; 4 000 baytı aşan embedding metni 143
+(kaynak 24, test 119), 4 500'ü aşan yok.
+
+## Doğrulama
+- `uv run python -m pytest`: **658 geçti** (S04 başı 350); `ruff check` ve `ruff format --check` temiz.
+- İlk çalıştırmada başarısız ya da düzeltilen şeyler (hepsi benim hatam, kodda ya da testte): imza çıkarımında `deprecated("...")`
+  satır sonları ve beklenenden büyük imza (adım 2); testlerdeki bayt hesapları (adım 4, 5, 8); ölçümde `id()` önbellek anahtarı ve
+  parametre listesindeki tüm tanımlayıcıları yerel ad sayma (planlama ölçümü, düzeltildi); `chunk_source` süresi (adım 5, düzeltildi).
+
 ## Açık işler
 1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.
 2. `docs_src/` kapsamı (yukarıdaki not) S05/S13'te ele alınacak.
+3. Kapsam dışı kalanlar (ölçüldü, çözülmedi): decorator'sız route kaydı (`add_api_route` 9, `add_route` 9, `mount` ~10,
+   `app.get(...)(func)` 4); `APIRouter(prefix=)` / `include_router(prefix=)` ile oluşan tam yol (107 `include_router` çağrısında
+   `prefix=`); `Depends` tanınmayan 10 kullanım; başka dosyadan gelen `Annotated` takma adları (korpusta 0 kullanım).
+4. Alıcı adı denetlenmediği için route tanıma yazıma bağlı (`@cache.get("k")` route sayılırdı); korpusta yok, başka bir
+   depoda olabilir.
+5. Çağrı sınıflandırması tür bilgisi olmadan yapılıyor; S08'de örnek metotları için tür çıkarımı gerekir.
+6. 4 000 baytı aşan 143 embedding metni var (sınır `text` içindir); embedding sprint'inde gerçek token sayısıyla kontrol edilecek.
+7. Parametre içi `Doc("...")` açıklamaları (FastAPI'nin asıl API dokümantasyonu) chunk'ta ayrı alan değil, yalnız `text`'te.
+   İmzada `Doc(...)`'a kısaltılıyor.
+
+## Hakimiyet soruları
+- Bölünmüş bir handler'ın ikinci parçası hangi endpoint'e ait olduğunu nereden bilir; `Route.line` bunu nasıl ayırt ettirir?
+- İmza çıkarılırken neden metin üzerinde regex yerine yapraklar arasındaki boşluklar kullanıldı, `Doc(...)` neden kısaltılıyor?
+- Bir import adının "kullanıldığına" nasıl karar verilir; `Literal["x"]` ya da `Doc("x")` içindeki string neden kullanım sayılmaz?
+- Çağrıların %50'si neden çözülemiyor ve bu sayı neden sınıflandırmanın sınırını değil, tür bilgisi eksikliğini gösteriyor?

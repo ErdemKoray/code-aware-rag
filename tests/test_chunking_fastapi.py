@@ -14,7 +14,7 @@ from tree_sitter import Node
 
 from coderag.chunking.calls import FileCalls
 from coderag.chunking.chunker import chunk_source
-from coderag.chunking.model import Chunk, ChunkKind
+from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.config import Settings
 from coderag.embed.text import embedding_text
 from coderag.parsing.python import line_range, parse
@@ -85,6 +85,17 @@ def test_ids_are_unique_across_the_repository(repo):
     ids = Counter(chunk.id for chunk in repo.all_chunks())
 
     assert [chunk_id for chunk_id, count in ids.items() if count > 1] == []
+
+
+def test_ids_come_from_path_name_kind_and_text_alone(repo):
+    """Metadata must never change an id: it is what incremental indexing compares."""
+    for path, chunks in repo.chunks.items():
+        seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
+        for chunk in chunks:
+            key = (chunk.kind, chunk.qualname, chunk.text)
+            seen[key] += 1
+            expected = make_chunk_id(chunk.path, chunk.qualname, chunk.kind, chunk.text, seen[key])
+            assert chunk.id == expected, f"{path}:{chunk.start_line}"
 
 
 def test_no_file_is_flagged_with_syntax_errors(repo):
