@@ -2,7 +2,15 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
+from coderag.chunking.model import (
+    Chunk,
+    ChunkKind,
+    Dependency,
+    DependencyKind,
+    DependencyVia,
+    Route,
+    make_chunk_id,
+)
 
 
 def make_chunk(**overrides) -> Chunk:
@@ -92,6 +100,104 @@ def test_module_chunk_has_no_qualname():
 def test_other_chunks_need_a_qualname(kind):
     with pytest.raises(ValueError, match="qualname"):
         make_chunk(kind=kind, qualname=None)
+
+
+# --- metadata fields -------------------------------------------------------
+
+
+def make_route(**overrides) -> Route:
+    fields = {
+        "method": "GET",
+        "path": "/items",
+        "handler": "read_items",
+        "receiver": "app",
+        "line": 3,
+    }
+    return Route(**{**fields, **overrides})
+
+
+def make_dependency(**overrides) -> Dependency:
+    fields = {
+        "kind": DependencyKind.DEPENDS,
+        "target": "get_db",
+        "via": DependencyVia.DEFAULT,
+        "line": 3,
+    }
+    return Dependency(**{**fields, **overrides})
+
+
+def test_metadata_defaults_are_empty():
+    chunk = make_chunk()
+
+    assert chunk.signature is None
+    assert chunk.docstring is None
+    assert (chunk.decorators, chunk.imports, chunk.calls) == ((), (), ())
+    assert (chunk.routes, chunk.dependencies) == ((), ())
+
+
+def test_metadata_is_stored_and_the_chunk_stays_hashable():
+    chunk = make_chunk(
+        signature="def f():",
+        docstring="Do it.",
+        decorators=('app.get("/")',),
+        imports=("from fastapi import Depends",),
+        calls=("print",),
+        routes=(make_route(),),
+        dependencies=(make_dependency(),),
+    )
+
+    assert chunk.routes[0].path == "/items"
+    assert chunk.dependencies[0].via is DependencyVia.DEFAULT
+    assert hash(chunk) == hash(chunk)
+
+
+@pytest.mark.parametrize("field", ["signature", "docstring"])
+def test_empty_signature_or_docstring_is_rejected(field):
+    with pytest.raises(ValueError, match="not empty"):
+        make_chunk(**{field: ""})
+
+
+@pytest.mark.parametrize("kind", [ChunkKind.MODULE, ChunkKind.CLASS_BLOCK])
+def test_only_definitions_have_a_signature_or_decorators(kind):
+    qualname = None if kind is ChunkKind.MODULE else "A"
+    with pytest.raises(ValueError, match="only definitions"):
+        make_chunk(kind=kind, qualname=qualname, signature="def f():")
+    with pytest.raises(ValueError, match="only definitions"):
+        make_chunk(kind=kind, qualname=qualname, decorators=("dec",))
+
+
+def test_module_chunk_may_carry_a_docstring():
+    chunk = make_chunk(kind=ChunkKind.MODULE, qualname=None, docstring="About this module.")
+
+    assert chunk.docstring == "About this module."
+
+
+def test_route_is_frozen_and_validated():
+    route = make_route()
+    with pytest.raises(FrozenInstanceError):
+        route.path = "/other"  # type: ignore[misc]
+    with pytest.raises(ValueError, match="upper case"):
+        make_route(method="get")
+    with pytest.raises(ValueError, match="handler"):
+        make_route(handler="")
+    with pytest.raises(ValueError, match="invalid line"):
+        make_route(line=0)
+
+
+def test_dependency_is_frozen_and_validated():
+    dependency = make_dependency(target=None)
+    assert dependency.target is None
+    with pytest.raises(FrozenInstanceError):
+        dependency.target = "x"  # type: ignore[misc]
+    with pytest.raises(ValueError, match="target"):
+        make_dependency(target="")
+    with pytest.raises(ValueError, match="invalid line"):
+        make_dependency(line=0)
+
+
+def test_dependency_enums_have_the_decided_values():
+    assert [k.value for k in DependencyKind] == ["Depends", "Security"]
+    assert [v.value for v in DependencyVia] == ["default", "annotated", "dependencies", "alias"]
 
 
 # --- make_chunk_id ---------------------------------------------------------

@@ -1,0 +1,137 @@
+# Sprint 04 — Chunk metadata ve FastAPI zenginleştirmesi
+
+Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
+
+## Durum
+Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). 1. adım (model) yapıldı.
+
+## Kapsam
+| Bu sprint (S04) | Dışında |
+|---|---|
+| Chunk alanları: imza, docstring, decorator listesi, kullanılan import'lar, çağrılar | SQLite sembol grafiği (S08) |
+| FastAPI zenginleştirmesi: route decorator'ları (yöntem, yol), `Depends` / `Security` hedefleri | Embedding'in kendisi (S09) |
+| Embedding'e gidecek metni üreten fonksiyon (yalnızca metin) | |
+| `rag chunk-debug` çıktısına yeni alanlar | |
+| Klon genelinde ölçüm: route'lu chunk, bulunan `Depends`, çözümlenemeyen çağrı oranı | |
+
+## Adımlar
+| # | Adım | Commit |
+|---|---|---|
+| (ek) | `CLAUDE.md`: güncel sprint S04 | `48d541c chore: start sprint 04` |
+| 1 | Notlar ve `Chunk` alanları, `Route` / `Dependency` kayıtları | `feat(chunking): add metadata fields to chunk` |
+| 2 | İmza ve decorator listesi | |
+| 3 | Docstring (fonksiyon, sınıf, modül) | |
+| 4 | Kullanılan import'lar | |
+| 5 | Çağrılar ve çözümlenebilirlik sınıflandırması | |
+| 6 | FastAPI route'ları | |
+| 7 | `Depends` / `Security` hedefleri | |
+| 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | |
+| 9 | `chunk-debug` yeni alanlar | |
+| 10 | Klon genelinde kalıcı testler, son ölçümler, README | |
+
+## S05 golden set ve S13 eval için önemli
+- **Route decorator'ları yalnızca test dosyalarında.** İndekslenen 668 dosyada 989 route decorator var, `fastapi/` içinde
+  (kaynak) **0**. Kaynakta yalnızca `def get(self, path, ...)` tanımları var; kullanıcıya dönük route örnekleri yok.
+- **`docs_src/` indekslenmiyor** (S01'de budanan dizin; 464 dosya, 110 `Depends`/`Security` çağrısı, `Annotated` takma adları
+  ve boş `Depends()` dahil aynı biçimler). Dokümantasyondaki öğretici uygulamalar, yani "bir endpoint nasıl yazılır / bağımlılık
+  nasıl tanımlanır" sorularının doğal kaynağı, bu yüzden aramada **yok**; route ve bağımlılık zenginleştirmesi bu korpusta
+  yalnızca testlere uygulanacak.
+- Golden set (S05) soruları yazılırken ve eval (S13) sonuçları okunurken bu bilinmeli: route/`Depends` soruları test
+  chunk'larına dayanacak; `docs_src/` dahil edilirse sonuçlar değişir. Karar o sprintlerde; S04'te indeks kapsamı değiştirilmedi.
+
+## Ölçümler (planlama, 2026-12-21)
+`data/repos/fastapi` 0.143.0, `max_chunk_bytes = 4000`, 668 dosya, 5 604 chunk. Betikler `data/out/s04_*.py` (repoya girmedi;
+klon yalnızca okundu). İlk çalıştırmada iki ölçüm hatası vardı (düğüm kimliği için `id()` önbellek anahtarı; parametre
+listesindeki tüm tanımlayıcıların yerel ad sayılması), düzeltilip yeniden çalıştırıldı; aşağıdakiler düzeltilmiş sonuçlardır.
+
+### Route'lar
+- 989 route decorator, hepsi testte. Yöntem: `get` 711, `post` 224, `websocket` 40, `api_route` 4 (3'ünde `methods=`, 1'inde yok),
+  `put` 3, `delete` 2, `head`/`options`/`patch`/`trace`/`route` 1'er.
+- Alıcı: 986 düz ad (985'i aynı dosyada `FastAPI()`/`APIRouter()` ile atanmış), 3 nitelikli (`app.webhooks.post`, `mod.app.get`).
+- Yol: 988 string literal, 1 f-string; değişken ya da yolsuz kullanım yok.
+- Yer: 728 modül düzeyinde (kendi chunk'ının tanımı), **261 bir fonksiyonun içinde** (202 chunk'ta route yalnızca iç tanımda).
+  930 chunk (%16,6) route içeriyor.
+- Decorator anahtarları: `response_model` 120, `operation_id` 88, `responses` 50, `response_class` 45, `dependencies` 26, `status_code` 10.
+- Yol önekleri chunk içinden görünmez: `include_router` 167 çağrının 107'sinde `prefix=`; `APIRouter(prefix=)` 16.
+- Decorator'sız kayıt: `add_api_route` 9, `add_route` 9, `mount` 9–11, `app.get(...)(func)` 4.
+- Diğer çerçeve decorator'ları: `exception_handler` 8, `on_event` 7, `middleware` 4.
+
+### `Depends` / `Security` (AST'de 314 çağrı)
+- Düz metin araması 361 buluyor: 47 fazlalık, 36 string içinde (çoğu `Doc("...")`). AST gerekli.
+- Kullanım: parametre varsayılanı 164; parametre açıklamasında `Annotated[..., Depends]` 58; `Annotated` takma ad tanımı 22;
+  `dependencies=` 60 (decorator 23, `include_router` 15, `FastAPI` 13, `APIRouter` 9); diğer 10.
+- Hedef: düz ad 278, çağrı 20 (`partial(...)`, `Sınıf()`), boş `Depends()` 8, noktalı ad 5, indeksli 3. `Security`'de `scopes=` 17,
+  `scope=` 13, `use_cache=` 3.
+- Düz ad hedeflerin kaynağı: aynı dosyada modül düzeyinde tanım 162, kapsayan fonksiyonda iç tanım 48, kapsayan fonksiyonun
+  parametresi 57, atanmış değişken 5, modül değişkeni 3, **import edilmiş 1**.
+- Takma adlar: 22 tanım, 39 kullanım, hepsi aynı dosyada; 9 takma ad adı iki ayrı dosyada tanımlı (ada göre dosyalar arası
+  çözümleme güvenli değil). `Depends` yeniden adlandırması 0.
+- 293 chunk (%5) bağımlılık içeriyor (doğrudan 259, takma ad kullanımı 35).
+
+### Çağrılar (15 612 çağrı)
+- Chunk başına ortanca 2, p90 6, en çok 49; 1 118 chunk'ta hiç çağrı yok.
+- Ada bakarak çözülen (builtin, import, modül tanımı, aynı sınıftaki `self.x`): **%50** (kaynak %76, test %44).
+  **Çözülemeyen %50** (kaynak %23, test %56): `response.json()` 1 674, `client.get()` 1 227 gibi örnek metotları, modül
+  değişkeni üstünde 1 843 çağrı. Gerçekten bilinmeyen ad yalnızca 5. Sınıflandırma sezgisel (tür çıkarımı yok).
+- Çağrıların %9'u imzanın içinde (`Doc` 762, `Depends` 175, `Default` 82); kaynaktaki çağrıların %30'u.
+
+### Import'lar
+- 3 816 bağlanan ad: 3 012 `from x import y`, 603 `import x`, 201 göreli. Fonksiyon içi 252, `if`/`try` içinde 11, `TYPE_CHECKING`
+  2; yıldızlı import 0.
+- 3 804 chunk en az bir import kullanıyor; ortanca 1, p90 4, en çok 23. Yalnız kullanılan adlar yazılınca p50 54 bayt,
+  p99 342; orijinal ifadeler yazılınca p99 692.
+- 27 chunk'ta kullanılan import adı aynı chunk'ta yerel olarak da bağlanıyor (örtme); basit ad eşlemesi bunları fazla sayar.
+- String içindeki ileri başvuru 2 chunk. Her string'e bakan yöntem `Doc` metinleri yüzünden 80 sahte import üretirdi.
+
+### İmza, docstring, decorator
+- 4 363 birim. İmza p50 46 bayt, p99 1 681, **en çok 30 166** (`FastAPI.__init__`); 34 imza 2 KB üstünde (`Annotated[..., Doc("...")]`).
+  Boşluğu sıkıştırılmış en çok 19 950; `Doc(...)` içi atılınca p99 248, en çok 1 356; yalnız parametre adları en çok 605.
+- Docstring 147 birimde (%3), hepsi `"""`, p50 254 bayt, en çok 2 888. Gerçek dokümantasyon parametrelerin `Doc(...)` içinde.
+  Bölünen 24 kaynak biriminin 21'inde docstring ilk parçada değil.
+- 1 900 decorator, birim başına p50 1, en çok 5; p99 472 bayt.
+
+### Embedding metni
+Başlık + sınıf bağlamı + kullanılan import'lar (+ sonraki parçalarda decorator'lar) p50 130, p90 210, en çok 878 bayt ekliyor;
+**143 chunk (24 kaynak, 119 test) 4 000 baytı aşıyor**.
+
+## Kararlar (sahip onaylı)
+| # | Karar | Gerekçe |
+|---|---|---|
+| K1 | `signature`: boşluğu sıkıştırılmış imza, `Doc("...")` içeriği `Doc(...)` yapılmış (p99 248, en çok 1 356) | Ham imza 30 KB; yalnız adlar türleri kaybeder |
+| K2 | **Bölünen birimlerde ikili kural** (aşağıya bak) | Bölünmüş bir handler'ın her parçası hangi endpoint'e ait olduğunu taşısın |
+| K3 | `docstring`: `inspect.cleandoc` ile girintisi temizlenmiş tam metin; parametre içi `Doc(...)` bu sprintte çıkarılmaz | Ham metin `text`'te zaten var |
+| K4 | `calls`: gövdedeki çağrıların yazıldığı gibi adı, tekrarsız, ilk görülme sırasıyla; imzadaki ve decorator'daki çağrılar hariç; builtin'ler dahil; çözümlenebilirlik sınıflandırması chunk'ta saklanmaz, yardımcı fonksiyon (ölçüm ve S08 için) | İmza ve decorator zaten `signature`, `routes`, `dependencies` ile örtülüyor |
+| K5 | Route: yöntem adı + ilk argümanın string literal olması yeterli, alıcı adı denetlenmez; `Route(method, path, handler, receiver, line)`; `websocket` → `WEBSOCKET`, `api_route` yöntemleri `methods=[...]` literalinden; yol yazıldığı gibi, `prefix` çözülmez; diğer decorator anahtarları saklanmaz | Korpusta alıcı denetimi yalnızca 4 route'u kurtarırdı |
+| K6 | Bağımlılık: `Dependency(kind, target, via, line)`; `via` = `default` / `annotated` / `dependencies` / `alias`; hedef yazıldığı gibi, boş `Depends()` için parametrenin tür açıklaması, ifadeler sıkıştırılmış metin; aynı dosyadaki `Annotated` takma adları kullanım yerinde çözülür, dosyalar arası çözülmez; `scopes`, `use_cache` saklanmaz | 39 takma ad kullanımının hepsi aynı dosyada; ad çakışmaları var |
+| K7 | Embedding metni: başlık (`yol :: ad [tür] Lx-y (parça i/n)`), `context`'teki sınıf imzası ya da metot listesi, kullanılan import'lar, `text`; decorator'lar yalnızca 2. ve sonraki parçalara; ek bayt `max_chunk_bytes` sınırına sayılmaz; `coderag/embed/text.py` | İlk parçanın `text`'inde decorator'lar zaten var |
+| K8 | `chunk-debug`: satıra yalnızca varsa `routes:` ve `deps:` ile sayılar (`imports=N calls=N`); `--details` tüm alanları, `--embed-text` embedding metnini basar | |
+
+### K2 ayrıntısı (sahibin değişikliği)
+Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **parçanın kendi satırlarından** çıkar.
+
+| Alan | Kaynak | Bölünen birimde |
+|---|---|---|
+| `signature`, `decorators`, `docstring` | birimin tanımı | her parçada aynı |
+| `routes`, `dependencies` (birimin kendi decorator'ları ve imzasından) | birimin tanımı | her parçada aynı |
+| `routes`, `dependencies` (gövdede, ör. testin içinde kurulan app) | parçanın kendi satırları | yalnızca satırı o parçada olan |
+| `imports`, `calls` | parçanın kendi satırları | parçaya göre |
+
+- Ayrım için ayrı alan ya da bayrak açılmadı: `Route` ve `Dependency` kaynak satırını (`line`) taşır. Satırı chunk'ın
+  `start_line..end_line` aralığının **dışında** kalan kayıt birimden devralınmıştır, **içinde** kalan parçanın kendi içeriğinden
+  gelir. Tek liste, tekrar yok, ayrım kayıttan okunur.
+- Modül docstring'i, onu içeren `module` chunk'ının her parçasında bulunur. `module` ve `class_block` chunk'larında imza ve
+  decorator yoktur (modelde zorunlu kılındı).
+
+## Adım notları
+### Adım 1: model
+- `Chunk`'a varsayılanlı alanlar eklendi: `signature`, `docstring`, `decorators`, `imports`, `calls`, `routes`, `dependencies`.
+  Mevcut kurucular ve `chunk_source` çıktısı değişmedi (alanlar henüz boş). Chunk kimliği yalnızca `text`'ten türer, metadata
+  kimliği etkilemez.
+- `Route(method, path, handler, receiver, line)` ve `Dependency(kind, target, via, line)` dondurulmuş kayıtlar;
+  `DependencyKind` (`Depends`, `Security`) ve `DependencyVia` sıralı enum'lar.
+- Doğrulamalar: yöntem büyük harf, işleyici boş değil, satır ≥ 1; imza/docstring `None` ya da boş olmayan metin; `module` ve
+  `class_block` imza ve decorator taşıyamaz.
+
+## Açık işler
+1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.
+2. `docs_src/` kapsamı (yukarıdaki not) S05/S13'te ele alınacak.
