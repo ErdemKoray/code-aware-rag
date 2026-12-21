@@ -3,8 +3,8 @@
 Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
-Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`) ve 2 (imza,
-decorator) yapıldı.
+Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
+decorator, `f265d38`) ve 3 (docstring) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -21,7 +21,7 @@ decorator) yapıldı.
 | (ek) | `CLAUDE.md`: güncel sprint S04 | `48d541c chore: start sprint 04` |
 | 1 | Notlar ve `Chunk` alanları, `Route` / `Dependency` kayıtları | `feat(chunking): add metadata fields to chunk` |
 | 2 | İmza ve decorator listesi | `feat(chunking): add signature and decorators` |
-| 3 | Docstring (fonksiyon, sınıf, modül) | |
+| 3 | Docstring (fonksiyon, sınıf, modül) | `feat(chunking): add docstrings` |
 | 4 | Kullanılan import'lar | |
 | 5 | Çağrılar ve çözümlenebilirlik sınıflandırması | |
 | 6 | FastAPI route'ları | |
@@ -148,6 +148,18 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
 - Hatalı sözdiziminde çıkarma çökmez; imza boş çıkarsa `None` olur.
 - Testler: birim testleri (`tests/test_definition.py`) ve klon testleri (imza tek satır ve `def`/`class` ile başlayıp `:` ile
   biter, yalnız tanım chunk'larında var; her parçada aynı; decorator sayısı metindeki `@` satırlarıyla bağımsız olarak eşleşir).
+
+### Adım 3: docstring (`chunking/definition.py`)
+- `docstring_of(tanım)` ve `module_docstring_of(kök)`: gövdenin (modülün) ilk deyimi bir string ise o. Önceki yorum satırları
+  sayılmaz; `ast.literal_eval` ile Python'un okuduğu değer alınır (kaçışlar çözülür, yan yana stringler birleşir, `r"..."`
+  doğru okunur) ve `inspect.cleandoc` uygulanır. f-string, bytes, boş ya da yalnız boşluk olan string, ilk deyim olmayan string
+  docstring değildir (`None`). Geçersiz kaçış (`"\d"`) uyarı üretmez.
+- Tanımın docstring'i birimin **her parçasına** yazılır (K2). Sınıf docstring'i yalnız `class` / `class_header` chunk'ında
+  olur, metotlara ve `class_block`'lara geçmez.
+- Modül docstring'i, onu içeren `module` chunk'ının (bölünmüşse her parçasının) alanıdır; diğer `module` chunk'larında yok.
+- Klon: **156 birim** docstring taşıyor (function 72, method 38, class_header 27, class 10, module 9; planlama ölçümüyle aynı),
+  231 chunk'a yazılıyor (bölünen birimlerin 99 parçası dahil). Temizlenmiş boyut p50 197, p90 630, en çok 2 688 bayt.
+- Klon testi Python'un kendi `ast.get_docstring`'iyle her tanım chunk'ını ve modül docstring'ini bağımsız olarak karşılaştırır.
 
 ## Açık işler
 1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.

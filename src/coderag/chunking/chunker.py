@@ -4,7 +4,12 @@ from dataclasses import dataclass
 
 from tree_sitter import Node
 
-from coderag.chunking.definition import decorators_of, signature_of
+from coderag.chunking.definition import (
+    decorators_of,
+    docstring_of,
+    module_docstring_of,
+    signature_of,
+)
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
 from coderag.parsing.python import line_range, parse
@@ -103,6 +108,7 @@ class _FileChunks:
         self._splitter = LineSplitter(root, self._lines, self._comment_lines, max_chunk_bytes)
         self._path = path
         self._has_error = has_error
+        self._module_docstring = module_docstring_of(root)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
@@ -125,11 +131,18 @@ class _FileChunks:
         the unit is made of, if any: what it says about itself goes on every part.
         """
         signature = None
+        docstring = None
         decorators: tuple[str, ...] = ()
         if definition is not None:
             signature = signature_of(definition.node, self._source) or None
+            docstring = docstring_of(definition.node)
             decorators = decorators_of(definition.outer, self._source)
         parts = self._splitter.split(first_line, last_line)
+        if kind is ChunkKind.MODULE and self._module_docstring is not None and parts:
+            # The module docstring goes with the module chunk it is in, on every part.
+            text, line = self._module_docstring
+            if parts[0][0] <= line <= parts[-1][1]:
+                docstring = text
         for number, (part_first, part_last) in enumerate(parts, start=1):
             raw = b"\n".join(self._lines[part_first - 1 : part_last])
             text = raw.decode("utf-8", errors="replace")
@@ -153,6 +166,7 @@ class _FileChunks:
                     part=number,
                     part_count=len(parts),
                     signature=signature,
+                    docstring=docstring,
                     decorators=decorators,
                 )
             )

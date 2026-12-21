@@ -4,6 +4,7 @@ The clone lives in data/repos/ (gitignored), so these tests skip themselves when
 missing, e.g. in CI.
 """
 
+import ast
 from collections import Counter
 from dataclasses import dataclass
 
@@ -185,6 +186,38 @@ def test_decorators_match_the_decorator_lines_of_the_text(repo):
                 break
             at_lines += stripped.startswith("@")
         assert len(chunk.decorators) == at_lines, f"{chunk.path}:{chunk.start_line}"
+
+
+def expected_docstrings(tree: ast.Module) -> dict[str, str | None]:
+    """Docstrings by qualified name, from Python's own parser: module-level functions and
+    classes, and what is defined directly in their bodies."""
+    found: dict[str, str | None] = {}
+    stack: list[tuple[str, ast.AST]] = [("", tree)]
+    while stack:
+        prefix, parent = stack.pop()
+        for node in ast.iter_child_nodes(parent):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                name = f"{prefix}{node.name}"
+                found[name] = ast.get_docstring(node) or None
+                if isinstance(node, ast.ClassDef):
+                    stack.append((f"{name}.", node))
+    return found
+
+
+def test_docstrings_match_python_s_own_parser(repo):
+    problems = []
+    for path, source in repo.sources.items():
+        tree = ast.parse(source)
+        expected = expected_docstrings(tree)
+        for chunk in repo.chunks[path]:
+            if chunk.kind in DEFINITION_KINDS and chunk.qualname in expected:
+                if chunk.docstring != expected[chunk.qualname]:
+                    problems.append(f"{path}:{chunk.start_line} {chunk.qualname}")
+            elif chunk.kind is not ChunkKind.MODULE and chunk.docstring is not None:
+                problems.append(f"{path}:{chunk.start_line} unexpected docstring")
+        holders = {c.docstring for c in repo.chunks[path] if c.kind is ChunkKind.MODULE} - {None}
+        assert holders == ({ast.get_docstring(tree)} - {None}), path
+    assert problems == []
 
 
 def test_parameters_that_fit_are_never_cut_in_half(repo):

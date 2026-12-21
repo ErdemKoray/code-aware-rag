@@ -1,13 +1,19 @@
-"""What a definition says about itself: its signature and its decorators (decision K1).
+"""What a definition says about itself: signature, decorators and docstring (K1, K3).
 
-Both are rendered on one line. Whitespace between tokens is collapsed (string literals are
-left alone), padding inside brackets is dropped, comments are dropped, and the trailing
-comma of a parameter or argument list goes. The long description of a parameter,
+Signature and decorators are rendered on one line. Whitespace between tokens is collapsed
+(string literals are left alone), padding inside brackets is dropped, comments are dropped,
+and the trailing comma of a parameter or argument list goes. The long description of a parameter,
 Annotated[int, Doc("...")], is shortened to Doc(...), and so is the text of a
 deprecated("...") next to it: FastAPI.__init__ alone has a 30 KB signature, nearly all of
 it these descriptions.
+
+A docstring is the string a definition or a module starts with, without its indentation
+(inspect.cleandoc); the exact text stays in the chunk's text.
 """
 
+import ast
+import inspect
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -103,6 +109,40 @@ def signature_of(definition: Node, source: bytes) -> str:
         child for child in definition.children if body is None or child.start_byte < body.start_byte
     ]
     return _render(header, source)
+
+
+def _docstring_in(scope: Node) -> tuple[str, int] | None:
+    """(cleaned text, 1-based first line) of the string a block or module starts with."""
+    first = next((child for child in scope.named_children if child.type != "comment"), None)
+    if first is None or first.type != "expression_statement" or not first.named_children:
+        return None
+    literal = first.named_children[0]
+    if literal.type not in ("string", "concatenated_string") or literal.text is None:
+        return None
+    try:
+        # The literal as Python reads it: escapes resolved, neighbours joined; an f-string
+        # or bytes literal is no docstring. An odd escape such as "\d" only warns.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            value = ast.literal_eval(literal.text.decode("utf-8", errors="replace"))
+    except (ValueError, SyntaxError, MemoryError, RecursionError):
+        return None
+    if not isinstance(value, str):
+        return None
+    cleaned = inspect.cleandoc(value)
+    return (cleaned, literal.start_point.row + 1) if cleaned else None
+
+
+def docstring_of(definition: Node) -> str | None:
+    """The docstring of a function_definition or class_definition."""
+    body = definition.child_by_field_name("body")
+    found = _docstring_in(body) if body is not None else None
+    return found[0] if found else None
+
+
+def module_docstring_of(root: Node) -> tuple[str, int] | None:
+    """(docstring, 1-based first line) of a module, if it starts with one."""
+    return _docstring_in(root)
 
 
 def decorators_of(outer: Node, source: bytes) -> tuple[str, ...]:
