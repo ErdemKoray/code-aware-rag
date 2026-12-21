@@ -4,7 +4,7 @@ Branch: `sprint/s04-metadata` · Başlangıç: 2026-12-21
 
 ## Durum
 Plan ve kararlar sahip tarafından onaylandı (2. karar değiştirildi, aşağıya bak). Adım 1 (model, `d4b7c28`), 2 (imza,
-decorator, `f265d38`), 3 (docstring, `adae6b0`) ve 4 (import'lar) yapıldı.
+decorator, `f265d38`), 3 (docstring, `adae6b0`), 4 (import'lar, `a29e1fd`) ve 5 (çağrılar) yapıldı.
 
 ## Kapsam
 | Bu sprint (S04) | Dışında |
@@ -23,7 +23,7 @@ decorator, `f265d38`), 3 (docstring, `adae6b0`) ve 4 (import'lar) yapıldı.
 | 2 | İmza ve decorator listesi | `feat(chunking): add signature and decorators` |
 | 3 | Docstring (fonksiyon, sınıf, modül) | `feat(chunking): add docstrings` |
 | 4 | Kullanılan import'lar | `feat(chunking): add used imports` |
-| 5 | Çağrılar ve çözümlenebilirlik sınıflandırması | |
+| 5 | Çağrılar ve çözümlenebilirlik sınıflandırması (ve performans düzeltmesi) | `feat(chunking): add calls` |
 | 6 | FastAPI route'ları | |
 | 7 | `Depends` / `Security` hedefleri | |
 | 8 | Embedding metni fonksiyonu (`coderag/embed/text.py`) | |
@@ -182,6 +182,44 @@ Birimi tanımlayan bilgi **her parçada** aynıdır; içerikten gelen bilgi **pa
   p90 125, p99 342, en çok 774.
 - Klon testi `ast` ile bağımsız karşılaştırır: `ast`'ın okuma olarak gördüğü her import adı listede olmalı (kaçırma 0); listede
   fazladan yalnız string içinde geçen ya da atanan ad olabilir (fazlalık 0).
+
+### Adım 5: çağrılar (`chunking/calls.py`)
+- `FileCalls(kök)`: dosyadaki `call` düğümlerini tree-sitter sorgusuyla (`(call) @call`) alır; imzadaki (parametre, dönüş
+  türü, taban sınıf) ve decorator'daki çağrıları dışarıda bırakır, iç içe fonksiyonun gövdesindekileri tutar (kendi imzası ve
+  decorator'ları hariç). `names_in(ilk, son)` parçanın satırlarında başlayan çağrıların adlarını tekrarsız, görülme sırasıyla verir.
+- **Ad biçimi (`callee_name`):** `client.get`, `self._build`, `a.b().c` (çağrı → `()`), `x[]` (indeks), `"...".join` (string),
+  `<expr>.get` (başka işlenen), `(await f()).g()` → `f().g`. Dış çağrı iç çağrıdan önce gelir (`a.b().c`, sonra `a.b`).
+  Yerleşik fonksiyonlar listede kalır (K4).
+- **Sınıflandırma (`CallCategory`)** chunk'ta saklanmaz, `FileCalls.calls` istenince tembel hesaplanır (ölçüm ve S08 için):
+  *ada bakarak çözülen* `builtin`, `imported`, `module_definition`, `self_method`; `super`; *tür gerektiren* `instance`
+  (`response.json()`), `self_other`, `local`, `variable`, `chained`, `other`, `unknown`. Kapsam çözümlemesi yok: yerel ad ve
+  parametre, aynı adlı import ve modül tanımını örter.
+- **Klon ölçümü (gerçek sınıflandırıcı, imza ve decorator çağrıları hariç; 12 152 çağrı):**
+
+  | | Çağrı | Ada bakarak çözülen | `super` | Çözülemeyen |
+  |---|---|---|---|---|
+  | kaynak | 2 029 | 1 375 (%67,8) | 32 | 622 (%30,7) |
+  | test | 10 123 | 4 577 (%45,2) | 12 | 5 534 (%54,7) |
+  | tümü | 12 152 | 5 952 (%49,0) | 44 | 6 156 (%50,7) |
+
+  Planlama ölçümü (%50 / %50, kaynak %23) imzadaki `Doc(...)`, `Depends(...)` çağrılarını da sayıyordu; bunlar artık `calls`
+  dışında, bu yüzden kaynakta çözülemeyen oran %23'ten %30,7'ye çıktı. Çözülemeyenlerin neredeyse tamamı örnek metodu:
+  `instance` kaynakta 375, testte 5 121 (`response.json`, `client.get`); `chained` 297; `self_other` 102; gerçekten bilinmeyen ad 2.
+- Chunk başına tekrarsız ad: p50 2, p90 4, p99 13, en çok 30; 1 805 chunk'ta hiç çağrı yok.
+- Klon testi: dosyadaki çağrı satırları (çoklu küme olarak) Python'un `ast` modülünün imza ve decorator dışında saydığı
+  `Call` satırlarıyla birebir eşit; chunk'taki adlarda boşluk ve tekrar yok.
+
+### Performans (adım 4 ve 5 sırasında)
+- Ağacı her adımda Python'da düğüm düğüm gezmek `chunk_source`'u klonda 1,3 sn'den ~5,9 sn'ye çıkardı (aynı makine o gün
+  S03 zamanından ~1,6× yavaştı; S04 başlangıcı aynı koşulda 2,1 sn ölçüldü). Profil: `imports` içinde her string için uzun üst
+  düğüm tırmanışı (745 bin adım) ve tüm düğümleri gezen döngü; `calls` içinde düğüm başına demet üretimi, tüm ağacı gezen
+  `bindings_of` ve yalnız ölçüm için gereken yerel ad çıkarımı.
+- Çözüm: `coderag.parsing.python.compile_query` / `capture` (tree-sitter sorguları, C'de gezinir): çağrılar, tanımlayıcılar +
+  stringler ve yorum satırları (S03'ten kalan `_comment_only_lines` de) sorguyla alınır; `bindings_of` yalnız deyim
+  taşıyabilen düğümlere iner; ileri başvuru denetimi ilk ifade-dışı üst düğümde durur; sınıflandırma tembel; `split._balance`
+  iç döngüsü `min`/lambda'sız. Davranış değişmedi (tüm testler aynı).
+- **Sonuç (aynı makine, art arda):** S04 başlangıcı 1,90 sn → şimdi 2,33 sn (+%23) ile 5 604 chunk; imza, docstring, import ve
+  çağrı çıkarımının toplam maliyeti ~0,4 sn.
 
 ## Açık işler
 1. Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-04` etiketi sahibinde.

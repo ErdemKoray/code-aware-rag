@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 from tree_sitter import Node
 
-from coderag.parsing.python import ParseResult, line_range, parse
+from coderag.parsing.python import ParseResult, capture, compile_query, line_range, parse
 
 
 def top_level(source: bytes) -> list[Node]:
@@ -269,3 +269,22 @@ def test_line_range_zero_width_node_on_one_row():
 
     assert missing.is_missing
     assert line_range(missing) == (1, 1)
+
+
+# --- capture ---------------------------------------------------------------
+
+
+def test_capture_returns_the_nodes_of_a_query_in_source_order():
+    root = parse(b"f(1)\nx = g(h(2))\n").tree.root_node
+    query = compile_query("(call function: (identifier) @name) @call")
+
+    found = capture(query, root)
+
+    assert [node.text for node in found["call"]] == [b"f(1)", b"g(h(2))", b"h(2)"]
+    assert [node.text for node in found["name"]] == [b"f", b"g", b"h"]
+
+
+def test_capture_finds_nothing_in_a_tree_without_matches():
+    root = parse(b"x = 1\n").tree.root_node
+
+    assert capture(compile_query("(call) @call"), root) == {}

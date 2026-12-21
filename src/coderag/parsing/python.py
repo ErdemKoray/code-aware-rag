@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 import tree_sitter_python
-from tree_sitter import Language, Node, Parser, Tree
+from tree_sitter import Language, Node, Parser, Query, QueryCursor, Tree
 
 # Built once at import time; Parser objects are cheap and not thread-safe, so
 # parse() makes a fresh one per call.
@@ -27,6 +27,19 @@ def parse(source: bytes) -> ParseResult:
     """
     tree = Parser(_PYTHON).parse(source)
     return ParseResult(tree=tree, source=source)
+
+
+def compile_query(pattern: str) -> Query:
+    """Compile a tree-sitter query for the Python grammar; do it once, at import time."""
+    return Query(_PYTHON, pattern)
+
+
+def capture(query: Query, node: Node) -> dict[str, list[Node]]:
+    """The nodes under node that the query captures, by capture name, in source order.
+
+    Much faster than visiting every node in Python when only a few kinds are of interest.
+    """
+    return QueryCursor(query).captures(node)
 
 
 def line_range(node: Node) -> tuple[int, int]:

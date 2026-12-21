@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import pytest
 from tree_sitter import Node
 
+from coderag.chunking.calls import FileCalls
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, ChunkKind
 from coderag.config import Settings
@@ -279,6 +280,40 @@ def test_imports_cover_every_use_python_s_parser_sees(repo):
             extra += [f"{where} {name}" for name in sorted(listed - allowed)]
     assert missed == []
     assert extra == []
+
+
+def body_call_lines(tree: ast.Module) -> Counter[int]:
+    """Lines of the calls outside signatures and decorators, from Python's own parser."""
+    lines: Counter[int] = Counter()
+    stack: list[ast.AST] = [tree]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Call):
+            lines[node.lineno] += 1
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            stack.extend(node.body)  # not decorators, parameters, return type or bases
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return lines
+
+
+def test_calls_are_the_ones_python_s_parser_sees(repo):
+    problems = []
+    for path, source in repo.sources.items():
+        expected = body_call_lines(ast.parse(source))
+        found = Counter(call.line for call in FileCalls(parse(source).tree.root_node).calls)
+        if found != expected:
+            lines = sorted(set(found.items()) ^ set(expected.items()))[:5]
+            problems.append(f"{path}: {lines}")
+    assert problems == []
+
+
+def test_calls_on_chunks_are_one_line_names_without_repeats(repo):
+    for chunk in repo.all_chunks():
+        assert len(set(chunk.calls)) == len(chunk.calls), f"{chunk.path}:{chunk.start_line}"
+        assert all(name and not any(c.isspace() for c in name) for name in chunk.calls), (
+            f"{chunk.path}:{chunk.start_line}"
+        )
 
 
 def test_parameters_that_fit_are_never_cut_in_half(repo):

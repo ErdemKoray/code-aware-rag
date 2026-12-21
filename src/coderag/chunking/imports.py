@@ -11,13 +11,37 @@ a use. That over-reports in about one chunk in 200 and never misses a use.
 
 import bisect
 import re
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.parsing.python import capture, compile_query
+
 _SCOPES = frozenset({"function_definition", "class_definition"})
-# Parents under which an identifier is a name being bound (a target or a parameter).
+# The nodes that can hold a statement, and so an import. Expressions never do.
+STATEMENT_NODES = frozenset(
+    {
+        "module",
+        "block",
+        "if_statement",
+        "elif_clause",
+        "else_clause",
+        "try_statement",
+        "except_clause",
+        "except_group_clause",
+        "finally_clause",
+        "with_statement",
+        "for_statement",
+        "while_statement",
+        "match_statement",
+        "case_clause",
+        "decorated_definition",
+        "function_definition",
+        "class_definition",
+    }
+)
+# Parents under which an identifier is a name being bound (a target or a parameter), or
+# a part of an import.
 _BINDING_PARENTS = frozenset(
     {
         "pattern_list",
@@ -28,9 +52,31 @@ _BINDING_PARENTS = frozenset(
         "dictionary_splat_pattern",
         "lambda_parameters",
         "parameters",
+        "dotted_name",
+        "aliased_import",
+        "import_statement",
+        "import_from_statement",
+    }
+)
+# The nodes an annotation is made of; a string anywhere else is not an annotation.
+_ANNOTATION_NODES = frozenset(
+    {
+        "type",
+        "type_parameter",
+        "generic_type",
+        "union_type",
+        "constrained_type",
+        "member_type",
+        "splat_type",
+        "subscript",
+        "binary_operator",
+        "list",
+        "tuple",
+        "parenthesized_expression",
     }
 )
 _NAME_IN_STRING = re.compile(r"(?<![\w.])[A-Za-z_]\w*")
+_IDENTIFIERS_AND_STRINGS = compile_query("(identifier) @identifier (string) @string")
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,15 +100,15 @@ def _is(node: Node, other: Node | None) -> bool:
     return other is not None and node.id == other.id
 
 
-def _bindings(root: Node) -> dict[str, list[_Binding]]:
-    """Names bound by the imports outside functions and classes (also under if/try)."""
+def bindings_of(root: Node, *, include_nested: bool = False) -> dict[str, list[_Binding]]:
+    """Names bound by imports, in source order; by default only outside functions and classes
+    (also under if/try)."""
     found: dict[str, list[_Binding]] = {}
     stack = [root]
     while stack:
         node = stack.pop()
-        if node.type in _SCOPES:
-            continue
-        if node.type == "import_statement":
+        kind = node.type
+        if kind == "import_statement":
             for child in node.named_children:
                 if child.type == "dotted_name":
                     module = _text(child)
@@ -73,7 +119,7 @@ def _bindings(root: Node) -> dict[str, list[_Binding]]:
                     module = _text(child.child_by_field_name("name"))
                     alias = _text(child.child_by_field_name("alias"))
                     found.setdefault(alias, []).append(_Binding(module, module, alias, False))
-        elif node.type == "import_from_statement":
+        elif kind == "import_from_statement":
             module = _text(node.child_by_field_name("module_name"))
             if module != "__future__":
                 for child in node.children_by_field_name("name"):
@@ -84,7 +130,7 @@ def _bindings(root: Node) -> dict[str, list[_Binding]]:
                     else:
                         name = _text(child)
                         found.setdefault(name, []).append(_Binding(module, name, None, True))
-        else:
+        elif kind in STATEMENT_NODES and (include_nested or kind not in _SCOPES):
             stack.extend(reversed(node.named_children))
     return found
 
@@ -108,13 +154,6 @@ def _is_use(node: Node) -> bool:
     return kind not in _BINDING_PARENTS
 
 
-def _ancestors(node: Node) -> Iterator[Node]:
-    parent = node.parent
-    while parent is not None:
-        yield parent
-        parent = parent.parent
-
-
 def _is_forward_reference(string: Node) -> bool:
     """A string that is itself (part of) an annotation: x: "Foo", list["Foo"], a | "Foo".
 
@@ -123,12 +162,11 @@ def _is_forward_reference(string: Node) -> bool:
     """
     in_annotation = False
     child = string
-    for parent in _ancestors(string):
+    parent = string.parent
+    while parent is not None and parent.type in _ANNOTATION_NODES:
         kind = parent.type
         head = ""
         items: list[Node] | None = None
-        if kind == "call":
-            return False
         if kind == "type":
             in_annotation = True
         elif kind == "type_parameter" and parent.parent is not None:
@@ -142,9 +180,8 @@ def _is_forward_reference(string: Node) -> bool:
                 return False
             if head == "Annotated" and items and not _is(child, items[0]):
                 return False
-        if kind in _SCOPES or kind == "module":
-            break
         child = parent
+        parent = parent.parent
     return in_annotation
 
 
@@ -152,7 +189,7 @@ class FileImports:
     """The imports of one file and where its code uses them."""
 
     def __init__(self, root: Node) -> None:
-        self._bindings = _bindings(root)
+        self._bindings = bindings_of(root)
         # (line, name) of every use of an imported name, in line order.
         self._uses: list[tuple[int, str]] = []
         if self._bindings:
@@ -161,22 +198,18 @@ class FileImports:
         self._lines = [line for line, _ in self._uses]
 
     def _collect_uses(self, root: Node) -> None:
-        # Iterative, because long expression chains make very deep trees.
-        stack = [root]
-        while stack:
-            node = stack.pop()
-            if node.type in ("import_statement", "import_from_statement", "comment"):
-                continue
-            if node.type == "identifier":
-                name = _text(node)
-                if name in self._bindings and _is_use(node):
-                    self._uses.append((node.start_point.row + 1, name))
-            elif node.type == "string" and _is_forward_reference(node):
+        by_bytes = {name.encode(): name for name in self._bindings}
+        found = capture(_IDENTIFIERS_AND_STRINGS, root)
+        for node in found.get("identifier", ()):
+            name = by_bytes.get(node.text or b"")
+            if name is not None and _is_use(node):
+                self._uses.append((node.start_point.row + 1, name))
+        for node in found.get("string", ()):
+            if _is_forward_reference(node):
                 row = node.start_point.row + 1
                 for token in _NAME_IN_STRING.findall(_text(node)):
                     if token in self._bindings:
                         self._uses.append((row, token))
-            stack.extend(node.children)
 
     def used_in(self, first_line: int, last_line: int) -> tuple[str, ...]:
         """Import lines for the names used on first_line..last_line, in source order."""

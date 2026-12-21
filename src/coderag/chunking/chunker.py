@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.chunking.calls import FileCalls
 from coderag.chunking.definition import (
     decorators_of,
     docstring_of,
@@ -13,8 +14,10 @@ from coderag.chunking.definition import (
 from coderag.chunking.imports import FileImports
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
-from coderag.parsing.python import line_range, parse
+from coderag.parsing.python import capture, compile_query, line_range, parse
 from coderag.scan import is_test_path
+
+_COMMENTS = compile_query("(comment) @comment")
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,16 +68,11 @@ def _outermost_definitions(scope: Node) -> Iterator[_Definition]:
 def _comment_only_lines(root: Node, lines: list[bytes]) -> frozenset[int]:
     """1-based numbers of the lines that hold a comment and nothing before it."""
     found: set[int] = set()
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        if node.type == "comment":
-            row, column = node.start_point
-            # tree-sitter knows a "#" inside a string is not a comment.
-            if not lines[row][:column].strip():
-                found.add(row + 1)
-        else:
-            stack.extend(node.children)
+    # tree-sitter knows a "#" inside a string is not a comment.
+    for node in capture(_COMMENTS, root).get("comment", ()):
+        row, column = node.start_point
+        if not lines[row][:column].strip():
+            found.add(row + 1)
     return frozenset(found)
 
 
@@ -111,6 +109,7 @@ class _FileChunks:
         self._has_error = has_error
         self._module_docstring = module_docstring_of(root)
         self._imports = FileImports(root)
+        self._calls = FileCalls(root)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
@@ -171,6 +170,7 @@ class _FileChunks:
                     docstring=docstring,
                     decorators=decorators,
                     imports=self._imports.used_in(part_first, part_last),
+                    calls=self._calls.names_in(part_first, part_last),
                 )
             )
 
