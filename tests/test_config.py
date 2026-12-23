@@ -76,3 +76,12 @@ def test_max_chunk_bytes_must_be_positive(monkeypatch, value):
 
     with pytest.raises(ValidationError, match="max_chunk_bytes"):
         Settings(_env_file=None)
+
+
+def test_graph_db_path_defaults_to_the_index_folder_and_can_be_set(monkeypatch):
+    monkeypatch.delenv("GRAPH_DB_PATH", raising=False)
+    assert Settings(_env_file=None).graph_db_path.as_posix() == "data/index/graph.sqlite"
+
+    monkeypatch.setenv("GRAPH_DB_PATH", "elsewhere/g.sqlite")
+
+    assert Settings(_env_file=None).graph_db_path.as_posix() == "elsewhere/g.sqlite"

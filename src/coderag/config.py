@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Chunker: a chunk whose text is longer than this many UTF-8 bytes gets split.
     max_chunk_bytes: int = Field(default=4_000, gt=0)
 
+    # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
+    graph_db_path: Path = Path("data/index/graph.sqlite")
+
 
 def require(value: SecretStr | None, env_name: str) -> str:
     """Return the secret as plain text, or fail with a one-line message."""

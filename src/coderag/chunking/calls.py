@@ -14,16 +14,15 @@ and it is worked out only when asked for (`FileCalls.calls`).
 """
 
 import bisect
-import builtins
 from dataclasses import dataclass
 from enum import StrEnum
 
 from tree_sitter import Node
 
+from coderag.chunking.builtin_names import BUILTIN_NAMES
 from coderag.chunking.imports import STATEMENT_NODES, bindings_of
 from coderag.parsing.python import capture, compile_query
 
-_BUILTINS = frozenset(dir(builtins))
 _SCOPES = ("function_definition", "class_definition")
 _TARGET_CONTAINERS = frozenset(
     {
@@ -286,7 +285,7 @@ class FileCalls:
             return CallCategory.IMPORTED
         if name in self._variables:
             return CallCategory.INSTANCE if attribute else CallCategory.VARIABLE
-        if name in _BUILTINS:
+        if name in BUILTIN_NAMES:
             return CallCategory.BUILTIN
         return CallCategory.UNKNOWN
 

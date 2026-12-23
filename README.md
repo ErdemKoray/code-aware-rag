@@ -49,6 +49,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 |---|---|---|
 | M0 | Project skeleton, config, CLI stubs | Done |
 | M1 | Structure-aware chunker validated on the target repo ([report](reports/phase1.md)) | Done |
+| M1b | SQLite symbol graph: definitions, imports, calls, inheritance, endpoint dependencies ([report](reports/graph.md)) | Done |
 | M2 | Incremental indexing with dense + sparse vectors | Planned |
 | M3 | Hybrid retrieval with reranking and graph expansion | Planned |
 | M4 | Cited answers via CLI and HTTP API | Planned |
@@ -187,6 +188,24 @@ uv run rag phase1-report --output reports/phase1.md
 
 `--no-timings` skips the timing run, `--repo PATH` measures another directory. A test fails when the committed report no longer matches what the command prints.
 
+### The symbol graph
+
+`rag graph-build` builds a SQLite graph (default `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone).
+
+```bash
+uv run rag graph-build
+uv run rag symbol APIRouter.add_api_route
+uv run rag callers add_api_route
+uv run rag callees fastapi/routing.py::APIRouter.add_api_route
+```
+
+- A name is a plain name (`add_api_route`), a qualified one (`APIRouter.add_api_route`) or `path::qualified.name`. When several symbols match, all are listed.
+- `rag symbol` shows the place, signature, bases, subclasses, routes, dependencies and call counts; `rag callers` and `rag callees` follow the calls. Callers of a name that could not be tied to a definition (`conn.close()`) are listed apart, by name only.
+- A name is tied to a definition only through the file's own definitions and its imports, never by the bare name across the repository. Calls on instances (`client.get()`) are not tied, since there are no types.
+- `--db PATH` selects another database and `--limit/-n` the number of rows. Exit codes: 1 if no symbol matches, 2 if there is no graph.
+
+`rag graph-report --output reports/graph.md` measures the graph and prints [reports/graph.md](reports/graph.md): how many calls resolve and why the others do not, inheritance, endpoints and their dependencies, and names that several files define. A test fails when the committed report no longer matches.
+
 `rag index`, `rag search` and `rag ask` are not implemented yet.
 
 ## Target repository
@@ -216,12 +235,21 @@ src/coderag/
     fastapi.py    # FastAPI routes and Depends / Security dependencies
   embed/
     text.py       # the text that goes to the embedding model for a chunk
+  graph/
+    schema.py     # the SQLite tables and the schema version
+    modules.py    # file path <-> module name, standard library check
+    model.py      # the Symbol record
+    resolve.py    # ties a name to a definition through the import map
+    build.py      # fills the tables from the chunks
+    query.py      # symbol, callers and callees queries and their output
+    report.py     # measures the graph and renders the report
   eval/
     ast_check.py  # compares the chunks with Python's own parser
+    markdown.py   # number, table and timing-block helpers for the reports
     phase1.py     # measures phase 1 and renders the report
     golden.py     # loads and checks the golden set
 eval/             # golden set (questions with their expected files and symbols)
-reports/          # generated reports (phase1.md)
+reports/          # generated reports (phase1.md, graph.md)
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

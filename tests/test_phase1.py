@@ -7,15 +7,8 @@ from typer.testing import CliRunner
 
 from coderag.cli import app
 from coderag.config import Settings
-from coderag.eval.phase1 import (
-    TIMINGS_END,
-    TIMINGS_START,
-    Phase1,
-    measure,
-    measure_timings,
-    render_report,
-    strip_timings,
-)
+from coderag.eval.markdown import TIMINGS_END, TIMINGS_START, strip_timings
+from coderag.eval.phase1 import Phase1, measure, measure_timings, render_report
 
 runner = CliRunner()
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "phase1.md"

@@ -121,6 +121,10 @@ yazılmasını istedi. Push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sa
 - **Python sürümü:** `ast` sonuçları Python sürümüne bağlı olabilir (konum bilgisi). Rapor bu makinede 3.14.7 ile üretildi;
   3.12 yerelde App Control yüzünden çalıştırılamıyor ve CI'da klon olmadığı için klon testleri orada atlanır. Yani `ast`
   karşılaştırmasının 3.12'de aynı sonucu verdiği doğrulanmadı.
+  **Kapandı (S06, adım 8):** S06 adım 1'de CI'ya pinli klon eklendi (`.github/workflows/ci.yml`). S06 PR'ının ilk CI çalıştırmasında
+  Python 3.12'de `ast` karşılaştırmaları, chunk testleri ve golden set doğrulaması **geçti**; yalnız grafik raporunun tazelik testi
+  kırıldı, o da `ast` farkından değil `sys.stdlib_module_names` sürüm bağımlılığından geliyordu (S06 notu, D15). Bilgi sahibinden
+  alındı; Actions çıktısını bu oturumdan görmedim. Yani `ast` karşılaştırmasının 3.12'de de aynı sonucu verdiği doğrulanmış sayılır.
 - Elde ettiğim ilk taslakta düzelttiklerim: denetim tablosunda ikinci sütunun sağa hizalanması, "Not indexed" cümlesinde `.git`'in
   listelenmesi, `include_router`/`mount` çağrılarının "route ekleyen çağrı" gibi sayılması (yol önekini etkiliyorlar, route
   eklemiyorlar), özet cümlesinin dolambaçlı olması.

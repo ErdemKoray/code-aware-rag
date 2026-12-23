@@ -1,3 +1,4 @@
+import sqlite3
 import time
 from pathlib import Path
 from typing import Annotated
@@ -10,6 +11,10 @@ from coderag.chunking.model import Chunk, Dependency, DependencyKind, Dependency
 from coderag.config import Settings
 from coderag.embed.text import embedding_text
 from coderag.eval.phase1 import measure, measure_timings, render_report
+from coderag.graph.build import build_graph, read_repository, repository_revision
+from coderag.graph.query import format_callees, format_callers, format_symbol
+from coderag.graph.report import measure_build, measure_graph, render_graph_report
+from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
 
@@ -269,6 +274,136 @@ def phase1_report(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {output.as_posix()}")
+
+
+def _open_graph(db: Path | None) -> sqlite3.Connection:
+    """The graph database, or a one-line error and exit code 2."""
+    path = db if db is not None else Settings().graph_db_path
+    try:
+        return open_graph(path)
+    except FileNotFoundError as error:
+        typer.echo(
+            f"Error: no graph at {path.as_posix()}; build it with: rag graph-build", err=True
+        )
+        raise typer.Exit(code=2) from error
+    except SchemaVersionError as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=2) from error
+
+
+DbOption = Annotated[
+    Path | None,
+    typer.Option("--db", help="Graph database. Defaults to the configured GRAPH_DB_PATH."),
+]
+LimitOption = Annotated[
+    int, typer.Option("--limit", "-n", help="Lines shown per list; 0 shows all.")
+]
+
+
+@app.command("graph-build")
+def graph_build(
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+    ] = None,
+    db: DbOption = None,
+) -> None:
+    """Build the symbol graph (files, symbols, imports, calls, inheritance, dependencies)."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        typer.echo(f"Error: {root} is not a directory", err=True)
+        raise typer.Exit(code=2)
+    path = db if db is not None else settings.graph_db_path
+    started = time.perf_counter()
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    counts = build_graph(files, path, source=repository_revision(root))
+    elapsed = time.perf_counter() - started
+    typer.echo(f"Graph written to {path.as_posix()}")
+    for table, count in counts.items():
+        typer.echo(f"  {table}: {count}")
+    typer.echo(f"Build time: {elapsed:.2f} s")
+
+
+@app.command("graph-report")
+def graph_report(
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+    ] = None,
+    db: DbOption = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    timings: Annotated[
+        bool, typer.Option("--timings/--no-timings", help="Measure build times (takes longer).")
+    ] = True,
+) -> None:
+    """Build the symbol graph, measure it and write the report (reports/graph.md)."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        typer.echo(f"Error: {root} is not a directory", err=True)
+        raise typer.Exit(code=2)
+    path = db if db is not None else settings.graph_db_path
+    sizes = (settings.max_file_size_bytes, settings.max_chunk_bytes)
+    build_graph(read_repository(root, *sizes), path, source=repository_revision(root))
+    connection = open_graph(path)
+    try:
+        stats = measure_graph(connection)
+    finally:
+        connection.close()
+    report = render_graph_report(stats, measure_build(root, path, sizes) if timings else None)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
+
+
+def _answer(connection: sqlite3.Connection, text: str | None, name: str) -> None:
+    connection.close()
+    if text is None:
+        typer.echo(f"No symbol matches {name!r}.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(text)
+
+
+@app.command("symbol")
+def symbol_command(
+    name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
+    db: DbOption = None,
+    limit: LimitOption = 50,
+) -> None:
+    """Show a symbol: where it is, its signature, bases, routes and dependencies."""
+    connection = _open_graph(db)
+    _answer(connection, format_symbol(connection, name, limit), name)
+
+
+@app.command("callers")
+def callers_command(
+    name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
+    db: DbOption = None,
+    limit: LimitOption = 50,
+) -> None:
+    """List what calls a symbol, resolved calls apart from candidates found by name only."""
+    connection = _open_graph(db)
+    _answer(connection, format_callers(connection, name, limit), name)
+
+
+@app.command("callees")
+def callees_command(
+    name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
+    db: DbOption = None,
+    limit: LimitOption = 50,
+) -> None:
+    """List what a symbol calls, and what each call was resolved to."""
+    connection = _open_graph(db)
+    _answer(connection, format_callees(connection, name, limit), name)
 
 
 @app.command()

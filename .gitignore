@@ -223,5 +223,6 @@ __marimo__/
 
 data/repos/
 data/out/
+data/index/
 
 .claude/settings.local.json
