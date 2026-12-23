@@ -1,0 +1,49 @@
+# Sprint 06 — Sembol grafiği (SQLite)
+
+Branch: `sprint/s06-symbol-graph` · Başlangıç: 2026-12-24
+
+## Durum
+Başladı. Plan ve kararlar aşağıda.
+
+## Kapsam
+| Bu sprint (S06) | Dışında |
+|---|---|
+| CI'da pinli FastAPI klonu, böylece klona bağlı testler CI'da (3.12 ve 3.14) çalışır | Embedding, Qdrant (S09 ve sonrası) |
+| SQLite şeması: `files`, `symbols`, `imports`, `calls`, `inherits`, `depends` (+ `routes`, `meta`) | Tür çıkarımı (örnek metotları) |
+| Chunk'lardan doldurma; ada göre değil, import haritasıyla en iyi çaba çözümleme | Artımlı güncelleme (S10); her çalıştırmada baştan kurulur |
+| `rag graph-build`, `rag symbol`, `rag callers`, `rag callees` | Retrieval'da grafikle genişletme (S12) |
+| Küçük fixture depoda bilinen grafiğin birebir testi | |
+| Klon genelinde yeniden üretilebilir ölçüm (`rag graph-report`, `reports/graph.md`) | |
+
+## Adımlar
+| # | Adım | Commit |
+|---|---|---|
+| 0 | `CLAUDE.md` (güncel sprint), bu not | `chore: start sprint 06` |
+| 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | |
+| 2 | Şema ve modül haritası | |
+| 3 | `files` ve `symbols` (chunk'lardan) | |
+| 4 | `imports` ve isim çözümleme | |
+| 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | |
+| 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | |
+| 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | |
+
+## Kararlar
+| # | Karar | Gerekçe |
+|---|---|---|
+| D1 | CI klonu: `git init` + `fetch --depth 1 origin <SHA>` + `checkout --detach FETCH_HEAD`; SHA `coderag.config.Settings().fastapi_sha`'dan okunur, iş akışına ikinci bir kopya yazılmaz. Yalnızca o commit alındığı için etiket yoktur; `test_pinned_tag_points_to_pinned_sha` etiket yoksa `skip` eder (etiket varsa yine denetler) | İstenen "yalnızca o commit"; pin tek yerde (config) |
+| D2 | Grafik standart kütüphane `sqlite3` ile, `Settings.graph_db_path` (varsayılan `data/index/graph.sqlite`, `data/index/` gitignore'a eklenir). `rag graph-build` her seferinde dosyayı silip baştan kurar | Ek bağımlılık yok; artımlı güncelleme S10'un işi, tam yeniden kurma klonda saniyeler sürer |
+| D3 | Tablolar: `files`, `symbols`, `imports`, `calls`, `inherits`, `depends` (istenen altı) + `routes` (endpoint–dependency bağı için) + `meta` (şema sürümü, kaynak SHA). Yabancı anahtarlar açık, her tablo `PRAGMA foreign_keys=ON` ile doldurulur | Endpoint bilgisi `depends`'ten çıkarılamaz; sürüm eski veritabanını tanımak için |
+| D4 | **Kaynaklar:** `symbols`, `calls`, `inherits` (sınıf imzasından), `depends`, `routes` chunk alanlarından gelir. `imports` ve takma ad tanımları chunk'larda tam yok (chunk yalnız *kullanılan* modül düzeyi import'ları taşır, fonksiyon içi olanları ve kullanılmayanları taşımaz), bu yüzden dosyanın `ast`'ından okunur. Çağrının *kategorisi* S04'te yazılan `FileCalls` sınıflandırıcısından alınır | "Chunk'lardan doldurma" isteği; eksik kalan tek şey için en küçük ek kaynak |
+| D5 | **İsim çözümleme yalnızca iki yoldan:** (a) aynı dosyadaki tanım, (b) o dosyanın import haritası. Çıplak ada göre depo genelinde arama **yapılmaz** | S04 notu: 9 takma ad adı iki ayrı dosyada tanımlı, ada göre çözümleme güvenli değil; aynı sembol adı çok dosyada olabilir |
+| D6 | Çözümleme sonucu (`calls.resolution`): çözülenler `symbol` (depodaki tanım), `builtin`, `stdlib`, `external`; çözülemeyenler nedenleriyle `instance`, `local`, `variable`, `chained`, `other`, `unknown` (S04 kategorileri), `self` (`self.x` sınıfta ve atalarında yok), `super` (`super().x` atalarda yok), `import` (depodaki bir modülden import edilmiş ama orada bulunamayan ad) | Rapor "çözülen/çözülemeyen" oranını ve çözülemeyenin nedenini ayrı ayrı gösterebilsin |
+| D7 | Import haritası: göreli import'lar dosyanın modül adına göre mutlak yapılır; `from m import x` için `x` önce `m`'deki tanım, yoksa `m`'nin kendi import'u (yeniden dışa aktarma, en çok 8 adım, döngü korumalı), yoksa alt modül `m.x` olarak aranır; `import a.b.c` için en uzun eşleşen depo modülü kullanılır. Depoda olmayan modül standart kütüphane (`sys.stdlib_module_names`) ya da `external` | `fastapi/__init__.py` yeniden dışa aktarmalarıyla dolu; testler `from fastapi import X` kullanıyor |
+| D8 | Kalıtım: sınıf imzasından (`class A(B, m.C):`) taban sınıflar; her biri D7'nin yoluyla çözülür; `Generic[T]` gibi alt indeksli ifade baş adıyla. `self.x`, `cls.x` ve `super().x` önce sınıfta, sonra tabanlarda (derinlik öncelikli, soldan sağa, döngü korumalı) aranır | `self_method` ve `super` çağrılarının yarısı kalıtımla çözülür |
+| D9 | `depends`: her kayıt chunk'taki `Dependency`'dir (tür, `via`, hedef metni, satır); hedef metni D7'nin yoluyla çözülür; `Settings()`, `partial(...)`, `lambda` gibi ifadeler `expression` olarak çözümsüz kalır. Sahip, kaydı taşıyan sembol (modül düzeyindeki kayıt için `<module>` sembolü) | S04 kayıt biçimi |
+| D10 | **Endpoint bağı:** bir sembol, kendi adıyla (`handler == ad`) bir `routes` kaydına sahipse endpoint'tir ve `depends` kayıtları o endpoint'e aittir. Test fonksiyonunun *içinde* tanımlanan işleyiciler (`handler` ≠ sembol adı) iç tanımdır: route ve bağımlılıkları kapsayan sembole bağlanır, endpoint sayılmaz, ayrıca sayılır | İç işleyici için `Dependency.line` ile satır yakınlığı tahmini yanlış bağ üretirdi; kesin olanı tutar, kalanını ayrı raporlarız |
+| D11 | Dosyalar arası takma ad: bir parametrenin açıklamasında import edilmiş bir ad, import haritasıyla başka dosyadaki `Annotated[..., Depends(...)]` takma adına çözülürse o takma adın bağımlılıkları `via=alias` ile kullanım sahibine eklenir. Eşleşme **dosya+ad** ile yapılır, adla değil | S04'te izlenmeyen durum; çakışan adlara karşı güvenli yol import haritasıdır |
+| D12 | Modül düzeyi kod için dosya başına `<module>` sembolü (tür `module`); `if`/`try` içindeki tanımlar (`defined_names`) `conditional` türünde sembol olur; iç fonksiyonlar, değişkenler ve sınıf öznitelikleri sembol değildir | Modül düzeyi çağrıların (`app = FastAPI()`) sahibi olmalı; geri kalan chunk'ta zaten yok |
+| D13 | Komutlar: `graph-build [--repo] [--db]`, `symbol AD`, `callers AD`, `callees AD`, hepsi `--db` alır. `AD` nitelikli ad (`APIRouter.add_api_route`), yol ile (`fastapi/routing.py::APIRouter`) ya da yalın ad olabilir; birden çok eşleşme varsa hepsi sıralanır | Aynı yalın ad birçok dosyada olur (D5) |
+| D14 | Ölçüm `rag graph-report` komutuyla üretilir, çıktısı `reports/graph.md`'dedir ve süre bloğu hariç taze ölçümle aynı olduğunu bir test denetler (faz 1 raporuyla aynı düzen). Sonuçlar bu nota da yazılır | "Yeniden üretilebilir" |
+
+## Açık işler
+Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.
