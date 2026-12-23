@@ -23,7 +23,8 @@ verilip gerekçeleriyle yazılmasını istedi.
 ## Adımlar
 | # | Adım | Commit |
 |---|---|---|
-| 0 | `CLAUDE.md` (çalışma şekli, güncel sprint), hakimiyet sorularının kaldırılması, bu not | `chore: start sprint 05` |
+| 0 | `CLAUDE.md` (çalışma şekli, güncel sprint), hakimiyet sorularının kaldırılması, bu not | `d54f3b7 chore: start sprint 05` |
+| 1 | Golden set şeması, yükleyici, klon doğrulayıcı (`coderag.eval.golden`), `eval/README.md` (şema ve subagent talimatı) | `feat(eval): add golden set schema and checks` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -37,6 +38,20 @@ verilip gerekçeleriyle yazılmasını istedi.
 | D7 | Her tür 3 soru (5 tür × 3 = 15); soruların yarıdan çoğu `fastapi/`, en az 4'ü `tests/` dosyalarını bekler | İstenen "her türden en az 2" ve "hem kaynak hem test" |
 | D8 | Soruları yazan subagent yalnızca FastAPI klonunu ve şemayı bilir; `src/coderag`, `notes/`, `reports/`, `eval/` ve `CLAUDE.md`'ye bakmaz. Bu **talimatla** sağlanır, araç düzeyinde zorlanamaz (aynı depoda çalışır); gerçekte neye baktığını denetleyemem, o yüzden raporunda bunu açıkça belirtmesi istenir. Çıktıyı dosyaya o yazmaz, ben yazarım | Sorular sistemimizin güçlü yerlerine göre değil, FastAPI kullanıcısının soracağı biçimde seçilsin |
 | D9 | Subagent'ın cevabını olduğu gibi `eval/golden.jsonl`'e yazıp doğrulama testinden geçiririm; test hata verirse yalnızca bozuk alanı (satır aralığı, sembol adı) klona bakarak düzeltirim, sorunun kendisini değiştirmem ve düzeltmeleri notlara yazarım | Soru seçimi bağımsız kalsın, doğrulama ise kesin olsun |
+
+## Adım notları
+### Adım 1: golden set şeması (`coderag.eval.golden`, `eval/README.md`)
+- `GoldenQuestion` / `LineRange` donmuş kayıtlar, `QuestionType` (`definition`, `how_it_works`, `flow`, `dependencies`,
+  `multi_file`). `parse_question` sıkıdır: bilinmeyen alan, eksik alan, yanlış tür, `.py` geçen soru, tek satır olmayan soru,
+  tekrarlı dosya/sembol, mutlak ya da `..` içeren yol, dosyası `expected_files`'ta olmayan sembol ya da satır aralığı,
+  ters aralık, tek dosyalı `multi_file` hata verir; hata iletisi satır numarasını söyler (`golden.jsonl:2: ...`).
+- Soru metninde `.py` yasak (D3 ile birlikte): dosya adı ipucu olursa arama sözcük eşleşmesine indirgenir.
+- `verify_question(soru, kök, indekslenenler)` klonda Python'un `ast`'ı ile denetler: dosya indekslenenler arasında mı
+  (D4), parse oluyor mu, her sembol var mı (D5; işlev, sınıf, metot, iç sınıf, modül değişkeni; aralık ilk decorator'dan
+  başlar), satır aralığı dosya sınırları içinde mi ve o dosyadaki beklenen sembollerden birine değiyor mu.
+- Birim testleri sahte bir depoyla (`tests/test_golden.py`). Klonu ve gerçek seti kullanan testler set yazılınca eklenecek.
+- `eval/README.md`: şema tablosu, örnek satır, soru türleri ve subagent'a verilen talimatın **sözcüğü sözcüğüne** metni.
+  İlk testte yalnızca benim satır sayımım yanlıştı (kod doğruydu).
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sahibinde.
