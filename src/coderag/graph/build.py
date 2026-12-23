@@ -622,9 +622,31 @@ class GraphBuilder:
         if not _NAME.fullmatch(target):
             return Target("expression")
         found = self.resolver.resolve(file.path, self.scope_of(owner), target)
-        if found.resolution == "unknown" and target.split(".")[0] in self._local_names(owner):
+        head = target.split(".")[0]
+        if found.resolution == "unknown" and head in self._local_names(owner):
             return Target("local")
+        if found.resolution == "unknown" and head in self._module_variables(file.path):
+            return Target("variable")  # oauth2_scheme = OAuth2PasswordBearer(...), an instance
         return found
+
+    def _module_variables(self, path: str) -> frozenset[str]:
+        """Names assigned at module level of a file."""
+        tree = self.trees[path]
+        names: set[str] = set()
+        for statement in tree.body if tree is not None else ():
+            if isinstance(statement, ast.Assign):
+                targets = statement.targets
+            elif isinstance(statement, ast.AnnAssign):
+                targets = [statement.target]
+            else:
+                continue
+            names.update(
+                node.id
+                for target in targets
+                for node in ast.walk(target)
+                if isinstance(node, ast.Name)
+            )
+        return frozenset(names)
 
     def _local_names(self, owner: Symbol) -> frozenset[str]:
         """The names a function or method declares itself: its parameters, the functions and

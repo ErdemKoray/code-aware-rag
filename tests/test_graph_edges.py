@@ -358,7 +358,8 @@ def test_dependency_targets_are_resolved_or_say_why_not(tmp_path):
                 "from functools import partial\n"
                 "from fastapi import Depends, Security\n"
                 "import deps\n"
-                "from deps import Settings, get_db\n\n\n"
+                "from deps import Settings, get_db\n\n"
+                "scheme = Settings()\n\n\n"
                 "def endpoint(\n"
                 "    a=Depends(get_db),\n"
                 "    b=Depends(deps.get_db),\n"
@@ -368,6 +369,8 @@ def test_dependency_targets_are_resolved_or_say_why_not(tmp_path):
                 "    f=Security(get_db),\n"
                 "    g=Depends(partial),\n"
                 "    h=Depends(self_made),\n"
+                "    i=Security(scheme),\n"
+                "    j=Depends(scheme.method),\n"
                 "):\n"
                 "    def self_made():\n        pass\n"
             ),
@@ -386,6 +389,9 @@ def test_dependency_targets_are_resolved_or_say_why_not(tmp_path):
         ("Security", "get_db", "symbol", "deps.py::get_db", None),
         ("Depends", "partial", "stdlib", None, "functools.partial"),
         ("Depends", "self_made", "local", None, None),
+        # an instance made at module level (oauth2_scheme = OAuth2PasswordBearer(...))
+        ("Security", "scheme", "variable", None, None),
+        ("Depends", "scheme.method", "variable", None, None),
     }
 
 

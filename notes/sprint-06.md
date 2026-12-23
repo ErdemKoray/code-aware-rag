@@ -1,9 +1,9 @@
 # Sprint 06 — Sembol grafiği (SQLite)
 
-Branch: `sprint/s06-symbol-graph` · Başlangıç: 2026-12-24
+Branch: `sprint/s06-symbol-graph` · Başlangıç: 2026-12-23
 
 ## Durum
-Başladı. Plan ve kararlar aşağıda.
+Kod ve ölçüm bitti (7 adım); push, PR, CI, merge ve etiket sahibinde. Sonuçlar "Adım 7" altında.
 
 ## Kapsam
 | Bu sprint (S06) | Dışında |
@@ -24,8 +24,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 3 | `files` ve `symbols` (chunk'lardan) | `0ea646d feat(graph): add files and symbols` |
 | 4 | `imports` ve isim çözümleme | `f96e5d7 feat(graph): add imports and name resolution` |
 | 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | `2773810 feat(graph): add calls, inheritance, routes and dependencies` |
-| 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | `feat(graph): add queries and commands` |
-| 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | |
+| 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | `b7d43db feat(graph): add queries and commands` |
+| 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | `feat(graph): add the graph report` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -164,6 +164,51 @@ Başladı. Plan ve kararlar aşağıda.
 - Testler `tests/test_graph_query.py`: ad eşleşmeleri, sıralama, çağıran/çağrılan/alt sınıf sorguları, yalnız adla adaylar, tam metin çıktılar,
   kesme, üç komutun çıkış kodları ve iki hata durumu, ayar yoluyla çalışma. İlk çalıştırmada iki test başarısızdı, ikisi de testin yanlış
   beklentisiydi (çağrı sırası kaynak sırası; `shout`'un iki çağıranı var).
+
+### Adım 7: ölçüm (`coderag.graph.report`, `rag graph-report`, `reports/graph.md`)
+- **Komut (D14):** `rag graph-report [--repo] [--db] [-o dosya] [--timings/--no-timings]`. Grafiği geçici bir veritabanına kurar, ölçer, markdown yazar.
+  Zaman bloğu `<!-- timings:start/end -->` işaretleriyle ayrılır; `tests/test_graph_report.py` bloğun dışının taze ölçümle aynı olduğunu denetler
+  (faz 1 raporundaki düzen). Ortak markdown yardımcıları (`number`, `percent`, `table`, süre bloğu işaretleri) `coderag.eval.markdown`'a taşındı;
+  `phase1.py` onları kullanır (davranış değişmedi, `tests/test_phase1.py` yeni yerden alır).
+- **Yeniden üretme:** `uv run python -m coderag graph-report --output reports/graph.md` (klon `data/repos/fastapi`'de, SHA `f5c6e9b`).
+  Süre bloğu dışındaki her şey belirleyicidir.
+- **Bu adımda `build.py`'ye küçük ekleme:** `Depends(ad)` hedefi çözümleyicide `unknown` çıkıp `ad` modül düzeyinde bir değişkense (`scheme = OAuth2...`)
+  `variable` olarak etiketlenir (`_module_variables`, `ast` ile). İlk ölçümde 69 bağımlılık `unknown` çıkmıştı, bu
+  değişiklikten sonra 2'ye indi. Gerekçe: "değişken, çözülemez" ile "gerçekten bilinmiyor" ayrı okunsun. Fixture testine (`scheme`) iki durum eklendi.
+
+#### Sonuçlar (klon, `reports/graph.md`'den)
+| Ölçü | Sonuç |
+|---|---|
+| Boyut | 668 dosya, 5 000 sembol, 3 816 import, 10 675 çağrı, 315 kalıtım, 985 route, 339 bağımlılık |
+| Kurma süresi | tarama+chunk 2,3 sn + grafik 1,9 sn = **4,2 sn** (3 çalıştırmanın ortancası, Windows, Python 3.14.7) |
+| **Çağrılar** | hedefe bağlanan **%47,4** (depodaki tanıma **%15,9**; `builtin` %6,1, `stdlib` %5,3, `external` %20,1); bağlanmayan **%52,6** |
+| Çözülemeyenin nedeni | `instance` %47,3 (tek başına), `chained` %2,4, `local` %1,6, `self` %0,6, `other` %0,5, diğerleri < %0,2 |
+| En sık çözümsüz | `response.json` (1 616), `client.get` (1 401), `client.post` (391): hepsi testlerdeki `TestClient` örnekleri |
+| **Kalıtım** | 382 sınıftan 314'ü taban adlandırır; 315 bağdan **72'si depodaki bir sınıfa**, 220'si dış kütüphaneye (`pydantic.BaseModel` 185), 13 stdlib, 10 yerleşik |
+| Kalıtım derinliği | depoda en uzun zincir 3 üst sınıf (`fastapi/openapi/models.py::HTTPBearer`); en çok kullanılan depo tabanı `BaseModelWithConfig` (22 alt sınıf) |
+| **Endpoint–dependency** | 985 route'un 727'si kendi adıyla bir işlevde (endpoint), 258'i başka kodun içinde (çoğu testte); 183 endpoint'in kendi bağımlılığı var |
+| Bağımlılık çözümü | 191 endpoint satırından 131'i bir tanıma bağlandı, 47'si `variable` (modül değişkeni), 13'ü `expression` (`partial(...)` vb.) |
+| Bağımlılığın yazılışı | `default` 124, `alias` 25, `annotated` 25, `dependencies=` 17 |
+| Derinlik | bağımlılığı çözülen 123 endpoint'in 84'ü 1, 33'ü 2, 6'sı 3 düzey |
+| Ad çakışması | tanımlı 2 644 addan 445'i birden çok dosyada (`test_openapi_schema` 273 dosyada); 21 takma adın 9 adı birden çok dosyada; takma adın başka dosyadan kullanıldığı durum **0** |
+
+**Yorum (rapor ve karar için):**
+- Çözümlenemeyen çağrıların yarısı `client.get()` türünden örnek metotlarıdır ve neredeyse tamamı testlerde (4 739 / 5 050). Yalnız kaynak dosyalarda
+  (rapordaki "Source" sütunu, 1 521 satır) hedefe bağlanan oran daha yüksektir: 1 020'si (%67) bir hedefe bağlanır, 311'i (%20) `instance` kalır.
+  Tür çıkarımı olmadan bunu aşmak yok; kapsam dışı (Kapsam tablosu). `rag callers` bu adayları "yalnız adla" ayrı gösterir, çözümlenmiş saymaz.
+- Kalıtımın çoğu pydantic'e dayanır; depodaki asıl sınıf ağacı sığ (en fazla 3 düzey).
+- En çok kullanılan bağımlılıkların hepsi test dosyalarındadır (rapor, "Used by the most endpoints"); 258 route başka kodun içinde, çoğu testlerde. Yani
+  endpoint–dependency sayıları büyük ölçüde "FastAPI nasıl kullanılır" test örneklerini yansıtır, kütüphanenin iç yapısını değil.
+- Dosyalar arası takma ad (D11) klonda hiç tetiklenmiyor: ad çakışması gerçek ama aynı adın başka dosyadan *import edilerek* kullanılması yok. Mekanizma
+  fixture'da test edilir; klonda doğrulanamaz, bunu bilerek bırakıyoruz.
+- `docs_src` tarama dışında olduğundan ("scan" kuralı) belgelerdeki örnek uygulamalar grafikte yok.
+
+#### Sprint sonu
+- Kapıdan geçen son durum: pytest **871 geçti**, `ruff check` ve `ruff format --check` temiz. Klon (`data/repos/`) değişmedi.
+- **CI çalıştırılamadı** (push yasak). Yeni "pinli klon" adımı yalnız yerelde mantık olarak denetlendi; ilk CI koşusu hem adımı hem 3.12'yi sınayacak.
+  S05'teki "3.12'de doğrulanmadı" maddesi **ilk yeşil CI'dan sonra kapatılacak**, o zamana dek açık.
+- Bilinen sınırlar `reports/graph.md` "Known limits" bölümünde: tür yok, statik okuma, ifade olan taban/bağımlılık, iç içe işlevler sembol değil,
+  artımlı güncelleme yok.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.

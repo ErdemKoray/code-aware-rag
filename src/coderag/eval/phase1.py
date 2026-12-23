@@ -25,12 +25,14 @@ from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, ChunkKind
 from coderag.embed.text import embedding_text
 from coderag.eval.ast_check import CheckResult, run_checks
+from coderag.eval.markdown import TIMINGS_END, TIMINGS_START
+from coderag.eval.markdown import number as _n
+from coderag.eval.markdown import percent as _pct
+from coderag.eval.markdown import table as _table
 from coderag.parsing.python import parse
 from coderag.scan import PRUNED_DIR_NAMES, scan
 
 SMALL_CHUNK_BYTES = 200
-TIMINGS_START = "<!-- timings:start -->"
-TIMINGS_END = "<!-- timings:end -->"
 _REGISTRATION_CALLS = (
     "add_api_route",
     "add_api_websocket_route",
@@ -348,24 +350,6 @@ def measure_timings(
 # --- rendering -----------------------------------------------------------------------------------
 
 
-def _n(value: int) -> str:
-    return f"{value:,}"
-
-
-def _pct(part: int, whole: int) -> str:
-    return f"{100 * part / whole:.1f}%" if whole else "0.0%"
-
-
-def _table(headers: list[str], rows: list[list[str]], left: tuple[int, ...] = (0,)) -> str:
-    """A markdown table; the columns in `left` are left-aligned, the others right-aligned."""
-    lines = [
-        "| " + " | ".join(headers) + " |",
-        "|" + "|".join("---" if i in left else "---:" for i in range(len(headers))) + "|",
-    ]
-    lines += ["| " + " | ".join(row) + " |" for row in rows]
-    return "\n".join(lines)
-
-
 def _timings_block(timings: Timings | None, result: Phase1) -> str:
     if timings is None:
         body = "Not measured in this run."
@@ -395,15 +379,6 @@ def _timings_block(timings: Timings | None, result: Phase1) -> str:
             + _table(["Stage", "Time", "Rate"], rows)
         )
     return f"{TIMINGS_START}\n## Timings\n\n{body}\n{TIMINGS_END}"
-
-
-def strip_timings(text: str) -> str:
-    """The report without its timings block: the part that does not change from run to run."""
-    start = text.find(TIMINGS_START)
-    end = text.find(TIMINGS_END)
-    if start < 0 or end < 0:
-        return text
-    return text[:start] + text[end + len(TIMINGS_END) :]
 
 
 def render_report(result: Phase1, timings: Timings | None = None) -> str:

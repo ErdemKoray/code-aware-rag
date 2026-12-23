@@ -13,6 +13,7 @@ from coderag.embed.text import embedding_text
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
+from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
@@ -322,6 +323,46 @@ def graph_build(
     for table, count in counts.items():
         typer.echo(f"  {table}: {count}")
     typer.echo(f"Build time: {elapsed:.2f} s")
+
+
+@app.command("graph-report")
+def graph_report(
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+    ] = None,
+    db: DbOption = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    timings: Annotated[
+        bool, typer.Option("--timings/--no-timings", help="Measure build times (takes longer).")
+    ] = True,
+) -> None:
+    """Build the symbol graph, measure it and write the report (reports/graph.md)."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        typer.echo(f"Error: {root} is not a directory", err=True)
+        raise typer.Exit(code=2)
+    path = db if db is not None else settings.graph_db_path
+    sizes = (settings.max_file_size_bytes, settings.max_chunk_bytes)
+    build_graph(read_repository(root, *sizes), path, source=repository_revision(root))
+    connection = open_graph(path)
+    try:
+        stats = measure_graph(connection)
+    finally:
+        connection.close()
+    report = render_graph_report(stats, measure_build(root, path, sizes) if timings else None)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
 
 
 def _answer(connection: sqlite3.Connection, text: str | None, name: str) -> None:
