@@ -20,8 +20,8 @@ Başladı. Plan ve kararlar aşağıda.
 |---|---|---|
 | 0 | `CLAUDE.md` (güncel sprint), bu not | `chore: start sprint 06` |
 | 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | `ci: fetch the pinned fastapi clone` |
-| 2 | Şema ve modül haritası | `feat(graph): add the sqlite schema and module map` |
-| 3 | `files` ve `symbols` (chunk'lardan) | |
+| 2 | Şema ve modül haritası | `ca51b78 feat(graph): add the sqlite schema and module map`, `e07f704 style(graph): shorten a test section comment` |
+| 3 | `files` ve `symbols` (chunk'lardan) | `feat(graph): add files and symbols` |
 | 4 | `imports` ve isim çözümleme | |
 | 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | |
 | 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | |
@@ -71,6 +71,27 @@ Başladı. Plan ve kararlar aşağıda.
   depo dışına taşan noktalar `None`), `is_stdlib` (`sys.stdlib_module_names`), `ModuleMap` (ad → dosya, en uzun modül öneki).
 - Testler: tablolar, meta, yeniden kurma, yabancı anahtar, sözlük dışı değerlerin reddi, `UNIQUE`, salt okunur açma ve üç ret
   durumu; modül adı ve göreli import örnekleri.
+
+- **Bir hata:** adım 2'nin commit'ini, ruff'ın hata verdiği bir yorum satırı varken attım (komutları `;` ile zincirlemiştim);
+  düzeltme ayrı commit (`e07f704`). Bundan sonra kapının sonucunu görmeden commit atılmıyor.
+
+### Adım 3: `files` ve `symbols` (`coderag.graph.build`)
+- `SourceFile(yol, kaynak, test_mi, chunk'lar)` grafiğin girdisi; `read_repository(kök, azami_dosya_boyutu, azami_chunk_boyutu)`
+  taramayı ve chunk'lamayı yapar, `build_graph(dosyalar, db_yolu, source=...)` veritabanını kurar ve tablo başına satır sayısını
+  döndürür. İçeride `GraphBuilder` adımları sırayla çalıştırır (sonraki adımlar aynı sınıfa eklenir).
+- `files`: yol, modül adı, test mi, bayt, satır sayısı, `sha256`, `has_error`. Dosyalar yola göre sıralı eklenir, kimlikler
+  belirlenimcidir.
+- `symbols` (D12): her dosya için `<module>` (docstring'i modül chunk'ından), her `function`/`method`/`class`/`class_header`/`class`
+  chunk'ının ilk parçasından bir sembol (`class_header` ve `class` → tür `class`); başlangıç ilk parçanın başı, bitiş son parçanın sonu,
+  sınıfta sınıfın tüm chunk'larının (metotlar, iç sınıflar dahil) sonu. `signature`, `docstring`, `decorators` (JSON) ve `chunk_id`
+  chunk'tan gelir. `defined_names`'teki tanımlar `conditional` sembol olur; satırlarını chunk taşımadığından dosyanın `ast`'ından
+  alınır (ayrıştırılamayan dosyada chunk'ın satır aralığı).
+- Sözdizimi hatalı dosya `has_error=1` ile gelir ve yine sembol üretir; boş dosya yalnız `<module>` sembolünü alır.
+- Fixture depo (`tests/graph_repo.py`): bu ve sonraki adımların bilinen grafiği. İki dosyada aynı adlı `SessionDep` takma adı
+  (farklı bağımlılıklar), yeniden dışa aktarma, göreli ve takma adlı import'lar, dosyalar arası kalıtım, `self`/`super` çağrıları,
+  stdlib ve dış kütüphane çağrıları, route'lu bir endpoint ve test içinde tanımlı bir iç işleyici.
+- Test: `tests/test_graph_build.py`. İlk taslakta satır numaralarını yanlış tahmin ettim (testte gevşek bir `or` bırakmıştım),
+  gerçek değerlerle kesinleştirildi.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.
