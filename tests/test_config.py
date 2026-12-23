@@ -78,6 +78,56 @@ def test_max_chunk_bytes_must_be_positive(monkeypatch, value):
         Settings(_env_file=None)
 
 
+def test_embedding_settings_have_documented_defaults(monkeypatch):
+    for name in (
+        "VOYAGE_MODEL",
+        "EMBEDDING_DIM",
+        "VOYAGE_REQUESTS_PER_MINUTE",
+        "VOYAGE_TOKENS_PER_MINUTE",
+        "VOYAGE_MAX_RETRIES",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.voyage_model == "voyage-code-3"
+    assert settings.embedding_dim == 1024
+    assert settings.voyage_requests_per_minute == 2_000
+    assert settings.voyage_tokens_per_minute == 3_000_000
+    assert settings.voyage_max_retries == 6
+
+
+def test_embedding_settings_can_be_overridden_from_env(monkeypatch):
+    monkeypatch.setenv("VOYAGE_MODEL", "voyage-3-large")
+    monkeypatch.setenv("EMBEDDING_DIM", "512")
+    monkeypatch.setenv("VOYAGE_REQUESTS_PER_MINUTE", "3")
+    monkeypatch.setenv("VOYAGE_TOKENS_PER_MINUTE", "10000")
+    monkeypatch.setenv("VOYAGE_MAX_RETRIES", "0")
+
+    settings = Settings(_env_file=None)
+
+    assert (settings.voyage_model, settings.embedding_dim) == ("voyage-3-large", 512)
+    assert (settings.voyage_requests_per_minute, settings.voyage_tokens_per_minute) == (3, 10_000)
+    assert settings.voyage_max_retries == 0
+
+
+@pytest.mark.parametrize("name", ["EMBEDDING_DIM", "VOYAGE_REQUESTS_PER_MINUTE"])
+def test_embedding_numbers_must_be_positive(monkeypatch, name):
+    monkeypatch.setenv(name, "0")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_the_api_key_never_shows_in_the_settings_text(monkeypatch):
+    monkeypatch.setenv("VOYAGE_API_KEY", "pa-secret-value")
+
+    settings = Settings(_env_file=None)
+
+    assert "pa-secret-value" not in repr(settings)
+    assert "pa-secret-value" not in str(settings)
+
+
 def test_graph_db_path_defaults_to_the_index_folder_and_can_be_set(monkeypatch):
     monkeypatch.delenv("GRAPH_DB_PATH", raising=False)
     assert Settings(_env_file=None).graph_db_path.as_posix() == "data/index/graph.sqlite"
