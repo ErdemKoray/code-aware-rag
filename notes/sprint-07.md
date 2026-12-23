@@ -25,7 +25,8 @@ Başladı. Plan ve kararlar aşağıda.
 |---|---|---|
 | 0 | `CLAUDE.md` (güncel sprint), S06 CI sonucu, bu not | `07ddd8b chore: start sprint 07` |
 | 1 | `httpx`, embedding ayarları, `live` işareti | `330959f feat(config): add embedding settings and the live test marker` |
-| 2 | `Embedder` arayüzü, `EmbedStats`, token tahmini, fiyat | `feat(embed): add the embedder interface` |
+| 2 | `Embedder` arayüzü, `EmbedStats`, token tahmini, fiyat | `396bc20 feat(embed): add the embedder interface` |
+| 3 | `FakeEmbedder` | `feat(embed): add the fake embedder` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -35,6 +36,7 @@ Başladı. Plan ve kararlar aşağıda.
 | E4 | Arayüz `typing.Protocol` (`runtime_checkable`): `model`, `dim`, `stats`, `embed_documents(texts) -> list[list[float]]`, `embed_query(text) -> list[float]`. Belge ve sorgu ayrı yöntemler; `input_type` arayüzde görünmez. Sayaçlar `EmbedStats` (`calls`, `requests`, `texts`, `tokens`, `retries`) | Geri kalan kod `input_type` dizgesini bilmek zorunda kalmasın; sorgu ile belgeyi karıştırmak imkânsız olsun. Protocol: Fake ve Voyage ortak taban sınıfa bağlanmaz |
 | E5 | Token tahmini `ceil(UTF-8 bayt / BYTES_PER_TOKEN)` (`embed/tokens.py`); sabit gerçek chunk'larla ölçülür (adım 8) ve **yüksek tarafa** seçilir | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar; ağsız ölçüm bu istendi. Hafif yüksek tahmin: istek başına 120 000 token sınırını aşmamak ve maliyeti düşük göstermemek için |
 | E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
+| E7 | `FakeEmbedder(dim=16, model="fake-embedder")`: vektör = kelime başına sabit sözde-rastgele vektörlerin (`shake_256`) toplamı, birim uzunluğa normalize; sorgu aynı metnin belge vektöründen sabit bir vektörle (ağırlık 0,5) kaydırılmış hâli; kelimesiz metin için sabit yedek vektör. Sayaçlar gerçek gömücüyle aynı `EmbedStats` | Deterministik ve ağsız (her Python sürümünde aynı bayt dizisi). Ortak kelime = daha yakın vektör: S08 sonrası arama testleri sahte gömücüyle uçtan uca anlamlı olsun. Sorgu ≠ belge: `input_type` farkı testlerde de görülebilsin |
 | E3 | Canlı testler `pytest.mark.live`; `addopts = "-m 'not live'"` ile **varsayılan olarak seçilmez**, `-m live` ile çalışır; anahtar yoksa ayrıca atlanır; `CI` ortam değişkeni varsa anahtar olsa bile atlanır | "CI hiçbir koşulda gerçek API'ye istek atmasın": anahtar yokluğu tek başına yetmez (yerelde anahtar varken her `pytest` para harcamasın). CI iş akışına anahtar eklenmez, bir test bunu denetler |
 
 ## Adım notları
@@ -54,6 +56,14 @@ Başladı. Plan ve kararlar aşağıda.
 - E4–E6. `EmbeddingError` kalıcı hata içindir, mesajında sır olmaz. `BYTES_PER_TOKEN` şimdilik **3,0** (yer tutucu); adım 8'de gerçek chunk'larla
   ölçülüp sabitlenecek, o ana dek testler sayıyı kullanır, sabit sayıya bağlı değildir.
 - Testler `tests/test_embed_basics.py`: sayaçlar sıfırdan başlar, `Protocol` uyumu, bayt tabanlı tahmin ve yukarı yuvarlama, liste fiyatı, fiyatsız model.
+
+### Adım 3: `FakeEmbedder` (`embed/fake.py`, E7)
+- Testler (`tests/test_embed_fake.py`, 11): arayüz uyumu, boyut denetimi, sıra ve uzunluk, örnekler ve çağrılar arası aynılık, birim uzunluk, **kayıtlı bilinen vektör**
+  (`router`, boyut 4: belge `[0,653956, -0,711232, 0,007206, 0,257757]`, sorgu `[0,457323, -0,751944, -0,056212, 0,471462]`; bu değerler kodun ürettiğinden
+  alındı, bağımsız bir hesap değil: hash değişirse fark edilsin diye bir regresyon çivisi), sorgu ≠ belge ama yakın, ortak kelime daha yakın, kelimesiz metin, sayaçlar,
+  boş liste (çağrı sayılır, istek sayılmaz).
+- İlk çalıştırmada bir hata yakalandı: kelimesiz metnin yedek vektörü normalize edilmiyordu (uzunluk 1,68); düzeltildi. "Bilinen vektör" testimin ilk hâli
+  kendini kendisiyle karşılaştırıyordu (hiçbir şeyi denetlemiyordu), gerçek değerlerle değiştirildi.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.
