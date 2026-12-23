@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import subprocess
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +60,22 @@ class SourceFile:
     @property
     def has_error(self) -> bool:
         return any(chunk.has_error for chunk in self.chunks)
+
+
+def repository_revision(root: Path) -> str:
+    """What a graph is built from: the folder name and, for a git clone, its commit."""
+    if not (root / ".git").exists():
+        return root.name
+    try:
+        done = subprocess.run(
+            ["git", "--no-optional-locks", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return root.name
+    return f"{root.name}@{done.stdout.strip()}" if done.returncode == 0 else root.name
 
 
 def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) -> list[SourceFile]:

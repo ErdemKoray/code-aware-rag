@@ -23,8 +23,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 2 | Şema ve modül haritası | `ca51b78 feat(graph): add the sqlite schema and module map`, `e07f704 style(graph): shorten a test section comment` |
 | 3 | `files` ve `symbols` (chunk'lardan) | `0ea646d feat(graph): add files and symbols` |
 | 4 | `imports` ve isim çözümleme | `f96e5d7 feat(graph): add imports and name resolution` |
-| 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | `feat(graph): add calls, inheritance, routes and dependencies` |
-| 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | |
+| 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | `2773810 feat(graph): add calls, inheritance, routes and dependencies` |
+| 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | `feat(graph): add queries and commands` |
 | 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | |
 
 ## Kararlar
@@ -143,6 +143,27 @@ Başladı. Plan ve kararlar aşağıda.
   `self`/`super` başarısızlığı, kalıtım döngüsü, sınıf ve modül düzeyi çağrı sahipleri, bağımlılık hedefi türleri, bölünen endpoint'te tek satır,
   sözdizimi hatalı dosyada grafiğin sürmesi, iki kurulumun aynı çıktıyı vermesi, hedef/çözümleme tutarlılığı (`symbol` ⇔ `target_id`,
   `stdlib`/`external` ⇔ `external`).
+
+### Adım 6: sorgular ve komutlar (`coderag.graph.query`, `cli.py`)
+- **Ayar:** `Settings.graph_db_path` (`GRAPH_DB_PATH`, varsayılan `data/index/graph.sqlite`), `data/index/` `.gitignore`'a eklendi (D2).
+- **`rag graph-build [--repo] [--db]`:** taramayı, chunk'lamayı ve grafiği kurar; tablo başına satır sayısını ve süreyi yazar. `meta.source` =
+  klasör adı ve (git klonuysa) `HEAD` commit'i. Gerçek klonda: 668 dosya, 5 000 sembol, 3 816 import, 10 675 çağrı, 315 kalıtım, 985 route,
+  339 bağımlılık, **4,4 sn**.
+- **Ad çözümü (D13):** yalın ad (`add_api_route`: son bileşene bakar), nitelikli ad (`APIRouter.add_api_route`: tam eşleşme, yoksa sondan
+  eşleşme) ya da `yol::nitelikli.ad`. `<module>` yalnız `yol::<module>` ile bulunur. Aynı ada birden çok sembol varsa **hepsi** yazılır (kaynak
+  dosyalar önce); örnek: iki `SessionDep` takma adı.
+- **`rag symbol AD`:** yer (`dosya:ilk-son`), imza (160 karakterde kesilir; `FastAPI.__init__` 2,6 KB), decorator'lar, docstring'in ilk satırı,
+  tabanlar ve nereye çözüldükleri, alt sınıflar, route'lar (endpoint mi, içinde mi tanımlı), bağımlılıklar (hedef, `via`, nereye çözüldü ya da neden
+  çözülmedi), takma ad için "stands for", çağrı sayıları.
+- **`rag callers AD`:** iki ayrı bölüm: *çözümlenmiş* çağıranlar (`target_id` bu sembol) ve **yalnız adla** adaylar (hedefi çözülmemiş, çağrı metni bu adla
+  biten kenarlar, nedeniyle birlikte). Adaylar gerçek değil, işaretli; `instance` yöntemleri (`conn.close()`) böyle bulunur.
+- **`rag callees AD`:** çağrılar nereye gittiğine göre gruplanır: depoda (hedef konumuyla), standart kütüphane, diğer kütüphaneler, yerleşikler,
+  çözülmemiş (nedeniyle).
+- **Çıkış kodları:** eşleşme yok → 1 (`No symbol matches 'x'.`); grafik yok ya da şema sürümü uyuşmuyor → 2 (nasıl kurulacağı söylenir). Her
+  komut `--db` ve `--limit/-n` alır (`--limit 0` hepsi; kesilen listede "... n more").
+- Testler `tests/test_graph_query.py`: ad eşleşmeleri, sıralama, çağıran/çağrılan/alt sınıf sorguları, yalnız adla adaylar, tam metin çıktılar,
+  kesme, üç komutun çıkış kodları ve iki hata durumu, ayar yoluyla çalışma. İlk çalıştırmada iki test başarısızdı, ikisi de testin yanlış
+  beklentisiydi (çağrı sırası kaynak sırası; `shout`'un iki çağıranı var).
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.
