@@ -24,7 +24,9 @@ verilip gerekçeleriyle yazılmasını istedi.
 | # | Adım | Commit |
 |---|---|---|
 | 0 | `CLAUDE.md` (çalışma şekli, güncel sprint), hakimiyet sorularının kaldırılması, bu not | `d54f3b7 chore: start sprint 05` |
-| 1 | Golden set şeması, yükleyici, klon doğrulayıcı (`coderag.eval.golden`), `eval/README.md` (şema ve subagent talimatı) | `feat(eval): add golden set schema and checks` |
+| 1 | Golden set şeması, yükleyici, klon doğrulayıcı (`coderag.eval.golden`), `eval/README.md` (şema ve subagent talimatı) | `e5005ed feat(eval): add golden set schema and checks` |
+| 2 | `ast` denetimleri kütüphaneye taşındı (`coderag.eval.ast_check`), iki yeni denetim: tanımlar ve satır aralıkları | `refactor(eval): move the ast checks into the library` |
+| 3 | Golden set v0: subagent'ın 15 sorusu, kalıcı testler | `feat(eval): add golden set v0` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -52,6 +54,22 @@ verilip gerekçeleriyle yazılmasını istedi.
 - Birim testleri sahte bir depoyla (`tests/test_golden.py`). Klonu ve gerçek seti kullanan testler set yazılınca eklenecek.
 - `eval/README.md`: şema tablosu, örnek satır, soru türleri ve subagent'a verilen talimatın **sözcüğü sözcüğüne** metni.
   İlk testte yalnızca benim satır sayımım yanlıştı (kod doğruydu).
+
+### Adım 2: `ast` denetimleri (`coderag.eval.ast_check`)
+- S03 ve S04'te `tests/test_chunking_fastapi.py` içinde duran `ast` tabanlı denetimler (docstring, import, çağrı, route,
+  bağımlılık) rapor da aynı sayıları üretebilsin diye kütüphaneye taşındı; testler artık `run_checks`'i çağırır
+  (`CHECKS` sözlüğündeki her denetim için bir parametreli test). Mantık değişmedi; her denetim `(karşılaştırılan sayı,
+  fark mesajları)` döner.
+- **İki yeni denetim:** `definitions` (Python'un bulduğu işlev, metot ve sınıflar ile chunk birimleri aynı küme; S03'ten kalma
+  tree-sitter tabanlı test böylece `ast` tabanlısıyla değişti), `conditional_definitions` (`if`/`try` içindeki tanımlar
+  `defined_names`'de) ve `line_ranges` (bir tanımın chunk'ları ilk decorator'ından, ya da üstündeki yorum satırlarından, son
+  satırına kadar; artık `file:line` atıflarının satırları bağımsız bir ayrıştırıcıyla doğrulanıyor). `parse` denetimi de
+  Python ve tree-sitter'ın hangi dosyaların geçerli olduğunda anlaştığını sayar.
+- Klonda dokuz denetimin hepsi ilk çalıştırmada farksız geçti.
+- Denetimlerin **başarısız olabildiği** `tests/test_ast_check.py` ile gösterilir: bilerek bozulmuş chunk'larla (eksik/fazla birim,
+  yanlış `defined_names`, kaydırılmış satırlar, yanlış docstring, eksik/uydurma import, eksik ya da yabancı route, eksik
+  bağımlılık) her denetimin fark bildirdiği, ve S02'de belgelenen gövdesiz `def f():` örneğinde `parse` denetiminin iki
+  ayrıştırıcının ayrıştığını yakaladığı sınanır. İlk çalıştırmada bir testteki beklenen çağrı sayısı yanlıştı (kod doğruydu).
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sahibinde.
