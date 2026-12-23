@@ -3,8 +3,10 @@
 Branch: `sprint/s05-acceptance` · Başlangıç: 2026-12-23
 
 ## Durum
-Başladı. Plan ve kararlar aşağıda; sahibi bu sprintte soru sorulmamasını, kararların önceki kararlarla tutarlı biçimde
-verilip gerekçeleriyle yazılmasını istedi.
+**Kapsamdaki her şey bitti (2026-12-23):** `reports/phase1.md` (ve onu üreten komut), `eval/golden.jsonl` (15 soru, şema,
+talimat, klonda otomatik doğrulama), README'den rapora link, roadmap'te M1 = tamamlandı. 744 test geçiyor, ruff temiz, klon
+değişmedi. Sahibi bu sprintte soru sorulmamasını, kararların önceki kararlarla tutarlı biçimde verilip gerekçeleriyle
+yazılmasını istedi. Push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sahibinde.
 
 ## Çalışma şekli değişikliği (sahip kararı)
 - Sprint notlarında artık "hakimiyet soruları" yok; S00–S04 notlarından kaldırıldı (`sprint-00`'daki "Açık işler" maddesi
@@ -26,7 +28,8 @@ verilip gerekçeleriyle yazılmasını istedi.
 | 0 | `CLAUDE.md` (çalışma şekli, güncel sprint), hakimiyet sorularının kaldırılması, bu not | `d54f3b7 chore: start sprint 05` |
 | 1 | Golden set şeması, yükleyici, klon doğrulayıcı (`coderag.eval.golden`), `eval/README.md` (şema ve subagent talimatı) | `e5005ed feat(eval): add golden set schema and checks` |
 | 2 | `ast` denetimleri kütüphaneye taşındı (`coderag.eval.ast_check`), iki yeni denetim: tanımlar ve satır aralıkları | `refactor(eval): move the ast checks into the library` |
-| 3 | Golden set v0: subagent'ın 15 sorusu, kalıcı testler | `feat(eval): add golden set v0` |
+| 3 | Golden set v0: subagent'ın 15 sorusu, kalıcı testler | `46145b2 feat(eval): add golden set v0` |
+| 4 | `reports/phase1.md`, onu üreten `rag phase1-report` komutu, testleri; README'den link, roadmap'te M1 = tamamlandı | `feat(eval): add phase 1 report` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -92,11 +95,35 @@ verilip gerekçeleriyle yazılmasını istedi.
   - `docs_src/` hiçbir sorunun cevabı değil (D4): oradaki öğretici uygulamalar indekslenmediği için set bu boşluğu ölçmez.
   - g12, g14'ün bazı `expected_lines` aralıkları tek satır (örn. `fastapi/routing.py:1357`); bunlar bir listenin birleştirildiği
     ya da bir değerin geçirildiği tek satırı işaret ediyor, retrieval değerlendirmesinde aralık eşleşmesi buna göre ele alınmalı.
-  - Soruların yarısından fazlası yalnızca birkaç dosyaya bakar (g01–g03, g10, g11 tek dosya); `multi_file` ve `flow` soruları
-    asıl zorluk: 2–4 dosyadan parça gerektiriyor.
+  - 15 sorunun 8'i tek bir dosyadan cevaplanır (g01, g02, g03, g05, g06, g10, g11, g12); asıl zorluk `flow` ve `multi_file`
+    sorularında: 2–4 dosyadan parça gerektiriyorlar (g04, g07–g09, g13–g15).
 - Kalıcı testler `tests/test_golden_set.py`: kimlikler `g01`–`g15`, her türden en az 2, yarıdan çoğu yalnızca `fastapi/`, en az 4'ü
   yalnızca `tests/`, her dosya `fastapi/` ya da `tests/` altında, soru tekrarı yok (klonsuz); her dosya, sembol ve satır aralığı klonda
   doğrulanır (klon yoksa `skip`).
+
+### Adım 4: faz 1 raporu (`coderag.eval.phase1`, `reports/phase1.md`)
+- **Komut:** `rag phase1-report [--output DOSYA] [--repo DİZİN] [--timings/--no-timings]`. `measure()` taramayı, parse'ı
+  (tree-sitter ve `ast`), chunk'lamayı, metadata kapsamını, çağrı sınıflandırmasını ve dokuz `ast` denetimini çalıştırıp bir
+  `Phase1` kaydı döndürür; `render_report()` bunu markdown'a çevirir. Süreler `measure_timings()` ile ayrı ölçülür
+  (3 çalıştırmanın ortancası, dosyalar bellekte).
+- **Bölümler:** özet, tarama (dışlananlar, en büyük dosyalar, `git ls-files` karşılaştırması), parse (iki ayrıştırıcının uyumu),
+  chunk'lama (tür × kaynak/test sayıları, boyut dağılımı, bölünen birimler, 200 bayt altı, garantiler), metadata (alan kapsamı,
+  route ve bağımlılıklar, çağrı çözümlenebilirliği, embedding ek baytı, çağrıyla yapılan kayıtlar), `ast` karşılaştırması
+  (denetim başına karşılaştırılan sayı ve fark), bilinen sınırlar, süreler, yeniden üretme.
+- **Belirlenimcilik (D1):** süreler, tarih ve ortam bilgisi `<!-- timings -->` işaretleri arasında; geri kalan yalnızca depo ve
+  koda bağlı. `tests/test_phase1.py` kayıtlı raporu (süre bloğu hariç) taze ölçümle karşılaştırır; rapor güncel değilse test
+  başarısız olur (klon yoksa `skip`).
+- **Sonuç (klon, 668 dosya, 5 604 chunk):** her denetim farksız: **0 fark, 36 465 karşılaştırma, 9 denetim**; tree-sitter ve
+  `ast` 668 dosyanın hepsinde geçerli buluyor; `git ls-files` ile tarama aynı 668 dosya (git 1 167 izliyor, 499'u `docs_src/` ve
+  `scripts/`'te); her dolu satır tam bir chunk'ta, sınırı aşan çok satırlı chunk yok. Süreler (bu makine, Python 3.14.7): tarama
+  0,17 sn, tree-sitter 0,60 sn (6,4 MB/sn), `ast` 0,67 sn, chunk'lama (parse dahil) 2,78 sn.
+- **Bilinen sınırlar bölümü** rakamları ölçümden alır (örn. kayıt çağrıları, kaynaktaki route sayısı), böylece eskimez.
+- **Python sürümü:** `ast` sonuçları Python sürümüne bağlı olabilir (konum bilgisi). Rapor bu makinede 3.14.7 ile üretildi;
+  3.12 yerelde App Control yüzünden çalıştırılamıyor ve CI'da klon olmadığı için klon testleri orada atlanır. Yani `ast`
+  karşılaştırmasının 3.12'de aynı sonucu verdiği doğrulanmadı.
+- Elde ettiğim ilk taslakta düzelttiklerim: denetim tablosunda ikinci sütunun sağa hizalanması, "Not indexed" cümlesinde `.git`'in
+  listelenmesi, `include_router`/`mount` çağrılarının "route ekleyen çağrı" gibi sayılması (yol önekini etkiliyorlar, route
+  eklemiyorlar), özet cümlesinin dolambaçlı olması.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sahibinde.
