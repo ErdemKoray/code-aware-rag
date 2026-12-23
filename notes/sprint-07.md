@@ -30,7 +30,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 4 | Batch bölme (E8) | `feat(embed): split texts into requests` |
 | 5 | Oran sınırlayıcı ve geri çekilme (E9, E10) | `9e09be3 feat(embed): add the rate limiter and backoff` |
 | 6 | `VoyageEmbedder` (E11, E12) | `c6ff967 feat(embed): add the voyage embedder` |
-| 7 | Canlı duman testi, CI güvencesi, servisin bildirdiği sınıra uyum (E13), varsayılan sınırlar | `feat(embed): add live tests and follow stated rate limits` |
+| 7 | Canlı duman testi, CI güvencesi, servisin bildirdiği sınıra uyum (E13), varsayılan sınırlar | `663bf6a feat(embed): add live tests and follow stated rate limits` |
+| 8 | Token tahmini kalibrasyonu (E5), klon ölçümü ve `reports/embedding.md` (E14), README, sonuçlar | `feat(embed): add the embedding estimate` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -38,7 +39,8 @@ Başladı. Plan ve kararlar aşağıda.
 | E1 | Voyage'a **`voyageai` SDK'sı yerine `httpx` ile doğrudan** (`POST https://api.voyageai.com/v1/embeddings`) istek atılır | Tek uç nokta, sade gövde; SDK numpy ve ağır bağımlılıklar getirir, kendi yeniden deneme davranışı olur ve testte ağı kesmek zorlaşır. `httpx.MockTransport` ile tüm istek mantığı ağsız test edilir; yeniden deneme, oran sınırı ve loglama bizim elimizde |
 | E2 | Ayarlar `Settings`'ten: `voyage_model` (varsayılan `voyage-code-3`), `embedding_dim` (1024), `voyage_requests_per_minute` (**3**), `voyage_tokens_per_minute` (**10 000**), `voyage_max_retries` (6). Boyut **her istekte açıkça** (`output_dimension`) gönderilir | Boyut modelin varsayılanına bağlı kalmasın; S08 Qdrant koleksiyonunu bu sayıyla kurar. **Oran sınırı varsayılanları ilk taslakta 2 000 / 3 000 000 idi (belgelenmiş "ödeme yöntemi eklenmiş" değerler); ilk canlı çalıştırma bunun bu hesap için yanlış olduğunu gösterdi** (adım 7): servis ödeme yöntemsiz hesaba 429 ile "3 RPM ve 10K TPM" diyor. Varsayılan artık bu güvenli değer; ödeme yöntemi eklenince `.env`'de `VOYAGE_REQUESTS_PER_MINUTE=2000`, `VOYAGE_TOKENS_PER_MINUTE=3000000` yazılır |
 | E4 | Arayüz `typing.Protocol` (`runtime_checkable`): `model`, `dim`, `stats`, `embed_documents(texts) -> list[list[float]]`, `embed_query(text) -> list[float]`. Belge ve sorgu ayrı yöntemler; `input_type` arayüzde görünmez. Sayaçlar `EmbedStats` (`calls`, `requests`, `texts`, `tokens`, `retries`) | Geri kalan kod `input_type` dizgesini bilmek zorunda kalmasın; sorgu ile belgeyi karıştırmak imkânsız olsun. Protocol: Fake ve Voyage ortak taban sınıfa bağlanmaz |
-| E5 | Token tahmini `ceil(UTF-8 bayt / BYTES_PER_TOKEN)` (`embed/tokens.py`); sabit gerçek chunk'larla ölçülür (adım 8) ve **yüksek tarafa** seçilir | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar; ağsız ölçüm bu istendi. Hafif yüksek tahmin: istek başına 120 000 token sınırını aşmamak ve maliyeti düşük göstermemek için |
+| E5 | Token tahmini ağsız yapılır (`embed/tokens.py`). **İlk taslak (adım 2): UTF-8 bayt / 3,0. Adım 8'de gerçek sayımlarla çürütüldü ve değiştirildi:** metin "parçalara" bölünür (harf ya da rakam dizisi her 4 karakter için 1 parça, diğer görünür karakter 1 parça, boşluk 0) ve parça sayısı sabit bir sayıya bölünür. İki sayı var: `estimate_tokens` (en iyi tahmin, `PIECES_PER_TOKEN = 1,44`; rapor ve maliyet için) ve `budget_tokens` (yüksek tahmin, `BUDGET_PIECES_PER_TOKEN = 1,2`; istek boyutlandırma ve hız sınırlayıcı rezervasyonu için) | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar. Girintili kodun çoğu boşluktur ve token tutmaz: bayt/token 3,5 ile 8,6 arasında oynuyordu (sapma %23–27), parça/token ise %8 sapıyor. Tek sabit iki işi yapamaz: maliyette doğruluk, batch'te temkin gerekir |
+| E14 | Klon ölçümü `rag embed-estimate` (`embed/estimate.py`), çıktı `reports/embedding.md`, **API'ye hiç istek atmaz**; rapor taze ölçümle birebir aynı olmak zorundadır (test). İstek sayısı temkinli sayımla (E5), süre en iyi tahmin tokenlarıyla hesaplanır, iki hesap türü için: ödeme yöntemsiz (3 / 10 000) ve ödeme yöntemli (2 000 / 3 000 000) | Yeniden üretilebilir (S05/S06 düzeni); "tam indeksleme ne kadar sürer ve ne tutar" sorusu S08'den önce cevaplanmalı |
 | E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
 | E7 | `FakeEmbedder(dim=16, model="fake-embedder")`: vektör = kelime başına sabit sözde-rastgele vektörlerin (`shake_256`) toplamı, birim uzunluğa normalize; sorgu aynı metnin belge vektöründen sabit bir vektörle (ağırlık 0,5) kaydırılmış hâli; kelimesiz metin için sabit yedek vektör. Sayaçlar gerçek gömücüyle aynı `EmbedStats` | Deterministik ve ağsız (her Python sürümünde aynı bayt dizisi). Ortak kelime = daha yakın vektör: S08 sonrası arama testleri sahte gömücüyle uçtan uca anlamlı olsun. Sorgu ≠ belge: `input_type` farkı testlerde de görülebilsin |
 | E8 | Batch'leme: metinler sırayla, en çok **128 metin** ve tahmini **100 000 token**'lık koşulara bölünür (`embed/batching.py`); tek başına bütçeyi aşan metin kendi isteğini alır | API sınırı 1 000 metin / 120 000 token; 128 belgelerdeki örnek boyut. Chunk başına ~1 000 token ile token bütçesi 128'den önce dolar. 100 000: tahmin gerçeğin biraz üstünde, 120 000'in altında pay bırakır. Tek devasa metin tüm çağrıyı düşürmesin diye kendi isteği (servis `truncation=true` ile bağlam uzunluğuna keser). 400'de "isteği ikiye böl" yedeği **yok**: 400 başka nedenle de gelir, bölmek hatayı gizler |
@@ -115,6 +117,41 @@ Başladı. Plan ve kararlar aşağıda.
   sayı içermeyen 429 sınır değiştirmez; reddedilen istek tokenını geri verir (sonsuz döngü hatasının testi).
 - **Hata (kendi hatam):** ilk uygulamada reddedilen isteğin tahmini tokenı pencerede kalıyordu; sınır düşünce sonraki istek 60 sn bekliyor, sahte saatli testte hiç ilerlemeyen saat
   yüzünden sonsuz döngü oluyordu (test paketi 10 dk takıldı, görevi durdurdum). `settle(0)` ile düzeltildi.
+
+### Adım 8: token kalibrasyonu ve klon ölçümü (`embed/tokens.py`, `embed/estimate.py`, `rag embed-estimate`, `reports/embedding.md`)
+- **Kalibrasyon (gerçek API, küçük):** klonun 5 604 chunk'ından eşit aralıklı iki örnek, 4'erli isteklerle gömüldü: 40 chunk (aralık 140, ofset 0) ve 80 chunk
+  (aralık 70, ofset 35; ilkinden ayrık). Toplam **120 chunk, 17 170 gerçek token** (liste fiyatıyla yaklaşık 0,003 $). Servisin saydığı değerler
+  `eval/token_calibration.json`'da, tahminin gerçekle karşılaştırması `tests/test_embed_tokens.py`'de (klon varsa). Bu, "klon ölçümünde API yok" şartının dışında,
+  ayrı ve belgelenmiş küçük bir kullanımdır: ölçüm komutunun kendisi hiç istek atmaz. Kalibrasyon betikleri `data/out/` altında (gitignore).
+- **İlk tahmin yanlıştı (kendi hatam):** bayt/3,0 ile klon tahmini 1 525 119 token çıkıyordu; gerçek orana (bayt/token toplamda 5,0) göre **%71 fazla**. Üstelik
+  istek başına oran 3,5–8,6 arasında oynuyordu (büyük, girintili chunk'larda yüksek), yani bayt tabanlı hiçbir sabit iyi olamazdı.
+- **Yeni yöntem ve doğrulama:** parça sayımı (E5). Birinci örnekten uydurulan oran (1,439 parça/token) ikinci örneğin toplamını **−%0,20** hatayla tahmin etti
+  (12 133 tahmin, 12 157 gerçek); iki örneğin toplamında **+%0,14**; tek bir 4'lü istekte −%9 ile +%26 arası. Temkinli sayım her ölçülen istekte gerçeğin
+  1,09 ile 1,51 katı (hiçbirinde altında değil). Denenen varyantlar (uzun harf dizisini bölme: yok, 12, 8, 6, 4): 4 seçildi çünkü sapma %8,2 ve 4 000 harflik bir
+  blok 1 000 parça sayılıyor (gerçekçi alt sınır), yok-varyantında 1 parça sayılırdı.
+- **Sınır:** örnek 120 chunk; chunk başına ortalama 718 bayt, nüfus 815 bayt (örnek biraz küçük chunk'lara kayık). Parça tabanlı yöntem bayt başına değil
+  metin başına çalıştığı için bu kaymaya duyarsız, ama büyük chunk'larda (4 000 bayt) örnek az. Toplam hatanın küçük çıkması bu yüzden "kesin" değil, "ölçülen örnekte" bir sonuçtur.
+- **Sonuçlar (`reports/embedding.md`, 5 604 chunk, 668 dosya):**
+  | Ölçü | Sonuç |
+  |---|---|
+  | Gömülecek token (en iyi tahmin) | **890 189** (temkinli sayımla 1 067 344, +%19,9) |
+  | Liste fiyatıyla maliyet (`voyage-code-3`, 0,18 $/M) | **0,1602 $** (temkinli: 0,1921 $) |
+  | Chunk başına token | ortalama 159, medyan 105, %95'lik 519, en büyük 955 |
+  | Dağılım | kaynak 678 chunk / 184 338 token (%20,7); **testler 4 926 chunk / 705 851 token (%79,3)** |
+  | Tür | `function` %78,3, `method` %11,8, `module` %6,8, `class` %1,9, `class_header` %1,3 |
+  | Gömme metni, ham metne göre | 4 569 736 bayt, %20,5 fazla (başlık satırları, K7) |
+  | İstek sayısı / süre, ödeme yöntemsiz (3 RPM, 10K TPM) | 109 istek, **yaklaşık 89 dakika** (token sınırı belirler) |
+  | İstek sayısı / süre, ödeme yöntemli (2 000 RPM, 3 M TPM) | 44 istek, **yaklaşık 18 saniye** |
+- **Yorum / sahibine kalan kararlar (S08 öncesi):** (1) Tam indeksleme ödeme yöntemsiz hesapta ~1,5 saat sürer ve ücretsiz kotaya girip girmediği belirsiz
+  (kaynaklar çelişiyor); gerçek maliyet ~0,16–0,19 $ düzeyinde, yani küçük. Ödeme yöntemi eklemek süreyi 18 saniyeye indirir. (2) **Tokenların %79'u test dosyalarında:**
+  testleri indekse almak maliyetin ve süre için neredeyse tamamı demek; ama golden set'in sorularının hangi dosyalara ihtiyaç duyduğuna S08/S09 değerlendirmesinde bakılmalı.
+  Bu bir kapsam kararı (yalnız kaynak 184 338 token, ödeme yöntemsiz ~18 dakika), şimdilik tüm chunk'lar sayıldı, hiçbir şey filtrelenmedi. (3) Uygun model: fiyat sayfasında
+  `voyage-code-4` da listeli; istek `voyage-code-3` olduğu için değiştirilmedi.
+- **Testler:** `tests/test_embed_tokens.py` (parça sayımı, tahmin/temkinli sayım, uzun harf dizisi, gerçek sayımlara karşı toplam < %2, ikinci örnek birinciden < %3, tek istek
+  < %40, temkinli sayım hiçbir ölçülen istekte gerçeğin altında değil; klon yoksa atlanır), `tests/test_embed_estimate.py` (20: sabit fixture depo sayıları, toplamların tutarlılığı, planlar,
+  süre biçimi, rapor, komut, **rapor taze ölçümle birebir aynı**). `tests/test_embed_voyage.py` metinleri artık parça sayısıyla kurulu.
+- **Hatalar:** iki testin beklentisini yanlış yazmışım (`return` 6 harf = 2 parça, 250 000 token / 3 M TPM = 0,083 dk); kod doğruydu, testler düzeltildi. Bir komuta yanlışlıkla
+  `cat >> /tmp/none` ekledim, repo dışında boş bir dosya oluşturdu (CLAUDE.md kuralına aykırı, içerik yok); fark edip sildim.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.

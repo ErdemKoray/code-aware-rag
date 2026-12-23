@@ -206,6 +206,16 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 
 `rag graph-report --output reports/graph.md` measures the graph and prints [reports/graph.md](reports/graph.md): how many calls resolve and why the others do not, inheritance, endpoints and their dependencies, and names that several files define. A test fails when the committed report no longer matches.
 
+### Embeddings
+
+`coderag.embed` turns chunk texts into vectors. `Embedder` is the interface (`embed_documents`, `embed_query`, `dim`, `model`, call and token counters); `VoyageEmbedder` talks to the Voyage AI API and `FakeEmbedder` is a deterministic offline stand-in that every unit test uses.
+
+- The model comes from the settings (`VOYAGE_MODEL`, default `voyage-code-3`), the vector size from `EMBEDDING_DIM` (default `1024`). The key is `VOYAGE_API_KEY` in `.env`; it is never printed, logged or put in an error message.
+- Documents and queries are sent with their own `input_type`, in requests of at most 128 texts, with a rate limit, and with exponential backoff on 429 and 5xx. Every call logs its tokens and its estimated cost (list price). The Batch API is not used.
+- **Rate limits:** an account without a payment method may send 3 requests and 10,000 tokens a minute; the defaults follow that (`VOYAGE_REQUESTS_PER_MINUTE`, `VOYAGE_TOKENS_PER_MINUTE`). With a payment method set `2000` and `3000000`. If the service answers 429 with lower limits than the ones in use, the embedder follows them.
+- `rag embed-estimate --output reports/embedding.md` estimates the tokens, the cost and the time of embedding the whole repository, without calling the API ([reports/embedding.md](reports/embedding.md)).
+- Tests marked `live` call the real API (a few thousand tokens). A plain `pytest` does not select them; run `uv run python -m pytest -m live`. They are skipped without a key and never run in CI.
+
 `rag index`, `rag search` and `rag ask` are not implemented yet.
 
 ## Target repository
@@ -235,6 +245,14 @@ src/coderag/
     fastapi.py    # FastAPI routes and Depends / Security dependencies
   embed/
     text.py       # the text that goes to the embedding model for a chunk
+    base.py       # the Embedder interface, its counters and EmbeddingError
+    fake.py       # deterministic offline embedder for tests
+    voyage.py     # Voyage AI client: input types, batches, rate limit, retries, logging
+    batching.py   # splits texts into requests
+    limits.py     # rate limiter and backoff
+    tokens.py     # token estimates without an API call
+    pricing.py    # list price of a model
+    estimate.py   # tokens, cost and time of embedding a whole repository
   graph/
     schema.py     # the SQLite tables and the schema version
     modules.py    # file path <-> module name, standard library check
@@ -249,7 +267,7 @@ src/coderag/
     phase1.py     # measures phase 1 and renders the report
     golden.py     # loads and checks the golden set
 eval/             # golden set (questions with their expected files and symbols)
-reports/          # generated reports (phase1.md, graph.md)
+reports/          # generated reports (phase1.md, graph.md, embedding.md)
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

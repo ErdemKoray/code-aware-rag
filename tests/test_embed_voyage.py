@@ -14,6 +14,11 @@ KEY = "pa-test-secret-key-123"
 DIM = 256
 
 
+def words(count: int) -> str:
+    """A text of `count` pieces (see embed.tokens): about count / 1.2 cautious tokens."""
+    return "w " * count
+
+
 def answer(request: httpx.Request, tokens_per_text: int = 10, dim: int = DIM) -> httpx.Response:
     """A good answer: vector i of a text is [i, i, i, i], in the order asked."""
     texts = json.loads(request.content)["input"]
@@ -201,7 +206,7 @@ def test_many_texts_go_out_in_several_requests_and_come_back_in_order():
 
 def test_the_token_budget_also_cuts_requests():
     server = Server()
-    texts = ["x" * 300] * 4  # about 100 tokens each
+    texts = [words(120)] * 4  # 100 cautious tokens each
 
     make(server, max_batch_texts=100, max_batch_tokens=250).embed_documents(texts)
 
@@ -393,8 +398,8 @@ def test_a_429_that_states_lower_limits_lowers_the_limits_in_use():
 
 
 def test_a_batch_that_no_longer_fits_the_stated_limit_is_cut_and_nothing_is_lost():
-    # Four texts of about 3 000 estimated tokens each: 12 000 in one request, over 10K TPM.
-    texts = [f"{i}" + "x" * 8_999 for i in range(4)]
+    # Four texts of about 3 000 cautious tokens each: 12 000 in one request, over 10K TPM.
+    texts = [f"{i} " + words(3_600) for i in range(4)]
     limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
@@ -412,7 +417,7 @@ def test_a_batch_that_no_longer_fits_the_stated_limit_is_cut_and_nothing_is_lost
 
 
 def test_the_budget_of_the_next_requests_follows_the_stated_limit():
-    texts = [f"{i}" + "x" * 8_999 for i in range(6)]  # about 3 000 tokens each
+    texts = [f"{i} " + words(3_600) for i in range(6)]  # about 3 000 tokens each
     limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
@@ -434,8 +439,8 @@ def test_a_refused_request_gives_its_tokens_back_to_the_rate_limit():
     limiter = RateLimiter(100, 10_000, clock=lambda: now[0], sleep=sleep)
     server = Server(lambda n, r: httpx.Response(503) if n == 0 else answer(r))
 
-    # About 8 000 estimated tokens: two of them in a minute would not fit under 10 000.
-    make(server, rate_limiter=limiter).embed_query("x" * 24_000)
+    # About 8 000 cautious tokens: two of them in a minute would not fit under 10 000.
+    make(server, rate_limiter=limiter).embed_query(words(9_600))
 
     assert len(server.requests) == 2
     assert waits == []

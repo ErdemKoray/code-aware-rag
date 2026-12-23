@@ -1,6 +1,5 @@
 from coderag.embed.base import Embedder, EmbedStats
 from coderag.embed.pricing import estimate_cost, format_cost
-from coderag.embed.tokens import BYTES_PER_TOKEN, estimate_tokens
 
 
 def test_stats_start_at_zero():
@@ -21,18 +20,6 @@ def test_a_class_with_the_four_members_is_an_embedder():
 
     assert isinstance(Minimal(), Embedder)
     assert not isinstance(object(), Embedder)
-
-
-def test_token_estimate_is_the_utf8_size_over_a_fixed_number():
-    assert estimate_tokens("") == 0
-    assert estimate_tokens("a") == 1
-    assert estimate_tokens("a" * 300) == int(300 / BYTES_PER_TOKEN)
-    # Bytes, not characters: "é" is two bytes.
-    assert estimate_tokens("é" * 300) == int(600 / BYTES_PER_TOKEN)
-
-
-def test_token_estimate_rounds_up():
-    assert estimate_tokens("a" * 301) == int(301 / BYTES_PER_TOKEN) + 1
 
 
 def test_cost_is_the_list_price_of_the_tokens():

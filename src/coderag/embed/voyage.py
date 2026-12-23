@@ -22,7 +22,7 @@ from coderag.embed.base import EmbeddingError, EmbedStats
 from coderag.embed.batching import DEFAULT_MAX_TEXTS, DEFAULT_MAX_TOKENS, batch_end
 from coderag.embed.limits import RateLimiter, backoff_delay
 from coderag.embed.pricing import estimate_cost, format_cost
-from coderag.embed.tokens import estimate_tokens
+from coderag.embed.tokens import budget_tokens
 
 log = logging.getLogger("coderag.embed")
 
@@ -134,7 +134,7 @@ class VoyageEmbedder:
         while start < len(texts):
             # The budget is read again for each request: a 429 may have lowered the limits.
             budget = min(self._max_batch_tokens, self._limiter.tokens_per_minute)
-            end = batch_end(texts, start, estimate_tokens, self._max_batch_texts, budget)
+            end = batch_end(texts, start, budget_tokens, self._max_batch_texts, budget)
             try:
                 vectors += self._request(texts[start:end], input_type)
             except _Resize:
@@ -169,7 +169,7 @@ class VoyageEmbedder:
             "output_dimension": self._dim,
             "output_dtype": "float",
         }
-        estimate = sum(estimate_tokens(text) for text in batch)
+        estimate = sum(budget_tokens(text) for text in batch)
         for attempt in range(self._max_retries + 1):
             reservation = self._limiter.acquire(estimate)
             problem, retry_after = "", None
