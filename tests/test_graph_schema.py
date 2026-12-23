@@ -137,7 +137,7 @@ def test_open_refuses_a_missing_file_a_foreign_file_and_another_version(tmp_path
         open_graph(old)
 
 
-# --- module names ----------------------------------------------------------------------------------
+# --- module names ----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
