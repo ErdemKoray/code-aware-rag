@@ -1,0 +1,67 @@
+"""Module names of the files of a repository, and what an import refers to (decision D7).
+
+Files are named the way Python would import them from the repository root:
+`fastapi/routing.py` is `fastapi.routing`, `fastapi/__init__.py` is `fastapi`.
+"""
+
+import sys
+from collections.abc import Iterable
+from pathlib import PurePosixPath
+
+
+def module_name(path: str) -> str:
+    """The dotted module name of a repository-relative .py path."""
+    parts = list(PurePosixPath(path).with_suffix("").parts)
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def is_package_file(path: str) -> bool:
+    return PurePosixPath(path).name == "__init__.py"
+
+
+def absolute_module(path: str, module: str, level: int) -> str | None:
+    """What `from <dots><module> import ...` in the file at path refers to, as a dotted name.
+
+    level is the number of leading dots (0: the import is already absolute). The result is
+    None when the dots climb out of the repository. The module may be empty for `from . import x`
+    in a top-level file, which is then the empty (root) package.
+    """
+    if level == 0:
+        return module
+    package = module_name(path).split(".") if module_name(path) else []
+    if not is_package_file(path):
+        package = package[:-1]  # the package a plain module lives in
+    climb = level - 1
+    if climb > len(package):
+        return None
+    base = package[: len(package) - climb]
+    return ".".join([*base, *([module] if module else [])])
+
+
+def is_stdlib(module: str) -> bool:
+    """Is the top-level package of a module part of the standard library?"""
+    return module.split(".")[0] in sys.stdlib_module_names
+
+
+class ModuleMap:
+    """The modules of a repository: name -> file path."""
+
+    def __init__(self, paths: Iterable[str]) -> None:
+        self._by_module: dict[str, str] = {}
+        for path in sorted(paths):
+            self._by_module.setdefault(module_name(path), path)
+
+    def __contains__(self, module: str) -> bool:
+        return module in self._by_module
+
+    def path_of(self, module: str) -> str | None:
+        return self._by_module.get(module)
+
+    def longest(self, parts: list[str]) -> int:
+        """How many leading parts of a dotted name form a module of the repository (0: none)."""
+        for count in range(len(parts), 0, -1):
+            if ".".join(parts[:count]) in self._by_module:
+                return count
+        return 0

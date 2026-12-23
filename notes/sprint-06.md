@@ -20,7 +20,7 @@ Başladı. Plan ve kararlar aşağıda.
 |---|---|---|
 | 0 | `CLAUDE.md` (güncel sprint), bu not | `chore: start sprint 06` |
 | 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | `ci: fetch the pinned fastapi clone` |
-| 2 | Şema ve modül haritası | |
+| 2 | Şema ve modül haritası | `feat(graph): add the sqlite schema and module map` |
 | 3 | `files` ve `symbols` (chunk'lardan) | |
 | 4 | `imports` ve isim çözümleme | |
 | 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | |
@@ -59,6 +59,18 @@ Başladı. Plan ve kararlar aşağıda.
   kırılma noktaları: Linux/Windows farkı (yol, sıralama), `ast` konum bilgisinin 3.12'deki davranışı (rapor tazeliği testi ve
   `ast` denetimleri bunu ölçer). S05'teki "3.12'de doğrulanmadı" maddesi bu yüzden **açık** bırakıldı, ilk yeşil CI'dan
   sonra kapatılacak.
+
+### Adım 2: şema ve modül haritası (`coderag.graph.schema`, `coderag.graph.modules`)
+- `schema.create(yol, source=...)` dosyayı silip baştan kurar (üst klasörleri açar), `foreign_keys` açık; `open_graph(yol)` salt
+  okunur açar ve `meta.schema_version` uyuşmuyorsa ya da dosya bir grafik değilse `SchemaVersionError` verir (D2, D3).
+- Sözlükler `CHECK` kısıtıyla veritabanında da zorlanır: `calls`/`inherits`/`depends`'te `resolution` (D6: 4 çözülen + 11 çözülemeyen
+  neden), `symbols.kind` (`module`, `function`, `method`, `class`, `conditional`), `depends.kind`/`via`. `calls` için
+  `UNIQUE(caller_id, callee)`; `symbols` için bilerek benzersizlik yok (yeniden tanımlar, `@x.setter` gibi aynı nitelikli ad iki kez
+  olabilir).
+- `modules.py`: dosya yolundan modül adı (`fastapi/__init__.py` → `fastapi`), göreli import'un mutlak karşılığı (`absolute_module`;
+  depo dışına taşan noktalar `None`), `is_stdlib` (`sys.stdlib_module_names`), `ModuleMap` (ad → dosya, en uzun modül öneki).
+- Testler: tablolar, meta, yeniden kurma, yabancı anahtar, sözlük dışı değerlerin reddi, `UNIQUE`, salt okunur açma ve üç ret
+  durumu; modül adı ve göreli import örnekleri.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.
