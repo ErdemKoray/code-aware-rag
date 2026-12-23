@@ -71,5 +71,32 @@ verilip gerekçeleriyle yazılmasını istedi.
   bağımlılık) her denetimin fark bildirdiği, ve S02'de belgelenen gövdesiz `def f():` örneğinde `parse` denetiminin iki
   ayrıştırıcının ayrıştığını yakaladığı sınanır. İlk çalıştırmada bir testteki beklenen çağrı sayısı yanlıştı (kod doğruydu).
 
+### Adım 3: golden set v0 (`eval/golden.jsonl`)
+- **Nasıl yazıldı:** genel amaçlı bir subagent, `eval/README.md`'deki talimatın birebir aynısıyla (yalnızca FastAPI klonu ve şema)
+  başlatıldı; yaklaşık 3 dakika, 53 araç çağrısı. Dosya yazmadı; yanıtındaki 15 JSON satırı olduğu gibi `eval/golden.jsonl`'e
+  yazıldı. Raporuna göre yalnızca klondaki 18 dosyayı açtı (hepsi `fastapi/` ve `tests/` altında), depo dışında hiçbir şeye
+  bakmadığını söyledi. **Bu beyan denetlenemez**: sınırlama araç düzeyinde zorlanmadı, yalnızca talimatla sağlandı (D8).
+- **Doğrulama:** `verify_question` 15 sorunun hepsinde **0 sorun** verdi (her dosya indekslenenler arasında, her sembol
+  `ast`'ta var, her satır aralığı dosya sınırları içinde ve beklenen bir sembole değiyor). Bu yüzden D9'daki düzeltmelerden
+  **hiçbirine gerek kalmadı**; hiçbir alan değiştirilmedi.
+- Satır aralıklarına ayrıca baktım (doğrulayıcının gevşek "değiyor" koşuluna güvenmemek için): 45 aralığın 42'si ilgili sembolün
+  içinde, çoğu sembolün tam kendisi (`Dependant` 32–51, `is_body_allowed_for_status_code` 26–40 vb.). 3'ü "kısmen": g06 ve g11'de
+  aralık, listedeki iki ardışık işlevi birlikte kapsıyor; g13'te `main.py:5-8` `app` değişkenine ek olarak hemen altındaki
+  `include_router` satırlarını kapsıyor. Üçü de amaçlandığı gibi, düzeltme gerekmedi.
+- **Dağılım:** her türden 3 soru (`definition` g01–g03, `how_it_works` g04–g06, `flow` g07–g09, `dependencies` g10–g12,
+  `multi_file` g13–g15). Yanıtı yalnızca `fastapi/` dosyalarında olan 10, yalnızca `tests/`'te olan 4 (g06, g10, g11, g13), karışık
+  1 (g15). Sorular İngilizce (D6), hiçbiri dosya adı içermiyor.
+- **Not edilmesi gerekenler (S13 eval'i için):**
+  - `dependencies` türündeki üç sorunun ikisi (g10, g11) testlerdeki uygulamalara dayanıyor; üçüncüsü (g12) kaynakta yönlendirici
+    bağımlılıklarının birleşmesini soruyor. S04'te bulunan "route ve `Depends` yalnızca testlerde" durumu burada da görünüyor.
+  - `docs_src/` hiçbir sorunun cevabı değil (D4): oradaki öğretici uygulamalar indekslenmediği için set bu boşluğu ölçmez.
+  - g12, g14'ün bazı `expected_lines` aralıkları tek satır (örn. `fastapi/routing.py:1357`); bunlar bir listenin birleştirildiği
+    ya da bir değerin geçirildiği tek satırı işaret ediyor, retrieval değerlendirmesinde aralık eşleşmesi buna göre ele alınmalı.
+  - Soruların yarısından fazlası yalnızca birkaç dosyaya bakar (g01–g03, g10, g11 tek dosya); `multi_file` ve `flow` soruları
+    asıl zorluk: 2–4 dosyadan parça gerektiriyor.
+- Kalıcı testler `tests/test_golden_set.py`: kimlikler `g01`–`g15`, her türden en az 2, yarıdan çoğu yalnızca `fastapi/`, en az 4'ü
+  yalnızca `tests/`, her dosya `fastapi/` ya da `tests/` altında, soru tekrarı yok (klonsuz); her dosya, sembol ve satır aralığı klonda
+  doğrulanır (klon yoksa `skip`).
+
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-05` / M1 etiketi sahibinde.
