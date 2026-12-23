@@ -1,0 +1,76 @@
+"""Staying under the rate limit, and waiting before a retry (decisions E9 and E10).
+
+`RateLimiter` keeps the requests of the last 60 seconds (their count and their tokens) and makes
+a new request wait until it fits under both limits. The clock and the sleep are parameters, so
+tests do not wait. `backoff_delay` is the exponential wait between two tries of a failed request.
+"""
+
+import random
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+
+WINDOW_SECONDS = 60.0
+
+
+@dataclass
+class Reservation:
+    """The room one request took in the window; `settle` replaces the estimate by the real count."""
+
+    at: float
+    tokens: int
+
+    def settle(self, tokens: int) -> None:
+        self.tokens = tokens
+
+
+class RateLimiter:
+    def __init__(
+        self,
+        requests_per_minute: int,
+        tokens_per_minute: int,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        if requests_per_minute <= 0 or tokens_per_minute <= 0:
+            raise ValueError("the limits must be positive")
+        self._requests = requests_per_minute
+        self._tokens = tokens_per_minute
+        self._clock = clock
+        self._sleep = sleep
+        self._window: deque[Reservation] = deque()
+        self.waited = 0.0  # seconds spent waiting for room, for the logs
+
+    def acquire(self, tokens: int) -> Reservation:
+        """Wait until a request of about `tokens` tokens fits, then take its room."""
+        while True:
+            now = self._clock()
+            while self._window and now - self._window[0].at >= WINDOW_SECONDS:
+                self._window.popleft()
+            used = sum(r.tokens for r in self._window)
+            fits = len(self._window) < self._requests and (
+                not self._window or used + tokens <= self._tokens
+            )
+            if fits:
+                reservation = Reservation(at=now, tokens=tokens)
+                self._window.append(reservation)
+                return reservation
+            wait = self._window[0].at + WINDOW_SECONDS - now
+            self.waited += wait
+            self._sleep(wait)
+
+
+def backoff_delay(
+    attempt: int,
+    base: float = 1.0,
+    cap: float = 60.0,
+    rng: Callable[[], float] = random.random,
+) -> float:
+    """Seconds to wait before retry number `attempt` (0 for the first retry).
+
+    Doubles each time up to `cap`; the wait is between half of that and all of it (a random
+    part), so that several clients do not come back at the same moment.
+    """
+    ceiling = min(cap, base * 2**attempt)
+    return ceiling / 2 + rng() * ceiling / 2

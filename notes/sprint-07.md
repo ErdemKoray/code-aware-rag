@@ -26,7 +26,9 @@ Başladı. Plan ve kararlar aşağıda.
 | 0 | `CLAUDE.md` (güncel sprint), S06 CI sonucu, bu not | `07ddd8b chore: start sprint 07` |
 | 1 | `httpx`, embedding ayarları, `live` işareti | `330959f feat(config): add embedding settings and the live test marker` |
 | 2 | `Embedder` arayüzü, `EmbedStats`, token tahmini, fiyat | `396bc20 feat(embed): add the embedder interface` |
-| 3 | `FakeEmbedder` | `feat(embed): add the fake embedder` |
+| 3 | `FakeEmbedder` | `d7a18f8 feat(embed): add the fake embedder` |
+| 4 | Batch bölme (E8) | `feat(embed): split texts into requests` |
+| 5 | Oran sınırlayıcı ve geri çekilme (E9, E10) | `feat(embed): add the rate limiter and backoff` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -37,6 +39,9 @@ Başladı. Plan ve kararlar aşağıda.
 | E5 | Token tahmini `ceil(UTF-8 bayt / BYTES_PER_TOKEN)` (`embed/tokens.py`); sabit gerçek chunk'larla ölçülür (adım 8) ve **yüksek tarafa** seçilir | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar; ağsız ölçüm bu istendi. Hafif yüksek tahmin: istek başına 120 000 token sınırını aşmamak ve maliyeti düşük göstermemek için |
 | E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
 | E7 | `FakeEmbedder(dim=16, model="fake-embedder")`: vektör = kelime başına sabit sözde-rastgele vektörlerin (`shake_256`) toplamı, birim uzunluğa normalize; sorgu aynı metnin belge vektöründen sabit bir vektörle (ağırlık 0,5) kaydırılmış hâli; kelimesiz metin için sabit yedek vektör. Sayaçlar gerçek gömücüyle aynı `EmbedStats` | Deterministik ve ağsız (her Python sürümünde aynı bayt dizisi). Ortak kelime = daha yakın vektör: S08 sonrası arama testleri sahte gömücüyle uçtan uca anlamlı olsun. Sorgu ≠ belge: `input_type` farkı testlerde de görülebilsin |
+| E8 | Batch'leme: metinler sırayla, en çok **128 metin** ve tahmini **100 000 token**'lık koşulara bölünür (`embed/batching.py`); tek başına bütçeyi aşan metin kendi isteğini alır | API sınırı 1 000 metin / 120 000 token; 128 belgelerdeki örnek boyut. Chunk başına ~1 000 token ile token bütçesi 128'den önce dolar. 100 000: tahmin gerçeğin biraz üstünde, 120 000'in altında pay bırakır. Tek devasa metin tüm çağrıyı düşürmesin diye kendi isteği (servis `truncation=true` ile bağlam uzunluğuna keser). 400'de "isteği ikiye böl" yedeği **yok**: 400 başka nedenle de gelir, bölmek hatayı gizler |
+| E9 | Oran sınırı: `RateLimiter` son 60 sn'deki istek sayısını ve tokenları tutar, yeni istek iki sınırın altına sığana dek bekler; token gerçek sayı gelince `settle` ile düzeltilir; saat ve uyku parametre | RPM ve TPM'in ikisi de belgelenmiş sınırlar. Kayan pencere sabit dakikalık sayaçtan daha doğru; enjekte saatle testler beklemez. Tek istek TPM'den büyükse yine geçer (aksi hâlde sonsuz bekler) |
+| E10 | Yeniden deneme: 429, 500, 502, 503, 504 ve bağlantı/zaman aşımı hataları, en çok `voyage_max_retries` (6) kez; bekleme `min(60, 2^n)` sn'nin yarısı ile tamamı arası rastgele (`backoff_delay`), `Retry-After` gelirse o kullanılır; 400/401/403 hemen hata | Üstel + jitter: aynı anda dönen istemci yığılması olmasın. Belgeler 429 için `Retry-After` vermiyor, bu yüzden yalnız varsa okunur |
 | E3 | Canlı testler `pytest.mark.live`; `addopts = "-m 'not live'"` ile **varsayılan olarak seçilmez**, `-m live` ile çalışır; anahtar yoksa ayrıca atlanır; `CI` ortam değişkeni varsa anahtar olsa bile atlanır | "CI hiçbir koşulda gerçek API'ye istek atmasın": anahtar yokluğu tek başına yetmez (yerelde anahtar varken her `pytest` para harcamasın). CI iş akışına anahtar eklenmez, bir test bunu denetler |
 
 ## Adım notları
@@ -64,6 +69,15 @@ Başladı. Plan ve kararlar aşağıda.
   boş liste (çağrı sayılır, istek sayılmaz).
 - İlk çalıştırmada bir hata yakalandı: kelimesiz metnin yedek vektörü normalize edilmiyordu (uzunluk 1,68); düzeltildi. "Bilinen vektör" testimin ilk hâli
   kendini kendisiyle karşılaştırıyordu (hiçbir şeyi denetlemiyordu), gerçek değerlerle değiştirildi.
+
+### Adım 4: batch bölme (`embed/batching.py`, E8)
+- `make_batches(texts, token_count, max_texts=128, max_tokens=100_000)`: sıra korunur, hiçbir metin kaybolmaz, bütçeyi tam dolduran koşu geçerli, bütçeyi
+  aşan tek metin kendi koşusunda, ilk metin bütçeyi aşsa bile boş koşu üretilmez. Testler: `tests/test_embed_batching.py` (8).
+
+### Adım 5: oran sınırlayıcı ve geri çekilme (`embed/limits.py`, E9, E10)
+- Testler sahte saatle çalışır (uyku saati ilerletir): sınır altında bekleme yok; sayı aşımında en eskinin pencereden çıkmasına kadar (45 sn),
+  token aşımında (50 sn), pencere geçince bekleme yok, tek büyük istek geçer, `settle` yer açar, tek bekleme yetmezse iki kez bekler (20 + 20),
+  sınırlar pozitif. `backoff_delay`: 1, 2, 4, 8, tavan; rastgele pay yarıdan tamamına. Testler `tests/test_embed_limits.py` (12).
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.
