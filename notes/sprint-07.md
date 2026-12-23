@@ -28,7 +28,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 2 | `Embedder` arayüzü, `EmbedStats`, token tahmini, fiyat | `396bc20 feat(embed): add the embedder interface` |
 | 3 | `FakeEmbedder` | `d7a18f8 feat(embed): add the fake embedder` |
 | 4 | Batch bölme (E8) | `feat(embed): split texts into requests` |
-| 5 | Oran sınırlayıcı ve geri çekilme (E9, E10) | `feat(embed): add the rate limiter and backoff` |
+| 5 | Oran sınırlayıcı ve geri çekilme (E9, E10) | `9e09be3 feat(embed): add the rate limiter and backoff` |
+| 6 | `VoyageEmbedder` (E11, E12) | `feat(embed): add the voyage embedder` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -42,6 +43,8 @@ Başladı. Plan ve kararlar aşağıda.
 | E8 | Batch'leme: metinler sırayla, en çok **128 metin** ve tahmini **100 000 token**'lık koşulara bölünür (`embed/batching.py`); tek başına bütçeyi aşan metin kendi isteğini alır | API sınırı 1 000 metin / 120 000 token; 128 belgelerdeki örnek boyut. Chunk başına ~1 000 token ile token bütçesi 128'den önce dolar. 100 000: tahmin gerçeğin biraz üstünde, 120 000'in altında pay bırakır. Tek devasa metin tüm çağrıyı düşürmesin diye kendi isteği (servis `truncation=true` ile bağlam uzunluğuna keser). 400'de "isteği ikiye böl" yedeği **yok**: 400 başka nedenle de gelir, bölmek hatayı gizler |
 | E9 | Oran sınırı: `RateLimiter` son 60 sn'deki istek sayısını ve tokenları tutar, yeni istek iki sınırın altına sığana dek bekler; token gerçek sayı gelince `settle` ile düzeltilir; saat ve uyku parametre | RPM ve TPM'in ikisi de belgelenmiş sınırlar. Kayan pencere sabit dakikalık sayaçtan daha doğru; enjekte saatle testler beklemez. Tek istek TPM'den büyükse yine geçer (aksi hâlde sonsuz bekler) |
 | E10 | Yeniden deneme: 429, 500, 502, 503, 504 ve bağlantı/zaman aşımı hataları, en çok `voyage_max_retries` (6) kez; bekleme `min(60, 2^n)` sn'nin yarısı ile tamamı arası rastgele (`backoff_delay`), `Retry-After` gelirse o kullanılır; 400/401/403 hemen hata | Üstel + jitter: aynı anda dönen istemci yığılması olmasın. Belgeler 429 için `Retry-After` vermiyor, bu yüzden yalnız varsa okunur |
+| E11 | Anahtar yalnız isteğin `Authorization` başlığına girer: `repr` yazmaz, hata iletisi ve log satırları onu içermez; servisin hata metni (`detail`) anahtarı yankılasa bile `***` ile değiştirilir (200 karakterle kesilir). Ağ hatalarında yalnız istisna **türü** yazılır. `httpx` logları INFO'da başlık yazmaz, DEBUG açılmaz | "Anahtarı hiçbir yerde loglama, ekrana basma, hata mesajına koyma". `SecretStr` ayar katmanında zaten korur; `VoyageEmbedder` düz metne ancak `require(...)` ile geçer |
+| E12 | Çağrı başına bir INFO satırı: metin sayısı, `input_type`, model, **token**, **tahmini maliyet** (liste fiyatı), istek sayısı, yeniden deneme sayısı, süre; her istek DEBUG'da; her yeniden deneme WARNING'de. Token, servisin `usage.total_tokens` değeridir (tahmin değil). Boş/yalnız boşluk metin istek atılmadan `EmbeddingError`; yanıtta vektör sayısı ya da uzunluğu yanlışsa `EmbeddingError`; bilinen modelde izin verilmeyen boyut kurulumda `ValueError` | "Her çağrıda token ve tahmini maliyet loglansın". Boş metni servis 400 ile reddeder, parasız ve açıklayıcı yerel hata daha iyi; yanlış boyutlu vektör sessizce S08'in koleksiyonuna girmesin |
 | E3 | Canlı testler `pytest.mark.live`; `addopts = "-m 'not live'"` ile **varsayılan olarak seçilmez**, `-m live` ile çalışır; anahtar yoksa ayrıca atlanır; `CI` ortam değişkeni varsa anahtar olsa bile atlanır | "CI hiçbir koşulda gerçek API'ye istek atmasın": anahtar yokluğu tek başına yetmez (yerelde anahtar varken her `pytest` para harcamasın). CI iş akışına anahtar eklenmez, bir test bunu denetler |
 
 ## Adım notları
@@ -78,6 +81,19 @@ Başladı. Plan ve kararlar aşağıda.
 - Testler sahte saatle çalışır (uyku saati ilerletir): sınır altında bekleme yok; sayı aşımında en eskinin pencereden çıkmasına kadar (45 sn),
   token aşımında (50 sn), pencere geçince bekleme yok, tek büyük istek geçer, `settle` yer açar, tek bekleme yetmezse iki kez bekler (20 + 20),
   sınırlar pozitif. `backoff_delay`: 1, 2, 4, 8, tavan; rastgele pay yarıdan tamamına. Testler `tests/test_embed_limits.py` (12).
+
+### Adım 6: `VoyageEmbedder` (`embed/voyage.py`, E1, E8–E12)
+- `VoyageEmbedder(api_key, *, model, dim, rate_limiter, max_retries, max_batch_texts, max_batch_tokens, client, sleep, timeout)` ve `from_settings(...)`
+  (anahtar yoksa `MissingSettingError: VOYAGE_API_KEY is not set; add it to .env`). `client` verilirse (testlerde `httpx.MockTransport`) kapatılmaz.
+- İstek gövdesi: `input`, `model`, `input_type` (`document` ya da `query`), `truncation: true`, `output_dimension`, `output_dtype: float`.
+  Batch API **kullanılmaz** (ücretsiz kotayı kapsamıyor, istek gereği). Her deneme, yeniden denenen de, hız sınırlayıcıdan yer ister.
+- **Testler (`tests/test_embed_voyage.py`, 49; ağ yok):** istek biçimi (URL, başlık, gövde), belge/sorgu `input_type` farkı, sıra (yanıt karışık gelse de),
+  batch bölme (sayıya ve token bütçesine göre) ve sayaçlar (servisin bildirdiği token), 429/500/502/503/504/bağlantı/zaman aşımı yeniden denenir,
+  `Retry-After` (sayı ise kullanılır, 120 sn'de kesilir, tarih biçimi yok sayılır), vazgeçme iletisi ("gave up after 4 tries"), 400/401/403/404/422 yeniden
+  denenmez, oran sınırına her deneme takılır, **anahtar** repr'de, hata iletisinde (servis yankılasa bile), loglarda yok, log satırı token ve `$0.0180` içerir,
+  fiyatsız model "unknown price", `from_settings`.
+- İlk çalıştırmada 42 test düştü: sebep kodda değil testin kurulumunda; yeni boyut denetimi `voyage-code-3` için 4 boyutu (testin kullandığı) reddediyor.
+  Test boyutu 256'ya çekildi (izin verilen en küçük); denetim doğru.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.
