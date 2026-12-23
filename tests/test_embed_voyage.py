@@ -8,7 +8,7 @@ import pytest
 from coderag.config import MissingSettingError, Settings
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.limits import RateLimiter
-from coderag.embed.voyage import VoyageEmbedder
+from coderag.embed.voyage import VoyageEmbedder, _stated_limits
 
 KEY = "pa-test-secret-key-123"
 DIM = 256
@@ -53,6 +53,7 @@ class Sleeper:
 
 def make(server: Server, sleeper: Sleeper | None = None, **options) -> VoyageEmbedder:
     options.setdefault("dim", DIM)
+    options.setdefault("rate_limiter", RateLimiter(10**6, 10**9))  # tests do not wait
     return VoyageEmbedder(
         KEY,
         client=httpx.Client(transport=httpx.MockTransport(server)),
@@ -370,6 +371,102 @@ def test_a_retried_request_asks_the_rate_limit_again():
     make(server, rate_limiter=limiter).embed_query("a")
 
     assert waits == [60.0]
+
+
+# --- limits the service states --------------------------------------------------------------
+
+NOT_PAID = (
+    "You have not yet added your payment method in the billing page and will have reduced "
+    "rate limits of 3 RPM and 10K TPM. To unlock our standard rate limits, please add a payment"
+)
+
+
+def test_a_429_that_states_lower_limits_lowers_the_limits_in_use():
+    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    server = Server(
+        lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
+    )
+
+    make(server, rate_limiter=limiter).embed_query("a")
+
+    assert (limiter.requests_per_minute, limiter.tokens_per_minute) == (3, 10_000)
+
+
+def test_a_batch_that_no_longer_fits_the_stated_limit_is_cut_and_nothing_is_lost():
+    # Four texts of about 3 000 estimated tokens each: 12 000 in one request, over 10K TPM.
+    texts = [f"{i}" + "x" * 8_999 for i in range(4)]
+    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    server = Server(
+        lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
+    )
+    embedder = make(server, rate_limiter=limiter)
+
+    vectors = embedder.embed_documents(texts)
+
+    sizes = [len(body["input"]) for body in server.bodies()]
+    assert sizes == [4, 3, 1]  # the first is refused, then the texts again in two requests
+    sent = [t for body in server.bodies()[1:] for t in body["input"]]
+    assert sent == texts  # every text once, in order
+    assert len(vectors) == 4
+    assert embedder.stats.texts == 4 and embedder.stats.requests == 2
+
+
+def test_the_budget_of_the_next_requests_follows_the_stated_limit():
+    texts = [f"{i}" + "x" * 8_999 for i in range(6)]  # about 3 000 tokens each
+    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    server = Server(
+        lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
+    )
+
+    make(server, rate_limiter=limiter).embed_documents(texts)
+
+    assert [len(b["input"]) for b in server.bodies()] == [6, 3, 3]
+
+
+def test_a_refused_request_gives_its_tokens_back_to_the_rate_limit():
+    now = [0.0]
+    waits: list[float] = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        now[0] += seconds
+
+    limiter = RateLimiter(100, 10_000, clock=lambda: now[0], sleep=sleep)
+    server = Server(lambda n, r: httpx.Response(503) if n == 0 else answer(r))
+
+    # About 8 000 estimated tokens: two of them in a minute would not fit under 10 000.
+    make(server, rate_limiter=limiter).embed_query("x" * 24_000)
+
+    assert len(server.requests) == 2
+    assert waits == []
+
+
+def test_a_429_without_numbers_changes_no_limit():
+    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    server = Server(
+        lambda n, r: httpx.Response(429, json={"detail": "slow down"}) if n == 0 else answer(r)
+    )
+
+    make(server, rate_limiter=limiter).embed_query("a")
+
+    assert (limiter.requests_per_minute, limiter.tokens_per_minute) == (2_000, 3_000_000)
+
+
+def test_stated_limits_are_read_from_the_message():
+    assert _stated_limits(NOT_PAID) == (3, 10_000)
+    assert _stated_limits("limits of 2,000 RPM and 3M TPM") == (2_000, 3_000_000)
+    assert _stated_limits("3 rpm") == (3, None)
+    assert _stated_limits("10K tpm") == (None, 10_000)
+    assert _stated_limits("slow down") == (None, None)
+
+
+def test_the_default_limits_are_those_of_an_account_without_a_payment_method():
+    embedder = VoyageEmbedder(KEY, client=httpx.Client(transport=httpx.MockTransport(Server())))
+
+    assert (embedder._limiter.requests_per_minute, embedder._limiter.tokens_per_minute) == (
+        3,
+        10_000,
+    )
 
 
 # --- the key stays secret ------------------------------------------------------------------

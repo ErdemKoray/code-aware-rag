@@ -100,6 +100,30 @@ def test_it_waits_more_than_once_when_one_gap_is_not_enough():
     assert clock.sleeps == [20.0, 20.0]
 
 
+def test_limits_can_only_be_lowered_to_what_the_service_states():
+    rate = limiter(Clock(), rpm=2000, tpm=3_000_000)
+
+    assert rate.lower(3, 10_000) is True
+    assert (rate.requests_per_minute, rate.tokens_per_minute) == (3, 10_000)
+    assert rate.lower(2000, 3_000_000) is False  # never raised
+    assert rate.lower(None, None) is False
+    assert rate.lower(0, -5) is False  # numbers that make no sense
+    assert (rate.requests_per_minute, rate.tokens_per_minute) == (3, 10_000)
+    assert rate.lower(tokens_per_minute=5_000) is True
+    assert (rate.requests_per_minute, rate.tokens_per_minute) == (3, 5_000)
+
+
+def test_lowered_limits_apply_to_the_next_request():
+    clock = Clock()
+    rate = limiter(clock, rpm=100, tpm=1_000_000)
+    rate.acquire(10)
+    rate.lower(requests_per_minute=1)
+
+    rate.acquire(10)
+
+    assert clock.sleeps == [60.0]
+
+
 @pytest.mark.parametrize("args", [(0, 10), (10, 0), (-1, 10)])
 def test_limits_must_be_positive(args):
     with pytest.raises(ValueError, match="positive"):

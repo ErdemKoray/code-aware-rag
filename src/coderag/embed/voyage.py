@@ -10,6 +10,7 @@ repr, in an error message or in a log line; messages that quote the service are 
 """
 
 import logging
+import re
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -18,7 +19,7 @@ import httpx
 
 from coderag.config import Settings, require
 from coderag.embed.base import EmbeddingError, EmbedStats
-from coderag.embed.batching import DEFAULT_MAX_TEXTS, DEFAULT_MAX_TOKENS, make_batches
+from coderag.embed.batching import DEFAULT_MAX_TEXTS, DEFAULT_MAX_TOKENS, batch_end
 from coderag.embed.limits import RateLimiter, backoff_delay
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.tokens import estimate_tokens
@@ -28,8 +29,14 @@ log = logging.getLogger("coderag.embed")
 API_URL = "https://api.voyageai.com/v1/embeddings"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER = 120.0  # seconds; a longer wish of the service is not followed
+_RPM = re.compile(r"(\d[\d,]*)\s*RPM", re.IGNORECASE)
+_TPM = re.compile(r"(\d[\d,]*)\s*([KM]?)\s*TPM", re.IGNORECASE)
 # The output sizes a model accepts, for the models that are known.
 OUTPUT_DIMENSIONS: dict[str, tuple[int, ...]] = {"voyage-code-3": (256, 512, 1024, 2048)}
+
+
+class _Resize(Exception):
+    """The service stated lower limits and the batch in hand no longer fits: cut it again."""
 
 
 class VoyageEmbedder:
@@ -57,7 +64,7 @@ class VoyageEmbedder:
         self._api_key = api_key
         self._model = model
         self._dim = dim
-        self._limiter = rate_limiter or RateLimiter(2_000, 3_000_000)
+        self._limiter = rate_limiter or RateLimiter(3, 10_000)
         self._max_retries = max_retries
         self._max_batch_texts = max_batch_texts
         self._max_batch_tokens = max_batch_tokens
@@ -123,10 +130,16 @@ class VoyageEmbedder:
         started = time.monotonic()
         before = (self._stats.tokens, self._stats.requests, self._stats.retries)
         vectors: list[list[float]] = []
-        for batch in make_batches(
-            texts, estimate_tokens, self._max_batch_texts, self._max_batch_tokens
-        ):
-            vectors += self._request(batch, input_type)
+        start = 0
+        while start < len(texts):
+            # The budget is read again for each request: a 429 may have lowered the limits.
+            budget = min(self._max_batch_tokens, self._limiter.tokens_per_minute)
+            end = batch_end(texts, start, estimate_tokens, self._max_batch_texts, budget)
+            try:
+                vectors += self._request(texts[start:end], input_type)
+            except _Resize:
+                continue  # the same texts, in a smaller batch
+            start = end
         self._stats.calls += 1
         self._stats.texts += len(texts)
         tokens = self._stats.tokens - before[0]
@@ -165,14 +178,19 @@ class VoyageEmbedder:
                     API_URL, json=body, headers={"Authorization": f"Bearer {self._api_key}"}
                 )
             except httpx.TransportError as error:
+                reservation.settle(0)
                 problem = f"{type(error).__name__} (no answer)"
             else:
                 if response.status_code == 200:
                     return self._parse(response, batch, reservation.settle)
+                reservation.settle(0)  # a refused request used no tokens: free its room
                 if response.status_code not in RETRY_STATUSES:
                     raise EmbeddingError(self._failure(response))
                 problem = self._failure(response)
                 retry_after = _retry_after(response)
+                if response.status_code == 429 and self._follow_stated_limits(response):
+                    if len(batch) > 1 and estimate > self._limiter.tokens_per_minute:
+                        raise _Resize
             if attempt == self._max_retries:
                 tries = attempt + 1
                 raise EmbeddingError(f"{problem}; gave up after {tries} tries")
@@ -205,20 +223,47 @@ class VoyageEmbedder:
         log.debug("request of %d text(s): %d token(s)", len(batch), tokens)
         return vectors
 
-    def _failure(self, response: httpx.Response) -> str:
-        """A one-line description of an error answer, without the key."""
-        detail = ""
+    def _follow_stated_limits(self, response: httpx.Response) -> bool:
+        """Lower our limits to those a 429 message states ("3 RPM and 10K TPM"); True if lowered."""
+        requests, tokens = _stated_limits(self._detail(response))
+        if not self._limiter.lower(requests, tokens):
+            return False
+        log.warning(
+            "the service states lower limits; following them: %d requests and %d tokens a minute",
+            self._limiter.requests_per_minute,
+            self._limiter.tokens_per_minute,
+        )
+        return True
+
+    @staticmethod
+    def _detail(response: httpx.Response) -> str:
+        """What the service says about an error, as text (empty if it says nothing usable)."""
         try:
             body = response.json()
-            detail = str(body.get("detail") or body.get("message") or "")
+            return str(body.get("detail") or body.get("message") or "")
         except (ValueError, AttributeError):
-            pass
+            return ""
+
+    def _failure(self, response: httpx.Response) -> str:
+        """A one-line description of an error answer, without the key."""
+        detail = self._detail(response)
         text = f"Voyage API error {response.status_code}"
         if response.status_code == 401:
             text += " (check VOYAGE_API_KEY)"
         if detail:
-            text += f": {detail[:200]}"
+            text += f": {detail[:300]}"
         return text.replace(self._api_key, "***")
+
+
+def _stated_limits(message: str) -> tuple[int | None, int | None]:
+    """The requests and tokens a minute that a rate limit message states, as (rpm, tpm)."""
+    rpm = _RPM.search(message)
+    tpm = _TPM.search(message)
+    factor = {"": 1, "K": 1_000, "M": 1_000_000}
+    return (
+        int(rpm.group(1).replace(",", "")) if rpm else None,
+        int(tpm.group(1).replace(",", "")) * factor[tpm.group(2).upper()] if tpm else None,
+    )
 
 
 def _retry_after(response: httpx.Response) -> float | None:

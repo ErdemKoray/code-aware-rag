@@ -1,6 +1,6 @@
 import pytest
 
-from coderag.embed.batching import make_batches
+from coderag.embed.batching import batch_end, make_batches
 
 
 def size(text: str) -> int:
@@ -44,6 +44,26 @@ def test_the_first_text_over_the_budget_does_not_start_with_an_empty_batch():
 def test_limits_must_be_positive(kwargs):
     with pytest.raises(ValueError, match="positive"):
         make_batches(["a"], size, **kwargs)
+
+
+def test_batch_end_gives_the_end_of_the_run_that_starts_at_a_position():
+    texts = ["aaaa", "bbbb", "cccc", "dd"]
+
+    assert batch_end(texts, 0, size, max_texts=100, max_tokens=9) == 2
+    assert batch_end(texts, 2, size, max_texts=100, max_tokens=9) == 4
+    assert batch_end(texts, 1, size, max_texts=1, max_tokens=100) == 2
+    assert batch_end(texts, 4, size) == 4  # nothing left
+
+
+def test_batch_end_always_takes_at_least_one_text():
+    assert batch_end(["b" * 50, "c"], 0, size, max_tokens=10) == 1
+
+
+def test_the_budget_may_change_between_two_runs():
+    texts = ["aaaa"] * 6
+
+    assert batch_end(texts, 0, size, max_tokens=100) == 6
+    assert batch_end(texts, 0, size, max_tokens=8) == 2
 
 
 def test_defaults_keep_a_request_under_the_service_limits():

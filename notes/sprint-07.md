@@ -29,13 +29,14 @@ Başladı. Plan ve kararlar aşağıda.
 | 3 | `FakeEmbedder` | `d7a18f8 feat(embed): add the fake embedder` |
 | 4 | Batch bölme (E8) | `feat(embed): split texts into requests` |
 | 5 | Oran sınırlayıcı ve geri çekilme (E9, E10) | `9e09be3 feat(embed): add the rate limiter and backoff` |
-| 6 | `VoyageEmbedder` (E11, E12) | `feat(embed): add the voyage embedder` |
+| 6 | `VoyageEmbedder` (E11, E12) | `c6ff967 feat(embed): add the voyage embedder` |
+| 7 | Canlı duman testi, CI güvencesi, servisin bildirdiği sınıra uyum (E13), varsayılan sınırlar | `feat(embed): add live tests and follow stated rate limits` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
 |---|---|---|
 | E1 | Voyage'a **`voyageai` SDK'sı yerine `httpx` ile doğrudan** (`POST https://api.voyageai.com/v1/embeddings`) istek atılır | Tek uç nokta, sade gövde; SDK numpy ve ağır bağımlılıklar getirir, kendi yeniden deneme davranışı olur ve testte ağı kesmek zorlaşır. `httpx.MockTransport` ile tüm istek mantığı ağsız test edilir; yeniden deneme, oran sınırı ve loglama bizim elimizde |
-| E2 | Ayarlar `Settings`'ten: `voyage_model` (varsayılan `voyage-code-3`), `embedding_dim` (1024), `voyage_requests_per_minute` (2 000), `voyage_tokens_per_minute` (3 000 000), `voyage_max_retries` (6). Boyut **her istekte açıkça** (`output_dimension`) gönderilir | Boyut modelin varsayılanına bağlı kalmasın; S08 Qdrant koleksiyonunu bu sayıyla kurar. Oran sınırları belgelenmiş "ödeme yöntemi eklenmiş" hesabın değerleridir (rate-limits sayfası); ödeme yöntemsiz hesap için sayı yayımlanmamış, o hesapta sınırlar `.env`'den düşürülür |
+| E2 | Ayarlar `Settings`'ten: `voyage_model` (varsayılan `voyage-code-3`), `embedding_dim` (1024), `voyage_requests_per_minute` (**3**), `voyage_tokens_per_minute` (**10 000**), `voyage_max_retries` (6). Boyut **her istekte açıkça** (`output_dimension`) gönderilir | Boyut modelin varsayılanına bağlı kalmasın; S08 Qdrant koleksiyonunu bu sayıyla kurar. **Oran sınırı varsayılanları ilk taslakta 2 000 / 3 000 000 idi (belgelenmiş "ödeme yöntemi eklenmiş" değerler); ilk canlı çalıştırma bunun bu hesap için yanlış olduğunu gösterdi** (adım 7): servis ödeme yöntemsiz hesaba 429 ile "3 RPM ve 10K TPM" diyor. Varsayılan artık bu güvenli değer; ödeme yöntemi eklenince `.env`'de `VOYAGE_REQUESTS_PER_MINUTE=2000`, `VOYAGE_TOKENS_PER_MINUTE=3000000` yazılır |
 | E4 | Arayüz `typing.Protocol` (`runtime_checkable`): `model`, `dim`, `stats`, `embed_documents(texts) -> list[list[float]]`, `embed_query(text) -> list[float]`. Belge ve sorgu ayrı yöntemler; `input_type` arayüzde görünmez. Sayaçlar `EmbedStats` (`calls`, `requests`, `texts`, `tokens`, `retries`) | Geri kalan kod `input_type` dizgesini bilmek zorunda kalmasın; sorgu ile belgeyi karıştırmak imkânsız olsun. Protocol: Fake ve Voyage ortak taban sınıfa bağlanmaz |
 | E5 | Token tahmini `ceil(UTF-8 bayt / BYTES_PER_TOKEN)` (`embed/tokens.py`); sabit gerçek chunk'larla ölçülür (adım 8) ve **yüksek tarafa** seçilir | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar; ağsız ölçüm bu istendi. Hafif yüksek tahmin: istek başına 120 000 token sınırını aşmamak ve maliyeti düşük göstermemek için |
 | E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
@@ -45,6 +46,7 @@ Başladı. Plan ve kararlar aşağıda.
 | E10 | Yeniden deneme: 429, 500, 502, 503, 504 ve bağlantı/zaman aşımı hataları, en çok `voyage_max_retries` (6) kez; bekleme `min(60, 2^n)` sn'nin yarısı ile tamamı arası rastgele (`backoff_delay`), `Retry-After` gelirse o kullanılır; 400/401/403 hemen hata | Üstel + jitter: aynı anda dönen istemci yığılması olmasın. Belgeler 429 için `Retry-After` vermiyor, bu yüzden yalnız varsa okunur |
 | E11 | Anahtar yalnız isteğin `Authorization` başlığına girer: `repr` yazmaz, hata iletisi ve log satırları onu içermez; servisin hata metni (`detail`) anahtarı yankılasa bile `***` ile değiştirilir (200 karakterle kesilir). Ağ hatalarında yalnız istisna **türü** yazılır. `httpx` logları INFO'da başlık yazmaz, DEBUG açılmaz | "Anahtarı hiçbir yerde loglama, ekrana basma, hata mesajına koyma". `SecretStr` ayar katmanında zaten korur; `VoyageEmbedder` düz metne ancak `require(...)` ile geçer |
 | E12 | Çağrı başına bir INFO satırı: metin sayısı, `input_type`, model, **token**, **tahmini maliyet** (liste fiyatı), istek sayısı, yeniden deneme sayısı, süre; her istek DEBUG'da; her yeniden deneme WARNING'de. Token, servisin `usage.total_tokens` değeridir (tahmin değil). Boş/yalnız boşluk metin istek atılmadan `EmbeddingError`; yanıtta vektör sayısı ya da uzunluğu yanlışsa `EmbeddingError`; bilinen modelde izin verilmeyen boyut kurulumda `ValueError` | "Her çağrıda token ve tahmini maliyet loglansın". Boş metni servis 400 ile reddeder, parasız ve açıklayıcı yerel hata daha iyi; yanlış boyutlu vektör sessizce S08'in koleksiyonuna girmesin |
+| E13 | Servisin bildirdiği sınıra uyum: 429 iletisindeki `N RPM` ve `N[K/M] TPM` okunur ve bizim sınırlardan **düşükse** `RateLimiter.lower` ile uygulanır (hiç yükseltilmez); isteğin tahmini tokenı yeni TPM'i aşıyorsa ve birden çok metin varsa aynı metinler daha küçük batch'te yeniden gönderilir (`batch_end` bütçeyi her istekte yeniden okur). **Reddedilen ya da cevapsız istek token tüketmediğinden pencereden tokenı geri verilir** (`settle(0)`); istek sayısı kalır | Sınırlar hesabın durumuna göre değişir (ödeme yöntemi eklenince 600 kat artar) ve belgeler ödeme yöntemsiz değeri vermiyor; mesajı okumak elle ayardan bağımsız çalışır. Reddedilen isteğin tokenını pencerede bırakmak ilk uygulamada sonraki isteği boşuna 60 sn bekletiyordu (sahte saatli test sonsuz döngüye girip yakaladı) |
 | E3 | Canlı testler `pytest.mark.live`; `addopts = "-m 'not live'"` ile **varsayılan olarak seçilmez**, `-m live` ile çalışır; anahtar yoksa ayrıca atlanır; `CI` ortam değişkeni varsa anahtar olsa bile atlanır | "CI hiçbir koşulda gerçek API'ye istek atmasın": anahtar yokluğu tek başına yetmez (yerelde anahtar varken her `pytest` para harcamasın). CI iş akışına anahtar eklenmez, bir test bunu denetler |
 
 ## Adım notları
@@ -94,6 +96,25 @@ Başladı. Plan ve kararlar aşağıda.
   fiyatsız model "unknown price", `from_settings`.
 - İlk çalıştırmada 42 test düştü: sebep kodda değil testin kurulumunda; yeni boyut denetimi `voyage-code-3` için 4 boyutu (testin kullandığı) reddediyor.
   Test boyutu 256'ya çekildi (izin verilen en küçük); denetim doğru.
+
+### Adım 7: canlı testler, CI güvencesi, sınıra uyum (`tests/test_embed_live.py`, `tests/test_ci_safety.py`, E3, E13)
+- **Canlı testler (4, `-m live`):** `fastapi/encoders.py`'nin dört gerçek chunk'ı (`embedding_text` ile, en kısa dördü) belge olarak gömülür: vektör sayısı 4,
+  uzunluk `embedding_dim` (1024), sonlu sayılar, token sayacı > 0; çağrı logu token ve "about $" içerir, **anahtar logda yok**; aynı metin belge ve sorgu olarak
+  farklı vektör verir (`as_document != as_query`, kosinüs 0,5 ile 0,9999 arasında: servis iki `input_type` için farklı yönerge koyuyor); vektörler anlam taşır
+  (bir sorunun dört chunk'a benzerliği aynı değil). `uv run python -m pytest -m live` ile çalışır; varsayılan `pytest` bunları seçmez ("4 deselected").
+  **Gerçek API'ye karşı çalıştırıldı: 4 geçti, 64 sn** (3 RPM / 10K TPM sınırı yüzünden sınırlayıcı bekledi).
+- **Bu çalıştırma ilk denemede bir şey ortaya çıkardı:** hesapta ödeme yöntemi yok. Servis 429 ile şunu yazıyor: "You have not yet added your payment method in the billing
+  page and will have reduced rate limits of 3 RPM and 10K TPM". Belgelerdeki 2 000 RPM / 3 M TPM bu hesap için geçerli değil; ilk canlı koşuda 7 denemede
+  vazgeçildi (2 test geçti, 1 düştü). Yapılanlar: E2 varsayılanları 3 / 10 000, E13 (uyum), yeni testler. **Sonuç:** tam indeksleme bu sınırla saatlerce sürer (adım 8'deki hesap);
+  ödeme yöntemi eklemek (ücretsiz kota yine geçerli, rate-limits sayfası) sınırı 600 kat yükseltir. Bu karar sahibinde.
+- **CI güvencesi (`test_ci_safety.py`, 6):** `pyproject.toml`'da `addopts` "not live" ve `live` işareti tanımlı; iş akışında `VOYAGE`, `secrets.`, `-m live` yok;
+  `CI` ya da `GITHUB_ACTIONS` ortam değişkeni varsa canlı test anahtar olsa da atlanır (`live_guard.live_skip_reason`); anahtar yoksa atlanır. GitHub'a anahtar eklenmedi.
+- **Testler (yeni):** `lower` yalnız düşürür (yükseltmez, saçma sayıları yok sayar) ve sonraki isteğe uygulanır; `batch_end` (bir konumdan başlayan koşunun sonu,
+  en az bir metin, bütçe iki koşu arasında değişebilir); `N RPM` / `N,NNN RPM` / `10K TPM` / `3M TPM` ayrıştırma; 429 sınır bildirince sınırlar düşer, 12 000 tahmini
+  tokenlık 4 metin `[4, 3, 1]` olarak yeniden gönderilir ve **hiçbir metin kaybolmaz ya da iki kez gitmez**; sınır sonraki isteklerin bütçesini belirler (`[6, 3, 3]`);
+  sayı içermeyen 429 sınır değiştirmez; reddedilen istek tokenını geri verir (sonsuz döngü hatasının testi).
+- **Hata (kendi hatam):** ilk uygulamada reddedilen isteğin tahmini tokenı pencerede kalıyordu; sınır düşünce sonraki istek 60 sn bekliyor, sahte saatli testte hiç ilerlemeyen saat
+  yüzünden sonsuz döngü oluyordu (test paketi 10 dk takıldı, görevi durdurdum). `settle(0)` ile düzeltildi.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.

@@ -42,6 +42,29 @@ class RateLimiter:
         self._window: deque[Reservation] = deque()
         self.waited = 0.0  # seconds spent waiting for room, for the logs
 
+    @property
+    def tokens_per_minute(self) -> int:
+        return self._tokens
+
+    @property
+    def requests_per_minute(self) -> int:
+        return self._requests
+
+    def lower(
+        self, requests_per_minute: int | None = None, tokens_per_minute: int | None = None
+    ) -> bool:
+        """Follow limits the service stated, if they are lower than the ones in use.
+
+        Returns True when a limit changed. A limit is never raised this way: a higher number
+        in a message is not a reason to send more.
+        """
+        changed = False
+        if requests_per_minute is not None and 0 < requests_per_minute < self._requests:
+            self._requests, changed = requests_per_minute, True
+        if tokens_per_minute is not None and 0 < tokens_per_minute < self._tokens:
+            self._tokens, changed = tokens_per_minute, True
+        return changed
+
     def acquire(self, tokens: int) -> Reservation:
         """Wait until a request of about `tokens` tokens fits, then take its room."""
         while True:
