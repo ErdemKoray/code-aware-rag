@@ -23,13 +23,18 @@ Başladı. Plan ve kararlar aşağıda.
 ## Adımlar
 | # | Adım | Commit |
 |---|---|---|
-| 0 | `CLAUDE.md` (güncel sprint), S06 CI sonucu, bu not | `chore: start sprint 07` |
+| 0 | `CLAUDE.md` (güncel sprint), S06 CI sonucu, bu not | `07ddd8b chore: start sprint 07` |
+| 1 | `httpx`, embedding ayarları, `live` işareti | `330959f feat(config): add embedding settings and the live test marker` |
+| 2 | `Embedder` arayüzü, `EmbedStats`, token tahmini, fiyat | `feat(embed): add the embedder interface` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
 |---|---|---|
 | E1 | Voyage'a **`voyageai` SDK'sı yerine `httpx` ile doğrudan** (`POST https://api.voyageai.com/v1/embeddings`) istek atılır | Tek uç nokta, sade gövde; SDK numpy ve ağır bağımlılıklar getirir, kendi yeniden deneme davranışı olur ve testte ağı kesmek zorlaşır. `httpx.MockTransport` ile tüm istek mantığı ağsız test edilir; yeniden deneme, oran sınırı ve loglama bizim elimizde |
 | E2 | Ayarlar `Settings`'ten: `voyage_model` (varsayılan `voyage-code-3`), `embedding_dim` (1024), `voyage_requests_per_minute` (2 000), `voyage_tokens_per_minute` (3 000 000), `voyage_max_retries` (6). Boyut **her istekte açıkça** (`output_dimension`) gönderilir | Boyut modelin varsayılanına bağlı kalmasın; S08 Qdrant koleksiyonunu bu sayıyla kurar. Oran sınırları belgelenmiş "ödeme yöntemi eklenmiş" hesabın değerleridir (rate-limits sayfası); ödeme yöntemsiz hesap için sayı yayımlanmamış, o hesapta sınırlar `.env`'den düşürülür |
+| E4 | Arayüz `typing.Protocol` (`runtime_checkable`): `model`, `dim`, `stats`, `embed_documents(texts) -> list[list[float]]`, `embed_query(text) -> list[float]`. Belge ve sorgu ayrı yöntemler; `input_type` arayüzde görünmez. Sayaçlar `EmbedStats` (`calls`, `requests`, `texts`, `tokens`, `retries`) | Geri kalan kod `input_type` dizgesini bilmek zorunda kalmasın; sorgu ile belgeyi karıştırmak imkânsız olsun. Protocol: Fake ve Voyage ortak taban sınıfa bağlanmaz |
+| E5 | Token tahmini `ceil(UTF-8 bayt / BYTES_PER_TOKEN)` (`embed/tokens.py`); sabit gerçek chunk'larla ölçülür (adım 8) ve **yüksek tarafa** seçilir | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar; ağsız ölçüm bu istendi. Hafif yüksek tahmin: istek başına 120 000 token sınırını aşmamak ve maliyeti düşük göstermemek için |
+| E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
 | E3 | Canlı testler `pytest.mark.live`; `addopts = "-m 'not live'"` ile **varsayılan olarak seçilmez**, `-m live` ile çalışır; anahtar yoksa ayrıca atlanır; `CI` ortam değişkeni varsa anahtar olsa bile atlanır | "CI hiçbir koşulda gerçek API'ye istek atmasın": anahtar yokluğu tek başına yetmez (yerelde anahtar varken her `pytest` para harcamasın). CI iş akışına anahtar eklenmez, bir test bunu denetler |
 
 ## Adım notları
@@ -44,6 +49,11 @@ Başladı. Plan ve kararlar aşağıda.
   göstermiyor (voyage-4 ailesi ve `voyage-code-4` için 200 M), SSS ve oran sınırı sayfası 200 M diyor: **kaynaklar çelişiyor**, bu yüzden maliyet her zaman
   liste fiyatından "tahmini" yazılır, gerçek faturayı Voyage panosu belirler. Not: fiyat sayfasında `voyage-code-4` da var; istek `voyage-code-3` olduğu için
   değiştirilmedi, model `Settings`'ten gelir (ileride tek ayar).
+
+### Adım 2: arayüz (`embed/base.py`, `embed/tokens.py`, `embed/pricing.py`)
+- E4–E6. `EmbeddingError` kalıcı hata içindir, mesajında sır olmaz. `BYTES_PER_TOKEN` şimdilik **3,0** (yer tutucu); adım 8'de gerçek chunk'larla
+  ölçülüp sabitlenecek, o ana dek testler sayıyı kullanır, sabit sayıya bağlı değildir.
+- Testler `tests/test_embed_basics.py`: sayaçlar sıfırdan başlar, `Protocol` uyumu, bayt tabanlı tahmin ve yukarı yuvarlama, liste fiyatı, fiyatsız model.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-07` etiketi sahibinde.
