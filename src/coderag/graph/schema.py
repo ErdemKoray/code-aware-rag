@@ -24,12 +24,15 @@ UNRESOLVED = (
     "unknown",  # a name that is nowhere in sight
     "self",  # self.x or cls.x that the class and its bases do not define
     "super",  # super().x that the bases do not define
-    "import",  # imported from a module of the repository that does not define it
+    "import",  # tied to the repository (an import of its modules, a member of its classes) but
+    # not defined there
     "expression",  # a dependency target that is no name, such as partial(f, 1)
     "none",  # nothing to resolve: a bare Depends() without an annotation
 )
 RESOLUTIONS = RESOLVED + UNRESOLVED
-SYMBOL_KINDS = ("module", "function", "method", "class", "conditional")
+# alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
+# stands for dependencies. conditional: a definition inside an if or a try.
+SYMBOL_KINDS = ("module", "function", "method", "class", "alias", "conditional")
 
 
 def _in(values: tuple[str, ...]) -> str:

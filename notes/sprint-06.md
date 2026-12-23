@@ -21,8 +21,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 0 | `CLAUDE.md` (güncel sprint), bu not | `chore: start sprint 06` |
 | 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | `ci: fetch the pinned fastapi clone` |
 | 2 | Şema ve modül haritası | `ca51b78 feat(graph): add the sqlite schema and module map`, `e07f704 style(graph): shorten a test section comment` |
-| 3 | `files` ve `symbols` (chunk'lardan) | `feat(graph): add files and symbols` |
-| 4 | `imports` ve isim çözümleme | |
+| 3 | `files` ve `symbols` (chunk'lardan) | `0ea646d feat(graph): add files and symbols` |
+| 4 | `imports` ve isim çözümleme | `feat(graph): add imports and name resolution` |
 | 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | |
 | 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | |
 | 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | |
@@ -92,6 +92,27 @@ Başladı. Plan ve kararlar aşağıda.
   stdlib ve dış kütüphane çağrıları, route'lu bir endpoint ve test içinde tanımlı bir iç işleyici.
 - Test: `tests/test_graph_build.py`. İlk taslakta satır numaralarını yanlış tahmin ettim (testte gevşek bir `or` bırakmıştım),
   gerçek değerlerle kesinleştirildi.
+
+### Adım 4: `imports` ve isim çözümleme (`coderag.graph.resolve`)
+- **`imports` tablosu** dosyanın `ast`'ından (D4): her import ifadesi, her kapsamda. `scope` = ifadenin içinde bulunduğu sembolün
+  nitelikli adı (fonksiyon içi `f`, metot içi `A.g`), modül düzeyi ve koşullu (`if`/`try`) olanlar için `NULL`. Göreli import'lar mutlak
+  modüle çevrilir (`from .deps import x` → `app.deps`); depo dışına taşan noktalar yazıldığı biçimde kalır (`...`). `from x import *`
+  ve `__future__` satır üretmez. `target_file_id`: ifadenin getirdiği depo dosyası; `from pkg import helpers` için alt modül varsa
+  onun dosyası, yoksa `pkg`'nin.
+- **`alias` sembolü:** değeri `Annotated[..., Depends/Security(...)]` olan modül düzeyi `Ad = ...`, `Ad: TypeAlias = ...`, `type Ad = ...`
+  ifadesi kendi satırlarıyla bir sembol olur (şemaya `alias` türü eklendi). Takma adın sembol olması, dosyalar arası çözümlemeyi
+  ortak import yoluna bağlar (D11) ve aynı adlı iki takma adı iki ayrı sembol yapar.
+- **`Resolver.resolve(yol, kapsam, "a.b.c")` (D5, D7):** (1) önce dosyanın kendi tanımı (`Sınıf.metot` dahil, en uzun nitelikli ad
+  eşleşmesi); (2) yoksa o kapsamda görünen import (en iç kapsamdaki, onda ilk olan); (3) yoksa yerleşik ad; (4) yoksa `unknown`. Import takip
+  edilir: `from m import x` → `m`'de tanım, yoksa `m`'nin kendi import'u (yeniden dışa aktarma), yoksa alt modül `m.x`; `import a.b.c` için
+  en uzun depo modülü öneki; depo dışı için `stdlib` ya da `external` (metni `a.b.c.f`). Döngü, `(dosya, ad)` ziyaret kümesiyle ve
+  8 adım sınırıyla kesilir; döngüde sonuç `import`. **Çıplak ada göre depo genelinde arama yoktur** (testle sabitlendi).
+- Sınıf üyeleri `find_member` ile: önce sınıfta, sonra tabanlarında (soldan sağa, derinlik öncelikli, döngü korumalı); yalnızca dış bir
+  tabanın verebileceği üye `external` (`<taban>.<ad>`). Tabanlar şimdilik boş; adım 5'te dolar.
+- Fixture testleri `tests/test_graph_resolve.py`: import satırları (göreli, takma adlı, kapsamlı), yeniden dışa aktarma, alt modül,
+  iki dosyadaki aynı `SessionDep`'in import'la ayrılması, stdlib/external/builtin, "çıplak ada göre arama yok", fonksiyon içi import'un
+  yalnız o fonksiyonda görünmesi, yeniden dışa aktarma döngüsü. İlk çalıştırmada yalnız bir test başarısızdı: benim tahmin ettiğim
+  toplam satır sayısı yanlıştı (25 yerine 21), sayı dosya başına açıldı.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.

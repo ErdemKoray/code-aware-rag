@@ -1,8 +1,9 @@
 """Build the symbol graph of a repository from its chunks (decisions D2 to D12).
 
 The pieces come from the chunks; what chunks do not carry is read from the file itself with
-Python's `ast`: every import statement, and where a definition inside an if or a try is.
-Names are resolved in resolve.py, only through the file's own definitions and its imports.
+Python's `ast`: every import statement (a chunk lists only the module-level ones it uses),
+the names of aliases, and where a definition inside an if or a try is. Names are resolved in
+resolve.py, only through the file's own definitions and its imports.
 """
 
 import ast
@@ -15,7 +16,9 @@ from pathlib import Path
 
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, ChunkKind
-from coderag.graph.modules import module_name
+from coderag.graph.model import Symbol
+from coderag.graph.modules import ModuleMap, absolute_module, module_name
+from coderag.graph.resolve import ImportRow, Resolver
 from coderag.graph.schema import create
 from coderag.scan import scan
 
@@ -54,19 +57,6 @@ class SourceFile:
         return any(chunk.has_error for chunk in self.chunks)
 
 
-@dataclass(frozen=True, slots=True)
-class Symbol:
-    """A row of the symbols table, kept in memory while the graph is built."""
-
-    id: int
-    path: str
-    qualname: str
-    name: str
-    kind: str
-    start_line: int
-    end_line: int
-
-
 def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) -> list[SourceFile]:
     """Scan and chunk the repository at root: the input of build_graph."""
     files = []
@@ -75,6 +65,15 @@ def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) 
         chunks = chunk_source(source, found.path, max_chunk_bytes)
         files.append(SourceFile(found.path, source, found.is_test, chunks))
     return files
+
+
+def _sub_bodies(statement: ast.stmt) -> list[list[ast.stmt]]:
+    bodies = [
+        b for field in ("body", "orelse", "finalbody") if (b := getattr(statement, field, None))
+    ]
+    bodies += [handler.body for handler in getattr(statement, "handlers", ())]
+    bodies += [case.body for case in getattr(statement, "cases", ())]
+    return bodies
 
 
 def _conditional_spans(tree: ast.Module) -> dict[str, list[tuple[int, int]]]:
@@ -93,12 +92,94 @@ def _conditional_spans(tree: ast.Module) -> dict[str, list[tuple[int, int]]]:
                 elif isinstance(statement, ast.ClassDef):
                     stack.append((statement.body, f"{name}.", False))
             elif isinstance(statement, _COMPOUND):
-                for field in ("body", "orelse", "finalbody"):
-                    if inner := getattr(statement, field, None):
-                        stack.append((inner, prefix, True))
-                stack += [(h.body, prefix, True) for h in getattr(statement, "handlers", ())]
-                stack += [(c.body, prefix, True) for c in getattr(statement, "cases", ())]
+                stack += [(inner, prefix, True) for inner in _sub_bodies(statement)]
     return spans
+
+
+def _head_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def _aliases_of(tree: ast.Module) -> list[tuple[str, int, int]]:
+    """(name, first line, last line) of the module-level names that stand for dependencies:
+    `SessionDep = Annotated[Session, Depends(get_session)]`, also `X: TypeAlias = ...` and
+    `type X = ...`."""
+    found = []
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+            target, value = statement.targets[0], statement.value
+        elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+            target, value = statement.target, statement.value
+        elif isinstance(statement, ast.TypeAlias):
+            target, value = statement.name, statement.value
+        else:
+            continue
+        if not (isinstance(target, ast.Name) and isinstance(value, ast.Subscript)):
+            continue
+        if _head_name(value.value) != "Annotated":
+            continue
+        if any(
+            isinstance(node, ast.Call) and _head_name(node.func) in ("Depends", "Security")
+            for node in ast.walk(value)
+        ):
+            found.append((target.id, statement.lineno, statement.end_lineno or statement.lineno))
+    return found
+
+
+def _imports_of(path: str, tree: ast.Module) -> list[tuple[ImportRow, str]]:
+    """Every import statement of a file, anywhere in it, as (row, module as written).
+
+    The scope of an import is the qualified name of the symbol it is in; imports at module
+    level (also under if/try) have none, and neither do those in a conditional definition.
+    """
+    found: list[tuple[ImportRow, str]] = []
+    # (statements, scope, qualified-name prefix, directly in a module or class body, in a function)
+    stack: list[tuple[list[ast.stmt], str | None, str, bool, bool]] = [
+        (tree.body, None, "", True, False)
+    ]
+    while stack:
+        body, scope, prefix, direct, in_function = stack.pop()
+        for statement in body:
+            if isinstance(statement, ast.Import):
+                for alias in statement.names:
+                    name = alias.asname or alias.name.split(".")[0]
+                    row = ImportRow(path, scope, name, alias.name, None, 0, statement.lineno)
+                    found.append((row, alias.name))
+            elif isinstance(statement, ast.ImportFrom):
+                if statement.module == "__future__":
+                    continue
+                module = absolute_module(path, statement.module or "", statement.level)
+                written = "." * statement.level + (statement.module or "")
+                for alias in statement.names:
+                    if alias.name == "*":
+                        continue
+                    row = ImportRow(
+                        path,
+                        scope,
+                        alias.asname or alias.name,
+                        module,
+                        alias.name,
+                        statement.level,
+                        statement.lineno,
+                    )
+                    found.append((row, written))
+            elif isinstance(statement, ast.ClassDef):
+                if direct and not in_function:
+                    qualname = f"{prefix}{statement.name}"
+                    stack.append((statement.body, qualname, f"{qualname}.", True, False))
+                else:
+                    stack.append((statement.body, scope, prefix, False, in_function))
+            elif isinstance(statement, _FunctionNode):
+                inner_scope = f"{prefix}{statement.name}" if direct and not in_function else scope
+                stack.append((statement.body, inner_scope, prefix, False, True))
+            elif isinstance(statement, _COMPOUND):
+                stack += [
+                    (inner, scope, prefix, False, in_function) for inner in _sub_bodies(statement)
+                ]
+    found.sort(key=lambda item: (item[0].line, item[0].name))
+    return found
 
 
 class GraphBuilder:
@@ -107,10 +188,13 @@ class GraphBuilder:
     def __init__(self, connection: sqlite3.Connection, files: Sequence[SourceFile]) -> None:
         self.db = connection
         self.files = sorted(files, key=lambda file: file.path)
+        self.modules = ModuleMap(file.path for file in self.files)
         self.file_ids: dict[str, int] = {}
         # path -> qualified name -> definitions of that name, in source order.
         self.symbols: dict[str, dict[str, list[Symbol]]] = {}
         self.trees: dict[str, ast.Module | None] = {}
+        self.import_rows: list[ImportRow] = []
+        self.resolver = Resolver(self.modules, self.symbols, self.import_rows)
 
     def build(self) -> None:
         for file in self.files:
@@ -120,6 +204,7 @@ class GraphBuilder:
                 self.trees[file.path] = None
         self.add_files()
         self.add_symbols()
+        self.add_imports()
 
     # --- files ---------------------------------------------------------------------------------
 
@@ -201,6 +286,9 @@ class GraphBuilder:
                     found = spans.get(name)
                     lines = found.pop(0) if found else (chunk.start_line, chunk.end_line)
                     self._insert_symbol(file, name, "conditional", lines)
+            if tree is not None:
+                for name, first, last in _aliases_of(tree):
+                    self._insert_symbol(file, name, "alias", (first, last))
 
     @staticmethod
     def _unit_end(chunks: tuple[Chunk, ...], index: int) -> int:
@@ -217,6 +305,47 @@ class GraphBuilder:
                 break
             end = later.end_line
         return end
+
+    # --- imports -------------------------------------------------------------------------------
+
+    def add_imports(self) -> None:
+        for file in self.files:
+            tree = self.trees[file.path]
+            if tree is None:
+                continue
+            for row, written in _imports_of(file.path, tree):
+                self.import_rows.append(row)
+                self.db.execute(
+                    "INSERT INTO imports"
+                    " (file_id, scope, name, module, imported, level, target_file_id, line)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        self.file_ids[file.path],
+                        row.scope,
+                        row.name,
+                        row.module if row.module is not None else written,
+                        row.imported,
+                        row.level,
+                        self._target_file_id(row),
+                        row.line,
+                    ),
+                )
+        # Built again so that it sees every import (it indexes them when it is made).
+        self.resolver = Resolver(self.modules, self.symbols, self.import_rows)
+
+    def _target_file_id(self, row: ImportRow) -> int | None:
+        """The file of the repository that an import brings in, if there is one."""
+        if row.module is None:
+            return None
+        candidates = [row.module]
+        if row.imported is not None:
+            # `from pkg import helpers` brings in the module pkg.helpers when there is one.
+            candidates.insert(0, f"{row.module}.{row.imported}" if row.module else row.imported)
+        for module in candidates:
+            path = self.modules.path_of(module)
+            if path is not None:
+                return self.file_ids[path]
+        return None
 
 
 def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> dict[str, int]:
