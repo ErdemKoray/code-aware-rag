@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S04 — chunk metadata and FastAPI enrichment**. Sprint notes live in `notes/`.
+Current sprint: **S05 — phase 1 acceptance (M1)**. Sprint notes live in `notes/`.
 
 ## Environment
 - Windows, PowerShell. Give PowerShell commands, not bash.
@@ -38,7 +38,8 @@ You write, test and commit; the owner reviews at the end of each sprint.
 - After each step: run `uv run python -m pytest`, `uv run python -m ruff check .` and
   `uv run python -m ruff format --check .`. If all pass, commit with a Conventional Commit
   message and continue.
-- Stop and ask only for: design decisions not covered by earlier answers,
-  failing tests you cannot fix, or anything that changes the project's scope.
+- Do not ask the owner questions. Take decisions consistently with earlier decisions and write each one,
+  with its reason, in the sprint notes. Stop only if something would change the project's scope.
 - Keep a running log in `notes/sprint-XX.md`: each step, its commit, and every decision with its reason.
+  No "mastery questions" sections in the notes.
 - Reply to the owner in Turkish. Code, identifiers, comments, CLI output and commit messages in English.

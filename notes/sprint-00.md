@@ -23,8 +23,4 @@ Güncel not: bu makinede başlatıcı `.exe` dosyaları Windows Uygulama Denetim
 `uv run python -m coderag --help` ve `uv run python -m pytest` biçiminde çalıştırılıyor.
 
 ## Açık işler
-- Aşağıdaki hakimiyet soruları cevaplanacak (sahibi yazacak).
-
-## Hakimiyet soruları
-- uv.lock neyi garanti eder?
-- src/ düzeni hangi hatayı önler?
+- Yok. (Hakimiyet soruları S05'te notlardan kaldırıldı.)
