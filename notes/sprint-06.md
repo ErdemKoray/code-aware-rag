@@ -25,7 +25,8 @@ Kod ve ölçüm bitti (7 adım); push, PR, CI, merge ve etiket sahibinde. Sonuç
 | 4 | `imports` ve isim çözümleme | `f96e5d7 feat(graph): add imports and name resolution` |
 | 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | `2773810 feat(graph): add calls, inheritance, routes and dependencies` |
 | 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | `b7d43db feat(graph): add queries and commands` |
-| 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | `feat(graph): add the graph report` |
+| 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | `28611ba feat(graph): add the graph report` |
+| 8 | CI 3.12 düzeltmesi: sabit stdlib ve builtin adları (D15); S05'teki 3.12 maddesi kapandı | `fix(graph): use fixed stdlib and builtin names` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -44,6 +45,7 @@ Kod ve ölçüm bitti (7 adım); push, PR, CI, merge ve etiket sahibinde. Sonuç
 | D12 | Modül düzeyi kod için dosya başına `<module>` sembolü (tür `module`); `if`/`try` içindeki tanımlar (`defined_names`) `conditional` türünde sembol olur; iç fonksiyonlar, değişkenler ve sınıf öznitelikleri sembol değildir | Modül düzeyi çağrıların (`app = FastAPI()`) sahibi olmalı; geri kalan chunk'ta zaten yok |
 | D13 | Komutlar: `graph-build [--repo] [--db]`, `symbol AD`, `callers AD`, `callees AD`, hepsi `--db` alır. `AD` nitelikli ad (`APIRouter.add_api_route`), yol ile (`fastapi/routing.py::APIRouter`) ya da yalın ad olabilir; birden çok eşleşme varsa hepsi sıralanır | Aynı yalın ad birçok dosyada olur (D5) |
 | D14 | Ölçüm `rag graph-report` komutuyla üretilir, çıktısı `reports/graph.md`'dedir ve süre bloğu hariç taze ölçümle aynı olduğunu bir test denetler (faz 1 raporuyla aynı düzen). Sonuçlar bu nota da yazılır | "Yeniden üretilebilir" |
+| D15 | Grafik ve rapor, aracı çalıştıran Python sürümünden ve işletim sisteminden bağımsız olur: standart kütüphane adları (`coderag.graph.stdlib_names`) ve yerleşik adlar (`coderag.chunking.builtin_names`) **sabit veri**dir, 3.12–3.14'ün **birleşimi**. Çalışan yorumlayıcıdan (`sys.stdlib_module_names`, `dir(builtins)`) okunmaz. Yeni bir sürüm desteklenince `tests/test_interpreter_independence.py` o sürümde kırılır ve eksik adı söyler | Aynı depo için rapor 3.12 ve 3.14'te farklı çıktı (Adım 8). Birleşim: bir sürümde stdlib olan modül (`annotationlib` 3.14'te, `cgi` 3.12'de), sürüme bağlı import eden bir depoda stdlib okunur; tek bir sürümü "doğru" seçmek, öbür sürümde aynı kodu `external` saydırırdı |
 
 ## Adım notları
 ### Adım 1: CI'da pinli klon
@@ -205,10 +207,35 @@ Kod ve ölçüm bitti (7 adım); push, PR, CI, merge ve etiket sahibinde. Sonuç
 
 #### Sprint sonu
 - Kapıdan geçen son durum: pytest **871 geçti**, `ruff check` ve `ruff format --check` temiz. Klon (`data/repos/`) değişmedi.
-- **CI çalıştırılamadı** (push yasak). Yeni "pinli klon" adımı yalnız yerelde mantık olarak denetlendi; ilk CI koşusu hem adımı hem 3.12'yi sınayacak.
-  S05'teki "3.12'de doğrulanmadı" maddesi **ilk yeşil CI'dan sonra kapatılacak**, o zamana dek açık.
+- **CI:** ilk çalıştırma 3.14'te yeşil, 3.12'de kırmızıydı; nedeni ve düzeltmesi Adım 8'de. S05'teki "3.12'de doğrulanmadı" maddesi kapandı.
 - Bilinen sınırlar `reports/graph.md` "Known limits" bölümünde: tür yok, statik okuma, ifade olan taban/bağımlılık, iç içe işlevler sembol değil,
   artımlı güncelleme yok.
+
+### Adım 8: CI'da 3.12 kırmızı: sürüme bağlı stdlib listesi (D15)
+- **Belirti:** S06 PR'ında 3.14 yeşil, 3.12 kırmızı. Sahibinden gelen bilgiye göre (log `data/out/ci-312.log` o yolda bulunamadı, bu yüzden
+  günlüğü kendim okumadım) tek hata `tests/test_graph_report.py`'deki rapor tazelik karşılaştırmasıydı: "the standard library" satırı 3.14'te
+  751; `ast`, chunk ve golden testleri 3.12'de geçti. Yani `ast` sürüm farkı (satır aralığı, decorator, type parameter düğümleri) değil.
+- **Neden (doğrulandı):** `coderag.graph.modules.is_stdlib` çalışan yorumlayıcının `sys.stdlib_module_names`'ine bakıyordu. Klonda
+  `fastapi/dependencies/utils.py:205`, `if` ile sürüme bağlı olarak `from annotationlib import Format` yapar. `annotationlib` 3.14'te eklenen
+  bir modül; 3.12'de stdlib sayılmaz, `imports` satırı "another library"ye düşer (3.14'te 751 stdlib satırından tam 1'i bu; 3.12'de 750 stdlib / 1 382 başka kütüphane çıkması beklenir).
+  Klonun grafiğindeki tüm stdlib import'ları tek tek listelendi (`data/out/s06_stdlib_imports.py`): sürüme bağlı başka ad yok.
+- **3.12 ile 3.14 liste farkı** (3.12 yorumlayıcısı çalıştırılmadan, kurulu 3.12'nin `Lib` ve `DLLs` klasörleri dosya olarak okunup 3.14'ün
+  adlarıyla karşılaştırıldı; App Control'a dokunulmadı): 3.14'te eklenenler `annotationlib`, `compression`; 3.13'te kaldırılanlar (PEP 594 ve
+  `lib2to3`): `aifc audioop cgi cgitb chunk crypt imghdr lib2to3 mailcap msilib nis nntplib ossaudiodev pipes sndhdr spwd sunau telnetlib uu xdrlib`
+  (Windows'ta dosyası olmayan `audioop`, `nis`, `ossaudiodev`, `spwd` PEP 594 listesinden eklendi). 3.13'te eklenen genel (alt çizgisiz) ad yok.
+- **Çözüm (D15):** `stdlib_names.py`: 3.14.7'nin `sys.stdlib_module_names`'i değişmez metin olarak + 3.13'te kaldırılan 20 ad; `is_stdlib` yalnız bu
+  kümeye bakar. Sabit veri seçildi (çalışma anında sürüm başına tablo değil), çünkü rapor ve grafik yeniden üretilebilir olmalı ve test
+  makineden bağımsız karşılaştırılabilmeli.
+- **Aynı sınıftan ikinci bağımlılık:** `dir(builtins)` de sürüme ve sisteme bağlıydı (`PythonFinalizationError` 3.13+, `WindowsError` yalnız Windows;
+  `chunking/calls.py` ve `graph/resolve.py` kullanıyordu). Klonda etkisi yoktu (iki ad de çağrılmıyor), ama aynı hata türü: `builtin_names.py`'ye
+  sabit küme olarak taşındı, iki yer de onu kullanır. Bu, chunk'ların `CallCategory.BUILTIN` sınıflandırmasını da sürümden bağımsız yapar.
+- **Testler (`tests/test_interpreter_independence.py`):** (1) çalışan yorumlayıcının genel stdlib adları sabit kümede var mı (her CI sürümünde
+  gerçekten denetler; yeni sürüm eklenince eksik adı söyleyerek kırılır), (2) aynısı `dir(builtins)` için, (3) tek sürümde var olan modüller
+  (`annotationlib`, `compression.zstd`, `cgi`, `lib2to3.pgen2`) stdlib, (4) `sys.stdlib_module_names` boşaltılsa bile `is_stdlib` aynı, (5) küçük bir depoda
+  sürüme bağlı `annotationlib` import'u, `cgi` ve `PythonFinalizationError` çağrısı ile grafik ve `measure_graph` aynı sonucu verir. Listeden
+  `annotationlib` geçici olarak çıkarıldığında 4 test kırıldı (düzeltmeyi yakaladığı görüldü), sonra geri alındı.
+- **Rapor:** yeniden üretildi; 3.14'te sayılar değişmedi (751 / 1 381), yalnız süre bloğu. 3.12'de artık aynı sayılar çıkmalı.
+- **Doğrulanmadı:** 3.12'de yeni testlerin ve raporun geçtiği. Yerelde yalnız 3.14'te çalıştı; sonuç ilk CI koşusundan gelecek.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.

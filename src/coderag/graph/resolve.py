@@ -10,16 +10,15 @@ The result of a resolution is a Target: a definition of the repository, a builti
 the standard library or of another library, or the reason a name could not be tied to anything.
 """
 
-import builtins
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from coderag.chunking.builtin_names import BUILTIN_NAMES
 from coderag.graph.model import Symbol
 from coderag.graph.modules import ModuleMap, is_stdlib, module_name
 
 MAX_DEPTH = 8  # re-exports followed before giving up
-_BUILTINS = frozenset(dir(builtins))
 _MEMBER_KINDS = ("function", "method", "class", "conditional")
 
 
@@ -72,7 +71,7 @@ class Resolver:
         row = self._visible_import(path, scope, parts[0])
         if row is not None:
             return self._follow(row, parts[1:], frozenset(), 0)
-        if parts[0] in _BUILTINS:
+        if parts[0] in BUILTIN_NAMES:
             return Target("builtin")
         return Target("unknown")
 

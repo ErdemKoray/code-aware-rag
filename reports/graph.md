@@ -187,9 +187,9 @@ Generated 2026-12-23 on Windows AMD64 with Python 3.14.7; median of 3 runs.
 
 | Stage | Time |
 |---|---:|
-| scan and chunking | 2.302 s |
-| graph from the chunks | 1.899 s |
-| all | 4.202 s |
+| scan and chunking | 2.775 s |
+| graph from the chunks | 2.304 s |
+| all | 5.079 s |
 <!-- timings:end -->
 
 ## Reproducing the numbers

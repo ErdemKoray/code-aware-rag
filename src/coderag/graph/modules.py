@@ -4,9 +4,10 @@ Files are named the way Python would import them from the repository root:
 `fastapi/routing.py` is `fastapi.routing`, `fastapi/__init__.py` is `fastapi`.
 """
 
-import sys
 from collections.abc import Iterable
 from pathlib import PurePosixPath
+
+from coderag.graph.stdlib_names import STDLIB_MODULES
 
 
 def module_name(path: str) -> str:
@@ -41,8 +42,11 @@ def absolute_module(path: str, module: str, level: int) -> str | None:
 
 
 def is_stdlib(module: str) -> bool:
-    """Is the top-level package of a module part of the standard library?"""
-    return module.split(".")[0] in sys.stdlib_module_names
+    """Is the top-level package of a module part of the standard library?
+
+    Answered from fixed data, not from the running interpreter (decision D15).
+    """
+    return module.split(".")[0] in STDLIB_MODULES
 
 
 class ModuleMap:
