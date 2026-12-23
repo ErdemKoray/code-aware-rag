@@ -7,19 +7,23 @@ resolve.py, only through the file's own definitions and its imports.
 """
 
 import ast
+import bisect
 import hashlib
 import json
+import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from coderag.chunking.calls import CallCategory, FileCalls
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, ChunkKind
 from coderag.graph.model import Symbol
 from coderag.graph.modules import ModuleMap, absolute_module, module_name
-from coderag.graph.resolve import ImportRow, Resolver
+from coderag.graph.resolve import ImportRow, Resolver, Target
 from coderag.graph.schema import create
+from coderag.parsing.python import parse
 from coderag.scan import scan
 
 _FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
@@ -94,6 +98,70 @@ def _conditional_spans(tree: ast.Module) -> dict[str, list[tuple[int, int]]]:
             elif isinstance(statement, _COMPOUND):
                 stack += [(inner, prefix, True) for inner in _sub_bodies(statement)]
     return spans
+
+
+_NAME = re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*")
+
+
+def _dotted_name(node: ast.AST) -> str | None:
+    """`a.b.c` for a name or an attribute chain on a name; None for anything else."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted_name(node.value)
+        return None if base is None else f"{base}.{node.attr}"
+    return None
+
+
+def _dotted_names(node: ast.AST | None) -> Iterator[tuple[str, int]]:
+    """The names and attribute chains inside an expression, with their lines."""
+    stack = [node] if node is not None else []
+    while stack:
+        current = stack.pop()
+        dotted = _dotted_name(current)
+        if dotted is not None:
+            yield dotted, current.lineno  # type: ignore[attr-defined]
+        else:
+            stack.extend(ast.iter_child_nodes(current))
+
+
+def _bases_of(signature: str) -> list[ast.expr]:
+    """The base classes written in a class signature such as `class A(B, m.C, metaclass=M):`."""
+    try:
+        node = ast.parse(f"{signature}\n    pass").body[0]
+    except (SyntaxError, IndexError):
+        return []
+    return node.bases if isinstance(node, ast.ClassDef) else []
+
+
+def _function_nodes(tree: ast.Module) -> Iterator[tuple[str, _FunctionNode]]:
+    """(qualified name, node) of the functions and methods that are symbols: module level and
+    class bodies, not under an if/try and not inside another function."""
+    stack: list[tuple[list[ast.stmt], str]] = [(tree.body, "")]
+    while stack:
+        body, prefix = stack.pop()
+        for statement in body:
+            if isinstance(statement, _FunctionNode):
+                yield f"{prefix}{statement.name}", statement
+            elif isinstance(statement, ast.ClassDef):
+                stack.append((statement.body, f"{prefix}{statement.name}."))
+
+
+def _declared_names(function: _FunctionNode) -> frozenset[str]:
+    """Parameters, nested definitions and assigned names of a function."""
+    names = {argument.arg for argument in _arguments(function)}
+    for node in ast.walk(function):
+        if node is not function and isinstance(node, _FunctionNode | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.add(node.id)
+    return frozenset(names)
+
+
+def _arguments(function: _FunctionNode) -> list[ast.arg]:
+    args = function.args
+    found = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
+    return [argument for argument in found if argument is not None]
 
 
 def _head_name(node: ast.AST) -> str:
@@ -195,6 +263,8 @@ class GraphBuilder:
         self.trees: dict[str, ast.Module | None] = {}
         self.import_rows: list[ImportRow] = []
         self.resolver = Resolver(self.modules, self.symbols, self.import_rows)
+        self.signatures: dict[int, str] = {}  # symbol id -> signature, for the classes' bases
+        self.by_path = {file.path: file for file in self.files}
 
     def build(self) -> None:
         for file in self.files:
@@ -205,6 +275,11 @@ class GraphBuilder:
         self.add_files()
         self.add_symbols()
         self.add_imports()
+        self.add_inherits()
+        self.add_calls()
+        self.add_routes()
+        self.add_depends()
+        self.add_cross_file_alias_uses()
 
     # --- files ---------------------------------------------------------------------------------
 
@@ -256,6 +331,8 @@ class GraphBuilder:
         assert cursor.lastrowid is not None
         symbol = Symbol(cursor.lastrowid, file.path, qualname, name, kind, *lines)
         self.symbols.setdefault(file.path, {}).setdefault(qualname, []).append(symbol)
+        if chunk is not None and chunk.signature:
+            self.signatures[symbol.id] = chunk.signature
         return symbol
 
     def add_symbols(self) -> None:
@@ -346,6 +423,255 @@ class GraphBuilder:
             if path is not None:
                 return self.file_ids[path]
         return None
+
+    # --- what the edges need to know -------------------------------------------------------
+
+    def caller_of(self, path: str, chunk: Chunk) -> Symbol:
+        """The symbol a chunk belongs to: its definition, the class for class-level code, the
+        file's `<module>` symbol for module-level code."""
+        found = self.symbols[path].get(chunk.qualname or MODULE_SYMBOL, [])
+        for symbol in found:
+            if symbol.start_line <= chunk.start_line <= symbol.end_line:
+                return symbol
+        return found[-1] if found else self.symbols[path][MODULE_SYMBOL][0]
+
+    @staticmethod
+    def scope_of(symbol: Symbol) -> str | None:
+        """The scope names are resolved in: the symbol's own, None for module-level code."""
+        return None if symbol.kind == "module" else symbol.qualname
+
+    @staticmethod
+    def _stored(target: Target) -> tuple[int | None, str | None]:
+        return (target.symbol.id if target.symbol is not None else None, target.external)
+
+    def _class_of(self, symbol: Symbol) -> Symbol | None:
+        """The class a method or class-level code belongs to."""
+        if symbol.kind == "class":
+            return symbol
+        if symbol.kind == "method":
+            parent = symbol.qualname.rsplit(".", 1)[0]
+            for candidate in self.symbols[symbol.path].get(parent, ()):
+                if candidate.kind == "class":
+                    return candidate
+        return None
+
+    # --- inheritance ---------------------------------------------------------------------------
+
+    def add_inherits(self) -> None:
+        for definitions in [d for by_name in self.symbols.values() for d in by_name.values()]:
+            for symbol in definitions:
+                signature = self.signatures.get(symbol.id)
+                if symbol.kind != "class" or signature is None:
+                    continue
+                targets = []
+                for position, base in enumerate(_bases_of(signature)):
+                    dotted = _dotted_name(base.value if isinstance(base, ast.Subscript) else base)
+                    if dotted is None:
+                        target = Target("expression")
+                    else:
+                        parent = (
+                            symbol.qualname.rsplit(".", 1)[0] if "." in symbol.qualname else None
+                        )
+                        target = self.resolver.resolve(symbol.path, parent, dotted)
+                    targets.append(target)
+                    self.db.execute(
+                        "INSERT INTO inherits"
+                        " (class_id, position, base, resolution, target_id, external)"
+                        " VALUES (?, ?, ?, ?, ?, ?)",
+                        (
+                            symbol.id,
+                            position,
+                            ast.unparse(base),
+                            target.resolution,
+                            *self._stored(target),
+                        ),
+                    )
+                self.resolver.bases[symbol.id] = targets
+
+    # --- calls ---------------------------------------------------------------------------------
+
+    def add_calls(self) -> None:
+        for file in self.files:
+            if not any(chunk.calls for chunk in file.chunks):
+                continue
+            found = FileCalls(parse(file.source).tree.root_node).calls
+            lines = [call.line for call in found]
+            for chunk in file.chunks:
+                if not chunk.calls:
+                    continue
+                first = bisect.bisect_left(lines, chunk.start_line)
+                last = bisect.bisect_right(lines, chunk.end_line)
+                categories: dict[str, CallCategory] = {}
+                for call in found[first:last]:
+                    categories.setdefault(call.name, call.category)
+                caller = self.caller_of(file.path, chunk)
+                for name in chunk.calls:
+                    category = categories.get(name, CallCategory.UNKNOWN)
+                    target = self._resolve_call(caller, name, category)
+                    self.db.execute(
+                        "INSERT OR IGNORE INTO calls"
+                        " (caller_id, callee, resolution, target_id, external)"
+                        " VALUES (?, ?, ?, ?, ?)",
+                        (caller.id, name, target.resolution, *self._stored(target)),
+                    )
+
+    def _resolve_call(self, caller: Symbol, name: str, category: CallCategory) -> Target:
+        """Tie a callee, as written, to its target; `category` is what the call's own file says
+        about it (a parameter's method, a builtin, an import, ...)."""
+        if category is CallCategory.BUILTIN:
+            return Target("builtin")
+        if category in (CallCategory.IMPORTED, CallCategory.MODULE_DEFINITION):
+            return self.resolver.resolve(caller.path, self.scope_of(caller), name)
+        cls = self._class_of(caller)
+        if category in (CallCategory.SELF_METHOD, CallCategory.SELF_OTHER):
+            parts = name.split(".")
+            if cls is not None and len(parts) == 2:
+                found = self.resolver.find_member(cls, parts[1])
+                if found is not None:
+                    return found
+            return Target("self")
+        if category is CallCategory.SUPER:
+            match = re.fullmatch(r"super\(\)\.(\w+)", name)
+            if cls is not None and match is not None:
+                found = self.resolver.find_inherited(cls, match.group(1))
+                if found is not None:
+                    return found
+            return Target("super")
+        return Target(category.value)
+
+    # --- routes and dependencies ----------------------------------------------------------------
+
+    def add_routes(self) -> None:
+        for file in self.files:
+            for chunk in file.chunks:
+                if not chunk.routes:
+                    continue
+                owner = self.caller_of(file.path, chunk)
+                for route in chunk.routes:
+                    own = route.handler == owner.name and owner.kind in ("function", "method")
+                    self.db.execute(
+                        "INSERT OR IGNORE INTO routes"
+                        " (symbol_id, method, path, handler, receiver, line, own)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            owner.id,
+                            route.method,
+                            route.path,
+                            route.handler,
+                            route.receiver,
+                            route.line,
+                            int(own),
+                        ),
+                    )
+
+    def add_depends(self) -> None:
+        self.depends_seen: set[tuple[int, int, str, str, str | None]] = set()
+        for file in self.files:
+            for chunk in file.chunks:
+                if not chunk.dependencies:
+                    continue
+                owner = self.caller_of(file.path, chunk)
+                for dependency in chunk.dependencies:
+                    key = (
+                        owner.id,
+                        dependency.line,
+                        dependency.kind.value,
+                        dependency.via.value,
+                        dependency.target,
+                    )
+                    if key in self.depends_seen:
+                        continue
+                    self.depends_seen.add(key)
+                    target = self._resolve_dependency(file, owner, dependency.target)
+                    self.db.execute(
+                        "INSERT INTO depends"
+                        " (owner_id, kind, via, target, line, resolution, target_id, external)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            *key[:1],
+                            dependency.kind.value,
+                            dependency.via.value,
+                            dependency.target,
+                            dependency.line,
+                            target.resolution,
+                            *self._stored(target),
+                        ),
+                    )
+
+    def _resolve_dependency(self, file: SourceFile, owner: Symbol, target: str | None) -> Target:
+        """The callable a Depends(...) names; written targets that are no name stay unresolved."""
+        if target is None:
+            return Target("none")
+        if not _NAME.fullmatch(target):
+            return Target("expression")
+        found = self.resolver.resolve(file.path, self.scope_of(owner), target)
+        if found.resolution == "unknown" and target.split(".")[0] in self._local_names(owner):
+            return Target("local")
+        return found
+
+    def _local_names(self, owner: Symbol) -> frozenset[str]:
+        """The names a function or method declares itself: its parameters, the functions and
+        classes defined in it and the names it assigns. The nested functions of a test, which
+        are no symbols, are found this way."""
+        tree = self.trees[owner.path]
+        if tree is None or owner.kind not in ("function", "method"):
+            return frozenset()
+        for qualname, function in _function_nodes(tree):
+            first = min([function.lineno, *(d.lineno for d in function.decorator_list)])
+            if qualname == owner.qualname and first == owner.start_line:
+                return _declared_names(function)
+        return frozenset()
+
+    def add_cross_file_alias_uses(self) -> None:
+        """A parameter annotated with an alias of another file depends on what the alias stands
+        for (the same-file case already comes from the chunks). The alias is found through the
+        import, never by its name."""
+        if not any(
+            s.kind == "alias"
+            for by_name in self.symbols.values()
+            for d in by_name.values()
+            for s in d
+        ):
+            return
+        for file in self.files:
+            tree = self.trees[file.path]
+            if tree is None:
+                continue
+            for qualname, function in _function_nodes(tree):
+                owners = [
+                    s
+                    for s in self.symbols[file.path].get(qualname, ())
+                    if s.kind in ("function", "method")
+                ]
+                if not owners:
+                    continue
+                owner = next(
+                    (s for s in owners if s.start_line <= function.lineno <= s.end_line), owners[-1]
+                )
+                for argument in _arguments(function):
+                    for dotted, line in _dotted_names(argument.annotation):
+                        alias = self.resolver.resolve(file.path, qualname, dotted).symbol
+                        if alias is not None and alias.kind == "alias" and alias.path != file.path:
+                            self._copy_alias_dependencies(owner, alias, line)
+
+    def _copy_alias_dependencies(self, owner: Symbol, alias: Symbol, line: int) -> None:
+        module = self.symbols[alias.path][MODULE_SYMBOL][0]
+        rows = self.db.execute(
+            "SELECT kind, target, resolution, target_id, external FROM depends"
+            " WHERE owner_id = ? AND via = 'annotated' AND line BETWEEN ? AND ? ORDER BY id",
+            (module.id, alias.start_line, alias.end_line),
+        ).fetchall()
+        for kind, target, resolution, target_id, external in rows:
+            key = (owner.id, line, kind, "alias", target)
+            if key in self.depends_seen:
+                continue
+            self.depends_seen.add(key)
+            self.db.execute(
+                "INSERT INTO depends"
+                " (owner_id, kind, via, target, line, resolution, target_id, external)"
+                " VALUES (?, ?, 'alias', ?, ?, ?, ?, ?)",
+                (owner.id, kind, target, line, resolution, target_id, external),
+            )
 
 
 def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> dict[str, int]:

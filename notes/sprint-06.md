@@ -22,8 +22,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | `ci: fetch the pinned fastapi clone` |
 | 2 | Şema ve modül haritası | `ca51b78 feat(graph): add the sqlite schema and module map`, `e07f704 style(graph): shorten a test section comment` |
 | 3 | `files` ve `symbols` (chunk'lardan) | `0ea646d feat(graph): add files and symbols` |
-| 4 | `imports` ve isim çözümleme | `feat(graph): add imports and name resolution` |
-| 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | |
+| 4 | `imports` ve isim çözümleme | `f96e5d7 feat(graph): add imports and name resolution` |
+| 5 | `calls`, `inherits`, `routes`, `depends`; fixture depo testi | `feat(graph): add calls, inheritance, routes and dependencies` |
 | 6 | Sorgular ve komutlar (`graph-build`, `symbol`, `callers`, `callees`) | |
 | 7 | Ölçüm (`graph-report`, `reports/graph.md`), README, sonuçlar | |
 
@@ -113,6 +113,36 @@ Başladı. Plan ve kararlar aşağıda.
   iki dosyadaki aynı `SessionDep`'in import'la ayrılması, stdlib/external/builtin, "çıplak ada göre arama yok", fonksiyon içi import'un
   yalnız o fonksiyonda görünmesi, yeniden dışa aktarma döngüsü. İlk çalıştırmada yalnız bir test başarısızdı: benim tahmin ettiğim
   toplam satır sayısı yanlıştı (25 yerine 21), sayı dosya başına açıldı.
+
+### Adım 5: `calls`, `inherits`, `routes`, `depends`
+- **Sıra:** dosyalar → semboller → import'lar → kalıtım → çağrılar → route'lar → bağımlılıklar → dosyalar arası takma ad kullanımı.
+  Kalıtım çağrılardan önce gelir, çünkü `self.x` ve `super().x` tabanlara bakar.
+- **`inherits` (D8):** sınıf chunk'ının tek satırlık imzası `class A(B, m.C, metaclass=M):` `ast` ile ayrıştırılır (chunk'tan
+  doldurma; imza sınıfta kısaltılmaz). Her taban sırasıyla bir satır: `Generic[T]` alt indeksli ifade baş adıyla çözülür (`typing.Generic`,
+  stdlib), `make_base()` gibi ad olmayan ifade `expression`. Taban, sınıfın üst kapsamında çözülür (iç sınıf için dış sınıf).
+- **`calls` (D4, D6):** satırlar `chunk.calls` adlarıdır (S04: gövde çağrıları, imza ve decorator hariç); sahibi chunk'ın sembolü
+  (`caller_of`: metot/işlev, sınıf düzeyi kod için sınıf, modül düzeyi kod için `<module>`). Çağrının *kategorisi* S04'teki `FileCalls`
+  sınıflandırmasından, chunk'ın satır aralığındaki ilk eşleşmeden alınır: `builtin` → `builtin`; `imported`/`module_definition` → import
+  haritasıyla çözüm; `self_method`/`self_other` → sınıfta ve atalarında üye aranır (dış tabanın verebileceği üye `external`, yoksa `self`);
+  `super` → yalnız atalarda (`super().x`, yoksa `super`); geri kalan S04 kategorileri olduğu gibi (`instance`, `local`, `variable`,
+  `chained`, `other`, `unknown`). `UNIQUE(caller, callee)`: aynı çağrı bir sembolün birden çok parçasında tekrar etse de bir satır.
+- **`routes`:** chunk'ın `Route` kayıtları; `own` = `handler == sembol adı` ve sembol işlev/metot (D10). Testin içinde tanımlı işleyici
+  `own = 0` ve kapsayan testin sembolüne bağlıdır.
+- **`depends` (D9):** chunk'ın `Dependency` kayıtları, (sahip, satır, tür, `via`, hedef) ile tekilleştirilir (bölünen birimin her parçası
+  aynı kaydı taşır). Hedef metni: `None` → `none`; ad değilse (`partial(...)`) → `expression`; ad ise çözümleyici; çözümleyici `unknown` derse ve ad
+  sahibin kendi parametresi, iç tanımı ya da atadığı bir ad ise `local` (sahibin `ast` düğümünden; ilk taslakta bunu düzenli ifadeyle
+  yapmıştım ve `Depends(missing)` içindeki `(missing)`'i parametre sanıp `local` dedi, `ast` ile değiştirildi).
+- **Dosyalar arası takma ad (D11):** başka dosyadaki bir takma adla açıklanmış parametre, takma adın **import'la bulunan** sembolü üzerinden,
+  takma adın dosyasındaki `annotated` kayıtlarını `via=alias` olarak kullanım sahibine kopyalar. Aynı dosyadaki kullanım S04'ten gelir. Fixture'da
+  `SessionDep` iki dosyada tanımlı: `read_items` `app/deps.py`'ninkini (`get_session`), `read_other` `other_deps.SessionDep` ile
+  `app/other_deps.py`'ninkini (`get_other`) alır; yeniden dışa aktarma zincirinden gelen takma ad da bulunur, import'u olmayan aynı ad
+  bulunmaz (test).
+- **Testler (`tests/test_graph_edges.py`):** fixture grafiği **birebir**: 2 kalıtım, 24 çağrı, 3 route, 7 bağımlılık satırı tek tek listelenir,
+  hepsi elle denetlenmiştir (örn. `Local.go → super().go → Child.go`, `Child.go → self.run → Base.run`, `loud → helpers.shout`,
+  `read_items`/`read_other`'ın farklı bağımlılıkları). Ayrıca: dış/noktalı/alt indeksli/ad olmayan taban, yalnız dış tabanın verebildiği üye,
+  `self`/`super` başarısızlığı, kalıtım döngüsü, sınıf ve modül düzeyi çağrı sahipleri, bağımlılık hedefi türleri, bölünen endpoint'te tek satır,
+  sözdizimi hatalı dosyada grafiğin sürmesi, iki kurulumun aynı çıktıyı vermesi, hedef/çözümleme tutarlılığı (`symbol` ⇔ `target_id`,
+  `stdlib`/`external` ⇔ `external`).
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.

@@ -114,11 +114,17 @@ class Resolver:
         return Target("import")
 
     def find_member(self, cls: Symbol, name: str, _seen: set[int] | None = None) -> Target | None:
-        """`name` in a class: defined there, else in its bases, left to right, depth first.
-        A member that only an external base can supply is `external` (spelled base.name)."""
+        """`name` in a class: defined there, else in its bases (see find_inherited)."""
         for found in self.symbols.get(cls.path, {}).get(f"{cls.qualname}.{name}", ()):
             if found.kind in _MEMBER_KINDS:
                 return Target("symbol", found)
+        return self.find_inherited(cls, name, _seen)
+
+    def find_inherited(
+        self, cls: Symbol, name: str, _seen: set[int] | None = None
+    ) -> Target | None:
+        """`name` in the bases of a class, left to right, depth first (what `super().name` is).
+        A member that only an external base can supply is `external` (spelled base.name)."""
         seen = _seen if _seen is not None else set()
         seen.add(cls.id)
         outside: Target | None = None
