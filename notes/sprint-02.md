@@ -84,9 +84,3 @@ S03'teki yapı-farkında chunker bu ağacın üzerine kurulacak.
 2. `has_error=False` her zaman "geçerli kod" demek değil (gövdesiz `def f():`). Chunker'ın buna güvenmemesi gerek.
 3. Python dışı kodlama bildirimi (`# -*- coding: latin-1 -*-`) olan dosya FastAPI'de çıkmadı; sorun gözlenmedi.
 4. ~~CI sonucu~~ **Kapandı (2026-11-26):** S02 PR'ının (#4) CI'ı yeşil geçti ve Node.js 20 uyarısı çıkmadı (sahibi Actions'tan teyit etti; sonucu Claude oturumundan görmedim). Yani `tree-sitter` paketleri Linux'ta kuruldu ve aksiyon yükseltmesi uyarıyı giderdi. CI'da klon olmadığı için, yeşil sonuç klon testlerinin atlandığı anlamına gelir (çıktı satırlarını ayrıca incelemedim).
-
-## Hakimiyet soruları
-- `has_error=False` neden "kod geçerli" anlamına gelmez? Bir örnek ver.
-- Bir fonksiyonun decorator'lar dahil satır aralığını hangi node'dan alırsın, neden?
-- `line_range()` neden `end_point.row + 1` ile yetinmiyor?
-- Ağaçta bir fonksiyonun `async` olduğunu nasıl anlarsın?

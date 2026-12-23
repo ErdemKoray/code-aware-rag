@@ -139,9 +139,3 @@ Bu bölüm S01 sonundaki kurulumu anlatır; sonraki değişiklikler `sprint-02.m
 4. ~~CLI özeti~~ **Bitti:** `rag scan [PATH]` (bkz. Kararlar → CLI). `index` komutuna dokunulmadı; o S10'un işi.
 5. İç içe `.gitignore`: gerekirse ölçüp sonraki iterasyona.
 6. ~~Python 3.12 testleri~~ **Kapandı (2026-11-26):** CI'da hem 3.12 hem 3.14 yeşil geçti (bkz. Doğrulama). Yerelde 3.12 yorumlayıcısı App Control tarafından engelli kalıyor.
-
-## Hakimiyet soruları
-- `os.walk`'ta `dirnames[:] = kept` neden `dirnames = kept` değil?
-- Sıralamayı neden walk sırasına bırakmayıp `/` ayraçlı string üzerinden yapıyoruz? (`a.py` ve `a/z.py` örneği)
-- `frozen=True` neden tek başına gerçek değişmezlik sağlamaz?
-- `UNREADABLE` için neden yalnızca `stat` yetmiyor?

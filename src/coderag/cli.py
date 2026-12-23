@@ -9,6 +9,7 @@ from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, Dependency, DependencyKind, DependencyVia, Route
 from coderag.config import Settings
 from coderag.embed.text import embedding_text
+from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
 
@@ -230,6 +231,44 @@ def chunk_debug(
         chunks, parse(source).has_error, max_chunk_bytes, details=details, embed_text=embed_text
     )
     typer.echo(report)
+
+
+@app.command("phase1-report")
+def phase1_report(
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    repo: Annotated[
+        Path | None,
+        typer.Option(
+            "--repo", help="Repository to measure. Defaults to the configured FastAPI repo."
+        ),
+    ] = None,
+    timings: Annotated[
+        bool, typer.Option("--timings/--no-timings", help="Measure times (takes longer).")
+    ] = True,
+) -> None:
+    """Measure scanning, parsing and chunking, compare with Python's ast, and write the report."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        typer.echo(f"Error: {root} is not a directory", err=True)
+        raise typer.Exit(code=2)
+    sizes = {
+        "max_file_size_bytes": settings.max_file_size_bytes,
+        "max_chunk_bytes": settings.max_chunk_bytes,
+    }
+    result = measure(root, tag=settings.fastapi_tag, sha=settings.fastapi_sha, **sizes)
+    report = render_report(result, measure_timings(root, **sizes) if timings else None)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
 
 
 @app.command()

@@ -350,9 +350,3 @@ import satırı p50 1, p90 3, en çok 16; embedding ek baytı p50 126, p90 209, 
 6. 4 000 baytı aşan 143 embedding metni var (sınır `text` içindir); embedding sprint'inde gerçek token sayısıyla kontrol edilecek.
 7. Parametre içi `Doc("...")` açıklamaları (FastAPI'nin asıl API dokümantasyonu) chunk'ta ayrı alan değil, yalnız `text`'te.
    İmzada `Doc(...)`'a kısaltılıyor.
-
-## Hakimiyet soruları
-- Bölünmüş bir handler'ın ikinci parçası hangi endpoint'e ait olduğunu nereden bilir; `Route.line` bunu nasıl ayırt ettirir?
-- İmza çıkarılırken neden metin üzerinde regex yerine yapraklar arasındaki boşluklar kullanıldı, `Doc(...)` neden kısaltılıyor?
-- Bir import adının "kullanıldığına" nasıl karar verilir; `Literal["x"]` ya da `Doc("x")` içindeki string neden kullanım sayılmaz?
-- Çağrıların %50'si neden çözülemiyor ve bu sayı neden sınıflandırmanın sınırını değil, tür bilgisi eksikliğini gösteriyor?

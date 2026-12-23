@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The file scanner, the tree-sitter parser and the structure-aware chunker work, and chunks carry metadata (signature, docstring, decorators, used imports, calls, FastAPI routes and dependencies) and can render the text for embedding. Indexing, retrieval and answering are not implemented yet.
+> **Status:** Early development. Phase 1 (milestone M1) is done: the file scanner, the tree-sitter parser and the structure-aware chunker work, chunks carry metadata (signature, docstring, decorators, used imports, calls, FastAPI routes and dependencies) and can render the text for embedding, and the results are checked against Python's own parser. See the [phase 1 report](reports/phase1.md). A golden set of 15 questions for the later evaluation is in [`eval/`](eval/README.md). Indexing, retrieval and answering are not implemented yet.
 
 ## Why
 
@@ -48,7 +48,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | Milestone | Goal | Status |
 |---|---|---|
 | M0 | Project skeleton, config, CLI stubs | Done |
-| M1 | Structure-aware chunker validated on the target repo | In progress |
+| M1 | Structure-aware chunker validated on the target repo ([report](reports/phase1.md)) | Done |
 | M2 | Incremental indexing with dense + sparse vectors | Planned |
 | M3 | Hybrid retrieval with reranking and graph expansion | Planned |
 | M4 | Cited answers via CLI and HTTP API | Planned |
@@ -177,6 +177,16 @@ function  L51-55  166 B  get_callable_dependency_class  imports=1  calls=1  rout
       Depends CallableDependency [default] (line 53)
 ```
 
+### `rag phase1-report`
+
+Scans, parses and chunks the target repository, compares the result with Python's `ast` and prints a markdown report. This is how [reports/phase1.md](reports/phase1.md) is made.
+
+```bash
+uv run rag phase1-report --output reports/phase1.md
+```
+
+`--no-timings` skips the timing run, `--repo PATH` measures another directory. A test fails when the committed report no longer matches what the command prints.
+
 `rag index`, `rag search` and `rag ask` are not implemented yet.
 
 ## Target repository
@@ -206,6 +216,12 @@ src/coderag/
     fastapi.py    # FastAPI routes and Depends / Security dependencies
   embed/
     text.py       # the text that goes to the embedding model for a chunk
+  eval/
+    ast_check.py  # compares the chunks with Python's own parser
+    phase1.py     # measures phase 1 and renders the report
+    golden.py     # loads and checks the golden set
+eval/             # golden set (questions with their expected files and symbols)
+reports/          # generated reports (phase1.md)
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

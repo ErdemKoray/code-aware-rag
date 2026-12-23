@@ -319,9 +319,3 @@ ortadan kesilmiyor.
 6. Chunk boyutu bayt cinsinden; gerçek token sayısı embedding sprint'inde ölçülecek.
 7. `test_openapi` tek başına 97 chunk üretiyor (C6): retrieval/eval'de test ağırlığı düşürülürken izlenmeli.
 8. Bu branch henüz push edilmedi: S03'ün ve P13'te değişen `ci.yml`'in CI sonucu görülmedi.
-
-## Hakimiyet soruları
-- Her dolu satırın tam olarak bir chunk'ta olması yapının neresinden geliyor?
-- Bir metodun üstündeki yorum satırı hangi chunk'a gider; arada boş satır olursa ne değişir?
-- 4 000 bayttan büyük bir fonksiyon hangi sırayla bölünür, "son çare" ne zaman devreye girer?
-- Chunk kimliğinde neden satır numarası yok, aynı metin iki kez geçerse ne olur?
