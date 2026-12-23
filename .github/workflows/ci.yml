@@ -16,7 +16,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -38,7 +38,20 @@ jobs:
       - name: Check formatting
         run: uv run python -m ruff format --check .
 
-      # data/repos/ is gitignored, so the FastAPI clone is absent in CI. Tests that
-      # need it skip themselves when it is missing.
+      # data/repos/ is gitignored, so the FastAPI clone has to be fetched. Only the pinned
+      # commit is taken, without history; its SHA comes from the settings, the single place
+      # it is written down. The tests that need the clone (comparison with ast, golden set,
+      # pin check) run on both Python versions. No tag comes with a single commit, so the
+      # tag test skips itself here.
+      - name: Fetch the pinned FastAPI clone
+        run: |
+          sha=$(uv run python -c "from coderag.config import Settings; print(Settings().fastapi_sha)")
+          test -n "$sha"
+          git init --quiet data/repos/fastapi
+          git -C data/repos/fastapi remote add origin https://github.com/fastapi/fastapi
+          git -C data/repos/fastapi fetch --quiet --depth 1 origin "$sha"
+          git -C data/repos/fastapi checkout --quiet --detach FETCH_HEAD
+          test "$(git -C data/repos/fastapi rev-parse HEAD)" = "$sha"
+
       - name: Test
         run: uv run python -m pytest

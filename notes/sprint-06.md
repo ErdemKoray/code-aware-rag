@@ -19,7 +19,7 @@ Başladı. Plan ve kararlar aşağıda.
 | # | Adım | Commit |
 |---|---|---|
 | 0 | `CLAUDE.md` (güncel sprint), bu not | `chore: start sprint 06` |
-| 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | |
+| 1 | CI'da pinli klon; S05'teki "3.12'de doğrulanmadı" maddesi ilk yeşil CI'dan sonra kapatılacak olarak işaretlendi | `ci: fetch the pinned fastapi clone` |
 | 2 | Şema ve modül haritası | |
 | 3 | `files` ve `symbols` (chunk'lardan) | |
 | 4 | `imports` ve isim çözümleme | |
@@ -44,6 +44,21 @@ Başladı. Plan ve kararlar aşağıda.
 | D12 | Modül düzeyi kod için dosya başına `<module>` sembolü (tür `module`); `if`/`try` içindeki tanımlar (`defined_names`) `conditional` türünde sembol olur; iç fonksiyonlar, değişkenler ve sınıf öznitelikleri sembol değildir | Modül düzeyi çağrıların (`app = FastAPI()`) sahibi olmalı; geri kalan chunk'ta zaten yok |
 | D13 | Komutlar: `graph-build [--repo] [--db]`, `symbol AD`, `callers AD`, `callees AD`, hepsi `--db` alır. `AD` nitelikli ad (`APIRouter.add_api_route`), yol ile (`fastapi/routing.py::APIRouter`) ya da yalın ad olabilir; birden çok eşleşme varsa hepsi sıralanır | Aynı yalın ad birçok dosyada olur (D5) |
 | D14 | Ölçüm `rag graph-report` komutuyla üretilir, çıktısı `reports/graph.md`'dedir ve süre bloğu hariç taze ölçümle aynı olduğunu bir test denetler (faz 1 raporuyla aynı düzen). Sonuçlar bu nota da yazılır | "Yeniden üretilebilir" |
+
+## Adım notları
+### Adım 1: CI'da pinli klon
+- `ci.yml`: "Test"ten önce yeni adım: `git init data/repos/fastapi`, `remote add origin https://github.com/fastapi/fastapi`,
+  `fetch --depth 1 origin <SHA>`, `checkout --detach FETCH_HEAD`, sonra `HEAD == SHA` denetimi. SHA,
+  `uv run python -c "from coderag.config import Settings; print(Settings().fastapi_sha)"` ile okunur (D1). Zaman aşımı 10 →
+  15 dakika: klona bağlı testler (chunk'lama, `ast` karşılaştırmaları, rapor tazeliği) CI'da yerelden yavaş çalışacak.
+- Klonda izlenen sembolik bağ yok, `.py` dosyaları `100644`, satır sonu LF: Linux'ta tarama sonucu Windows'takiyle aynı olmalı
+  (668 dosya). Yerelde doğrulandı; Linux'ta henüz görülmedi.
+- `test_pinned_tag_points_to_pinned_sha`: etiket klonda yoksa `skip` eder, varsa yine SHA'yı denetler. HEAD ve temiz çalışma
+  ağacı testleri CI'da gerçekten çalışır.
+- **CI bu oturumdan çalıştırılamaz (push yok):** yeni adımın ve klon testlerinin 3.12 / 3.14'te geçtiği henüz görülmedi. Olası
+  kırılma noktaları: Linux/Windows farkı (yol, sıralama), `ast` konum bilgisinin 3.12'deki davranışı (rapor tazeliği testi ve
+  `ast` denetimleri bunu ölçer). S05'teki "3.12'de doğrulanmadı" maddesi bu yüzden **açık** bırakıldı, ilk yeşil CI'dan
+  sonra kapatılacak.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-06` etiketi sahibinde.
