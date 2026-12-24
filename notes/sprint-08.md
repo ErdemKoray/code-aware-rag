@@ -68,7 +68,7 @@ Kod ve gerçek indeksleme tamam: 5604 chunk → 5604 nokta. Dense taban çizgisi
 
 | # | Karar | Gerekçe |
 |---|---|---|
-| G11 | Grup boyutu 64 metin; her grup sonrası upsert. Voyage'ın token/istek sınırı altındaki toplu gönderim zaten `VoyageEmbedder` içinde; 64 chunk ≈ 10K token, yani ücretsiz sınırda grup başına ≈ 1 dk | Kesintide en çok bir grup (~64 chunk) kaybolur; iki sınırdan bağımsız, basit |
+| G11 | Grup boyutu 64 metin; her grup sonrası upsert. Voyage'ın token/istek sınırı altındaki toplu gönderim zaten `VoyageEmbedder` içinde; 64 chunk ≈ 10K token, yani ödemesiz hesabın hız sınırında grup başına ≈ 1 dk | Kesintide en çok bir grup (~64 chunk) kaybolur; iki sınırdan bağımsız, basit |
 | G12 | `--no-tests` önceki bir tam indeksteki test noktalarını **siler** (indeks = istenen chunk kümesi), ve tersi: `--no-tests`'siz koşu testleri ekler. Koleksiyon sayısı her koşu sonunda chunk sayısına eşit | Sahibin "sayı = chunk sayısı" doğrulaması; ablation için indeksin istenen küme olması |
 
 ### Adım 4: CLI (G13–G15)
@@ -132,7 +132,11 @@ Kod ve gerçek indeksleme tamam: 5604 chunk → 5604 nokta. Dense taban çizgisi
   **Noktaların %88'i (4926) test dosyalarından**, 678'i kaynak kodundan.
 - Dört koşuda tamamlandı (üçü kasıtlı durduruldu: G18/G19 düzeltmeleri); her koşu kaldığı yerden devam etti, hiçbir chunk iki kez gömülmedi. Son koşu: 5028 chunk, **720 606 token**
   (servisin saydığı), 309 istek, **7 361 sn (2 sa 3 dk)**, 60 kez 429 (hepsi yeniden denemeyle geçti). İlk 576 chunk'ın token'ı kayda geçmedi (tahmin ≈ 162K; tahminin son koşudaki
-  sapması %0,8). Toplam ≈ **883K token ≈ 0,16 $** liste fiyatıyla; hesap ödemesiz olduğundan ücretsiz kota kapsıyor olabilir, bu bir fatura değil. Sınır sondaları ≈ 40K token daha.
+  sapması %0,8). Toplam ≈ **883K token ≈ 0,16 $** liste fiyatıyla. Sınır sondaları ≈ 40K token daha (≈ 0,01 $).
+  **Düzeltme (S09'da, sahibin bildirimiyle):** buradaki ilk sürüm "hesap ödemesiz olduğundan ücretsiz kota kapsıyor olabilir, bu bir fatura değil" diyordu. Bu doğrulanmamış bir
+  varsayımdı ve yanlış: Voyage fiyat dokümanına göre `voyage-code-3` için ücretsiz token yoktur ve panelde ücret görünmektedir. Ödeme yöntemi eklenmemiş olması yalnızca **hız
+  sınırlarını** (3 RPM / 10K TPM) belirler, fiyatı değil. Doğru okuma: bu indeks **gerçek harcamadır**, ≈ 0,17 $ (883K + ≈ 40K sonda token'ı × 0,18 $/M). Kesin tutar panelden okunmalı;
+  burada yalnızca token sayısından türetilmiş liste fiyatı vardır.
 - G3'teki 89–107 dk tahmini, ilk dosyaların chunk'larının büyüklüğü ve 4 istekte bir gelen 429 yüzünden ≈ 2 sa 30 dk'lık gerçek süreye çıktı (kesintiler dahil).
 
 ### Dense taban çizgisi (`reports/dense-baseline.md`, iyileştirme yapılmadı)
