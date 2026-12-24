@@ -200,10 +200,10 @@ def test_search_can_leave_the_tests_out(repo):
     assert "tests/test_main.py" not in without.output
 
 
-def test_search_needs_dense_only_for_now(repo):
+def test_search_needs_a_channel(repo):
     result = runner.invoke(app, ["search", "items"])
 
-    assert result.exit_code == 2 and "--dense-only" in result.output
+    assert result.exit_code == 2 and "--dense-only or --sparse-only" in result.output
 
 
 def test_search_rejects_an_unknown_kind(repo):

@@ -14,7 +14,7 @@ import random
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 
-from qdrant_client import models
+from qdrant_client import QdrantClient, models
 
 from coderag.chunking.model import Chunk
 from coderag.embed.text import embedding_text
@@ -43,6 +43,21 @@ class Verification:
     @property
     def ok(self) -> bool:
         return not self.problems
+
+
+def open_source(client: QdrantClient, collection: str) -> ChunkStore:
+    """The store of an old dense-only collection, with the vector size and the model it holds."""
+    if not client.collection_exists(collection):
+        raise MigrationError(f"there is no collection {collection!r} to copy")
+    vectors = client.get_collection(collection).config.params.vectors
+    params = vectors.get(VECTOR_NAME) if isinstance(vectors, dict) else None
+    if params is None:
+        raise MigrationError(f"collection {collection!r} has no dense vector")
+    first = next(iter(ChunkStore.reader(client, collection).records()), None)
+    model = (first.payload or {}).get("embedding_model") if first else None
+    if not model:
+        raise MigrationError(f"collection {collection!r} is empty")
+    return ChunkStore(client, collection, params.size, model)
 
 
 def _texts(chunks: Sequence[Chunk]) -> dict[str, str]:

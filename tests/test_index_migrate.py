@@ -1,11 +1,10 @@
 from collections.abc import Iterator
 
 import pytest
-from index_helpers import APP, chunks_of, source_files, texts_of
+from index_helpers import APP, build_dense_only, chunks_of, source_files, texts_of
 from qdrant_client import QdrantClient, models
 
 from coderag.chunking.chunker import chunk_source
-from coderag.embed.fake import FakeEmbedder
 from coderag.index import migrate as migrate_module
 from coderag.index.migrate import (
     DENSE_TOLERANCE,
@@ -19,9 +18,7 @@ from coderag.index.store import (
     SPARSE_NAME,
     VECTOR_NAME,
     ChunkStore,
-    payload_of,
     point_id,
-    text_hash,
 )
 
 DIM = 8
@@ -42,26 +39,7 @@ def chunks():
 
 @pytest.fixture
 def source(client, chunks) -> ChunkStore:
-    """A collection as sprint 08 made it: a dense vector per chunk and nothing else."""
-    client.create_collection(
-        "old",
-        vectors_config={
-            VECTOR_NAME: models.VectorParams(size=DIM, distance=models.Distance.COSINE)
-        },
-    )
-    texts = texts_of(chunks)
-    vectors = FakeEmbedder(dim=DIM, model=MODEL).embed_documents(texts)
-    client.upsert(
-        "old",
-        points=[
-            models.PointStruct(
-                id=point_id(chunk.id),
-                vector={VECTOR_NAME: vector},
-                payload=payload_of(chunk, text_hash(text), MODEL),
-            )
-            for chunk, text, vector in zip(chunks, texts, vectors, strict=True)
-        ],
-    )
+    build_dense_only(client, "old", chunks, DIM, MODEL)
     return ChunkStore(client, "old", DIM, MODEL)
 
 

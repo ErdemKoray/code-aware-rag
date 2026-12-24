@@ -103,9 +103,22 @@ class ChunkStore:
         self._model = model
         self._encoder: SparseEncoder | None = None
 
+    @classmethod
+    def reader(cls, client: QdrantClient, collection: str) -> "ChunkStore":
+        """A store that only searches: without the embedder it cannot fill the index."""
+        return cls(client, collection, dim=0, model="")
+
     @property
     def collection(self) -> str:
         return self._collection
+
+    @property
+    def dim(self) -> int:
+        return self._dim
+
+    @property
+    def model(self) -> str:
+        return self._model
 
     def close(self) -> None:
         self._client.close()

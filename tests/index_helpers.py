@@ -1,9 +1,13 @@
 """Small repositories of chunks for the index tests."""
 
+from qdrant_client import QdrantClient, models
+
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk
+from coderag.embed.fake import FakeEmbedder
 from coderag.embed.text import embedding_text
 from coderag.graph.build import SourceFile
+from coderag.index.store import VECTOR_NAME, payload_of, point_id, text_hash
 
 APP = b'''\
 import os
@@ -54,3 +58,28 @@ def chunks_of(files: list[SourceFile]) -> list[Chunk]:
 
 def texts_of(chunks: list[Chunk]) -> list[str]:
     return [embedding_text(chunk) for chunk in chunks]
+
+
+def build_dense_only(
+    client: QdrantClient, collection: str, chunks: list[Chunk], dim: int, model: str
+) -> None:
+    """A collection as sprint 08 made it: a dense vector per chunk and nothing else."""
+    client.create_collection(
+        collection,
+        vectors_config={
+            VECTOR_NAME: models.VectorParams(size=dim, distance=models.Distance.COSINE)
+        },
+    )
+    texts = texts_of(chunks)
+    vectors = FakeEmbedder(dim=dim, model=model).embed_documents(texts)
+    client.upsert(
+        collection,
+        points=[
+            models.PointStruct(
+                id=point_id(chunk.id),
+                vector={VECTOR_NAME: vector},
+                payload=payload_of(chunk, text_hash(text), model),
+            )
+            for chunk, text, vector in zip(chunks, texts, vectors, strict=True)
+        ],
+    )
