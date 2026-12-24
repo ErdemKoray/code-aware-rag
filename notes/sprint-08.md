@@ -3,7 +3,7 @@
 Branch: `sprint/s08-vector-index` · Başlangıç: 2026-12-24
 
 ## Durum
-Başladı. Plan ve kararlar aşağıda.
+Kod ve gerçek indeksleme tamam: 5604 chunk → 5604 nokta. Dense taban çizgisi: beklenen dosya ilk 10'da **13/15**. Sahibin incelemesi, push/PR/CI/merge/etiket bekliyor.
 
 ## S07'den devralınan
 - S07 merge edildi (PR #10, `9b3308e`), etiket `sprint-07`. Sahibinin S07 sonrası kararları: testler indekse girer (S01 K4, `is_test` payload'da),
@@ -30,9 +30,12 @@ Başladı. Plan ve kararlar aşağıda.
 | 0 | `CLAUDE.md` (güncel sprint, PowerShell çıktı kuralı), bu not | `3299caf chore: start sprint 08` |
 | 1 | `pytest-timeout`, varsayılan ve canlı sınırları | `edb7720 test: add a per-test timeout` |
 | 2 | Vektör deposu: `qdrant-client`, `qdrant_*` ayarları, `index/store.py` (`ChunkStore`), testler | `e20f2da feat(index): add the vector store` |
-| 3 | İndeksleme hattı `index/pipeline.py` (devam eden, gruplu), testler | `feat(index): add the resumable indexing pipeline` |
+| 3 | İndeksleme hattı `index/pipeline.py` (devam eden, gruplu), testler | `2eb8f32 feat(index): add the resumable indexing pipeline` |
 | 4 | `rag index` ve `rag search --dense-only`, CLI testleri | `9449de0 feat(cli): add the index and search commands` |
-| 5 | Dense taban çizgisi: `eval/retrieval.py`, `rag eval-dense`, testler | `feat(eval): add the dense retrieval baseline` |
+| 5 | Dense taban çizgisi: `eval/retrieval.py`, `rag eval-dense`, testler | `285301f feat(eval): add the dense retrieval baseline` |
+| 6 | Gömücü: istek başına token bütçesi = dakika kotasının üçte biri (G18) | `6271bf7 fix(embed): send smaller requests under a tight token limit` |
+| 7 | Gömücü: düşük RPM'de eşit aralıklı istek (G19) | `7213f1f fix(embed): spread the requests evenly on a low rate limit` |
+| 8 | Gerçek indeks, raporlar (`reports/indexing.md`, `reports/dense-baseline.md`), README, notlar | `docs: record the first full index and the dense baseline` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -116,6 +119,39 @@ Başladı. Plan ve kararlar aşağıda.
 | # | Karar | Gerekçe |
 |---|---|---|
 | G19 | Düşük istek sınırında (≤ 60 RPM) `RateLimiter` istekleri **eşit aralıklı** gönderir (`60/rpm` sn: 3 RPM'de 20 sn); yüksek sınırlarda (ödemeli hesap, 2000 RPM) davranış aynı. Sınır `lower()` ile 3'e inerse eşit aralık da devreye girer | Ölçülen sunucu davranışı kümelenmeyi cezalandırıyor; eşit aralık 429 + bekleme turlarını önler. Aralıklı 3 istek × ≈2,8K token ≈ 8,4K token/dk, kotanın altında |
+
+- **Düzeltme (izleme sonucu, `data/out/s08_index_trace.py`):** "yavaş" tespiti yanlıştı. Dosya sırasındaki ilk chunk'lar büyük: 64 chunk'lık gruplar 18–26K token
+  (ortalama 159 token/chunk değil, ≈ 280–410). Ölçülen hız ≈ **9K token/dk**, yani ödemesiz kotanın (10K) hemen altı; yavaşlık chunk boyutundandı, hattan değil. 4 istekte bir
+  429 geliyor (3 başarılı + 1 reddedilen; yeniden denemeyle geçiyor), ≈ %25 kayıp, ama tam indeks yine ≈ 100 dk (890K token / 9K). Eşit aralık (G19) bu yüzden bırakıldı;
+  aralığı 25 sn'ye çıkarmak 429'u önlerdi ama hızı ≈ 6,7K token/dk'ya düşürürdü (daha yavaş).
+
+## Sonuçlar
+
+### Gerçek indeks (`reports/indexing.md`)
+- 668 dosya → **5604 chunk → 5604 nokta** (sayım doğrulandı, hepsi `voyage-code-3`). Türler: function 3978, module 889, method 354, class 277, class_header 106.
+  **Noktaların %88'i (4926) test dosyalarından**, 678'i kaynak kodundan.
+- Dört koşuda tamamlandı (üçü kasıtlı durduruldu: G18/G19 düzeltmeleri); her koşu kaldığı yerden devam etti, hiçbir chunk iki kez gömülmedi. Son koşu: 5028 chunk, **720 606 token**
+  (servisin saydığı), 309 istek, **7 361 sn (2 sa 3 dk)**, 60 kez 429 (hepsi yeniden denemeyle geçti). İlk 576 chunk'ın token'ı kayda geçmedi (tahmin ≈ 162K; tahminin son koşudaki
+  sapması %0,8). Toplam ≈ **883K token ≈ 0,16 $** liste fiyatıyla; hesap ödemesiz olduğundan ücretsiz kota kapsıyor olabilir, bu bir fatura değil. Sınır sondaları ≈ 40K token daha.
+- G3'teki 89–107 dk tahmini, ilk dosyaların chunk'larının büyüklüğü ve 4 istekte bir gelen 429 yüzünden ≈ 2 sa 30 dk'lık gerçek süreye çıktı (kesintiler dahil).
+
+### Dense taban çizgisi (`reports/dense-baseline.md`, iyileştirme yapılmadı)
+| Ölçü | Sonuç |
+|---|---|
+| Beklenen dosya ilk 1 / 3 / 5'te | 11/15 (%73) |
+| Beklenen dosya **ilk 10'da** | **13/15 (%87)** |
+| İlk beklenen dosyanın MRR'ı | 0,752 |
+| Beklenen sembol/satır aralığı ilk 10'da | 12/15 |
+| Beklenen tüm dosyalar ilk 10'da | 9/15 |
+
+Bulunamayanlar: **g08** (422 doğrulama hatası yolu; 4 beklenen dosya, hiçbiri) ve **g14** (`dependency_overrides`; 3 beklenen dosya, hiçbiri). Sorular tür bazında: definition 3/3,
+dependencies 3/3, how_it_works 3/3, flow 2/3, multi_file 2/3. Zayıf kalanlar g03 (sıra 6), g12 (sıra 9), g09 (dosya sıra 1 ama beklenen yer ilk 10'da yok).
+
+Gözlemler (S09+ için; bu sprintte işlenmedi):
+- Bulunamayan iki soruda ilk 10'un tamamı test chunk'ları (g08: `test_openapi_schema` varyantları, g14: `test_dependency_overrides.py`). Sorular **tanım/akış** sorusu, test dosyaları ise
+  aynı kelimeleri çok içeriyor; indeksin %88'i test olunca kaynak kodu geride kalıyor. `--no-tests` ile aynı sorular ölçülebilir (ablation, sahibin planı).
+- Çok parçalı sorularda (flow, multi_file) beklenen dosyaların yalnızca biri geliyor (g07 1/2, g09 1/3, g04 1/2): tek vektörlü arama tek bir odağı getiriyor.
+- Skorlar dar aralıkta (0,5–0,78): tek başına eşik koymak zor.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-08` etiketi sahibinde.
