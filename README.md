@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. Phase 1 (milestone M1) is done: the file scanner, the tree-sitter parser and the structure-aware chunker work, chunks carry metadata (signature, docstring, decorators, used imports, calls, FastAPI routes and dependencies) and can render the text for embedding, and the results are checked against Python's own parser. See the [phase 1 report](reports/phase1.md). A golden set of 15 questions for the later evaluation is in [`eval/`](eval/README.md). Indexing, retrieval and answering are not implemented yet.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own and are measured against a golden set of 15 questions ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)). Combining the two, reranking, graph expansion and answering are not implemented yet.
 
 ## Why
 
@@ -50,8 +50,9 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M0 | Project skeleton, config, CLI stubs | Done |
 | M1 | Structure-aware chunker validated on the target repo ([report](reports/phase1.md)) | Done |
 | M1b | SQLite symbol graph: definitions, imports, calls, inheritance, endpoint dependencies ([report](reports/graph.md)) | Done |
-| M2 | Incremental indexing with dense + sparse vectors | Planned |
-| M3 | Hybrid retrieval with reranking and graph expansion | Planned |
+| M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)) | Done |
+| M2 | Incremental indexing: only changed chunks are embedded again | Planned |
+| M3 | Hybrid retrieval (fusion of dense and sparse) with reranking and graph expansion | Planned |
 | M4 | Cited answers via CLI and HTTP API | Planned |
 | M5 | Evaluation and ablation results | Planned |
 
@@ -66,7 +67,7 @@ uv sync
 cp .env.example .env
 ```
 
-Fill in your API keys in `.env` when needed (not required for the current stage).
+Fill in your API keys in `.env` when needed: `VOYAGE_API_KEY` is required to build the dense index and for dense search (`rag index`, `rag search --dense-only`); scanning, chunking, the graph and `rag search --sparse-only` need no key.
 
 Clone the target repository at its pinned version:
 
