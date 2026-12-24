@@ -114,6 +114,16 @@ ilk 2'ye koyuyor.
 3. **Skor ölçeği:** sparse skorları 15–37 (IDF toplamı), dense 0,5–0,78; birleştirmede (S12) ham skor toplanamaz, sıra tabanlı (RRF) doğru seçim.
 4. Sparse sorgusu uzun doğal dil sorularında yaygın kelimelerle de eşleşir (durak sözcük yok, H6); büyük sapma g01/g02/g05/g10'da görülüyor.
 
+## S12 için açık iş (sahibin kararı)
+**Dosya yolu token'larının test chunk'larını öne çıkarması** (gözlem 1, `jsonable_encoder` örneği) S12'de ele alınacak; bu sprintte ayar yapılmadı.
+- Kanıt: sparse metni embedding metnidir ve başlığında dosya yolu var (H5); `tests/test_jsonable_encoder.py` içindeki her chunk `jsonable`+`encoder` taşır. `jsonable_encoder` sorgusunda
+  tanım chunk'ı sparse'ta **29.**, dense'te **1.** sırada; 5 sorgunun ilk 5'inde test chunk'ı sparse 18/25, dense 14/25 (`reports/identifier-queries.md`).
+- Adaylar (ölçülerek seçilecek): yolu sparse metninden çıkarmak; yolu ayrı, düşük ağırlıklı alan yapmak; test chunk'larına önceden ceza; `--no-tests` ablation'ı (tek seferlik ölçümde
+  testleri atmak tek başına çözmedi, gözlem 2). Ölçüt: 15 golden soru + 5 identifier sorgusu, dense ve (S12'de) birleşik sonuçla birlikte.
+- **Bağımlılık:** sparse metni değişirse tüm sparse vektörler yeniden yazılmalı (yerel, ücretsiz). Bugünkü `rag migrate-sparse` kaynağı `chunks`'tır ve `chunks` **S10 sonunda silinecek**.
+  S12'ye gelindiğinde ya `chunks_hybrid`'den kendi içine yeniden kodlayan bir komut (dense'e dokunmadan) gerekir ya da S10'da bunun eklenmesi planlanmalı; aksi halde yeniden kodlama için dense'i
+  yeniden embed etmek (ücretli) gerekir.
+
 ## Açık işler (sahip)
 - Push, PR, CI, merge, `sprint-09` etiketi (bende yok).
 - **Karar (sahip):** eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` (62,5 MB) **S10 sonuna kadar kalır; S10 bitince silinecek** (S10 notlarına da taşınmalı).
