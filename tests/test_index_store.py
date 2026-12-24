@@ -267,7 +267,7 @@ def test_the_default_connection_is_a_folder_under_data_index(monkeypatch):
 
     assert client_options(settings) == {"path": str(settings.qdrant_path)}
     assert settings.qdrant_path.as_posix() == "data/index/qdrant"
-    assert settings.qdrant_collection == "chunks"
+    assert settings.qdrant_collection == "chunks_hybrid"
 
 
 def test_one_setting_switches_to_server_mode(monkeypatch):

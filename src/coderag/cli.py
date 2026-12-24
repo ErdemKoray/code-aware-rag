@@ -23,14 +23,22 @@ from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.compare import (
+    parse_outcomes,
+    read_queries,
+    render_comparison_report,
+    render_side_by_side,
+)
 from coderag.eval.golden import load_golden
 from coderag.eval.phase1 import measure, measure_timings, render_report
-from coderag.eval.retrieval import TOP_K, evaluate_dense, render_dense_report
+from coderag.eval.retrieval import TOP_K, evaluate_dense, evaluate_sparse, render_dense_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
+from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
 from coderag.index.pipeline import index_chunks, select_chunks
+from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
@@ -512,7 +520,10 @@ def index(
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     try:
-        store.ensure(recreate=recreate)
+        store.ensure(
+            recreate=recreate,
+            average_length=average_length(embedding_text(chunk) for chunk in chunks),
+        )
 
         def progress(done: int, total: int) -> None:
             typer.echo(f"  {done}/{total} chunks stored")
@@ -560,6 +571,12 @@ def search(
     dense_only: Annotated[
         bool, typer.Option("--dense-only", help="Search by vector similarity only.")
     ] = False,
+    sparse_only: Annotated[
+        bool,
+        typer.Option(
+            "--sparse-only", help="Search by the words of the chunks only (no embedding)."
+        ),
+    ] = False,
     kind: Annotated[
         list[str] | None,
         typer.Option("--kind", "-k", help="Only this kind of chunk; repeat for several."),
@@ -570,8 +587,11 @@ def search(
     limit: Annotated[int, typer.Option("--limit", "-n", help="How many results.")] = 10,
 ) -> None:
     """Search the index without generating an answer."""
-    if not dense_only:
-        _fail("only dense search exists so far; pass --dense-only (hybrid search comes later)")
+    if dense_only == sparse_only:
+        _fail(
+            "choose one channel: --dense-only or --sparse-only "
+            "(searching with both at once comes later)"
+        )
     kinds = list(kind) if kind else None
     known = {item.value for item in ChunkKind}
     for item in kinds or []:
@@ -580,23 +600,104 @@ def search(
     if limit < 1:
         _fail("--limit must be at least 1")
     settings = Settings()
-    embedder = _open_embedder(settings)
+    # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
+    embedder = _open_embedder(settings) if dense_only else None
     client = _open_client(settings)
     try:
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
-        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-        hits = store.search(
-            embedder.embed_query(query), limit=limit, kinds=kinds, include_tests=not no_tests
-        )
+        if embedder is not None:
+            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+            hits = store.search(
+                embedder.embed_query(query), limit=limit, kinds=kinds, include_tests=not no_tests
+            )
+        else:
+            store = ChunkStore.reader(client, settings.qdrant_collection)
+            hits = store.search_sparse(query, limit=limit, kinds=kinds, include_tests=not no_tests)
     except EmbeddingError as error:
         _fail(str(error), code=1)
+    except IndexMismatchError as error:
+        _fail(str(error))
     finally:
         client.close()
     if not hits:
         typer.echo("No results.", err=True)
         raise typer.Exit(code=1)
     typer.echo(format_hits(hits))
+
+
+@app.command("migrate-sparse")
+def migrate_sparse(
+    source: Annotated[
+        str, typer.Option("--source", help="The dense-only collection to copy (sprint 08).")
+    ] = "chunks",
+    target: Annotated[
+        str | None,
+        typer.Option("--target", help="The new collection. Defaults to the configured one."),
+    ] = None,
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the source was made from. Defaults to FastAPI."),
+    ] = None,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="The source was made without the test files.")
+    ] = False,
+    recreate: Annotated[
+        bool, typer.Option("--recreate", help="Drop the target first if it exists.")
+    ] = False,
+    samples: Annotated[
+        int, typer.Option("--samples", help="Points compared one by one (all if fewer exist).")
+    ] = 500,
+    verify_only: Annotated[
+        bool, typer.Option("--verify-only", help="Do not copy, only check an existing copy.")
+    ] = False,
+) -> None:
+    """Copy the dense vectors into a dense + sparse collection and check the copy.
+
+    Nothing is embedded and nothing is sent to the embedding service: the dense vectors are read
+    from the source collection and the sparse ones are made here from the text of the chunks.
+    """
+    settings = Settings()
+    target_name = target if target is not None else settings.qdrant_collection
+    if source == target_name:
+        _fail("the source and the target are the same collection")
+    if samples < 0:
+        _fail("--samples must not be negative")
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        _fail(f"{root} is not a directory")
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    chunks = select_chunks(files, include_tests=not no_tests)
+    client = _open_client(settings)
+    try:
+        old = open_source(client, source)
+        new = ChunkStore(client, target_name, old.dim, old.model)
+        typer.echo(f"{len(chunks)} chunks from {len(files)} files; {source!r} -> {target_name!r}")
+        if not verify_only:
+
+            def progress(done: int, total: int) -> None:
+                typer.echo(f"  {done}/{total} points copied")
+
+            copied = migrate(old, new, chunks, recreate=recreate, on_progress=progress)
+            typer.echo(f"Copied {copied} points; the dense vectors were not embedded again.")
+        elif not client.collection_exists(target_name):
+            _fail(f"there is no collection {target_name!r} to check")
+        result = verify_copy(old, new, chunks, samples=samples)
+    except (MigrationError, IndexMismatchError) as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    typer.echo(f"Points: source {result.source_points}, target {result.target_points}")
+    typer.echo(
+        f"Compared {result.sampled} points (payload, dense and sparse vector) and "
+        f"{result.searches} nearest-chunk searches; largest dense difference "
+        f"{result.max_dense_difference:.2e}"
+    )
+    if not result.ok:
+        for problem in result.problems[:20]:
+            typer.echo(f"  PROBLEM: {problem}", err=True)
+        _fail(f"the copy is not faithful ({len(result.problems)} problems)", code=1)
+    typer.echo("The copy is faithful.")
 
 
 @app.command("eval-dense")
@@ -653,6 +754,143 @@ def eval_dense(
     typer.echo(
         f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
     )
+
+
+@app.command("eval-sparse")
+def eval_sparse(
+    golden: Annotated[
+        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
+    ] = Path("eval/golden.jsonl"),
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the index was made from (for the report)."),
+    ] = None,
+    dense_report: Annotated[
+        Path,
+        typer.Option("--dense-report", help="The dense baseline report to compare with."),
+    ] = Path("reports/dense-baseline.md"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    top: Annotated[int, typer.Option("--top", help="How many results count as found.")] = TOP_K,
+) -> None:
+    """Ask the golden questions of the sparse index and compare with the dense baseline.
+
+    Nothing is embedded and nothing is sent to the embedding service. The dense results are read
+    from the report `rag eval-dense` wrote.
+    """
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    if not dense_report.is_file():
+        _fail(f"{dense_report} is not a file")
+    if top < 1:
+        _fail("--top must be at least 1")
+    try:
+        questions = load_golden(golden)
+        dense = parse_outcomes(dense_report.read_text(encoding="utf-8"))
+    except ValueError as error:
+        _fail(str(error))
+    root = repo if repo is not None else settings.fastapi_repo_path
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` or `rag migrate-sparse` first")
+        store = ChunkStore.reader(client, settings.qdrant_collection)
+        points = store.count()
+        length = store.encoder.average_length
+
+        def progress(number: int, total: int) -> None:
+            typer.echo(f"  question {number}/{total}", err=True)
+
+        results = evaluate_sparse(questions, store, k=top, on_question=progress)
+    except IndexMismatchError as error:
+        _fail(str(error))
+    finally:
+        client.close()
+    try:
+        report = render_comparison_report(
+            results,
+            dense,
+            revision=repository_revision(root),
+            collection=settings.qdrant_collection,
+            points=points,
+            average_length=length,
+            k=top,
+        )
+    except ValueError as error:
+        _fail(str(error))
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    found = sum(1 for result in results if result.found)
+    typer.echo(
+        f"Wrote {output.as_posix()}: expected file in the top {top} for "
+        f"{found}/{len(results)} (sparse)"
+    )
+
+
+@app.command("compare-queries")
+def compare_queries(
+    queries: Annotated[Path, typer.Option("--queries", help="The queries, one per line.")] = Path(
+        "eval/identifier_queries.txt"
+    ),
+    limit: Annotated[int, typer.Option("--limit", "-n", help="Results per channel.")] = 5,
+    with_dense: Annotated[
+        bool,
+        typer.Option(
+            "--with-dense",
+            help="Also ask the dense index (embeds the queries: one request to the service).",
+        ),
+    ] = False,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the comparison to this file instead of printing it."
+        ),
+    ] = None,
+) -> None:
+    """Show the first results of the dense and the sparse search for each query, side by side.
+
+    Without --with-dense only the sparse column is filled in and no request is made.
+    """
+    if not queries.is_file():
+        _fail(f"{queries} is not a file")
+    if limit < 1:
+        _fail("--limit must be at least 1")
+    texts = read_queries(queries.read_text(encoding="utf-8"))
+    if not texts:
+        _fail(f"{queries} has no queries")
+    settings = Settings()
+    embedder = _open_embedder(settings) if with_dense else None
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` or `rag migrate-sparse` first")
+        store = ChunkStore.reader(client, settings.qdrant_collection)
+        sparse = [store.search_sparse(text, limit=limit) for text in texts]
+        dense = None
+        if embedder is not None:
+            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+            dense = [store.search(embedder.embed_query(text), limit=limit) for text in texts]
+    except IndexMismatchError as error:
+        _fail(str(error))
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    report = render_side_by_side(texts, sparse, dense, limit=limit)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}: {len(texts)} queries")
 
 
 @app.command()

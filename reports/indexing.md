@@ -18,14 +18,17 @@ The first complete index (sprint 08): every chunk of the pinned FastAPI clone, e
 | Tokens the service counted, last run (5,028 chunks) | 720,606 in 309 requests |
 | Tokens of the other 576 chunks (earlier runs, not logged) | about 162,000 (estimate; the estimate was 0.8 % above the real count on the last run) |
 | Tokens in all, about | 883,000 |
-| Cost at list price (USD 0.18 per million tokens) | about $0.16 |
+| Cost at list price (USD 0.18 per million tokens; a real charge, see below) | about $0.16 |
 | Time of the last run | 7,361 s (2 h 3 min) |
 
 The index was built in four runs: three interrupted on purpose (to fix the request size and spacing, see
 `notes/sprint-08.md`, G18 and G19) and a last one that finished. Each run continued where the one before
 had stopped and embedded no chunk twice (that is what the resume check is for). Tokens spent on probing the
-rate limits are not in the figures (about 40,000 more, a few cents). The account has no payment method, so the
-free allowance of the service may cover all of it: the dollar figure is the list price, not a bill.
+rate limits are not in the figures (about 40,000 more, about a cent). The run was **paid for**: `voyage-code-3` has
+no free tokens and the account dashboard shows the charge. The dollar figure above is the list price computed from
+the token count (about $0.17 with the probes); the dashboard has the exact amount. (An earlier version of this
+report said the free allowance might cover it; that was an unverified assumption and was wrong. Having no payment
+method only sets the rate limits below, not the price.)
 
 ## What is in it
 

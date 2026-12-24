@@ -52,7 +52,7 @@ Requests carry at most 128 chunks and the smaller of 100,000 tokens and the toke
 | without a payment method | 3 / 10,000 | 109 | 89 min |
 | with a payment method | 2,000 / 3,000,000 | 44 | 18 s |
 
-The free allowance is not taken off: the pricing page and the FAQ of the provider disagree on whether `voyage-code-3` has one, so the cost above is the list price of the tokens, not necessarily the bill.
+`voyage-code-3` has no free tokens, so the cost above is a real charge: the list price of the tokens. The exact amount is on the provider's dashboard.
 
 ## Reproducing the numbers
 

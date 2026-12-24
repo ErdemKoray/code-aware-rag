@@ -1,10 +1,12 @@
-"""The vector store: one Qdrant collection with a point per chunk (decisions G3 to G6).
+"""The vector store: one Qdrant collection with a point per chunk (decisions G3 to G6, H1).
 
-Each point has one named dense vector (`dense`) and a payload that says where the chunk is
-(`file_path`, `qualified_name`, `start_line`, `end_line`), what it is (`kind`, `is_test`), which
-chunk it is (`chunk_id`), the chunk's own text, and what it was embedded from (`text_hash` of the
-embedding text, `embedding_model`). The point id is a UUID derived from the chunk id, so the same
-chunk always lands on the same point and an upsert replaces it.
+Each point has two named vectors, a dense one (`dense`, from the embedding model) and a sparse
+one (`sparse`, made on this machine from the same text, see `index.sparse`), and a payload that
+says where the chunk is (`file_path`, `qualified_name`, `start_line`, `end_line`), what it is
+(`kind`, `is_test`), which chunk it is (`chunk_id`), the chunk's own text, and what it was
+embedded from (`text_hash` of the embedding text, `embedding_model`). The point id is a UUID
+derived from the chunk id, so the same chunk always lands on the same point and an upsert
+replaces it.
 
 Local mode (a folder, one process at a time) and server mode (a URL) use the same code: the
 connection is the only difference (`client_options`).
@@ -13,7 +15,7 @@ connection is the only difference (`client_options`).
 import hashlib
 import uuid
 import warnings
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,8 +24,12 @@ from qdrant_client import QdrantClient, models
 
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
+from coderag.index.sparse import DEFAULT_AVERAGE_LENGTH, SparseEncoder, SparseVec, document_text
 
 VECTOR_NAME = "dense"
+SPARSE_NAME = "sparse"
+# The collection's own metadata: the average document length the sparse weights were made with.
+AVERAGE_LENGTH_KEY = "sparse_average_length"
 # Fixed once: it decides every point id, so changing it would orphan every index.
 _NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/ErdemKoray/code-aware-rag/chunk")
 
@@ -95,22 +101,56 @@ class ChunkStore:
         self._collection = collection
         self._dim = dim
         self._model = model
+        self._encoder: SparseEncoder | None = None
+
+    @classmethod
+    def reader(cls, client: QdrantClient, collection: str) -> "ChunkStore":
+        """A store that only searches: without the embedder it cannot fill the index."""
+        return cls(client, collection, dim=0, model="")
 
     @property
     def collection(self) -> str:
         return self._collection
 
+    @property
+    def dim(self) -> int:
+        return self._dim
+
+    @property
+    def model(self) -> str:
+        return self._model
+
     def close(self) -> None:
         self._client.close()
 
+    @property
+    def encoder(self) -> SparseEncoder:
+        """The sparse encoder of this collection (its average length is kept in the collection)."""
+        if self._encoder is None:
+            metadata = self._client.get_collection(self._collection).config.metadata or {}
+            length = metadata.get(AVERAGE_LENGTH_KEY)
+            if not isinstance(length, int | float) or length <= 0:
+                raise IndexMismatchError(
+                    f"collection {self._collection!r} has no sparse average length; "
+                    "make it again with `rag migrate-sparse` or `rag index --recreate`"
+                )
+            self._encoder = SparseEncoder(float(length))
+        return self._encoder
+
     # --- the collection --------------------------------------------------------------------
 
-    def ensure(self, recreate: bool = False) -> bool:
-        """Make sure the collection exists with the right vector; True if it was created.
+    def ensure(
+        self, recreate: bool = False, average_length: float = DEFAULT_AVERAGE_LENGTH
+    ) -> bool:
+        """Make sure the collection exists with the right vectors; True if it was created.
 
-        An existing collection with another vector size is an error (the embedder changed),
-        unless `recreate` is set: then it is dropped and made again.
+        An existing collection with another vector size, or without the sparse vector, is an
+        error (the embedder changed, or the collection is from before sprint 09), unless
+        `recreate` is set: then it is dropped and made again. `average_length` (the mean number
+        of tokens of the chunks, `index.sparse.average_length`) is kept in the new collection:
+        the sparse weights of every document depend on it.
         """
+        self._encoder = None
         if self._client.collection_exists(self._collection):
             if not recreate:
                 self._check_vector()
@@ -126,6 +166,11 @@ class ChunkStore:
             vectors_config={
                 VECTOR_NAME: models.VectorParams(size=self._dim, distance=models.Distance.COSINE)
             },
+            # The IDF modifier weighs every query term by how rare it is in the collection.
+            sparse_vectors_config={
+                SPARSE_NAME: models.SparseVectorParams(modifier=models.Modifier.IDF)
+            },
+            metadata={AVERAGE_LENGTH_KEY: average_length},
         )
         # Payload indexes speed up the filters on a server; local mode ignores them and says so.
         with warnings.catch_warnings():
@@ -139,14 +184,20 @@ class ChunkStore:
         return True
 
     def _check_vector(self) -> None:
-        vectors = self._client.get_collection(self._collection).config.params.vectors
-        params = vectors.get(VECTOR_NAME) if isinstance(vectors, dict) else None
-        if params is None or params.size != self._dim:
-            found = "no dense vector" if params is None else f"vectors of {params.size} numbers"
+        params = self._client.get_collection(self._collection).config.params
+        dense = params.vectors.get(VECTOR_NAME) if isinstance(params.vectors, dict) else None
+        if dense is None or dense.size != self._dim:
+            found = "no dense vector" if dense is None else f"vectors of {dense.size} numbers"
             raise IndexMismatchError(
                 f"collection {self._collection!r} has {found}, the embedder gives {self._dim}; "
                 "index again with --recreate"
             )
+        if SPARSE_NAME not in (params.sparse_vectors or {}):
+            raise IndexMismatchError(
+                f"collection {self._collection!r} has no sparse vector (it was made before "
+                "sprint 09); copy it with `rag migrate-sparse` or index again with --recreate"
+            )
+        _ = self.encoder  # fails if the average length is missing
 
     def count(self) -> int:
         return self._client.count(self._collection, exact=True).count
@@ -184,17 +235,43 @@ class ChunkStore:
     def upsert(
         self, chunks: Sequence[Chunk], texts: Sequence[str], vectors: Sequence[Sequence[float]]
     ) -> None:
-        """Store chunks with the vectors made from their embedding texts."""
+        """Store chunks with the dense vectors made from their embedding texts.
+
+        The sparse vector of each chunk is made here, from the same text.
+        """
         if not len(chunks) == len(texts) == len(vectors):
             raise ValueError("chunks, texts and vectors must be as many")
-        points = [
-            models.PointStruct(
-                id=point_id(chunk.id),
-                vector={VECTOR_NAME: list(vector)},
-                payload=payload_of(chunk, text_hash(text), self._model),
+        self.put(
+            [point_id(chunk.id) for chunk in chunks],
+            [
+                payload_of(chunk, text_hash(text), self._model)
+                for chunk, text in zip(chunks, texts, strict=True)
+            ],
+            vectors,
+            texts,
+        )
+
+    def put(
+        self,
+        ids: Sequence[str],
+        payloads: Sequence[dict[str, Any]],
+        vectors: Sequence[Sequence[float]],
+        texts: Sequence[str],
+    ) -> None:
+        """Store points whose payload and dense vector are ready (the sparse one is made here)."""
+        if not len(ids) == len(payloads) == len(vectors) == len(texts):
+            raise ValueError("ids, payloads, vectors and texts must be as many")
+        encoder = self.encoder
+        points = []
+        for point, payload, vector, text in zip(ids, payloads, vectors, texts, strict=True):
+            sparse = encoder.document(document_text(text))
+            points.append(
+                models.PointStruct(
+                    id=point,
+                    vector={VECTOR_NAME: list(vector), SPARSE_NAME: _qdrant_sparse(sparse)},
+                    payload=payload,
+                )
             )
-            for chunk, text, vector in zip(chunks, texts, vectors, strict=True)
-        ]
         if points:
             self._client.upsert(self._collection, points=points)
 
@@ -203,6 +280,27 @@ class ChunkStore:
             self._client.delete(
                 self._collection, points_selector=models.PointIdsList(points=list(point_ids))
             )
+
+    def records(self, with_vectors: bool = False, batch: int = 500) -> Iterator[models.Record]:
+        """Every point of the collection, with its payload (and vectors when asked)."""
+        offset = None
+        while True:
+            found, offset = self._client.scroll(
+                self._collection,
+                limit=batch,
+                offset=offset,
+                with_payload=True,
+                with_vectors=with_vectors,
+            )
+            yield from found
+            if offset is None:
+                return
+
+    def retrieve(self, ids: Sequence[str]) -> list[models.Record]:
+        """The points with these ids, payload and vectors."""
+        return self._client.retrieve(
+            self._collection, ids=list(ids), with_payload=True, with_vectors=True
+        )
 
     # --- search ----------------------------------------------------------------------------
 
@@ -214,6 +312,29 @@ class ChunkStore:
         include_tests: bool = True,
     ) -> list[Hit]:
         """The chunks nearest to a vector, best first; optionally only some kinds, no tests."""
+        return self._query(list(vector), VECTOR_NAME, limit, kinds, include_tests)
+
+    def search_sparse(
+        self,
+        query: str,
+        limit: int = 10,
+        kinds: Sequence[str] = (),
+        include_tests: bool = True,
+    ) -> list[Hit]:
+        """The chunks whose words fit a query best (BM25), best first; no embedding is made."""
+        vector = self.encoder.query(query)
+        if not len(vector):
+            return []
+        return self._query(_qdrant_sparse(vector), SPARSE_NAME, limit, kinds, include_tests)
+
+    def _query(
+        self,
+        query: list[float] | models.SparseVector,
+        using: str,
+        limit: int,
+        kinds: Sequence[str],
+        include_tests: bool,
+    ) -> list[Hit]:
         must: list[models.Condition] = []
         if kinds:
             must.append(models.FieldCondition(key="kind", match=models.MatchAny(any=list(kinds))))
@@ -221,8 +342,8 @@ class ChunkStore:
             must.append(models.FieldCondition(key="is_test", match=models.MatchValue(value=False)))
         found = self._client.query_points(
             self._collection,
-            query=list(vector),
-            using=VECTOR_NAME,
+            query=query,
+            using=using,
             limit=limit,
             query_filter=models.Filter(must=must) if must else None,
             with_payload=True,
@@ -241,3 +362,7 @@ class ChunkStore:
             )
             for point in found
         ]
+
+
+def _qdrant_sparse(vector: SparseVec) -> models.SparseVector:
+    return models.SparseVector(indices=list(vector.indices), values=list(vector.values))

@@ -1,0 +1,7 @@
+# Identifier queries (S09): one identifier of the FastAPI clone per line, chosen before any
+# result was seen: a camelCase class, a snake_case function, an attribute, an exception, a helper.
+OAuth2PasswordBearer
+solve_dependencies
+dependency_overrides
+RequestValidationError
+jsonable_encoder
