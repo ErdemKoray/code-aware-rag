@@ -3,8 +3,9 @@
 Branch: `sprint/s09-sparse` · Başlangıç: 2026-12-24
 
 ## Durum
-Kod, gerçek kopyalama ve doğrulama, sparse taban çizgisi ve raporlar tamam. **Bu sprintte Voyage'a hiç istek atılmadı.** Bir teslimat eksik: identifier sorgularının **dense
-sütunu** doldurulamadı (dense arama sorguyu embed eder = Voyage isteği); sahibin bütçe kuralı önceliklendi, ayrıntı H9'da. Sahibin incelemesi, push/PR/CI/merge/etiket bekliyor.
+Kod, gerçek kopyalama ve doğrulama, sparse taban çizgisi ve raporlar tamam. Sprint boyunca Voyage'a istek atılmadı; **sprint sonrası, sahibin yeni bütçe kuralıyla** (sprint başına 100K token'a kadar sormadan) tek bir iş yapıldı:
+`compare-queries --with-dense` (5 sorgu, ≈ 50 token, bir 429 yeniden denemesi; toplam Voyage harcaması bu sprintte < 100 token ≈ 0,00002 $). Identifier sorgularının dense sütunu doldu (H9, Sonuçlar).
+Sahibin incelemesi, push/PR/CI/merge/etiket bekliyor.
 
 ## S08'den devralınan
 - S08 merge edildi (PR #11, `9e1901a`). Elde: `chunks` koleksiyonu (5604 nokta, yalnız dense `voyage-code-3`), dense taban çizgisi (beklenen dosya ilk 10'da 13/15).
@@ -14,6 +15,8 @@ sütunu** doldurulamadı (dense arama sorguyu embed eder = Voyage isteği); sahi
   `embed-estimate` çıktısındaki "ücretsiz kota belirsiz" cümlelerine **dokunulmadı** (istenmedi; tarihsel kayıt ve üretilmiş rapor). Gerekirse sahibin kararıyla düzeltilir.
 
 ## Sprint kuralları (sahibin)
+- **Güncelleme (sprint sonu):** bütçe kuralı değişti; sprint başına toplam 100K token'a kadar Voyage isteği için sormaya gerek yok, tam indeksleme ya da daha büyük işler için önce
+  sorulur (`CLAUDE.md`'ye yazıldı, `651f036`). Aşağıdaki özgün kural sprint boyunca geçerliydi.
 - **Bu sprintte Voyage'a hiç istek atılmaz.** Sparse vektörler yerelde hesaplanır. Koleksiyon dense + sparse olarak yeniden kurulacaksa mevcut dense vektörler Qdrant'tan
   okunup kopyalanır, yeniden embed edilmez; kopyanın doğruluğunu denetleyen bir kontrol yazılır. Hız sınırı ayarlarına dokunulmaz.
 - Kapsam dışı: iki kanalın birleştirilmesi (RRF, S12), rerank.
@@ -51,7 +54,7 @@ sütunu** doldurulamadı (dense arama sorguyu embed eder = Voyage isteği); sahi
 | H6 | Sorgu tarafı: ayrık terimler, ağırlık 1; **durak sözcük listesi yok, sorgu genişletme yok, golden'a göre ayar yok** | Bu bir taban çizgisi; 15 soruya göre ayar aşırı uyum olurdu. IDF zaten yaygın kelimeleri aşağı çeker. İyileştirme S12/sonrası |
 | H7 | Belge ağırlıklarının kullandığı **ortalama uzunluk koleksiyon metadata'sında** (`sparse_average_length`, FastAPI'de **83,2** token, `rag index`/`migrate-sparse` chunk'lardan ölçer) | Belge ağırlığı buna bağlı, sorgu bağlı değil. Koleksiyonla birlikte taşınır, ayrı dosya/sabit gerekmez; S10'da yeni chunk'lar aynı değeri kullanır. Kayıp ya da bozuksa `IndexMismatchError` (nasıl düzeltileceğiyle). Sapma olursa tüm sparse vektörler yerelde ve ücretsiz yeniden yazılabilir |
 | H8 | **Kopyalama (`migrate`):** (1) kaynak, repo chunk'larıyla birebir aynı olmalı (id kümesi ve her `text_hash`); değilse **hiçbir şey yazılmadan** `MigrationError`; (2) hedef kurulur; (3) 256'lık gruplarla: payload **olduğu gibi**, dense vektör **okunduğu gibi**, sparse vektör embedding metninden yerelde yazılır. Embedder/anahtar hiç açılmaz (CLI testi `make_embedder` çağrılırsa patlayacak şekilde). **Doğrulama (`verify_copy`):** nokta sayıları (kaynak = hedef = chunk), id kümeleri, rastgele örnekte (tohum 0; 500, `--samples` ile hepsi) payload eşitliği, dense vektör farkı ≤ 1e-6, sparse vektör = chunk metninden yeniden hesaplanan, ve 20 örnek noktanın kendi vektörüyle her iki koleksiyonda arama: aynı 10 chunk ve nokta kendi en yakını. Hata → `PROBLEM:` satırları, çıkış 1. `--verify-only` | Sparse'ın dense'in üretildiği metinden yapıldığını `text_hash` kanıtlar. Dense toleransı: cosine koleksiyon vektörleri yazarken yeniden normalize eder, ölçülen en büyük fark **1,49e-8**. Negatif testler: eksik nokta, değişmiş dense, değişmiş payload, yanlış sparse, birbirine takas edilmiş dense vektörler |
-| H9 | **Karşılaştırmada dense taraf S08 raporundan okunur** (`reports/dense-baseline.md` soru tablosu → `Outcome`), dense yeniden sorulmaz. Identifier sorgularının **dense sütunu bu sprintte boş** ("not run"); `rag compare-queries --with-dense` doldurur (5 sorgu ≈ 60 token, ≈ 0,00001 $) | Dense arama sorguyu embed eder = Voyage isteği; sahibin kuralı "hiç istek yok". Soru tablosundaki üç sayı (dosya sırası, bulunan dosya, yer sırası) tüm ölçüleri verir; gerçek rapordan yeniden hesaplanan özet satırlarının raporun kendi özetiyle aynı olduğu testle doğrulandı. **Eksik teslimat:** 5 sorgu için dense ilk 5. Bunu uydurma/vekil bir yöntemle (ör. chunk vektörünü sorgu yerine kullanmak) doldurmadım: dense-only sonucu olmazdı. Sahibin tek onayıyla `--with-dense` koşulabilir |
+| H9 | **Karşılaştırmada dense taraf S08 raporundan okunur** (`reports/dense-baseline.md` soru tablosu → `Outcome`), dense yeniden sorulmaz. Identifier sorgularının dense sütunu önce boştu ("not run"); sahibin yeni bütçe kuralıyla `rag compare-queries --with-dense` koşuldu ve dolduruldu (5 sorgu ≈ 50 token) | Dense arama sorguyu embed eder = Voyage isteği; sahibin kuralı "hiç istek yok". Soru tablosundaki üç sayı (dosya sırası, bulunan dosya, yer sırası) tüm ölçüleri verir; gerçek rapordan yeniden hesaplanan özet satırlarının raporun kendi özetiyle aynı olduğu testle doğrulandı. Dense ilk 5'i uydurma/vekil bir yöntemle (ör. chunk vektörünü sorgu yerine kullanmak) doldurmadım; gerçek sorgu embedding'iyle sonradan alındı |
 | H10 | `rag search`: **tam olarak bir** kanal bayrağı (`--dense-only` ya da `--sparse-only`); ikisi/hiçbiri → çıkış 2. `--sparse-only` embedder kurmaz (API anahtarı gerekmez, ağ yok) | S12'ye kadar birleşik arama yok; açık hata. Sparse'ın bedava olduğu testle sabit |
 | H11 | Golden için **ayrı komut** `rag eval-sparse` (S08'in `eval-dense`'i ve raporu değişmedi); ortak kısım (`hits_section`) paylaşılır. `eval-dense` hâlâ embedder ister | `eval-dense`'i genelleştirmek S08 raporunun yeniden üretimini ve testlerini riske atardı; iki kanalın girdileri farklı (biri embedder ister) |
 | H12 | 5 identifier sorgusu, sonuçlara bakmadan klondan `grep` ile varlığı doğrulanarak seçildi: `OAuth2PasswordBearer` (camelCase sınıf), `solve_dependencies` (snake_case fonksiyon), `dependency_overrides` (öznitelik), `RequestValidationError` (istisna), `jsonable_encoder` (yardımcı). `eval/identifier_queries.txt` | Seçimi sonuca göre yapmamak; farklı yazım biçimleri. `HTTP_422_UNPROCESSABLE_ENTITY` klonda yok, elendi |
@@ -91,15 +94,17 @@ sütunu** doldurulamadı (dense arama sorguyu embed eder = Voyage isteği); sahi
   Sparse'ın kazandığı yer: soruda kodda geçen özgün ad var (g03 `SecurityScopes`: dense 6. → sparse 2.). **g08'deki kazanç zayıf:** dosya ilk sırada bulundu ama isabetler `FastAPI.post/patch`,
   `APIRouter.get/delete/...` dekoratör chunk'ları (docstring'lerinde "422"/"validation" geçiyor); beklenen yer (satır/sembol) iki kanalda da bulunamadı. Yani dosya düzeyinde kısmen tesadüfi.
 
-### 5 identifier sorgusu (`reports/identifier-queries.md`; yalnız sparse sütunu dolu, H9)
-| Sorgu | Sparse ilk 5'te | Tanım chunk'ının sırası | Not |
+### 5 identifier sorgusu, dense ve sparse yan yana (`reports/identifier-queries.md`)
+| Sorgu | Tanım chunk'ının sırası: dense / sparse | Test chunk'ı ilk 5'te: dense / sparse | Not |
 |---|---|---|---|
-| `OAuth2PasswordBearer` | 4 test chunk'ı + tanım (2.) | 2 | 1. ve 3.–5. sıralar test modül chunk'ları |
-| `solve_dependencies` | hiç test yok | 2 | 1. `_FrontendRouteGroup._solve_dependencies` (alt çizgili parça + ad eşleşmesi) |
-| `dependency_overrides` | 5/5 test | tanım yok (öznitelik) | `test_override_*` işlevleri |
-| `RequestValidationError` | 4 test + tanım (2.) | 2 | |
-| `jsonable_encoder` | 5/5 test | **29** | `tests/test_jsonable_encoder.py` işlevleri; tanım uzun chunk |
-İlk 5'lerdeki 25 sonucun **18'i test chunk'ı**. Tam identifier sorgusunda sparse doğru yeri buluyor ama çoğunlukla ilk sırada değil.
+| `OAuth2PasswordBearer` | **1** / 2 | 2 / 4 | sparse'ın 1.'si bir test modül chunk'ı |
+| `solve_dependencies` | **1** / 2 | 1 / 0 | sparse 1.: `_FrontendRouteGroup._solve_dependencies` |
+| `dependency_overrides` | tanım yok (öznitelik) | 5 / 5 | iki kanal da yalnız `test_override_*` işlevleri |
+| `RequestValidationError` | **1** / 2 | 3 / 4 | |
+| `jsonable_encoder` | **1** / **29** | 3 / 5 | sparse: `tests/test_jsonable_encoder.py` işlevleri |
+İlk 5'lerdeki 25'er sonuçta test chunk'ı: dense **14**, sparse **18**. Beklenenin tersine **tam identifier sorgusunda da dense tanımı daha iyi buluyor** (4/4 tanımda ilk sırada; sparse'ta
+hiçbirinde). Sparse'ın tanımı 2. sıraya itmesi H5 yan etkisiyle tutarlı (aşağıda gözlem 1); `jsonable_encoder` tanımı iki parça (`encoders.py:219-280`, `281-366`) ve dense ikisini de
+ilk 2'ye koyuyor.
 
 ### Gözlemler (iyileştirme yapılmadı; sonraki sprintlere girdi)
 1. **Test dosyası adı sızıntısı:** başlıkta dosya yolu var; `tests/test_jsonable_encoder.py` içindeki **her** chunk `jsonable`, `encoder` token'larını taşır. Kısa test chunk'ları BM25 uzunluk
@@ -111,7 +116,6 @@ sütunu** doldurulamadı (dense arama sorguyu embed eder = Voyage isteği); sahi
 
 ## Açık işler (sahip)
 - Push, PR, CI, merge, `sprint-09` etiketi (bende yok).
-- **Identifier sorgularının dense sütunu** için bir Voyage çağrısı gerekir (`uv run python -m coderag compare-queries --with-dense -o reports/identifier-queries.md`, ≈ 60 token); onay verilirse koşulur.
 - Eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` (62,5 MB) duruyor; ne zaman silineceği sahibin kararı. `rag index` artık `chunks_hybrid`'e yazar; sıfırdan indeks gerekirse
   dense'i yeniden embed eder (ücretli): bunun yerine yeni sparse ayarı için `migrate-sparse --recreate` (ücretsiz) kullanılabilir.
 - `notes/sprint-07.md` ve `reports/embedding.md`/`embed-estimate`'teki "ücretsiz kota belirsiz" ifadeleri (S07'den) hâlâ eski.
