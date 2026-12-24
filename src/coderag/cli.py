@@ -23,9 +23,15 @@ from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.compare import (
+    parse_outcomes,
+    read_queries,
+    render_comparison_report,
+    render_side_by_side,
+)
 from coderag.eval.golden import load_golden
 from coderag.eval.phase1 import measure, measure_timings, render_report
-from coderag.eval.retrieval import TOP_K, evaluate_dense, render_dense_report
+from coderag.eval.retrieval import TOP_K, evaluate_dense, evaluate_sparse, render_dense_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -748,6 +754,143 @@ def eval_dense(
     typer.echo(
         f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
     )
+
+
+@app.command("eval-sparse")
+def eval_sparse(
+    golden: Annotated[
+        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
+    ] = Path("eval/golden.jsonl"),
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the index was made from (for the report)."),
+    ] = None,
+    dense_report: Annotated[
+        Path,
+        typer.Option("--dense-report", help="The dense baseline report to compare with."),
+    ] = Path("reports/dense-baseline.md"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    top: Annotated[int, typer.Option("--top", help="How many results count as found.")] = TOP_K,
+) -> None:
+    """Ask the golden questions of the sparse index and compare with the dense baseline.
+
+    Nothing is embedded and nothing is sent to the embedding service. The dense results are read
+    from the report `rag eval-dense` wrote.
+    """
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    if not dense_report.is_file():
+        _fail(f"{dense_report} is not a file")
+    if top < 1:
+        _fail("--top must be at least 1")
+    try:
+        questions = load_golden(golden)
+        dense = parse_outcomes(dense_report.read_text(encoding="utf-8"))
+    except ValueError as error:
+        _fail(str(error))
+    root = repo if repo is not None else settings.fastapi_repo_path
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` or `rag migrate-sparse` first")
+        store = ChunkStore.reader(client, settings.qdrant_collection)
+        points = store.count()
+        length = store.encoder.average_length
+
+        def progress(number: int, total: int) -> None:
+            typer.echo(f"  question {number}/{total}", err=True)
+
+        results = evaluate_sparse(questions, store, k=top, on_question=progress)
+    except IndexMismatchError as error:
+        _fail(str(error))
+    finally:
+        client.close()
+    try:
+        report = render_comparison_report(
+            results,
+            dense,
+            revision=repository_revision(root),
+            collection=settings.qdrant_collection,
+            points=points,
+            average_length=length,
+            k=top,
+        )
+    except ValueError as error:
+        _fail(str(error))
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    found = sum(1 for result in results if result.found)
+    typer.echo(
+        f"Wrote {output.as_posix()}: expected file in the top {top} for "
+        f"{found}/{len(results)} (sparse)"
+    )
+
+
+@app.command("compare-queries")
+def compare_queries(
+    queries: Annotated[Path, typer.Option("--queries", help="The queries, one per line.")] = Path(
+        "eval/identifier_queries.txt"
+    ),
+    limit: Annotated[int, typer.Option("--limit", "-n", help="Results per channel.")] = 5,
+    with_dense: Annotated[
+        bool,
+        typer.Option(
+            "--with-dense",
+            help="Also ask the dense index (embeds the queries: one request to the service).",
+        ),
+    ] = False,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the comparison to this file instead of printing it."
+        ),
+    ] = None,
+) -> None:
+    """Show the first results of the dense and the sparse search for each query, side by side.
+
+    Without --with-dense only the sparse column is filled in and no request is made.
+    """
+    if not queries.is_file():
+        _fail(f"{queries} is not a file")
+    if limit < 1:
+        _fail("--limit must be at least 1")
+    texts = read_queries(queries.read_text(encoding="utf-8"))
+    if not texts:
+        _fail(f"{queries} has no queries")
+    settings = Settings()
+    embedder = _open_embedder(settings) if with_dense else None
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` or `rag migrate-sparse` first")
+        store = ChunkStore.reader(client, settings.qdrant_collection)
+        sparse = [store.search_sparse(text, limit=limit) for text in texts]
+        dense = None
+        if embedder is not None:
+            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+            dense = [store.search(embedder.embed_query(text), limit=limit) for text in texts]
+    except IndexMismatchError as error:
+        _fail(str(error))
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    report = render_side_by_side(texts, sparse, dense, limit=limit)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}: {len(texts)} queries")
 
 
 @app.command()

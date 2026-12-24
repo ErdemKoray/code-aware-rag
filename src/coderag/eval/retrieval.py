@@ -1,8 +1,9 @@
-"""The first retrieval baseline: the golden questions asked of the dense index (S08).
+"""The retrieval baselines: the golden questions asked of one channel of the index (S08, S09).
 
-Each question is embedded as a query and the nearest chunks are taken; the expected file is
-"found" when a chunk of it is among the top `k`. Nothing here tries to improve the result: it is
-the number later sprints (sparse search, fusion, rerank) have to beat.
+Each question is asked of the dense channel (embedded as a query, the nearest chunks are taken) or
+of the sparse one (the words of the question against the words of the chunks); the expected file
+is "found" when a chunk of it is among the top `k`. Nothing here tries to improve the result: it
+is the number later sprints (fusion, rerank) have to beat.
 """
 
 from collections import Counter
@@ -72,12 +73,54 @@ def evaluate_dense(
     return results
 
 
+def evaluate_sparse(
+    questions: Sequence[GoldenQuestion],
+    store: ChunkStore,
+    k: int = TOP_K,
+    on_question: Callable[[int, int], None] | None = None,
+) -> list[QuestionResult]:
+    """Ask every question of the sparse index and judge the top `k`; nothing is embedded."""
+    results = []
+    for number, question in enumerate(questions, start=1):
+        results.append(judge(question, store.search_sparse(question.question, limit=k)))
+        if on_question is not None:
+            on_question(number, len(questions))
+    return results
+
+
 def _rate(count: int, total: int) -> str:
     return f"{count}/{total} ({count / total:.0%})" if total else "n/a"
 
 
 def _rank(rank: int | None) -> str:
     return "-" if rank is None else str(rank)
+
+
+def hits_section(results: Sequence[QuestionResult], k: int = TOP_K) -> list[str]:
+    """The markdown lines that list the hits of every question."""
+    lines = ["", "## Hits per question", ""]
+    for r in results:
+        verdict = f"expected file at rank {r.file_rank}" if r.found else f"NOT found in top {k}"
+        lines += [
+            f"### {r.question.id}: {verdict}",
+            "",
+            r.question.question,
+            "",
+            "Expected: " + ", ".join(f"`{f}`" for f in r.question.expected_files),
+            "",
+        ]
+        wanted_files = set(r.question.expected_files)
+        lines.append("```")
+        for rank, hit in enumerate(r.hits, start=1):
+            mark = "*" if hit.path in wanted_files else " "
+            name = hit.qualified_name or "<module>"
+            lines.append(
+                f"{mark} {rank:>2}  {hit.score:.4f}  {hit.path}:{hit.start_line}-{hit.end_line}  "
+                f"{name}  [{hit.kind}]"
+            )
+        lines += ["```", ""]
+    lines.append("`*` marks a chunk of an expected file.")
+    return lines
 
 
 def render_dense_report(
@@ -144,26 +187,5 @@ def render_dense_report(
             f"| {r.files_found}/{wanted} | {_rank(r.place_rank)} | {text} |"
         )
 
-    lines += ["", "## Hits per question", ""]
-    for r in results:
-        verdict = f"expected file at rank {r.file_rank}" if r.found else f"NOT found in top {k}"
-        lines += [
-            f"### {r.question.id}: {verdict}",
-            "",
-            r.question.question,
-            "",
-            "Expected: " + ", ".join(f"`{f}`" for f in r.question.expected_files),
-            "",
-        ]
-        wanted_files = set(r.question.expected_files)
-        lines.append("```")
-        for rank, hit in enumerate(r.hits, start=1):
-            mark = "*" if hit.path in wanted_files else " "
-            name = hit.qualified_name or "<module>"
-            lines.append(
-                f"{mark} {rank:>2}  {hit.score:.4f}  {hit.path}:{hit.start_line}-{hit.end_line}  "
-                f"{name}  [{hit.kind}]"
-            )
-        lines += ["```", ""]
-    lines.append("`*` marks a chunk of an expected file.")
+    lines += hits_section(results, k)
     return "\n".join(lines) + "\n"
