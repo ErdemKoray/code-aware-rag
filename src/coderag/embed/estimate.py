@@ -200,9 +200,8 @@ def render_embedding_report(e: EmbeddingEstimate) -> str:
         "minute (`embed.batching`). The time is the larger of the requests and the tokens the "
         "limits allow, with no retries and nothing else running.\n\n"
         + table(["Account", "Limits (requests / tokens a minute)", "Requests", "Time"], plans)
-        + "\n\nThe free allowance is not taken off: the pricing page and the FAQ of the provider "
-        "disagree on whether `voyage-code-3` has one, so the cost above is the list price of the "
-        "tokens, not necessarily the bill.\n\n"
+        + "\n\n`voyage-code-3` has no free tokens, so the cost above is a real charge: the list "
+        "price of the tokens. The exact amount is on the provider's dashboard.\n\n"
         "## Reproducing the numbers\n\n"
         "With the pinned clone in `data/repos/fastapi` (see the README):\n\n"
         "```bash\nuv run python -m coderag embed-estimate --output reports/embedding.md\n```\n\n"

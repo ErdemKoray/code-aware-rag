@@ -137,7 +137,7 @@ def test_the_report_states_the_estimate_the_cost_and_the_times(estimate):
     assert f"**${cost:.4f}**" in report
     assert "| without a payment method | 3 / 10,000 |" in report
     assert "| with a payment method | 2,000 / 3,000,000 |" in report
-    assert "not necessarily the bill" in report
+    assert "has no free tokens" in report
 
 
 def test_a_model_without_a_price_is_said_so(files):

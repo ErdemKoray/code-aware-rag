@@ -1,7 +1,8 @@
 """The list price of embedding tokens, for the cost estimates in logs and reports (decision E6).
 
-Only prices that were read from the provider's pricing page are listed. Free allowances are not
-taken off: the estimate is what the tokens would cost at list price, not the bill.
+Only prices that were read from the provider's pricing page are listed. `voyage-code-3` has no
+free tokens: the estimate is the list price of the tokens, which is what is charged (the exact
+amount is on the provider's dashboard).
 """
 
 # US dollars per million tokens (docs.voyageai.com/docs/pricing, read 2026-12-24).
