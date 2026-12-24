@@ -218,12 +218,22 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 
 ### The vector index
 
-`coderag.index` keeps one point per chunk in a [Qdrant](https://qdrant.tech/) collection: one named dense vector (`dense`, cosine, the size of the embedder) and a payload with `chunk_id`, `file_path`, `qualified_name`, `kind`, `start_line`, `end_line`, `is_test` and the chunk text. `file_path`, `kind` and `is_test` have payload indexes. The point id is a UUID made from the chunk id, so the same chunk is always the same point.
+`coderag.index` keeps one point per chunk in a [Qdrant](https://qdrant.tech/) collection: two named vectors, a dense one (`dense`, cosine, the size of the embedder) and a sparse one (`sparse`, made on this machine from the same text), and a payload with `chunk_id`, `file_path`, `qualified_name`, `kind`, `start_line`, `end_line`, `is_test` and the chunk text. `file_path`, `kind` and `is_test` have payload indexes. The point id is a UUID made from the chunk id, so the same chunk is always the same point.
 
-- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks`). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
+- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks_hybrid`; `chunks` is the dense-only collection of sprint 08). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
 - `rag index [--repo PATH] [--no-tests] [--recreate]` scans and chunks the repository, embeds every chunk and stores it. It is resumable: a chunk whose point exists and was made from the same embedding text is not sent to the embedder again, so after an error, a rate limit or Ctrl+C the same command continues where it stopped (what was embedded is stored after every group of 64 chunks). Points of chunks that are no longer wanted are removed. `--no-tests` leaves the test files out (the index then holds exactly the other chunks); `--recreate` starts over, needed after a change of model or vector size. The summary shows the chunks, tokens, requests, cost at list price and time.
-- `rag search "<question>" --dense-only [--kind KIND ...] [--no-tests] [-n N]` prints the nearest chunks: rank, score, `file:start-end`, qualified name and kind. `--dense-only` is required until hybrid search exists.
+- `rag search "<question>" (--dense-only | --sparse-only) [--kind KIND ...] [--no-tests] [-n N]` prints the best chunks: rank, score, `file:start-end`, qualified name and kind. Exactly one channel must be chosen until the two are combined. `--dense-only` embeds the query (a request to the embedding service); `--sparse-only` does not: it needs no API key and sends nothing.
 - `rag eval-dense --output reports/dense-baseline.md` asks the golden questions of the dense index and reports whether the expected file is in the top 10 ([reports/dense-baseline.md](reports/dense-baseline.md)): the baseline later sprints must beat.
+
+### Sparse (word) search
+
+The sparse channel looks for the words of the query in the words of the chunks, which is what finds an exact identifier. It is computed on this machine; the embedding service is not involved.
+
+- **Tokens** (`coderag.index.sparse`): a word is cut into pieces at underscores and at the capitals of camelCase, and kept whole too, all lower case: `OAuth2PasswordBearer` gives `oauth2passwordbearer`, `oauth2`, `password`, `bearer`; `add_api_route` gives `add_api_route`, `add`, `api`, `route`. Numbers stay (`422`), one-letter tokens go.
+- **Weights:** a chunk's weight for a term is the saturated, length-normalised term frequency of BM25; Qdrant multiplies it by the inverse document frequency of the term at query time (the `IDF` modifier of the sparse vector), so the weights follow the collection as chunks come and go. The text is the embedding text of the chunk (its path, name and context included) without the line numbers. The score is the BM25 score.
+- `rag migrate-sparse [--source chunks] [--target NAME] [--no-tests] [--recreate] [--samples N] [--verify-only]` builds a dense + sparse collection from a dense-only one without embedding anything: the dense vectors are read out of the old collection and written as they are, the sparse ones are made from the chunks. It refuses a source that is not exactly the chunks of the repository, and then checks the copy: the point counts and ids, and for a random sample (all points with a large `--samples`) the payload, the dense vector (within rounding), the sparse vector, and that a dense search gives the same chunks in both collections.
+- `rag eval-sparse --output reports/sparse-baseline.md` asks the golden questions of the sparse index and compares the result with the dense baseline ([reports/sparse-baseline.md](reports/sparse-baseline.md)).
+- `rag compare-queries --output reports/identifier-queries.md` shows the first results of the sparse (and, with `--with-dense`, the dense) search for the identifiers in `eval/identifier_queries.txt`, side by side ([reports/identifier-queries.md](reports/identifier-queries.md)).
 
 `rag ask` is not implemented yet.
 
@@ -263,8 +273,10 @@ src/coderag/
     pricing.py    # list price of a model
     estimate.py   # tokens, cost and time of embedding a whole repository
   index/
-    store.py      # the Qdrant collection: point ids, payload, upsert, filtered search
+    store.py      # the Qdrant collection: point ids, payload, upsert, dense and sparse search
+    sparse.py     # the code tokenizer and the BM25-style sparse encoder (local)
     pipeline.py   # chunks into the store, resumable
+    migrate.py    # dense-only collection into a dense + sparse one, and the check of the copy
   graph/
     schema.py     # the SQLite tables and the schema version
     modules.py    # file path <-> module name, standard library check
@@ -278,9 +290,10 @@ src/coderag/
     markdown.py   # number, table and timing-block helpers for the reports
     phase1.py     # measures phase 1 and renders the report
     golden.py     # loads and checks the golden set
-    retrieval.py  # the golden questions asked of the dense index
-eval/             # golden set (questions with their expected files and symbols)
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, dense-baseline.md)
+    retrieval.py  # the golden questions asked of the dense or the sparse index
+    compare.py    # the sparse baseline beside the dense one; the identifier queries
+eval/             # golden set (questions with their expected files and symbols), identifier queries
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, dense-baseline.md, sparse-baseline.md, identifier-queries.md)
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)
