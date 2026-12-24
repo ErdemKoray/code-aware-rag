@@ -116,7 +116,8 @@ ilk 2'ye koyuyor.
 
 ## Açık işler (sahip)
 - Push, PR, CI, merge, `sprint-09` etiketi (bende yok).
-- Eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` (62,5 MB) duruyor; ne zaman silineceği sahibin kararı. `rag index` artık `chunks_hybrid`'e yazar; sıfırdan indeks gerekirse
+- **Karar (sahip):** eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` (62,5 MB) **S10 sonuna kadar kalır; S10 bitince silinecek** (S10 notlarına da taşınmalı).
+  Silinene kadar dokunulmaz: `rag index --recreate` ve `migrate-sparse --recreate` yalnızca `chunks_hybrid`'i etkiler. `rag index` artık `chunks_hybrid`'e yazar; sıfırdan indeks gerekirse
   dense'i yeniden embed eder (ücretli): bunun yerine yeni sparse ayarı için `migrate-sparse --recreate` (ücretsiz) kullanılabilir.
 - `notes/sprint-07.md` ve `reports/embedding.md`/`embed-estimate`'teki "ücretsiz kota belirsiz" ifadeleri (S07'den) hâlâ eski.
 - README'nin tepedeki "Status" paragrafı (Faz 1, "indeksleme … henüz yok") bayat; bu sprintte dokunulmadı.
