@@ -31,7 +31,8 @@ Başladı. Plan ve kararlar aşağıda.
 | 1 | `pytest-timeout`, varsayılan ve canlı sınırları | `edb7720 test: add a per-test timeout` |
 | 2 | Vektör deposu: `qdrant-client`, `qdrant_*` ayarları, `index/store.py` (`ChunkStore`), testler | `e20f2da feat(index): add the vector store` |
 | 3 | İndeksleme hattı `index/pipeline.py` (devam eden, gruplu), testler | `feat(index): add the resumable indexing pipeline` |
-| 4 | `rag index` ve `rag search --dense-only`, CLI testleri | `feat(cli): add the index and search commands` |
+| 4 | `rag index` ve `rag search --dense-only`, CLI testleri | `9449de0 feat(cli): add the index and search commands` |
+| 5 | Dense taban çizgisi: `eval/retrieval.py`, `rag eval-dense`, testler | `feat(eval): add the dense retrieval baseline` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -82,6 +83,17 @@ Başladı. Plan ve kararlar aşağıda.
 ### Adım 1: `pytest-timeout` (G2)
 - `uv add --dev pytest-timeout` (2.4.0). Testler (`tests/test_timeout.py`): varsayılan sınır tanımlı ve makul (30–300 sn); **takılan bir test gerçekten durdurulur**
   (alt süreçte `time.sleep(60)` yapan test `--timeout=1` ile ~1 sn'de "Timeout" ile ölüyor); canlı testlerin sınırı daha uzun.
+
+### Adım 5: dense taban çizgisi (G16–G17)
+- `eval/retrieval.py`: `judge`, `evaluate_dense`, `render_dense_report`; komut `rag eval-dense [--golden] [--repo] [-o] [--top]`. Rapor: özet (top 1/3/5/10'da beklenen dosya,
+  MRR, beklenen sembol/satır aralığı, tüm beklenen dosyalar), soru türüne göre kırılım, soru başına satır, her sorunun 10 sonucu (beklenen dosyalar `*` ile).
+- Testler (13, ağ yok): sıralama, bulunamayan soru, çok dosyalı soruda dosya bir kez sayılır, satır örtüşmesi ve sembol ile "yer" bulma, modül chunk'ı sembol sayılmaz,
+  özet sayıları ve MRR, rapor içeriği, komut (rapor yazma/yazdırma, indeks yok, bozuk golden dosyası).
+
+| # | Karar | Gerekçe |
+|---|---|---|
+| G16 | Ölçüt: beklenen dosyanın **herhangi bir chunk'ı** ilk 10'da ise "bulundu" (sahibin tanımı: beklenen dosya ilk 10 sonuçta mı). Ek bilgi olarak: ilk beklenen dosyanın sırası (MRR), çok dosyalı sorularda kaç beklenen dosya bulundu, ve "yer" sırası | Ana ölçüt istenen; ek sütunlar S09–S11 karşılaştırmasında işe yarar, iyileştirme yapmıyor |
+| G17 | "Yer" = beklenen satır aralığıyla örtüşen chunk (soruda `expected_lines` varsa), yoksa `dosya::nitelikli_ad` beklenen sembollerden biri. Sorgu, golden sorusunun metninin kendisi (`embed_query`), yeniden yazım yok | Satır aralığı sembolden daha sağlam (sınıf chunk'ları bölünmüş olabilir); taban çizgisi saf olmalı |
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-08` etiketi sahibinde.

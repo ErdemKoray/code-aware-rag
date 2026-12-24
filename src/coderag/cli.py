@@ -23,7 +23,9 @@ from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.golden import load_golden
 from coderag.eval.phase1 import measure, measure_timings, render_report
+from coderag.eval.retrieval import TOP_K, evaluate_dense, render_dense_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -595,6 +597,62 @@ def search(
         typer.echo("No results.", err=True)
         raise typer.Exit(code=1)
     typer.echo(format_hits(hits))
+
+
+@app.command("eval-dense")
+def eval_dense(
+    golden: Annotated[
+        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
+    ] = Path("eval/golden.jsonl"),
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the index was made from (for the report)."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+    top: Annotated[int, typer.Option("--top", help="How many results count as found.")] = TOP_K,
+) -> None:
+    """Ask the golden questions of the dense index and report where the expected files rank."""
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    if top < 1:
+        _fail("--top must be at least 1")
+    try:
+        questions = load_golden(golden)
+    except ValueError as error:
+        _fail(str(error))
+    root = repo if repo is not None else settings.fastapi_repo_path
+    embedder = _open_embedder(settings)
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        points = store.count()
+
+        def progress(number: int, total: int) -> None:
+            typer.echo(f"  question {number}/{total}", err=True)
+
+        results = evaluate_dense(questions, embedder, store, k=top, on_question=progress)
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    report = render_dense_report(results, embedder.model, repository_revision(root), points, k=top)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    found = sum(1 for result in results if result.found)
+    typer.echo(
+        f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
+    )
 
 
 @app.command()
