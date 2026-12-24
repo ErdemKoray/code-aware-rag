@@ -115,7 +115,10 @@ def _vector(weights: dict[int, float]) -> SparseVec:
     return SparseVec(tuple(numbers), tuple(weights[number] for number in numbers))
 
 
-def average_length(texts: Iterable[str]) -> float:
-    """The mean number of tokens of some documents (the `average_length` of an encoder)."""
-    lengths = [len(tokenize(text)) for text in texts]
+def average_length(embedding_texts: Iterable[str]) -> float:
+    """The mean number of tokens of the documents made from some embedding texts.
+
+    This is the `average_length` of an encoder whose documents are `document_text(text)`.
+    """
+    lengths = [len(tokenize(document_text(text))) for text in embedding_texts]
     return sum(lengths) / len(lengths) if lengths else DEFAULT_AVERAGE_LENGTH

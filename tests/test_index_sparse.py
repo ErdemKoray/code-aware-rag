@@ -163,3 +163,9 @@ def test_the_encoder_needs_a_positive_average_length() -> None:
 def test_average_length_is_the_mean_token_count() -> None:
     assert average_length(["alpha beta", "alpha beta gamma delta"]) == 3.0
     assert average_length([]) == DEFAULT_AVERAGE_LENGTH
+
+
+def test_average_length_counts_the_document_not_the_line_range() -> None:
+    assert average_length(["# a.py :: f [function] L10-20 (part 1/2)\nreturn value"]) == len(
+        tokenize("# a.py :: f [function]\nreturn value")
+    )

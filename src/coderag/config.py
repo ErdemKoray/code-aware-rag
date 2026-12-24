@@ -44,7 +44,9 @@ class Settings(BaseSettings):
     # at a time); setting QDRANT_URL, for example http://localhost:6333, switches to a server.
     qdrant_path: Path = Path("data/index/qdrant")
     qdrant_url: str | None = None
-    qdrant_collection: str = "chunks"
+    # `chunks_hybrid` holds the dense and the sparse vector of every chunk (sprint 09); the
+    # dense-only `chunks` of sprint 08 is what `rag migrate-sparse` copies it from.
+    qdrant_collection: str = "chunks_hybrid"
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")

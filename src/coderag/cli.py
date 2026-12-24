@@ -31,6 +31,7 @@ from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.pipeline import index_chunks, select_chunks
+from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
@@ -512,7 +513,10 @@ def index(
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     try:
-        store.ensure(recreate=recreate)
+        store.ensure(
+            recreate=recreate,
+            average_length=average_length(embedding_text(chunk) for chunk in chunks),
+        )
 
         def progress(done: int, total: int) -> None:
             typer.echo(f"  {done}/{total} chunks stored")

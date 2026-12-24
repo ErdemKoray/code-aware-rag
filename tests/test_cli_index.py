@@ -230,3 +230,25 @@ def test_format_hits_shows_a_module_chunk_as_module():
     hit = Hit(0.5, "id", "a.py", None, "module", 1, 9, False, "text")
 
     assert format_hits([hit]) == "  1  0.5000  a.py:1-9  <module>  [module]"
+
+
+def test_index_makes_the_sparse_vectors_and_keeps_the_average_length(repo, tmp_path):
+    from coderag.embed.text import embedding_text
+    from coderag.graph.build import read_repository
+    from coderag.index.pipeline import select_chunks
+    from coderag.index.sparse import average_length
+    from coderag.index.store import AVERAGE_LENGTH_KEY, SPARSE_NAME
+
+    run_index(repo)
+    files = read_repository(repo, 500_000, 4_000)
+    wanted = average_length(embedding_text(c) for c in select_chunks(files))
+
+    client = QdrantClient(path=str(tmp_path / "qdrant"))
+    try:
+        info = client.get_collection("test_chunks")
+        record = client.scroll("test_chunks", limit=1, with_vectors=True)[0][0]
+    finally:
+        client.close()
+    assert info.config.metadata[AVERAGE_LENGTH_KEY] == pytest.approx(wanted)
+    assert SPARSE_NAME in info.config.params.sparse_vectors
+    assert len(record.vector[SPARSE_NAME].indices) > 0
