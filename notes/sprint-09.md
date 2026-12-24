@@ -120,9 +120,16 @@ ilk 2'ye koyuyor.
   tanım chunk'ı sparse'ta **29.**, dense'te **1.** sırada; 5 sorgunun ilk 5'inde test chunk'ı sparse 18/25, dense 14/25 (`reports/identifier-queries.md`).
 - Adaylar (ölçülerek seçilecek): yolu sparse metninden çıkarmak; yolu ayrı, düşük ağırlıklı alan yapmak; test chunk'larına önceden ceza; `--no-tests` ablation'ı (tek seferlik ölçümde
   testleri atmak tek başına çözmedi, gözlem 2). Ölçüt: 15 golden soru + 5 identifier sorgusu, dense ve (S12'de) birleşik sonuçla birlikte.
-- **Bağımlılık:** sparse metni değişirse tüm sparse vektörler yeniden yazılmalı (yerel, ücretsiz). Bugünkü `rag migrate-sparse` kaynağı `chunks`'tır ve `chunks` **S10 sonunda silinecek**.
-  S12'ye gelindiğinde ya `chunks_hybrid`'den kendi içine yeniden kodlayan bir komut (dense'e dokunmadan) gerekir ya da S10'da bunun eklenmesi planlanmalı; aksi halde yeniden kodlama için dense'i
-  yeniden embed etmek (ücretli) gerekir.
+- **Bağımlılık:** sparse metni değişirse tüm sparse vektörler yeniden yazılmalı (yerel, ücretsiz). Bugünkü `rag migrate-sparse` kaynağı `chunks`'tır; bu bağımlılık S10 işiyle çözülür
+  (aşağıda, "S10 için açık iş").
+
+## S10 için açık iş (sahibin kararı)
+**Sparse vektörleri `chunks_hybrid` içinde, dense'e dokunmadan yeniden kodlayan komut**, S10'da yazılacak.
+- **Sıra:** önce bu komut yazılır ve test edilir; **eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` ancak ondan sonra silinir** (S10 bitince). Komut çalışmadan silinmez.
+- Beklenen davranış: dense vektörler ve payload olduğu gibi kalır; her noktanın sparse vektörü chunk'ların embedding metninden (`document_text`) yeniden hesaplanır; ortalama uzunluk
+  yeniden ölçülüp koleksiyon metadata'sına yazılır (H7); `text_hash` kaynağın chunk'larla uyumunu denetler (H8); Voyage isteği yok. Doğrulama: dense vektörlerin ve payload'ın
+  değişmediği (önce/sonra eşitlik, S09'daki `verify_copy` mantığı), sparse vektörlerin yeni metne uyduğu.
+- Gerekçe: S12'de sparse metni değişebilir (dosya yolu token'ları); bunun için `chunks` kaynağına bağımlı kalmamak gerekir.
 
 ## Açık işler (sahip)
 - Push, PR, CI, merge, `sprint-09` etiketi (bende yok).
