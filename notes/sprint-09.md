@@ -11,8 +11,8 @@ Sahibin incelemesi, push/PR/CI/merge/etiket bekliyor.
 - S08 merge edildi (PR #11, `9e1901a`). Elde: `chunks` koleksiyonu (5604 nokta, yalnız dense `voyage-code-3`), dense taban çizgisi (beklenen dosya ilk 10'da 13/15).
 - **Düzeltme (sahibin bildirimi):** S08 notlarındaki "ödemesiz hesap olduğundan fatura değil" ifadesi doğrulanmamıştı ve yanlıştı; `voyage-code-3` için ücretsiz token yok,
   panelde ücret görünüyor. `notes/sprint-08.md` ve `reports/indexing.md` düzeltildi (`8bbdae5`): indeks **gerçek harcama**, ≈ 0,17 $ (883K + ≈ 40K sonda token'ı × 0,18 $/M);
-  kesin tutar panelden okunmalı. Ödeme yöntemi eklenmemiş olması yalnızca hız sınırlarını (3 RPM / 10K TPM) belirler. `notes/sprint-07.md`, `reports/embedding.md` ve
-  `embed-estimate` çıktısındaki "ücretsiz kota belirsiz" cümlelerine **dokunulmadı** (istenmedi; tarihsel kayıt ve üretilmiş rapor). Gerekirse sahibin kararıyla düzeltilir.
+  kesin tutar panelden okunmalı. Ödeme yöntemi eklenmemiş olması yalnızca hız sınırlarını (3 RPM / 10K TPM) belirler. `notes/sprint-07.md` sprint sonunda sahibin kararıyla aynı yönde düzeltildi (üstü çizili + "S09 düzeltmesi" işaretleri). `reports/embedding.md` ve onu üreten `embed/estimate.py` metni
+  ("ücretsiz kota düşülmez: kaynaklar çelişiyor") **hâlâ eski**; istenmedi, açık işlerde.
 
 ## Sprint kuralları (sahibin)
 - **Güncelleme (sprint sonu):** bütçe kuralı değişti; sprint başına toplam 100K token'a kadar Voyage isteği için sormaya gerek yok, tam indeksleme ya da daha büyük işler için önce
@@ -119,5 +119,4 @@ ilk 2'ye koyuyor.
 - **Karar (sahip):** eski `chunks` koleksiyonu ve `data/index/qdrant-s08-backup` (62,5 MB) **S10 sonuna kadar kalır; S10 bitince silinecek** (S10 notlarına da taşınmalı).
   Silinene kadar dokunulmaz: `rag index --recreate` ve `migrate-sparse --recreate` yalnızca `chunks_hybrid`'i etkiler. `rag index` artık `chunks_hybrid`'e yazar; sıfırdan indeks gerekirse
   dense'i yeniden embed eder (ücretli): bunun yerine yeni sparse ayarı için `migrate-sparse --recreate` (ücretsiz) kullanılabilir.
-- `notes/sprint-07.md` ve `reports/embedding.md`/`embed-estimate`'teki "ücretsiz kota belirsiz" ifadeleri (S07'den) hâlâ eski.
-- README'nin tepedeki "Status" paragrafı (Faz 1, "indeksleme … henüz yok") bayat; bu sprintte dokunulmadı.
+- `reports/embedding.md` ve `embed/estimate.py` (`rag embed-estimate` çıktısı) "ücretsiz kota düşülmez, kaynaklar çelişiyor" diyor: S08/S07 notlarıyla tutarsız. Düzeltmek metni ve üretilmiş raporu değiştirir (yerel, ücretsiz); sahibin kararı.

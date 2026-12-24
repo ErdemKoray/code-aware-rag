@@ -5,6 +5,10 @@ Branch: `sprint/s07-embeddings` · Başlangıç: 2026-12-24
 ## Durum
 Başladı. Plan ve kararlar aşağıda.
 
+> **Düzeltme (S09, sahibin bildirimiyle):** bu notta "ücretsiz kota" geçen yerler (E6, adım 1, adım 8 ve yorum bölümü) **geçersizdir**. Voyage fiyat dokümanına göre `voyage-code-3` için
+> ücretsiz token yoktur ve panelde ücret görünür; "kaynaklar çelişiyor" tespiti de yanlış okumaydı. Maliyet liste fiyatı × token'dır ve **gerçek harcamadır** (tam indeks ≈ 0,17 $, bkz.
+> `notes/sprint-08.md`). Ödeme yöntemi yalnızca hız sınırını (3 RPM / 10K TPM ↔ 2 000 RPM / 3 M TPM) belirler. Aşağıdaki cümleler tarihsel kayıt olarak bırakıldı, yanlış kısımları işaretlendi.
+
 ## S06'dan devralınan
 - S06 CI'ı düzeltmeden sonra Python 3.12 ve 3.14'te yeşil geçti, PR #9 merge edildi (`9706bf2`), etiket `sprint-06`. S06 notuna işlendi.
 - S05'teki "3.12'de doğrulanmadı" maddesi S06 adım 8'de kapanmıştı; yeşil CI ile doğrulama da tamamlandı.
@@ -13,7 +17,7 @@ Başladı. Plan ve kararlar aşağıda.
 | Bu sprint (S07) | Dışında |
 |---|---|
 | `Embedder` arayüzü: `embed_documents`, `embed_query`, `dim`, model adı | Qdrant ve vektör saklama (S08) |
-| `VoyageEmbedder`: doğru `input_type`, batch'leme, üstel beklemeli yeniden deneme, rate limit uyumu | Batch API (ücretsiz kotayı kapsamıyor) |
+| `VoyageEmbedder`: doğru `input_type`, batch'leme, üstel beklemeli yeniden deneme, rate limit uyumu | Batch API (kapsam dışı; "ücretsiz kotayı kapsamıyor" gerekçesi S09'da geçersiz kılındı) |
 | `FakeEmbedder`: deterministik, ağsız, çağrı ve token sayaçlı; tüm birim testler bunu kullanır | Hibrit / seyrek vektörler (S08 ve sonrası) |
 | Her çağrıda token sayısı ve tahmini maliyet logu | Yeniden sıralama, retrieval (S09 ve sonrası) |
 | `pytest.mark.live` canlı testler; anahtar yoksa atlanır; CI gerçek API'ye hiç istek atmaz | |
@@ -41,7 +45,7 @@ Başladı. Plan ve kararlar aşağıda.
 | E4 | Arayüz `typing.Protocol` (`runtime_checkable`): `model`, `dim`, `stats`, `embed_documents(texts) -> list[list[float]]`, `embed_query(text) -> list[float]`. Belge ve sorgu ayrı yöntemler; `input_type` arayüzde görünmez. Sayaçlar `EmbedStats` (`calls`, `requests`, `texts`, `tokens`, `retries`) | Geri kalan kod `input_type` dizgesini bilmek zorunda kalmasın; sorgu ile belgeyi karıştırmak imkânsız olsun. Protocol: Fake ve Voyage ortak taban sınıfa bağlanmaz |
 | E5 | Token tahmini ağsız yapılır (`embed/tokens.py`). **İlk taslak (adım 2): UTF-8 bayt / 3,0. Adım 8'de gerçek sayımlarla çürütüldü ve değiştirildi:** metin "parçalara" bölünür (harf ya da rakam dizisi her 4 karakter için 1 parça, diğer görünür karakter 1 parça, boşluk 0) ve parça sayısı sabit bir sayıya bölünür. İki sayı var: `estimate_tokens` (en iyi tahmin, `PIECES_PER_TOKEN = 1,44`; rapor ve maliyet için) ve `budget_tokens` (yüksek tahmin, `BUDGET_PIECES_PER_TOKEN = 1,2`; istek boyutlandırma ve hız sınırlayıcı rezervasyonu için) | Voyage'ın belirteçleyicisi projede yok, API ile saymak istek harcar. Girintili kodun çoğu boşluktur ve token tutmaz: bayt/token 3,5 ile 8,6 arasında oynuyordu (sapma %23–27), parça/token ise %8 sapıyor. Tek sabit iki işi yapamaz: maliyette doğruluk, batch'te temkin gerekir |
 | E14 | Klon ölçümü `rag embed-estimate` (`embed/estimate.py`), çıktı `reports/embedding.md`, **API'ye hiç istek atmaz**; rapor taze ölçümle birebir aynı olmak zorundadır (test). İstek sayısı temkinli sayımla (E5), süre en iyi tahmin tokenlarıyla hesaplanır, iki hesap türü için: ödeme yöntemsiz (3 / 10 000) ve ödeme yöntemli (2 000 / 3 000 000) | Yeniden üretilebilir (S05/S06 düzeni); "tam indeksleme ne kadar sürer ve ne tutar" sorusu S08'den önce cevaplanmalı |
-| E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz kota düşülmez (kaynaklar çelişiyor, adım 1) |
+| E6 | Maliyet = token × liste fiyatı (`embed/pricing.py`); yalnız fiyat sayfasından okunan modeller listede (`voyage-code-3`: 0,18 $/M); bilinmeyen modelde `None` ("unknown price") | Uydurma fiyat yazmamak; ücretsiz token yoktur (S09 düzeltmesi), liste fiyatı gerçek maliyettir |
 | E7 | `FakeEmbedder(dim=16, model="fake-embedder")`: vektör = kelime başına sabit sözde-rastgele vektörlerin (`shake_256`) toplamı, birim uzunluğa normalize; sorgu aynı metnin belge vektöründen sabit bir vektörle (ağırlık 0,5) kaydırılmış hâli; kelimesiz metin için sabit yedek vektör. Sayaçlar gerçek gömücüyle aynı `EmbedStats` | Deterministik ve ağsız (her Python sürümünde aynı bayt dizisi). Ortak kelime = daha yakın vektör: S08 sonrası arama testleri sahte gömücüyle uçtan uca anlamlı olsun. Sorgu ≠ belge: `input_type` farkı testlerde de görülebilsin |
 | E8 | Batch'leme: metinler sırayla, en çok **128 metin** ve tahmini **100 000 token**'lık koşulara bölünür (`embed/batching.py`); tek başına bütçeyi aşan metin kendi isteğini alır | API sınırı 1 000 metin / 120 000 token; 128 belgelerdeki örnek boyut. Chunk başına ~1 000 token ile token bütçesi 128'den önce dolar. 100 000: tahmin gerçeğin biraz üstünde, 120 000'in altında pay bırakır. Tek devasa metin tüm çağrıyı düşürmesin diye kendi isteği (servis `truncation=true` ile bağlam uzunluğuna keser). 400'de "isteği ikiye böl" yedeği **yok**: 400 başka nedenle de gelir, bölmek hatayı gizler |
 | E9 | Oran sınırı: `RateLimiter` son 60 sn'deki istek sayısını ve tokenları tutar, yeni istek iki sınırın altına sığana dek bekler; token gerçek sayı gelince `settle` ile düzeltilir; saat ve uyku parametre | RPM ve TPM'in ikisi de belgelenmiş sınırlar. Kayan pencere sabit dakikalık sayaçtan daha doğru; enjekte saatle testler beklemez. Tek istek TPM'den büyükse yine geçer (aksi hâlde sonsuz bekler) |
@@ -59,9 +63,9 @@ Başladı. Plan ve kararlar aşağıda.
 - Voyage API gerçekleri (docs.voyageai.com'dan okundu, 2026-12-24): bir istekte en çok **1 000** metin ve `voyage-code-3` için toplam **120 000** token;
   tek girdi bağlamı 32 000 token; `input_type` `null`/`query`/`document`; `truncation` varsayılan `true`; `output_dimension` 256/512/**1024**/2048;
   yanıt `data[].embedding`, `data[].index`, `usage.total_tokens`; hız aşımı **429**, `Retry-After` belgelenmemiş (varsa kullanılır), 5xx "kısa bekleyip yeniden dene";
-  400/401/403 yeniden denenmez. Liste fiyatı `voyage-code-3` için **0,18 $ / 1 M token**. Ücretsiz kota: fiyat sayfası `voyage-code-3`'ü ücretsiz listede
-  göstermiyor (voyage-4 ailesi ve `voyage-code-4` için 200 M), SSS ve oran sınırı sayfası 200 M diyor: **kaynaklar çelişiyor**, bu yüzden maliyet her zaman
-  liste fiyatından "tahmini" yazılır, gerçek faturayı Voyage panosu belirler. Not: fiyat sayfasında `voyage-code-4` da var; istek `voyage-code-3` olduğu için
+  400/401/403 yeniden denenmez. Liste fiyatı `voyage-code-3` için **0,18 $ / 1 M token**. ~~Ücretsiz kota: fiyat sayfası `voyage-code-3`'ü ücretsiz listede
+  göstermiyor (voyage-4 ailesi ve `voyage-code-4` için 200 M), SSS ve oran sınırı sayfası 200 M diyor: kaynaklar çelişiyor~~ **(S09 düzeltmesi: `voyage-code-3` için ücretsiz token yok;
+  fiyat sayfası doğru okumaydı)**. Maliyet liste fiyatından "tahmini" yazılır; kesin tutarı Voyage panosu gösterir. Not: fiyat sayfasında `voyage-code-4` da var; istek `voyage-code-3` olduğu için
   değiştirilmedi, model `Settings`'ten gelir (ileride tek ayar).
 
 ### Adım 2: arayüz (`embed/base.py`, `embed/tokens.py`, `embed/pricing.py`)
@@ -90,7 +94,7 @@ Başladı. Plan ve kararlar aşağıda.
 - `VoyageEmbedder(api_key, *, model, dim, rate_limiter, max_retries, max_batch_texts, max_batch_tokens, client, sleep, timeout)` ve `from_settings(...)`
   (anahtar yoksa `MissingSettingError: VOYAGE_API_KEY is not set; add it to .env`). `client` verilirse (testlerde `httpx.MockTransport`) kapatılmaz.
 - İstek gövdesi: `input`, `model`, `input_type` (`document` ya da `query`), `truncation: true`, `output_dimension`, `output_dtype: float`.
-  Batch API **kullanılmaz** (ücretsiz kotayı kapsamıyor, istek gereği). Her deneme, yeniden denenen de, hız sınırlayıcıdan yer ister.
+  Batch API **kullanılmaz** (istek gereği; "ücretsiz kotayı kapsamıyor" gerekçesi S09'da geçersiz kılındı). Her deneme, yeniden denenen de, hız sınırlayıcıdan yer ister.
 - **Testler (`tests/test_embed_voyage.py`, 49; ağ yok):** istek biçimi (URL, başlık, gövde), belge/sorgu `input_type` farkı, sıra (yanıt karışık gelse de),
   batch bölme (sayıya ve token bütçesine göre) ve sayaçlar (servisin bildirdiği token), 429/500/502/503/504/bağlantı/zaman aşımı yeniden denenir,
   `Retry-After` (sayı ise kullanılır, 120 sn'de kesilir, tarih biçimi yok sayılır), vazgeçme iletisi ("gave up after 4 tries"), 400/401/403/404/422 yeniden
@@ -108,7 +112,7 @@ Başladı. Plan ve kararlar aşağıda.
 - **Bu çalıştırma ilk denemede bir şey ortaya çıkardı:** hesapta ödeme yöntemi yok. Servis 429 ile şunu yazıyor: "You have not yet added your payment method in the billing
   page and will have reduced rate limits of 3 RPM and 10K TPM". Belgelerdeki 2 000 RPM / 3 M TPM bu hesap için geçerli değil; ilk canlı koşuda 7 denemede
   vazgeçildi (2 test geçti, 1 düştü). Yapılanlar: E2 varsayılanları 3 / 10 000, E13 (uyum), yeni testler. **Sonuç:** tam indeksleme bu sınırla saatlerce sürer (adım 8'deki hesap);
-  ödeme yöntemi eklemek (ücretsiz kota yine geçerli, rate-limits sayfası) sınırı 600 kat yükseltir. Bu karar sahibinde.
+  ödeme yöntemi eklemek sınırı 600 kat yükseltir ("ücretsiz kota yine geçerli" ifadesi S09'da geçersiz kılındı; fiyat değişmez). Bu karar sahibinde.
 - **CI güvencesi (`test_ci_safety.py`, 6):** `pyproject.toml`'da `addopts` "not live" ve `live` işareti tanımlı; iş akışında `VOYAGE`, `secrets.`, `-m live` yok;
   `CI` ya da `GITHUB_ACTIONS` ortam değişkeni varsa canlı test anahtar olsa da atlanır (`live_guard.live_skip_reason`); anahtar yoksa atlanır. GitHub'a anahtar eklenmedi.
 - **Testler (yeni):** `lower` yalnız düşürür (yükseltmez, saçma sayıları yok sayar) ve sonraki isteğe uygulanır; `batch_end` (bir konumdan başlayan koşunun sonu,
@@ -142,8 +146,8 @@ Başladı. Plan ve kararlar aşağıda.
   | Gömme metni, ham metne göre | 4 569 736 bayt, %20,5 fazla (başlık satırları, K7) |
   | İstek sayısı / süre, ödeme yöntemsiz (3 RPM, 10K TPM) | 109 istek, **yaklaşık 89 dakika** (token sınırı belirler) |
   | İstek sayısı / süre, ödeme yöntemli (2 000 RPM, 3 M TPM) | 44 istek, **yaklaşık 18 saniye** |
-- **Yorum / sahibine kalan kararlar (S08 öncesi):** (1) Tam indeksleme ödeme yöntemsiz hesapta ~1,5 saat sürer ve ücretsiz kotaya girip girmediği belirsiz
-  (kaynaklar çelişiyor); gerçek maliyet ~0,16–0,19 $ düzeyinde, yani küçük. Ödeme yöntemi eklemek süreyi 18 saniyeye indirir. (2) **Tokenların %79'u test dosyalarında:**
+- **Yorum / sahibine kalan kararlar (S08 öncesi):** (1) Tam indeksleme ödeme yöntemsiz hesapta ~1,5 saat sürer (~~ücretsiz kotaya girip girmediği belirsiz, kaynaklar çelişiyor~~: S09 düzeltmesi, ücretsiz token yok);
+  gerçek maliyet ~0,16–0,19 $ düzeyinde, yani küçük ama **gerçek harcama**. Ödeme yöntemi eklemek süreyi 18 saniyeye indirir. (2) **Tokenların %79'u test dosyalarında:**
   testleri indekse almak maliyetin ve süre için neredeyse tamamı demek; ama golden set'in sorularının hangi dosyalara ihtiyaç duyduğuna S08/S09 değerlendirmesinde bakılmalı.
   Bu bir kapsam kararı (yalnız kaynak 184 338 token, ödeme yöntemsiz ~18 dakika), şimdilik tüm chunk'lar sayıldı, hiçbir şey filtrelenmedi. (3) Uygun model: fiyat sayfasında
   `voyage-code-4` da listeli; istek `voyage-code-3` olduğu için değiştirilmedi.
