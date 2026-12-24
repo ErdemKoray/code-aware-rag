@@ -387,7 +387,7 @@ NOT_PAID = (
 
 
 def test_a_429_that_states_lower_limits_lowers_the_limits_in_use():
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
     )
@@ -397,10 +397,20 @@ def test_a_429_that_states_lower_limits_lowers_the_limits_in_use():
     assert (limiter.requests_per_minute, limiter.tokens_per_minute) == (3, 10_000)
 
 
+def ticking_limiter(requests: int, tokens: int) -> RateLimiter:
+    """A rate limiter on a fake clock that sleeping moves forward (so waiting never hangs)."""
+    now = [0.0]
+
+    def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    return RateLimiter(requests, tokens, clock=lambda: now[0], sleep=sleep)
+
+
 def test_a_batch_that_no_longer_fits_the_stated_limit_is_cut_and_nothing_is_lost():
     # Four texts of about 3 000 cautious tokens each: 12 000 in one request, over 10K TPM.
     texts = [f"{i} " + words(3_600) for i in range(4)]
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
     )
@@ -409,23 +419,35 @@ def test_a_batch_that_no_longer_fits_the_stated_limit_is_cut_and_nothing_is_lost
     vectors = embedder.embed_documents(texts)
 
     sizes = [len(body["input"]) for body in server.bodies()]
-    assert sizes == [4, 3, 1]  # the first is refused, then the texts again in two requests
+    assert sizes == [4, 1, 1, 1, 1]  # the first is refused, then every text alone
     sent = [t for body in server.bodies()[1:] for t in body["input"]]
     assert sent == texts  # every text once, in order
     assert len(vectors) == 4
-    assert embedder.stats.texts == 4 and embedder.stats.requests == 2
+    assert embedder.stats.texts == 4 and embedder.stats.requests == 4
 
 
 def test_the_budget_of_the_next_requests_follows_the_stated_limit():
     texts = [f"{i} " + words(3_600) for i in range(6)]  # about 3 000 tokens each
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
     )
 
     make(server, rate_limiter=limiter).embed_documents(texts)
 
-    assert [len(b["input"]) for b in server.bodies()] == [6, 3, 3]
+    assert [len(b["input"]) for b in server.bodies()] == [6, 1, 1, 1, 1, 1, 1]
+
+
+def test_a_request_takes_at_most_a_third_of_a_minutes_tokens():
+    # G18: on 10K tokens a minute a request of ~8 000 tokens was refused on an empty window,
+    # so the batches are cut at a third of the minute (3 333 cautious tokens).
+    texts = [f"{i} " + words(1_200) for i in range(8)]  # about 1 000 cautious tokens each
+    server = Server()
+
+    make(server, rate_limiter=ticking_limiter(3, 10_000)).embed_documents(texts)
+
+    sizes = [len(body["input"]) for body in server.bodies()]
+    assert sum(sizes) == 8 and max(sizes) == 3
 
 
 def test_a_refused_request_gives_its_tokens_back_to_the_rate_limit():
@@ -447,7 +469,7 @@ def test_a_refused_request_gives_its_tokens_back_to_the_rate_limit():
 
 
 def test_a_429_without_numbers_changes_no_limit():
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": "slow down"}) if n == 0 else answer(r)
     )

@@ -24,7 +24,7 @@ def limiter(clock: Clock, rpm: int = 3, tpm: int = 1000) -> RateLimiter:
 
 def test_requests_under_both_limits_do_not_wait():
     clock = Clock()
-    rate = limiter(clock)
+    rate = limiter(clock, rpm=100)
 
     for _ in range(3):
         rate.acquire(100)
@@ -33,7 +33,43 @@ def test_requests_under_both_limits_do_not_wait():
     assert rate.waited == 0
 
 
-def test_the_request_over_the_count_waits_until_the_oldest_leaves_the_window():
+def test_on_a_low_limit_the_requests_are_spread_evenly():
+    # G19: the service refused the fourth request of a burst for ~35 s, so a burst of three
+    # (which a sliding minute would allow) is spaced out: one request every 20 s at 3 a minute.
+    clock = Clock()
+    rate = limiter(clock, rpm=3)
+
+    for _ in range(3):
+        rate.acquire(100)
+
+    assert clock.sleeps == [20.0, 20.0]
+    assert rate.waited == 40.0
+
+
+def test_a_limit_lowered_to_a_low_one_spreads_the_next_requests():
+    clock = Clock()
+    rate = limiter(clock, rpm=2_000, tpm=3_000_000)
+    rate.acquire(10)
+    rate.lower(requests_per_minute=3)
+
+    rate.acquire(10)
+
+    assert clock.sleeps == [20.0]
+
+
+def test_a_request_after_the_gap_does_not_wait():
+    clock = Clock()
+    rate = limiter(clock, rpm=3)
+    rate.acquire(10)
+    clock.now += 25
+
+    rate.acquire(10)
+
+    assert clock.sleeps == []
+
+
+def test_the_request_over_the_count_waits_until_the_oldest_leaves_the_window(monkeypatch):
+    monkeypatch.setattr("coderag.embed.limits.SPREAD_UP_TO_RPM", 0)  # the count alone
     clock = Clock()
     rate = limiter(clock)
     for _ in range(3):

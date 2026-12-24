@@ -32,7 +32,7 @@ def test_help_lists_all_commands():
 
 
 def test_stub_commands_exit_with_error():
-    for command in ("index", "search", "ask"):
+    for command in ("ask",):
         result = runner.invoke(app, [command])
 
         assert result.exit_code == 1

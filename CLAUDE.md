@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S07 — embeddings**. Sprint notes live in `notes/`.
+Current sprint: **S08 — vector index**. Sprint notes live in `notes/`.
 
 ## Environment
 - Windows, PowerShell. Give PowerShell commands, not bash.
@@ -21,6 +21,8 @@ Current sprint: **S07 — embeddings**. Sprint notes live in `notes/`.
 - Never create, edit or delete files outside the repository. The only exceptions are tool caches
   (uv, ruff, pytest) and pytest's temporary directories. Put temporary scripts and their output
   under `data/out/` (gitignored).
+- In PowerShell, discard output with `| Out-Null` or `$null`.
+  Never redirect to `/tmp`, `/dev/null` or any path outside the repository.
 
 ## Conventions
 - Layout: `src/coderag/`, tests in `tests/`.

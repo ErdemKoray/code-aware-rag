@@ -216,7 +216,16 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 - `rag embed-estimate --output reports/embedding.md` estimates the tokens, the cost and the time of embedding the whole repository, without calling the API ([reports/embedding.md](reports/embedding.md)).
 - Tests marked `live` call the real API (a few thousand tokens). A plain `pytest` does not select them; run `uv run python -m pytest -m live`. They are skipped without a key and never run in CI.
 
-`rag index`, `rag search` and `rag ask` are not implemented yet.
+### The vector index
+
+`coderag.index` keeps one point per chunk in a [Qdrant](https://qdrant.tech/) collection: one named dense vector (`dense`, cosine, the size of the embedder) and a payload with `chunk_id`, `file_path`, `qualified_name`, `kind`, `start_line`, `end_line`, `is_test` and the chunk text. `file_path`, `kind` and `is_test` have payload indexes. The point id is a UUID made from the chunk id, so the same chunk is always the same point.
+
+- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks`). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
+- `rag index [--repo PATH] [--no-tests] [--recreate]` scans and chunks the repository, embeds every chunk and stores it. It is resumable: a chunk whose point exists and was made from the same embedding text is not sent to the embedder again, so after an error, a rate limit or Ctrl+C the same command continues where it stopped (what was embedded is stored after every group of 64 chunks). Points of chunks that are no longer wanted are removed. `--no-tests` leaves the test files out (the index then holds exactly the other chunks); `--recreate` starts over, needed after a change of model or vector size. The summary shows the chunks, tokens, requests, cost at list price and time.
+- `rag search "<question>" --dense-only [--kind KIND ...] [--no-tests] [-n N]` prints the nearest chunks: rank, score, `file:start-end`, qualified name and kind. `--dense-only` is required until hybrid search exists.
+- `rag eval-dense --output reports/dense-baseline.md` asks the golden questions of the dense index and reports whether the expected file is in the top 10 ([reports/dense-baseline.md](reports/dense-baseline.md)): the baseline later sprints must beat.
+
+`rag ask` is not implemented yet.
 
 ## Target repository
 
@@ -253,6 +262,9 @@ src/coderag/
     tokens.py     # token estimates without an API call
     pricing.py    # list price of a model
     estimate.py   # tokens, cost and time of embedding a whole repository
+  index/
+    store.py      # the Qdrant collection: point ids, payload, upsert, filtered search
+    pipeline.py   # chunks into the store, resumable
   graph/
     schema.py     # the SQLite tables and the schema version
     modules.py    # file path <-> module name, standard library check
@@ -266,8 +278,9 @@ src/coderag/
     markdown.py   # number, table and timing-block helpers for the reports
     phase1.py     # measures phase 1 and renders the report
     golden.py     # loads and checks the golden set
+    retrieval.py  # the golden questions asked of the dense index
 eval/             # golden set (questions with their expected files and symbols)
-reports/          # generated reports (phase1.md, graph.md, embedding.md)
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, dense-baseline.md)
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

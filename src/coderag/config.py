@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     voyage_tokens_per_minute: int = Field(default=10_000, gt=0)
     voyage_max_retries: int = Field(default=6, ge=0)
 
+    # Vector index (Qdrant). Without a URL the index is a folder on disk (local mode, one process
+    # at a time); setting QDRANT_URL, for example http://localhost:6333, switches to a server.
+    qdrant_path: Path = Path("data/index/qdrant")
+    qdrant_url: str | None = None
+    qdrant_collection: str = "chunks"
+
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
 
