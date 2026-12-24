@@ -26,6 +26,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.0",
 ]
 
@@ -44,4 +45,7 @@ select = ["E", "F", "I", "B", "UP"]
 testpaths = ["tests"]
 # Live tests call a real service and cost money: they run only on request (`-m live`).
 addopts = "-m 'not live'"
+# A test that hangs must not lock the whole run: every test gets this many seconds (the slowest
+# take about 11 s here, CI is slower). Live tests, which wait for a rate limit, get more.
+timeout = 120
 markers = ["live: calls a real external service; needs its API key; run with -m live"]

@@ -27,13 +27,19 @@ Başladı. Plan ve kararlar aşağıda.
 ## Adımlar
 | # | Adım | Commit |
 |---|---|---|
-| 0 | `CLAUDE.md` (güncel sprint, PowerShell çıktı kuralı), bu not | `chore: start sprint 08` |
+| 0 | `CLAUDE.md` (güncel sprint, PowerShell çıktı kuralı), bu not | `3299caf chore: start sprint 08` |
+| 1 | `pytest-timeout`, varsayılan ve canlı sınırları | `test: add a per-test timeout` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
 |---|---|---|
+| G1 | Testler indekse girer (S01 K4); `is_test` her point'in payload'unda ve `--no-tests` (indeksleme ve arama) bu alanla çalışır | Sahibin kararı; ablation için ayrılabilirlik |
+| G2 | `pytest-timeout` (dev), varsayılan **120 sn / test** (`pyproject.toml`); canlı testler `pytest.mark.timeout(600)` (hız sınırı beklemesi). Yerelde en yavaş test 10,7 sn, CI 3–5 kat yavaş olabilir. Windows'ta yöntem `thread`: süre aşılınca yığınlar dökülür ve süreç ölür, paket kilitlenmez | Takılan bir test paketi (S07'de 10 dk) bir daha kilitlemesin |
 
 ## Adım notları
+### Adım 1: `pytest-timeout` (G2)
+- `uv add --dev pytest-timeout` (2.4.0). Testler (`tests/test_timeout.py`): varsayılan sınır tanımlı ve makul (30–300 sn); **takılan bir test gerçekten durdurulur**
+  (alt süreçte `time.sleep(60)` yapan test `--timeout=1` ile ~1 sn'de "Timeout" ile ölüyor); canlı testlerin sınırı daha uzun.
 
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-08` etiketi sahibinde.
