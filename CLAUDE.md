@@ -26,7 +26,6 @@ Current sprint: **S09 — sparse retrieval**. Sprint notes live in `notes/`.
 - Voyage budget: up to 100,000 tokens of Voyage requests per sprint in total (a few cents) need no
   question; keep count and write the total in the sprint notes. A full index run, or any job larger
   than that, needs the owner's approval first. Never change the rate-limit settings.
-
 - Small fixes that are local, free and consistent with earlier decisions (an inconsistency in notes,
   reports or texts, for example): do not ask. Do them and say so in the summary.
 
