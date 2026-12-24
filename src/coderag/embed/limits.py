@@ -12,6 +12,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 WINDOW_SECONDS = 60.0
+# On a limit this low the requests are spread evenly (decision G19): the service refused the
+# fourth request of a burst for ~35 s, a sliding minute is not what it counts.
+SPREAD_UP_TO_RPM = 60
 
 
 @dataclass
@@ -40,6 +43,7 @@ class RateLimiter:
         self._clock = clock
         self._sleep = sleep
         self._window: deque[Reservation] = deque()
+        self._last: float | None = None  # when the latest request was let through
         self.waited = 0.0  # seconds spent waiting for room, for the logs
 
     @property
@@ -75,13 +79,24 @@ class RateLimiter:
             fits = len(self._window) < self._requests and (
                 not self._window or used + tokens <= self._tokens
             )
-            if fits:
+            gap = self._gap_wait(now)
+            if fits and gap <= 0:
                 reservation = Reservation(at=now, tokens=tokens)
                 self._window.append(reservation)
+                self._last = now
                 return reservation
-            wait = self._window[0].at + WINDOW_SECONDS - now
+            wait = max(
+                self._window[0].at + WINDOW_SECONDS - now if not fits else 0.0,
+                gap,
+            )
             self.waited += wait
             self._sleep(wait)
+
+    def _gap_wait(self, now: float) -> float:
+        """Seconds still to wait to keep the requests evenly spread (only on a low limit)."""
+        if self._last is None or self._requests > SPREAD_UP_TO_RPM:
+            return 0.0
+        return self._last + WINDOW_SECONDS / self._requests - now
 
 
 def backoff_delay(

@@ -387,7 +387,7 @@ NOT_PAID = (
 
 
 def test_a_429_that_states_lower_limits_lowers_the_limits_in_use():
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": NOT_PAID}) if n == 0 else answer(r)
     )
@@ -469,7 +469,7 @@ def test_a_refused_request_gives_its_tokens_back_to_the_rate_limit():
 
 
 def test_a_429_without_numbers_changes_no_limit():
-    limiter = RateLimiter(2_000, 3_000_000, clock=lambda: 0.0, sleep=lambda s: None)
+    limiter = ticking_limiter(2_000, 3_000_000)
     server = Server(
         lambda n, r: httpx.Response(429, json={"detail": "slow down"}) if n == 0 else answer(r)
     )

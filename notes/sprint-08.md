@@ -107,5 +107,15 @@ Başladı. Plan ve kararlar aşağıda.
 |---|---|---|
 | G18 | Bir istek en çok dakika kotasının **üçte biri** token taşır (`REQUESTS_PER_WINDOW = 3`): bütçe = `min(max_batch_tokens, tpm // 3)`. Ödemesiz hesapta 3 333 temkinli token (≈ 2,8K gerçek), dakikada 3 istek ≈ 8,3K token/dk. Ödemeli hesapta (3M TPM) 100K sınırı yine belirleyici | Ölçüm: 6,7K gerçek token geçti, 8,3K tahminli istek reddedildi; küçük istekler hem güvenli hem 3 RPM sınırıyla uyumlu. Maliyeti: ödemesiz tam indeks ≈ 107 dk (önceki tahmin 89 dk) |
 
+### Adım 7: istekleri eşit aralıkla göndermek (G19)
+- G18 sonrası indeksleme çalıştı ama yavaştı: ≈13 dk'da 256 chunk (hedef ≈ 53 chunk/dk, gerçekleşen ≈ 19), hâlâ 429'lar vardı; görev durduruldu (depolanan 256 chunk kaldı,
+  devam edilebilir).
+- Ölçüm (`data/out/s08_429_probe.py`, küçük isteklerle): 3 istek art arda kabul, 4. **429**; sonra 5–6 sn arayla yoklayınca pencere **~36 sn** sonra açıldı (60 sn değil).
+  Yani sunucu kayar 60 sn'lik pencere saymıyor; ardışık dörtlü kümelenmeyi reddediyor, 429 yanıtında `Retry-After` ve sınır başlıkları yok.
+
+| # | Karar | Gerekçe |
+|---|---|---|
+| G19 | Düşük istek sınırında (≤ 60 RPM) `RateLimiter` istekleri **eşit aralıklı** gönderir (`60/rpm` sn: 3 RPM'de 20 sn); yüksek sınırlarda (ödemeli hesap, 2000 RPM) davranış aynı. Sınır `lower()` ile 3'e inerse eşit aralık da devreye girer | Ölçülen sunucu davranışı kümelenmeyi cezalandırıyor; eşit aralık 429 + bekleme turlarını önler. Aralıklı 3 istek × ≈2,8K token ≈ 8,4K token/dk, kotanın altında |
+
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-08` etiketi sahibinde.
