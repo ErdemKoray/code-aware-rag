@@ -1,21 +1,35 @@
 import sqlite3
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
+from qdrant_client import QdrantClient
 from tree_sitter import Node
 
 from coderag.chunking.chunker import chunk_source
-from coderag.chunking.model import Chunk, Dependency, DependencyKind, DependencyVia, Route
-from coderag.config import Settings
+from coderag.chunking.model import (
+    Chunk,
+    ChunkKind,
+    Dependency,
+    DependencyKind,
+    DependencyVia,
+    Route,
+)
+from coderag.config import MissingSettingError, Settings
+from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.estimate import measure_embedding, render_embedding_report
+from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
+from coderag.embed.voyage import VoyageEmbedder
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
+from coderag.index.pipeline import index_chunks, select_chunks
+from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.scan import ScanResult, scan
 
@@ -438,18 +452,149 @@ def callees_command(
     _answer(connection, format_callees(connection, name, limit), name)
 
 
-@app.command()
-def index() -> None:
-    """Index a repository."""
-    typer.echo("Not implemented yet.")
-    raise typer.Exit(code=1)
+def make_embedder(settings: Settings) -> Embedder:
+    """The embedder the index and search commands use (tests replace it with a fake)."""
+    return VoyageEmbedder.from_settings(settings)
+
+
+def _fail(message: str, code: int = 2) -> NoReturn:
+    typer.echo(f"Error: {message}", err=True)
+    raise typer.Exit(code=code)
+
+
+def _open_embedder(settings: Settings) -> Embedder:
+    try:
+        return make_embedder(settings)
+    except MissingSettingError as error:
+        _fail(str(error))
+
+
+def _open_client(settings: Settings) -> QdrantClient:
+    try:
+        return connect(settings)
+    except RuntimeError as error:
+        if "already accessed" in str(error):
+            _fail(
+                f"the index at {settings.qdrant_path.as_posix()} is in use by another process "
+                "(local Qdrant allows one at a time); wait for it, or set QDRANT_URL for a server"
+            )
+        raise
 
 
 @app.command()
-def search() -> None:
+def index(
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+    ] = None,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="Leave the test files out of the index.")
+    ] = False,
+    recreate: Annotated[
+        bool,
+        typer.Option("--recreate", help="Drop the collection first (needed after a model change)."),
+    ] = False,
+) -> None:
+    """Embed every chunk and store it in the vector index; a rerun continues where it stopped."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        _fail(f"{root} is not a directory")
+    embedder = _open_embedder(settings)
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    chunks = select_chunks(files, include_tests=not no_tests)
+    typer.echo(
+        f"{len(chunks)} chunks from {len(files)} files"
+        f"{' (tests left out)' if no_tests else ''}; model {embedder.model}"
+    )
+    client = _open_client(settings)
+    store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+    try:
+        store.ensure(recreate=recreate)
+
+        def progress(done: int, total: int) -> None:
+            typer.echo(f"  {done}/{total} chunks stored")
+
+        result = index_chunks(chunks, embedder, store, on_progress=progress)
+    except IndexMismatchError as error:
+        _fail(str(error))
+    except EmbeddingError as error:
+        _fail(
+            f"{error}\nWhat was embedded is stored ({store.count()} points); "
+            "run the command again to continue.",
+            code=1,
+        )
+    except KeyboardInterrupt:
+        typer.echo(
+            f"\nInterrupted. {store.count()} points are stored; run the command again to continue.",
+            err=True,
+        )
+        raise typer.Exit(code=130) from None
+    finally:
+        client.close()
+    typer.echo(f"Indexed {result.chunks} chunks into {settings.qdrant_collection!r}")
+    typer.echo(f"  already stored: {result.already_done}")
+    typer.echo(f"  embedded now:   {result.embedded}")
+    typer.echo(f"  removed:        {result.deleted}")
+    typer.echo(f"  points stored:  {result.stored}")
+    typer.echo(f"  tokens:         {result.tokens} in {result.requests} requests")
+    typer.echo(f"  cost at list price: {format_cost(estimate_cost(embedder.model, result.tokens))}")
+    typer.echo(f"  time:           {result.elapsed_seconds:.1f} s")
+
+
+def format_hits(hits: Sequence[Hit]) -> str:
+    """Search results, one line each: rank, score, file:lines, qualified name and kind."""
+    lines = []
+    for rank, hit in enumerate(hits, start=1):
+        place = f"{hit.path}:{hit.start_line}-{hit.end_line}"
+        name = hit.qualified_name or "<module>"
+        lines.append(f"{rank:>3}  {hit.score:.4f}  {place}  {name}  [{hit.kind}]")
+    return "\n".join(lines)
+
+
+@app.command()
+def search(
+    query: Annotated[str, typer.Argument(help="The question or the words to look for.")],
+    dense_only: Annotated[
+        bool, typer.Option("--dense-only", help="Search by vector similarity only.")
+    ] = False,
+    kind: Annotated[
+        list[str] | None,
+        typer.Option("--kind", "-k", help="Only this kind of chunk; repeat for several."),
+    ] = None,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="Leave the chunks of test files out.")
+    ] = False,
+    limit: Annotated[int, typer.Option("--limit", "-n", help="How many results.")] = 10,
+) -> None:
     """Search the index without generating an answer."""
-    typer.echo("Not implemented yet.")
-    raise typer.Exit(code=1)
+    if not dense_only:
+        _fail("only dense search exists so far; pass --dense-only (hybrid search comes later)")
+    kinds = list(kind) if kind else None
+    known = {item.value for item in ChunkKind}
+    for item in kinds or []:
+        if item not in known:
+            _fail(f"unknown kind {item!r}; choose from {', '.join(sorted(known))}")
+    if limit < 1:
+        _fail("--limit must be at least 1")
+    settings = Settings()
+    embedder = _open_embedder(settings)
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        hits = store.search(
+            embedder.embed_query(query), limit=limit, kinds=kinds, include_tests=not no_tests
+        )
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    if not hits:
+        typer.echo("No results.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(format_hits(hits))
 
 
 @app.command()

@@ -29,7 +29,9 @@ Başladı. Plan ve kararlar aşağıda.
 |---|---|---|
 | 0 | `CLAUDE.md` (güncel sprint, PowerShell çıktı kuralı), bu not | `3299caf chore: start sprint 08` |
 | 1 | `pytest-timeout`, varsayılan ve canlı sınırları | `edb7720 test: add a per-test timeout` |
-| 2 | Vektör deposu: `qdrant-client`, `qdrant_*` ayarları, `index/store.py` (`ChunkStore`), testler | `feat(index): add the vector store` |
+| 2 | Vektör deposu: `qdrant-client`, `qdrant_*` ayarları, `index/store.py` (`ChunkStore`), testler | `e20f2da feat(index): add the vector store` |
+| 3 | İndeksleme hattı `index/pipeline.py` (devam eden, gruplu), testler | `feat(index): add the resumable indexing pipeline` |
+| 4 | `rag index` ve `rag search --dense-only`, CLI testleri | `feat(cli): add the index and search commands` |
 
 ## Kararlar
 | # | Karar | Gerekçe |
@@ -52,6 +54,30 @@ Başladı. Plan ve kararlar aşağıda.
   `existing()` sayfa sayfa tarar (1000'lik), 2 100 nokta ile test edildi. Arama `kinds` (çoklu) ve `include_tests` filtrelerini Qdrant filtresi olarak uygular.
 - Testler (`tests/test_index_store.py`, ağ yok, geçici dizinde gerçek yerel Qdrant + `FakeEmbedder`): 26 test. Paket: 1053 geçti, 4 canlı elendi; ruff temiz.
 - Geçici kanıt betikleri `data/out/s08_*.py` (gitignored).
+
+### Adım 3: indeksleme hattı (G8, G11–G12)
+- `select_chunks(files, include_tests)` ve `index_chunks(chunks, embedder, store, group_size=64, on_progress)`. Sıra: `existing()` oku → yapılmışları ayır
+  (id var + hash aynı) → artık istenmeyen noktaları sil → kalanı 64'lük gruplarla göm, **her grup gömüldükten hemen sonra** upsert et.
+- Testler (10, ağ yok): ilk koşu, ikinci koşuda embedder'a hiçbir şey gitmemesi, yarıda kesilen koşunun devamı (hata verdiren sahte embedder; devam koşusu ile ilk koşunun
+  gönderdiği metinler kesişmiyor ve birleşimi tüm metinler), ilerleme bildirimi, metni değişen chunk'ın yeniden gömülmesi, kalkan chunk'ın silinmesi, `--no-tests` ile önceki
+  koşunun test noktalarının silinmesi, farklı model reddi (embedder'a hiç çağrı yok), boş girdi.
+
+| # | Karar | Gerekçe |
+|---|---|---|
+| G11 | Grup boyutu 64 metin; her grup sonrası upsert. Voyage'ın token/istek sınırı altındaki toplu gönderim zaten `VoyageEmbedder` içinde; 64 chunk ≈ 10K token, yani ücretsiz sınırda grup başına ≈ 1 dk | Kesintide en çok bir grup (~64 chunk) kaybolur; iki sınırdan bağımsız, basit |
+| G12 | `--no-tests` önceki bir tam indeksteki test noktalarını **siler** (indeks = istenen chunk kümesi), ve tersi: `--no-tests`'siz koşu testleri ekler. Koleksiyon sayısı her koşu sonunda chunk sayısına eşit | Sahibin "sayı = chunk sayısı" doğrulaması; ablation için indeksin istenen küme olması |
+
+### Adım 4: CLI (G13–G15)
+- `rag index [--repo] [--no-tests] [--recreate]`: özet (chunk, daha önce yapılan, şimdi gömülen, silinen, nokta sayısı, token/istek, liste fiyatıyla maliyet, süre), her grup sonrası
+  `done/total` satırı. `rag search "<sorgu>" --dense-only [--kind K ...] [--no-tests] [-n N]`: `sıra  skor  dosya:başlangıç-bitiş  nitelikli ad  [tür]`.
+- Testler (20, ağ yok; `cli.make_embedder` monkeypatch ile `FakeEmbedder`): indeksleme, ikinci koşu, `--no-tests`, `--recreate`, gömme hatası (çıkış 1, "tekrar çalıştır"), Ctrl+C
+  (çıkış 130, kilit serbest), eksik anahtar, boyut değişimi, başka süreçte açık indeks; arama sonuç biçimi, `-n`, `--kind`, `--no-tests`, `--dense-only` zorunluluğu, bilinmeyen tür, indeks yok, sonuç yok.
+
+| # | Karar | Gerekçe |
+|---|---|---|
+| G13 | `--dense-only` şimdilik **zorunlu**; yoksa çıkış 2 ve "only dense search exists so far" | S09'da hibrit gelince varsayılan değişecek; sessizce dense'e düşmek yanıltıcı olurdu |
+| G14 | CLI testlerinde sahte embedder `--fake` bayrağıyla değil `make_embedder` değiştirilerek verilir | Gerçek komuta test bayrağı koymak, gerçek koleksiyonu sahte vektörlerle kirletme riski doğurur |
+| G15 | Çıkış kodları: 0 başarı, 1 sonuç yok / gömme hatası (devam edilebilir), 2 kullanım/yapılandırma hatası (anahtar yok, boyut-model uyuşmazlığı, indeks başka süreçte açık), 130 Ctrl+C. Yerel Qdrant kilidi hatası anlaşılır mesaja çevrilir ("QDRANT_URL ile sunucu") | Betiklenebilir, tutarlı |
 
 ### Adım 1: `pytest-timeout` (G2)
 - `uv add --dev pytest-timeout` (2.4.0). Testler (`tests/test_timeout.py`): varsayılan sınır tanımlı ve makul (30–300 sn); **takılan bir test gerçekten durdurulur**
