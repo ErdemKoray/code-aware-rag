@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "pathspec>=1.1.1",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.15.0",
@@ -41,3 +42,6 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Live tests call a real service and cost money: they run only on request (`-m live`).
+addopts = "-m 'not live'"
+markers = ["live: calls a real external service; needs its API key; run with -m live"]

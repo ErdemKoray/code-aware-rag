@@ -1,0 +1,139 @@
+{
+ "model": "voyage-code-3",
+ "measured": "2026-12-24",
+ "note": "Real token counts of requests of 4 chunk embedding texts: chunks texts[offset::len//size][:size] of the pinned clone (668 files, 5,604 chunks, max chunk 4,000 bytes), in order, 4 to a request. Rebuilt by tests/test_embed_tokens.py; regenerate with a live calibration run if chunking changes.",
+ "samples": [
+  {
+   "size": 40,
+   "offset": 0,
+   "requests": [
+    {
+     "bytes": 1691,
+     "tokens": 392
+    },
+    {
+     "bytes": 1555,
+     "tokens": 378
+    },
+    {
+     "bytes": 1298,
+     "tokens": 332
+    },
+    {
+     "bytes": 7726,
+     "tokens": 905
+    },
+    {
+     "bytes": 1587,
+     "tokens": 369
+    },
+    {
+     "bytes": 1052,
+     "tokens": 250
+    },
+    {
+     "bytes": 2823,
+     "tokens": 644
+    },
+    {
+     "bytes": 1348,
+     "tokens": 334
+    },
+    {
+     "bytes": 4800,
+     "tokens": 910
+    },
+    {
+     "bytes": 2778,
+     "tokens": 499
+    }
+   ]
+  },
+  {
+   "size": 80,
+   "offset": 35,
+   "requests": [
+    {
+     "bytes": 7833,
+     "tokens": 1652
+    },
+    {
+     "bytes": 8029,
+     "tokens": 1666
+    },
+    {
+     "bytes": 1589,
+     "tokens": 351
+    },
+    {
+     "bytes": 1909,
+     "tokens": 516
+    },
+    {
+     "bytes": 1496,
+     "tokens": 325
+    },
+    {
+     "bytes": 1266,
+     "tokens": 318
+    },
+    {
+     "bytes": 8384,
+     "tokens": 973
+    },
+    {
+     "bytes": 1762,
+     "tokens": 423
+    },
+    {
+     "bytes": 1620,
+     "tokens": 367
+    },
+    {
+     "bytes": 2536,
+     "tokens": 536
+    },
+    {
+     "bytes": 1909,
+     "tokens": 425
+    },
+    {
+     "bytes": 982,
+     "tokens": 227
+    },
+    {
+     "bytes": 2121,
+     "tokens": 474
+    },
+    {
+     "bytes": 1074,
+     "tokens": 305
+    },
+    {
+     "bytes": 3456,
+     "tokens": 796
+    },
+    {
+     "bytes": 1896,
+     "tokens": 487
+    },
+    {
+     "bytes": 4717,
+     "tokens": 825
+    },
+    {
+     "bytes": 1769,
+     "tokens": 446
+    },
+    {
+     "bytes": 1670,
+     "tokens": 415
+    },
+    {
+     "bytes": 3481,
+     "tokens": 630
+    }
+   ]
+  }
+ ]
+}

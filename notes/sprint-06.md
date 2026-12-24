@@ -208,6 +208,8 @@ Kod ve ölçüm bitti (7 adım); push, PR, CI, merge ve etiket sahibinde. Sonuç
 #### Sprint sonu
 - Kapıdan geçen son durum: pytest **871 geçti**, `ruff check` ve `ruff format --check` temiz. Klon (`data/repos/`) değişmedi.
 - **CI:** ilk çalıştırma 3.14'te yeşil, 3.12'de kırmızıydı; nedeni ve düzeltmesi Adım 8'de. S05'teki "3.12'de doğrulanmadı" maddesi kapandı.
+  Düzeltmeden sonra CI **3.12 ve 3.14'te yeşil geçti** (sahibinden alınan bilgi, 2026-12-24); PR #9 merge edildi (`9706bf2`). Yani adım 8'in
+  "doğrulanmadı" notu kapandı: yeni testler ve rapor tazeliği 3.12'de de geçiyor.
 - Bilinen sınırlar `reports/graph.md` "Known limits" bölümünde: tür yok, statik okuma, ifade olan taban/bağımlılık, iç içe işlevler sembol değil,
   artımlı güncelleme yok.
 

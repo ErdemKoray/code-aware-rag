@@ -9,6 +9,7 @@ from tree_sitter import Node
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import Chunk, Dependency, DependencyKind, DependencyVia, Route
 from coderag.config import Settings
+from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.text import embedding_text
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.graph.build import build_graph, read_repository, repository_revision
@@ -357,6 +358,37 @@ def graph_report(
     finally:
         connection.close()
     report = render_graph_report(stats, measure_build(root, path, sizes) if timings else None)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
+
+
+@app.command("embed-estimate")
+def embed_estimate(
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the report to this file instead of printing it."
+        ),
+    ] = None,
+) -> None:
+    """Estimate the tokens and the cost of embedding every chunk (no API call is made)."""
+    settings = Settings()
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        typer.echo(f"Error: {root} is not a directory", err=True)
+        raise typer.Exit(code=2)
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    report = render_embedding_report(
+        measure_embedding(files, settings.voyage_model, repository_revision(root))
+    )
     if output is None:
         typer.echo(report, nl=False)
         return

@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     # Chunker: a chunk whose text is longer than this many UTF-8 bytes gets split.
     max_chunk_bytes: int = Field(default=4_000, gt=0)
 
+    # Embeddings (Voyage AI). The dimension is always sent, so it does not depend on the model's
+    # default. The limits are those of an account without a payment method (3 requests and 10 000
+    # tokens a minute, as the service states them); with one, raise them to 2 000 and 3 000 000.
+    voyage_model: str = "voyage-code-3"
+    embedding_dim: int = Field(default=1024, gt=0)
+    voyage_requests_per_minute: int = Field(default=3, gt=0)
+    voyage_tokens_per_minute: int = Field(default=10_000, gt=0)
+    voyage_max_retries: int = Field(default=6, ge=0)
+
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
 
