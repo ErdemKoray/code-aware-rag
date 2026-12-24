@@ -95,5 +95,17 @@ Başladı. Plan ve kararlar aşağıda.
 | G16 | Ölçüt: beklenen dosyanın **herhangi bir chunk'ı** ilk 10'da ise "bulundu" (sahibin tanımı: beklenen dosya ilk 10 sonuçta mı). Ek bilgi olarak: ilk beklenen dosyanın sırası (MRR), çok dosyalı sorularda kaç beklenen dosya bulundu, ve "yer" sırası | Ana ölçüt istenen; ek sütunlar S09–S11 karşılaştırmasında işe yarar, iyileştirme yapmıyor |
 | G17 | "Yer" = beklenen satır aralığıyla örtüşen chunk (soruda `expected_lines` varsa), yoksa `dosya::nitelikli_ad` beklenen sembollerden biri. Sorgu, golden sorusunun metninin kendisi (`embed_query`), yeniden yazım yok | Satır aralığı sembolden daha sağlam (sınıf chunk'ları bölünmüş olabilir); taban çizgisi saf olmalı |
 
+### Adım 6: ilk gerçek indeksleme denemesi ve istek boyutu (G18)
+- Tam indeksleme başlatıldı; **ilk istekten itibaren 429**, hiçbir şey depolanmadı (görev durduruldu, indeks boş). Neden: gömücü, istek başına bütçeyi `tpm` (10K)
+  olarak alıyordu; ilk grup ≈ 8,3K token'dı (54 metin).
+- Canlı ölçüm (`data/out/s08_batch_probe_live.py`, yeniden denemesiz, her istekten önce 75 sn boşluk): 54 metin (tahmin 8 304) **429**; 40 metin (tahmin 6 561, gerçek 6 708) **kabul**;
+  25 metin (4 133) kabul. Önceki sondada 5/15/30 metin (1,2K/2,1K/4,5K) kabul. Yani boş pencerede bile dakika kotasının tamamı tek istekte harcanamıyor.
+- Tests: `test_a_batch_that_no_longer_fits...` ve `..._follows_the_stated_limit` sahte saatle sonsuza kadar bekliyordu (saat ilerlemiyordu); **pytest-timeout (G2) 120 sn'de
+  yakaladı** — ilk gerçek kazanç. Testler ilerleyen saatle (`ticking_limiter`) yeniden yazıldı, yeni test eklendi.
+
+| # | Karar | Gerekçe |
+|---|---|---|
+| G18 | Bir istek en çok dakika kotasının **üçte biri** token taşır (`REQUESTS_PER_WINDOW = 3`): bütçe = `min(max_batch_tokens, tpm // 3)`. Ödemesiz hesapta 3 333 temkinli token (≈ 2,8K gerçek), dakikada 3 istek ≈ 8,3K token/dk. Ödemeli hesapta (3M TPM) 100K sınırı yine belirleyici | Ölçüm: 6,7K gerçek token geçti, 8,3K tahminli istek reddedildi; küçük istekler hem güvenli hem 3 RPM sınırıyla uyumlu. Maliyeti: ödemesiz tam indeks ≈ 107 dk (önceki tahmin 89 dk) |
+
 ## Açık işler
 Sprint sonunda: push, PR, CI sonucu, merge ve `sprint-08` etiketi sahibinde.

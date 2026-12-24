@@ -29,6 +29,10 @@ log = logging.getLogger("coderag.embed")
 API_URL = "https://api.voyageai.com/v1/embeddings"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER = 120.0  # seconds; a longer wish of the service is not followed
+# One request may take at most this part of a minute's tokens (decision G18). Measured on an
+# account of 10K tokens a minute: a request of ~6.7K tokens passed, one estimated at 8.3K was
+# refused with a 429 on an empty window, so the allowance is not simply spendable in one request.
+REQUESTS_PER_WINDOW = 3
 _RPM = re.compile(r"(\d[\d,]*)\s*RPM", re.IGNORECASE)
 _TPM = re.compile(r"(\d[\d,]*)\s*([KM]?)\s*TPM", re.IGNORECASE)
 # The output sizes a model accepts, for the models that are known.
@@ -133,7 +137,9 @@ class VoyageEmbedder:
         start = 0
         while start < len(texts):
             # The budget is read again for each request: a 429 may have lowered the limits.
-            budget = min(self._max_batch_tokens, self._limiter.tokens_per_minute)
+            budget = min(
+                self._max_batch_tokens, self._limiter.tokens_per_minute // REQUESTS_PER_WINDOW
+            )
             end = batch_end(texts, start, budget_tokens, self._max_batch_texts, budget)
             try:
                 vectors += self._request(texts[start:end], input_type)
