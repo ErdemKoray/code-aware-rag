@@ -57,6 +57,18 @@ def test_judge_counts_each_expected_file_once():
     assert (result.file_rank, result.files_found) == (1, 1)
 
 
+def test_judge_ranks_each_expected_file_apart():
+    wanted = question(
+        type=QuestionType.MULTI_FILE,
+        expected_files=("a.py", "b.py", "c.py"),
+        expected_symbols=("a.py::f",),
+    )
+
+    result = judge(wanted, [hit("b.py", "x"), hit("a.py", "f"), hit("b.py", "y"), hit("a.py", "g")])
+
+    assert result.file_ranks == (2, 1, None)  # in the order of expected_files
+
+
 def test_the_place_is_found_by_line_overlap_when_the_question_has_lines():
     wanted = question(expected_lines=(LineRange(file="app/main.py", start=10, end=20),))
 

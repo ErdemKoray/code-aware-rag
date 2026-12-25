@@ -25,6 +25,7 @@ class QuestionResult:
     file_rank: int | None  # rank (1-based) of the first chunk of an expected file
     files_found: int  # how many of the expected files have a chunk in the top k
     place_rank: int | None  # rank of the first chunk that holds an expected symbol or line range
+    file_ranks: tuple[int | None, ...] = ()  # per expected file: rank of its first chunk
 
     @property
     def found(self) -> bool:
@@ -47,12 +48,16 @@ def judge(question: GoldenQuestion, hits: Sequence[Hit]) -> QuestionResult:
     place_rank = next(
         (r for r, h in enumerate(hits, 1) if _holds_expected_place(h, question)), None
     )
+    first: dict[str, int] = {}
+    for rank, hit in enumerate(hits, 1):
+        first.setdefault(hit.path, rank)
     return QuestionResult(
         question=question,
         hits=tuple(hits),
         file_rank=file_rank,
         files_found=len({h.path for h in hits} & wanted),
         place_rank=place_rank,
+        file_ranks=tuple(first.get(file) for file in question.expected_files),
     )
 
 
