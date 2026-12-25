@@ -1,6 +1,7 @@
 import sqlite3
 import time
 from collections.abc import Sequence
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -19,19 +20,27 @@ from coderag.chunking.model import (
 )
 from coderag.config import MissingSettingError, Settings
 from coderag.embed.base import Embedder, EmbeddingError
+from coderag.embed.cache import CachedQueryEmbedder, QueryCache
 from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
-from coderag.eval.compare import (
-    parse_outcomes,
-    read_queries,
-    render_comparison_report,
-    render_side_by_side,
-)
+from coderag.eval.diff import compare_runs, render_comparison
 from coderag.eval.golden import load_golden
+from coderag.eval.metrics import DEPTH
 from coderag.eval.phase1 import measure, measure_timings, render_report
-from coderag.eval.retrieval import TOP_K, evaluate_dense, evaluate_sparse, render_dense_report
+from coderag.eval.queries import read_queries, render_side_by_side
+from coderag.eval.retrieval import Search, evaluate
+from coderag.eval.run import (
+    RunError,
+    find_run,
+    load_run,
+    measure_rows,
+    new_run,
+    render_run,
+    save_run,
+    with_free_id,
+)
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -836,62 +845,6 @@ def migrate_sparse(
     typer.echo("The copy is faithful.")
 
 
-@app.command("eval-dense")
-def eval_dense(
-    golden: Annotated[
-        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
-    ] = Path("eval/golden.jsonl"),
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository the index was made from (for the report)."),
-    ] = None,
-    output: Annotated[
-        Path | None,
-        typer.Option(
-            "--output", "-o", help="Write the report to this file instead of printing it."
-        ),
-    ] = None,
-    top: Annotated[int, typer.Option("--top", help="How many results count as found.")] = TOP_K,
-) -> None:
-    """Ask the golden questions of the dense index and report where the expected files rank."""
-    settings = Settings()
-    if not golden.is_file():
-        _fail(f"{golden} is not a file")
-    if top < 1:
-        _fail("--top must be at least 1")
-    try:
-        questions = load_golden(golden)
-    except ValueError as error:
-        _fail(str(error))
-    root = repo if repo is not None else settings.fastapi_repo_path
-    embedder = _open_embedder(settings)
-    client = _open_client(settings)
-    try:
-        if not client.collection_exists(settings.qdrant_collection):
-            _fail("there is no index yet; run `rag index` first")
-        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-        points = store.count()
-
-        def progress(number: int, total: int) -> None:
-            typer.echo(f"  question {number}/{total}", err=True)
-
-        results = evaluate_dense(questions, embedder, store, k=top, on_question=progress)
-    except EmbeddingError as error:
-        _fail(str(error), code=1)
-    finally:
-        client.close()
-    report = render_dense_report(results, embedder.model, repository_revision(root), points, k=top)
-    if output is None:
-        typer.echo(report, nl=False)
-        return
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(report, encoding="utf-8", newline="\n")
-    found = sum(1 for result in results if result.found)
-    typer.echo(
-        f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
-    )
-
-
 @app.command("reencode-sparse")
 def reencode_sparse_command(
     collection: Annotated[
@@ -945,82 +898,159 @@ def reencode_sparse_command(
     typer.echo("Done; nothing was sent to the embedding service.")
 
 
-@app.command("eval-sparse")
-def eval_sparse(
-    golden: Annotated[
-        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
-    ] = Path("eval/golden.jsonl"),
+class EvalMode(StrEnum):
+    DENSE = "dense"  # the nearest chunks to the embedded question
+    SPARSE = "sparse"  # the words of the question against the words of the chunks
+
+
+GoldenOption = Annotated[Path, typer.Option("--golden", help="The golden questions (JSON lines).")]
+RunsOption = Annotated[
+    Path, typer.Option("--runs", help="The folder the evaluation runs are kept in.")
+]
+
+
+@app.command("eval")
+def eval_command(
+    mode: Annotated[EvalMode, typer.Option("--mode", help="The channel to measure.")],
+    golden: GoldenOption = Path("eval/golden.jsonl"),
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository the index was made from (for the report)."),
+        typer.Option("--repo", help="Repository the index was made from (for the record)."),
     ] = None,
-    dense_report: Annotated[
-        Path,
-        typer.Option("--dense-report", help="The dense baseline report to compare with."),
-    ] = Path("reports/dense-baseline.md"),
-    output: Annotated[
-        Path | None,
-        typer.Option(
-            "--output", "-o", help="Write the report to this file instead of printing it."
-        ),
-    ] = None,
-    top: Annotated[int, typer.Option("--top", help="How many results count as found.")] = TOP_K,
+    runs: RunsOption = Path("reports/eval"),
+    no_save: Annotated[
+        bool,
+        typer.Option("--no-save", help="Print the report and keep nothing."),
+    ] = False,
 ) -> None:
-    """Ask the golden questions of the sparse index and compare with the dense baseline.
+    """Ask the golden questions of one channel of the index and measure where the answers rank.
 
-    Nothing is embedded and nothing is sent to the embedding service. The dense results are read
-    from the report `rag eval-dense` wrote.
+    The run (JSON and a markdown report) is kept in reports/eval with the git commit, the settings
+    and the mode. A dense run embeds each question once: the vector is kept in a local cache
+    (QUERY_CACHE_PATH), so a question is never sent to the embedding service twice and a second
+    run gives the same numbers without a request. Nothing is sent in a sparse run.
     """
     settings = Settings()
     if not golden.is_file():
         _fail(f"{golden} is not a file")
-    if not dense_report.is_file():
-        _fail(f"{dense_report} is not a file")
-    if top < 1:
-        _fail("--top must be at least 1")
     try:
         questions = load_golden(golden)
-        dense = parse_outcomes(dense_report.read_text(encoding="utf-8"))
     except ValueError as error:
         _fail(str(error))
     root = repo if repo is not None else settings.fastapi_repo_path
+    cache: QueryCache | None = None
+    embedder: CachedQueryEmbedder | None = None
     client = _open_client(settings)
     try:
         if not client.collection_exists(settings.qdrant_collection):
-            _fail("there is no index yet; run `rag index` or `rag migrate-sparse` first")
-        store = ChunkStore.reader(client, settings.qdrant_collection)
-        points = store.count()
-        length = store.encoder.average_length
+            _fail("there is no index yet; run `rag index` first")
+        run_settings: dict[str, str | int | float] = {
+            "collection": settings.qdrant_collection,
+            "qdrant": "server" if settings.qdrant_url else "local",
+        }
+        search: Search
+        if mode is EvalMode.DENSE:
+            cache = QueryCache.open(settings.query_cache_path)
+            embedder = CachedQueryEmbedder(
+                cache,
+                settings.voyage_model,
+                settings.embedding_dim,
+                lambda: _open_embedder(settings),
+            )
+            dense_store = ChunkStore(
+                client, settings.qdrant_collection, embedder.dim, embedder.model
+            )
+            query_embedder = embedder
+
+            def search(question: str) -> Sequence[Hit]:
+                return dense_store.search(query_embedder.embed_query(question), limit=DEPTH)
+
+            run_settings["embedding_model"] = embedder.model
+            run_settings["embedding_dim"] = embedder.dim
+            run_settings["points"] = dense_store.count()
+        else:
+            sparse_store = ChunkStore.reader(client, settings.qdrant_collection)
+
+            def search(question: str) -> Sequence[Hit]:
+                return sparse_store.search_sparse(question, limit=DEPTH)
+
+            run_settings["points"] = sparse_store.count()
+            run_settings["sparse_average_length"] = sparse_store.encoder.average_length
 
         def progress(number: int, total: int) -> None:
             typer.echo(f"  question {number}/{total}", err=True)
 
-        results = evaluate_sparse(questions, store, k=top, on_question=progress)
+        results = evaluate(questions, search, on_question=progress)
     except IndexMismatchError as error:
         _fail(str(error))
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
     finally:
         client.close()
-    try:
-        report = render_comparison_report(
-            results,
-            dense,
-            revision=repository_revision(root),
-            collection=settings.qdrant_collection,
-            points=points,
-            average_length=length,
-            k=top,
+        if cache is not None:
+            cache.close()
+    query_cache = None
+    if embedder is not None:
+        query_cache = {
+            "queries": len(questions),
+            "cached": embedder.cached,
+            "sent": embedder.sent,
+            "tokens": embedder.stats.tokens,
+        }
+    run = new_run(
+        results,
+        mode=mode.value,
+        repository=repository_revision(root),
+        golden=golden,
+        settings=run_settings,
+        query_cache=query_cache,
+        project_root=Path.cwd(),
+    )
+    if no_save:
+        typer.echo(render_run(run), nl=False)
+        return
+    json_path, report_path = save_run(with_free_id(run, runs), runs)
+    typer.echo(f"Run {json_path.stem}: {len(questions)} questions, {mode.value}")
+    for label, value in measure_rows(run.metrics):
+        typer.echo(f"  {label:<14}{value}")
+    if query_cache is not None:
+        typer.echo(
+            f"  query vectors: {query_cache['cached']} from the cache, {query_cache['sent']} "
+            f"sent ({query_cache['tokens']} tokens)"
         )
-    except ValueError as error:
+    typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
+
+
+@app.command("eval-compare")
+def eval_compare(
+    a: Annotated[
+        str, typer.Argument(help="Run A: a file, a name in --runs, or the start of an id.")
+    ],
+    b: Annotated[str, typer.Argument(help="Run B, the same way.")],
+    runs: RunsOption = Path("reports/eval"),
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write the comparison to this file instead of printing."
+        ),
+    ] = None,
+) -> None:
+    """Compare two saved runs: which questions B won and lost against A."""
+    try:
+        run_a = load_run(find_run(a, runs))
+        run_b = load_run(find_run(b, runs))
+    except RunError as error:
         _fail(str(error))
+    comparison = compare_runs(run_a, run_b)
+    report = render_comparison(comparison)
     if output is None:
         typer.echo(report, nl=False)
         return
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
-    found = sum(1 for result in results if result.found)
+    won, lost = len(comparison.with_status("won")), len(comparison.with_status("lost"))
     typer.echo(
-        f"Wrote {output.as_posix()}: expected file in the top {top} for "
-        f"{found}/{len(results)} (sparse)"
+        f"Wrote {output.as_posix()}: B won {won} and lost {lost} of {len(comparison.changes)}"
     )
 
 

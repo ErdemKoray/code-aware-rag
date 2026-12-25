@@ -17,6 +17,7 @@ from coderag.eval.run import (
     render_run,
     save_run,
     to_json,
+    with_free_id,
 )
 from coderag.index.store import Hit
 
@@ -196,3 +197,17 @@ def test_git_state_gives_the_commit_and_notices_changes_but_not_saved_runs(tmp_p
 
     (tmp_path / "a.py").write_text("x = 2\n", encoding="utf-8")
     assert git_state(tmp_path) == (commit, True)
+
+
+def test_a_repeat_within_the_same_second_gets_a_free_id(results, golden, tmp_path):
+    directory = tmp_path / "runs"
+    run = make_run(results, golden, tmp_path)
+    assert with_free_id(run, directory) == run
+
+    save_run(run, directory)
+    second = with_free_id(run, directory)
+    save_run(second, directory)
+    third = with_free_id(run, directory)
+
+    assert (second.run_id, third.run_id) == (run.run_id + "-2", run.run_id + "-3")
+    assert load_run(directory / f"{second.run_id}.json").run_id == second.run_id

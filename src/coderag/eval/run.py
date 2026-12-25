@@ -2,7 +2,7 @@
 
 A run is one JSON file in `reports/eval/` and a markdown report beside it. It keeps, for every
 question, the ranked hits of the search, so the measures can be computed again from the file and
-two runs can be compared question by question (`eval.compare`). The file also says which commit of
+two runs can be compared question by question (`eval.diff`). The file also says which commit of
 this project made it (and whether the working tree had changes), which repository revision and
 golden set it was asked about, and the settings of the index and the channel.
 """
@@ -11,7 +11,7 @@ import hashlib
 import json
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -257,6 +257,16 @@ def from_json(text: str, where: str = "run") -> EvalRun:
         raise RunError(f"{where}: not a saved evaluation run ({error})") from error
 
 
+def with_free_id(run: EvalRun, directory: Path) -> EvalRun:
+    """The run under an id no saved run in `directory` has (`-2`, `-3` ... after a repeat within
+    the same second), so a run never overwrites another."""
+    run_id, number = run.run_id, 1
+    while (directory / f"{run_id}.json").exists():
+        number += 1
+        run_id = f"{run.run_id}-{number}"
+    return replace(run, run_id=run_id)
+
+
 def save_run(run: EvalRun, directory: Path) -> tuple[Path, Path]:
     """Write the JSON and the markdown report of a run; returns their paths."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -430,4 +440,5 @@ __all__ = [
     "render_run",
     "save_run",
     "to_json",
+    "with_free_id",
 ]
