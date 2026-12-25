@@ -26,8 +26,9 @@ from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
 from coderag.eval.diff import compare_runs, render_comparison
-from coderag.eval.golden import load_golden
+from coderag.eval.golden import GoldenQuestion, load_golden
 from coderag.eval.metrics import DEPTH
+from coderag.eval.metrics import measure as measure_outcomes
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.eval.queries import read_queries, render_side_by_side
 from coderag.eval.retrieval import Search, evaluate
@@ -41,11 +42,13 @@ from coderag.eval.run import (
     save_run,
     with_free_id,
 )
+from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.graph.sync import GraphSync, graph_difference, sync_graph
+from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.manifest import Manifest, ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
 from coderag.index.pipeline import index_chunks, plan_index, select_chunks
@@ -710,6 +713,28 @@ def format_hits(hits: Sequence[Hit]) -> str:
     return "\n".join(lines)
 
 
+def _channel(rank: int | None, score: float | None, spec: str) -> str:
+    return "-" if rank is None or score is None else f"{rank} ({score:{spec}})"
+
+
+def format_fused(hits: Sequence[FusedHit], debug: bool = False) -> str:
+    """Hybrid results. With `debug`, the rank (and score) each channel gave every result."""
+    if not debug:
+        return format_hits([fused.hit for fused in hits])
+    lines = [f"{'':>3}  {'fused':>8}  {'dense':<14}  {'sparse':<14}  result"]
+    for rank, fused in enumerate(hits, start=1):
+        hit = fused.hit
+        place = f"{hit.path}:{hit.start_line}-{hit.end_line}"
+        name = hit.qualified_name or "<module>"
+        dense = _channel(fused.dense_rank, fused.dense_score, ".4f")
+        sparse = _channel(fused.sparse_rank, fused.sparse_score, ".2f")
+        lines.append(
+            f"{rank:>3}  {fused.score:>8.5f}  {dense:<14}  {sparse:<14}  "
+            f"{place}  {name}  [{hit.kind}]"
+        )
+    return "\n".join(lines)
+
+
 @app.command()
 def search(
     query: Annotated[str, typer.Argument(help="The question or the words to look for.")],
@@ -722,6 +747,12 @@ def search(
             "--sparse-only", help="Search by the words of the chunks only (no embedding)."
         ),
     ] = False,
+    debug: Annotated[
+        bool,
+        typer.Option(
+            "--debug", help="Hybrid search: show the rank each channel gave every result."
+        ),
+    ] = False,
     kind: Annotated[
         list[str] | None,
         typer.Option("--kind", "-k", help="Only this kind of chunk; repeat for several."),
@@ -731,12 +762,15 @@ def search(
     ] = False,
     limit: Annotated[int, typer.Option("--limit", "-n", help="How many results.")] = 10,
 ) -> None:
-    """Search the index without generating an answer."""
-    if dense_only == sparse_only:
-        _fail(
-            "choose one channel: --dense-only or --sparse-only "
-            "(searching with both at once comes later)"
-        )
+    """Search the index without generating an answer.
+
+    By default both channels are asked and their rankings fused (reciprocal rank fusion);
+    --dense-only and --sparse-only ask one of them.
+    """
+    if dense_only and sparse_only:
+        _fail("choose at most one channel: --dense-only or --sparse-only")
+    if debug and (dense_only or sparse_only):
+        _fail("--debug shows the channels of a hybrid search; leave out --dense-only/--sparse-only")
     kinds = list(kind) if kind else None
     known = {item.value for item in ChunkKind}
     for item in kinds or []:
@@ -746,19 +780,34 @@ def search(
         _fail("--limit must be at least 1")
     settings = Settings()
     # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
-    embedder = _open_embedder(settings) if dense_only else None
+    embedder = _open_embedder(settings) if not sparse_only else None
     client = _open_client(settings)
+    output: str
     try:
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
-        if embedder is not None:
-            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-            hits = store.search(
-                embedder.embed_query(query), limit=limit, kinds=kinds, include_tests=not no_tests
-            )
-        else:
+        if embedder is None:
             store = ChunkStore.reader(client, settings.qdrant_collection)
             hits = store.search_sparse(query, limit=limit, kinds=kinds, include_tests=not no_tests)
+            output = format_hits(hits)
+        else:
+            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+            vector = embedder.embed_query(query)
+            if dense_only:
+                hits = store.search(vector, limit=limit, kinds=kinds, include_tests=not no_tests)
+                output = format_hits(hits)
+            else:
+                fused = hybrid_search(
+                    store,
+                    vector,
+                    query,
+                    limit=limit,
+                    params=FusionParams.from_settings(settings),
+                    kinds=kinds or (),
+                    include_tests=not no_tests,
+                )
+                hits = [item.hit for item in fused]
+                output = format_fused(fused, debug=debug)
     except EmbeddingError as error:
         _fail(str(error), code=1)
     except IndexMismatchError as error:
@@ -768,7 +817,7 @@ def search(
     if not hits:
         typer.echo("No results.", err=True)
         raise typer.Exit(code=1)
-    typer.echo(format_hits(hits))
+    typer.echo(output)
 
 
 @app.command("migrate-sparse")
@@ -901,6 +950,7 @@ def reencode_sparse_command(
 class EvalMode(StrEnum):
     DENSE = "dense"  # the nearest chunks to the embedded question
     SPARSE = "sparse"  # the words of the question against the words of the chunks
+    HYBRID = "hybrid"  # the two fused by reciprocal rank fusion
 
 
 GoldenOption = Annotated[Path, typer.Option("--golden", help="The golden questions (JSON lines).")]
@@ -911,7 +961,7 @@ RunsOption = Annotated[
 
 @app.command("eval")
 def eval_command(
-    mode: Annotated[EvalMode, typer.Option("--mode", help="The channel to measure.")],
+    mode: Annotated[EvalMode, typer.Option("--mode", help="The search to measure.")],
     golden: GoldenOption = Path("eval/golden.jsonl"),
     repo: Annotated[
         Path | None,
@@ -923,12 +973,13 @@ def eval_command(
         typer.Option("--no-save", help="Print the report and keep nothing."),
     ] = False,
 ) -> None:
-    """Ask the golden questions of one channel of the index and measure where the answers rank.
+    """Ask the golden questions of one way of searching the index and measure where answers rank.
 
     The run (JSON and a markdown report) is kept in reports/eval with the git commit, the settings
     and the mode. A dense run embeds each question once: the vector is kept in a local cache
     (QUERY_CACHE_PATH), so a question is never sent to the embedding service twice and a second
-    run gives the same numbers without a request. Nothing is sent in a sparse run.
+    run gives the same numbers without a request. Nothing is sent in a sparse run. A hybrid run
+    fuses the two channels with the RRF_* settings, which the run record keeps.
     """
     settings = Settings()
     if not golden.is_file():
@@ -949,7 +1000,7 @@ def eval_command(
             "qdrant": "server" if settings.qdrant_url else "local",
         }
         search: Search
-        if mode is EvalMode.DENSE:
+        if mode is not EvalMode.SPARSE:
             cache = QueryCache.open(settings.query_cache_path)
             embedder = CachedQueryEmbedder(
                 cache,
@@ -962,9 +1013,26 @@ def eval_command(
             )
             query_embedder = embedder
 
-            def search(question: str) -> Sequence[Hit]:
-                return dense_store.search(query_embedder.embed_query(question), limit=DEPTH)
+            params = FusionParams.from_settings(settings)
 
+            def search(question: str) -> Sequence[Hit]:
+                vector = query_embedder.embed_query(question)
+                if mode is EvalMode.DENSE:
+                    return dense_store.search(vector, limit=DEPTH)
+                fused = hybrid_search(dense_store, vector, question, limit=DEPTH, params=params)
+                return [item.hit for item in fused]
+
+            if mode is EvalMode.HYBRID:
+                run_settings["sparse_average_length"] = dense_store.encoder.average_length
+                run_settings.update(
+                    {
+                        "rrf_k": params.k,
+                        "rrf_dense_weight": params.dense_weight,
+                        "rrf_sparse_weight": params.sparse_weight,
+                        "rrf_test_weight": params.test_weight,
+                        "rrf_depth": params.depth,
+                    }
+                )
             run_settings["embedding_model"] = embedder.model
             run_settings["embedding_dim"] = embedder.dim
             run_settings["points"] = dense_store.count()
@@ -1019,6 +1087,91 @@ def eval_command(
             f"sent ({query_cache['tokens']} tokens)"
         )
     typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
+
+
+@app.command("eval-sweep")
+def eval_sweep(
+    golden: GoldenOption = Path("eval/golden.jsonl"),
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the report to this file instead of printing."),
+    ] = None,
+    depth: Annotated[
+        int, typer.Option("--depth", help="Results asked of each channel before fusing.")
+    ] = 50,
+) -> None:
+    """Try a grid of fusion settings (k, sparse weight, test weight) on the golden questions.
+
+    The candidates of each channel are fetched once; the query vectors come from the cache, so
+    after one `rag eval --mode dense` the sweep sends nothing. Prints how each setting does, the
+    shape of every axis and whether the best setting of one half of the questions also does well
+    on the other.
+    """
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    try:
+        questions = load_golden(golden)
+    except ValueError as error:
+        _fail(str(error))
+    cache = QueryCache.open(settings.query_cache_path)
+    embedder = CachedQueryEmbedder(
+        cache, settings.voyage_model, settings.embedding_dim, lambda: _open_embedder(settings)
+    )
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+
+        def progress(number: int, total: int) -> None:
+            typer.echo(f"  question {number}/{total}", err=True)
+
+        candidates = collect(
+            questions,
+            lambda text, limit: store.search(embedder.embed_query(text), limit=limit),
+            lambda text, limit: store.search_sparse(text, limit=limit),
+            depth=depth,
+            on_question=progress,
+        )
+    except IndexMismatchError as error:
+        _fail(str(error))
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+        cache.close()
+    axes = Axes(depth=depth)
+
+    def first_half(question: GoldenQuestion) -> bool:
+        return int(question.id[1:]) <= len(questions) // 2
+
+    scored = sweep(candidates, axes, first_half)
+    references = {
+        "dense only": measure_outcomes(
+            outcomes_of(candidates, FusionParams(sparse_weight=0.0, depth=depth))
+        ),
+        "sparse only": measure_outcomes(
+            outcomes_of(candidates, FusionParams(dense_weight=0.0, depth=depth))
+        ),
+        "RRF k=60, equal weights": measure_outcomes(
+            outcomes_of(candidates, FusionParams(depth=depth))
+        ),
+    }
+    report = render_sweep(
+        candidates,
+        scored,
+        axes,
+        references,
+        first_label=f"{questions[0].id}-{questions[len(questions) // 2 - 1].id}",
+        second_label=f"{questions[len(questions) // 2].id}-{questions[-1].id}",
+    )
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}: {len(scored)} settings on {len(questions)} questions")
 
 
 @app.command("eval-compare")

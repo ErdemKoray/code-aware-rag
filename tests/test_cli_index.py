@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from index_helpers import APP, HELPERS, TESTS
 from qdrant_client import QdrantClient
@@ -200,10 +202,50 @@ def test_search_can_leave_the_tests_out(repo):
     assert "tests/test_main.py" not in without.output
 
 
-def test_search_needs_a_channel(repo):
-    result = runner.invoke(app, ["search", "items"])
+def test_search_is_hybrid_by_default_and_embeds_the_query_once(repo, monkeypatch):
+    run_index(repo)
+    fake = FakeEmbedder(dim=DIM)
+    monkeypatch.setattr(cli, "make_embedder", lambda settings: fake)
 
-    assert result.exit_code == 2 and "--dense-only or --sparse-only" in result.output
+    result = runner.invoke(app, ["search", "list the items read_items limit"])
+
+    assert result.exit_code == 0, result.output
+    assert "app/main.py" in result.output and "read_items" in result.output
+    assert fake.stats.calls == 1  # the sparse channel sends nothing
+
+
+def test_search_debug_shows_the_rank_each_channel_gave(repo):
+    run_index(repo)
+
+    result = runner.invoke(app, ["search", "read_items", "--debug"])
+
+    assert result.exit_code == 0, result.output
+    header, *rows = result.output.strip().splitlines()
+    assert "fused" in header and "dense" in header and "sparse" in header
+    first = rows[0]
+    assert "read_items" in first
+    # a rank, then its score, for each of the two channels that found it
+    assert len(re.findall(r"\d+ \(\d+\.\d+\)", first)) == 2
+
+
+def test_search_hybrid_honours_kind_tests_and_limit(repo):
+    run_index(repo)
+
+    kinds = runner.invoke(app, ["search", "items", "--kind", "method"])
+    no_tests = runner.invoke(app, ["search", "test read items", "--no-tests"])
+    limited = runner.invoke(app, ["search", "items", "-n", "2"])
+
+    assert kinds.exit_code == 0 and "[function]" not in kinds.output
+    assert "tests/test_main.py" not in no_tests.output
+    assert len(limited.output.strip().splitlines()) == 2
+
+
+def test_search_refuses_two_channels_and_a_debug_view_of_one(repo):
+    both = runner.invoke(app, ["search", "items", "--dense-only", "--sparse-only"])
+    single = runner.invoke(app, ["search", "items", "--sparse-only", "--debug"])
+
+    assert both.exit_code == 2 and "at most one channel" in both.output
+    assert single.exit_code == 2 and "--debug" in single.output
 
 
 def test_search_rejects_an_unknown_kind(repo):
