@@ -54,11 +54,13 @@ class Settings(BaseSettings):
     # the embedding service once (sprint 11).
     query_cache_path: Path = Path("data/index/query_cache.sqlite")
 
-    # Hybrid search: reciprocal rank fusion of the dense and the sparse channel (sprint 12).
-    rrf_k: int = Field(default=60, ge=0)
+    # Hybrid search: reciprocal rank fusion of the dense and the sparse channel (sprint 12). The
+    # defaults are the setting `rag eval-sweep` chose (reports/hybrid-sweep.md): plain RRF is
+    # k=60 with equal weights and test chunks as they are.
+    rrf_k: int = Field(default=10, ge=0)
     rrf_dense_weight: float = Field(default=1.0, ge=0)
-    rrf_sparse_weight: float = Field(default=1.0, ge=0)
-    rrf_test_weight: float = Field(default=1.0, ge=0)  # multiplies the score of test chunks
+    rrf_sparse_weight: float = Field(default=0.75, ge=0)
+    rrf_test_weight: float = Field(default=0.8, ge=0)  # multiplies the score of test chunks
     rrf_depth: int = Field(default=50, ge=1)  # results asked of each channel before fusing
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.

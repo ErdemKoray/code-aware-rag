@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from index_helpers import APP, HELPERS, TESTS
 from qdrant_client import QdrantClient
@@ -222,7 +224,8 @@ def test_search_debug_shows_the_rank_each_channel_gave(repo):
     assert "fused" in header and "dense" in header and "sparse" in header
     first = rows[0]
     assert "read_items" in first
-    assert "1 (" in first  # a rank, then its score, for each channel that found it
+    # a rank, then its score, for each of the two channels that found it
+    assert len(re.findall(r"\d+ \(\d+\.\d+\)", first)) == 2
 
 
 def test_search_hybrid_honours_kind_tests_and_limit(repo):

@@ -136,3 +136,16 @@ def test_graph_db_path_defaults_to_the_index_folder_and_can_be_set(monkeypatch):
     monkeypatch.setenv("GRAPH_DB_PATH", "elsewhere/g.sqlite")
 
     assert Settings(_env_file=None).graph_db_path.as_posix() == "elsewhere/g.sqlite"
+
+
+def test_the_fusion_defaults_are_the_setting_the_sweep_chose(monkeypatch):
+    for name in ("RRF_K", "RRF_DENSE_WEIGHT", "RRF_SPARSE_WEIGHT", "RRF_TEST_WEIGHT", "RRF_DEPTH"):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.rrf_k == 10
+    assert settings.rrf_dense_weight == 1.0
+    assert settings.rrf_sparse_weight == 0.75
+    assert settings.rrf_test_weight == 0.8
+    assert settings.rrf_depth == 50
