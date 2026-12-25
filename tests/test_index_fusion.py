@@ -75,7 +75,11 @@ def test_the_weights_of_the_channels_scale_their_share():
     assert [f.hit.chunk_id for f in heavy_dense] == ["A", "B"]
     assert heavy_dense[0].score == pytest.approx(2 / 61)
     assert [f.hit.chunk_id for f in heavy_sparse] == ["B", "A"]
-    assert silent[0].hit.chunk_id == "B" and silent[1].score == 0.0
+    assert [f.hit.chunk_id for f in silent] == ["B"]  # a channel with weight 0 is not asked
+    assert [
+        f.hit.chunk_id
+        for f in fuse([hit("t", is_test=True), hit("s")], [], FusionParams(test_weight=0.0))
+    ] == ["s"]
 
 
 def test_the_test_weight_multiplies_the_score_of_test_chunks_only():

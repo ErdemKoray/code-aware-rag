@@ -69,7 +69,10 @@ def _fused_key(fused: FusedHit) -> tuple[float, str, int, str]:
 def fuse(
     dense: Sequence[Hit], sparse: Sequence[Hit], params: FusionParams | None = None
 ) -> list[FusedHit]:
-    """The union of the two rankings, best first; equal scores by path, line and chunk id."""
+    """The union of the two rankings, best first; equal scores by path, line and chunk id.
+
+    A chunk whose score is 0 (every channel that found it has weight 0, or it is a test chunk and
+    `test_weight` is 0) is left out."""
     params = params or FusionParams()
     chunks: dict[str, Hit] = {}
     ranks: dict[str, list[int | None]] = {}
@@ -89,6 +92,8 @@ def fuse(
         )
         if hit.is_test:
             total *= params.test_weight
+        if total <= 0:
+            continue  # a channel (or test chunks) with weight 0 is not asked at all
         fused.append(
             FusedHit(
                 hit=replace(hit, score=total),

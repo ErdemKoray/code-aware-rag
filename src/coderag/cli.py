@@ -26,8 +26,9 @@ from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
 from coderag.eval.diff import compare_runs, render_comparison
-from coderag.eval.golden import load_golden
+from coderag.eval.golden import GoldenQuestion, load_golden
 from coderag.eval.metrics import DEPTH
+from coderag.eval.metrics import measure as measure_outcomes
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.eval.queries import read_queries, render_side_by_side
 from coderag.eval.retrieval import Search, evaluate
@@ -41,6 +42,7 @@ from coderag.eval.run import (
     save_run,
     with_free_id,
 )
+from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -1085,6 +1087,91 @@ def eval_command(
             f"sent ({query_cache['tokens']} tokens)"
         )
     typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
+
+
+@app.command("eval-sweep")
+def eval_sweep(
+    golden: GoldenOption = Path("eval/golden.jsonl"),
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the report to this file instead of printing."),
+    ] = None,
+    depth: Annotated[
+        int, typer.Option("--depth", help="Results asked of each channel before fusing.")
+    ] = 50,
+) -> None:
+    """Try a grid of fusion settings (k, sparse weight, test weight) on the golden questions.
+
+    The candidates of each channel are fetched once; the query vectors come from the cache, so
+    after one `rag eval --mode dense` the sweep sends nothing. Prints how each setting does, the
+    shape of every axis and whether the best setting of one half of the questions also does well
+    on the other.
+    """
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    try:
+        questions = load_golden(golden)
+    except ValueError as error:
+        _fail(str(error))
+    cache = QueryCache.open(settings.query_cache_path)
+    embedder = CachedQueryEmbedder(
+        cache, settings.voyage_model, settings.embedding_dim, lambda: _open_embedder(settings)
+    )
+    client = _open_client(settings)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+
+        def progress(number: int, total: int) -> None:
+            typer.echo(f"  question {number}/{total}", err=True)
+
+        candidates = collect(
+            questions,
+            lambda text, limit: store.search(embedder.embed_query(text), limit=limit),
+            lambda text, limit: store.search_sparse(text, limit=limit),
+            depth=depth,
+            on_question=progress,
+        )
+    except IndexMismatchError as error:
+        _fail(str(error))
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+        cache.close()
+    axes = Axes(depth=depth)
+
+    def first_half(question: GoldenQuestion) -> bool:
+        return int(question.id[1:]) <= len(questions) // 2
+
+    scored = sweep(candidates, axes, first_half)
+    references = {
+        "dense only": measure_outcomes(
+            outcomes_of(candidates, FusionParams(sparse_weight=0.0, depth=depth))
+        ),
+        "sparse only": measure_outcomes(
+            outcomes_of(candidates, FusionParams(dense_weight=0.0, depth=depth))
+        ),
+        "RRF k=60, equal weights": measure_outcomes(
+            outcomes_of(candidates, FusionParams(depth=depth))
+        ),
+    }
+    report = render_sweep(
+        candidates,
+        scored,
+        axes,
+        references,
+        first_label=f"{questions[0].id}-{questions[len(questions) // 2 - 1].id}",
+        second_label=f"{questions[len(questions) // 2].id}-{questions[-1].id}",
+    )
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}: {len(scored)} settings on {len(questions)} questions")
 
 
 @app.command("eval-compare")
