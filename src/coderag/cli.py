@@ -38,6 +38,7 @@ from coderag.graph.report import measure_build, measure_graph, render_graph_repo
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
 from coderag.index.pipeline import index_chunks, select_chunks
+from coderag.index.reencode import reencode_sparse
 from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
@@ -754,6 +755,59 @@ def eval_dense(
     typer.echo(
         f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
     )
+
+
+@app.command("reencode-sparse")
+def reencode_sparse_command(
+    collection: Annotated[
+        str | None,
+        typer.Option("--collection", help="The collection. Defaults to the configured one."),
+    ] = None,
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the index was made from. Defaults to FastAPI."),
+    ] = None,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="The index was made without the test files.")
+    ] = False,
+) -> None:
+    """Make the sparse vectors again, in place, leaving the dense vectors and payloads alone.
+
+    Nothing is embedded and nothing is sent to the embedding service. The collection must be
+    exactly the chunks of the repository. Afterwards the command checks that every dense vector
+    and payload is unchanged and that every sparse vector is the one its chunk's text gives.
+    """
+    settings = Settings()
+    name = collection if collection is not None else settings.qdrant_collection
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        _fail(f"{root} is not a directory")
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    chunks = select_chunks(files, include_tests=not no_tests)
+    client = _open_client(settings)
+    try:
+        store = open_source(client, name)
+
+        def progress(done: int, total: int) -> None:
+            typer.echo(f"  {done}/{total} sparse vectors made")
+
+        result = reencode_sparse(store, chunks, on_progress=progress)
+    except (MigrationError, IndexMismatchError) as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    typer.echo(
+        f"Average length: {result.average_length_before:.2f} -> {result.average_length_after:.2f}"
+    )
+    typer.echo(
+        f"{result.points} points; sparse vectors that changed: {result.sparse_changed}; "
+        f"dense vectors and payloads {'unchanged' if result.dense_unchanged else 'CHANGED'}"
+    )
+    if not result.ok:
+        for problem in result.problems[:20]:
+            typer.echo(f"  PROBLEM: {problem}", err=True)
+        _fail(f"the re-encoding is not faithful ({len(result.problems)} problems)", code=1)
+    typer.echo("Done; nothing was sent to the embedding service.")
 
 
 @app.command("eval-sparse")

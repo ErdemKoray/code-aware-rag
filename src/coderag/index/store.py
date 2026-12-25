@@ -275,6 +275,35 @@ class ChunkStore:
         if points:
             self._client.upsert(self._collection, points=points)
 
+    def set_average_length(self, average_length: float) -> None:
+        """Change the average document length the sparse weights are made with.
+
+        Every sparse vector of the collection has to be made again afterwards (`replace_sparse`):
+        the weights of the stored ones were made with the old length.
+        """
+        self._client.update_collection(
+            self._collection, metadata={AVERAGE_LENGTH_KEY: average_length}
+        )
+        self._encoder = None
+
+    def replace_sparse(self, ids: Sequence[str], texts: Sequence[str]) -> None:
+        """Make the sparse vector of these points again from their embedding texts.
+
+        The dense vectors and the payloads are not touched.
+        """
+        if len(ids) != len(texts):
+            raise ValueError("ids and texts must be as many")
+        encoder = self.encoder
+        points = [
+            models.PointVectors(
+                id=point,
+                vector={SPARSE_NAME: _qdrant_sparse(encoder.document(document_text(text)))},
+            )
+            for point, text in zip(ids, texts, strict=True)
+        ]
+        if points:
+            self._client.update_vectors(self._collection, points=points)
+
     def delete(self, point_ids: Sequence[str]) -> None:
         if point_ids:
             self._client.delete(

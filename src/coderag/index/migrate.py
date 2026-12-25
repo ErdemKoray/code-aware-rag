@@ -60,14 +60,14 @@ def open_source(client: QdrantClient, collection: str) -> ChunkStore:
     return ChunkStore(client, collection, params.size, model)
 
 
-def _texts(chunks: Sequence[Chunk]) -> dict[str, str]:
+def texts_by_point(chunks: Sequence[Chunk]) -> dict[str, str]:
     """Point id -> embedding text, for every chunk."""
     return {point_id(chunk.id): embedding_text(chunk) for chunk in chunks}
 
 
 def check_source(source: ChunkStore, chunks: Sequence[Chunk]) -> None:
     """The old collection must hold exactly these chunks, made from the same texts."""
-    texts = _texts(chunks)
+    texts = texts_by_point(chunks)
     stored = source.existing()
     missing = sum(1 for pid in texts if pid not in stored)
     extra = sum(1 for pid in stored if pid not in texts)
@@ -96,7 +96,7 @@ def migrate(
     `recreate` is set. The embedding service is never asked for anything.
     """
     check_source(source, chunks)
-    texts = _texts(chunks)
+    texts = texts_by_point(chunks)
     target.ensure(recreate=recreate, average_length=average_length(texts.values()))
     done = 0
     batch: list[models.Record] = []
@@ -150,7 +150,7 @@ def verify_copy(
        point's own dense vector gives the same ten chunks, the point itself first.
     """
     result = Verification(source_points=source.count(), target_points=target.count())
-    texts = _texts(chunks)
+    texts = texts_by_point(chunks)
     if not result.source_points == result.target_points == len(texts):
         result.problems.append(
             f"point counts differ: source {result.source_points}, target "
