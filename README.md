@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own and are measured against a golden set of 15 questions ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)). Combining the two, reranking, graph expansion and answering are not implemented yet.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own and are measured against a golden set of 15 questions ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)). `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Combining the two channels, reranking, graph expansion and answering are not implemented yet.
 
 ## Why
 
@@ -51,7 +51,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M1 | Structure-aware chunker validated on the target repo ([report](reports/phase1.md)) | Done |
 | M1b | SQLite symbol graph: definitions, imports, calls, inheritance, endpoint dependencies ([report](reports/graph.md)) | Done |
 | M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)) | Done |
-| M2 | Incremental indexing: only changed chunks are embedded again | Planned |
+| M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking and graph expansion | Planned |
 | M4 | Cited answers via CLI and HTTP API | Planned |
 | M5 | Evaluation and ablation results | Planned |
@@ -191,7 +191,7 @@ uv run rag phase1-report --output reports/phase1.md
 
 ### The symbol graph
 
-`rag graph-build` builds a SQLite graph (default `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone).
+`rag graph-build` builds a SQLite graph (default `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed.
 
 ```bash
 uv run rag graph-build
@@ -221,10 +221,21 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 
 `coderag.index` keeps one point per chunk in a [Qdrant](https://qdrant.tech/) collection: two named vectors, a dense one (`dense`, cosine, the size of the embedder) and a sparse one (`sparse`, made on this machine from the same text), and a payload with `chunk_id`, `file_path`, `qualified_name`, `kind`, `start_line`, `end_line`, `is_test` and the chunk text. `file_path`, `kind` and `is_test` have payload indexes. The point id is a UUID made from the chunk id, so the same chunk is always the same point.
 
-- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks_hybrid`; `chunks` is the dense-only collection of sprint 08). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
-- `rag index [--repo PATH] [--no-tests] [--recreate]` scans and chunks the repository, embeds every chunk and stores it. It is resumable: a chunk whose point exists and was made from the same embedding text is not sent to the embedder again, so after an error, a rate limit or Ctrl+C the same command continues where it stopped (what was embedded is stored after every group of 64 chunks). Points of chunks that are no longer wanted are removed. `--no-tests` leaves the test files out (the index then holds exactly the other chunks); `--recreate` starts over, needed after a change of model or vector size. The summary shows the chunks, tokens, requests, cost at list price and time.
+- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks_hybrid`; the dense-only collection `chunks` of sprint 08 was dropped in sprint 10). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
+- `rag index [--repo PATH] [--no-tests] [--recreate] [--dry-run] [--no-graph]` brings the index to the state of the repository, embedding only what is new or changed (see below). It is resumable too: what was embedded is stored after every group of 64 chunks, so after an error, a rate limit or Ctrl+C the same command continues where it stopped. `--no-tests` leaves the test files out of the index (not out of the graph); `--recreate` starts over (the collection and the manifest), needed after a change of model or vector size. The summary shows what was stored, embedded, moved and removed, the tokens, requests, cost at list price and time.
 - `rag search "<question>" (--dense-only | --sparse-only) [--kind KIND ...] [--no-tests] [-n N]` prints the best chunks: rank, score, `file:start-end`, qualified name and kind. Exactly one channel must be chosen until the two are combined. `--dense-only` embeds the query (a request to the embedding service); `--sparse-only` does not: it needs no API key and sends nothing.
 - `rag eval-dense --output reports/dense-baseline.md` asks the golden questions of the dense index and reports whether the expected file is in the top 10 ([reports/dense-baseline.md](reports/dense-baseline.md)): the baseline later sprints must beat.
+
+### Incremental indexing
+
+`rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file, default `data/index/manifest.sqlite`, setting `MANIFEST_PATH`) that has one row per chunk: its id, content hash, embedding-text hash and place.
+
+- A chunk id is made from the code (path, name, kind and text), so an edited function has a new id and the old one goes. A chunk that is the same but stands on other lines (something was added above it) keeps its vector: only its payload is updated. A chunk whose embedding text changed, which includes its class header when a method was added, is embedded again. The line range and the part marker are not part of what decides this.
+- **Points of deleted files and chunks are removed** from Qdrant and from the manifest. The **symbol graph** is kept in step too: it is compared with the files (path and sha256) and, if they differ, built again into a new file that replaces the old one when it is complete (a call is resolved through other files, so rows cannot be cut out one file at a time; it takes a couple of seconds). `--no-graph` leaves it alone.
+- The sparse vector of a changed chunk is made again on this machine, and costs nothing. The weights depend on the average chunk length of the collection, which is kept in the collection and not changed by `rag index`; when the repository drifts more than 10 % from it the summary says so, and `rag reencode-sparse` brings them up to date.
+- The manifest is written after Qdrant, and Qdrant is the truth: before a run the two are made to agree (a row without a point is dropped, a point without a row is taken in from its payload), so an interruption between the two, or an index made before the manifest existed, costs nothing.
+- `rag index --dry-run` prints the files added, changed and deleted and the chunks to add, update, move and delete, with the tokens and cost that embedding them would take. It makes no embedder (no key is needed), sends nothing and writes nothing.
+- `rag reencode-sparse [--collection NAME] [--repo PATH] [--no-tests]` makes the sparse vectors of a collection again in place, without touching the dense vectors or the payloads, and checks that nothing else moved.
 
 ### Sparse (word) search
 
@@ -276,7 +287,10 @@ src/coderag/
   index/
     store.py      # the Qdrant collection: point ids, payload, upsert, dense and sparse search
     sparse.py     # the code tokenizer and the BM25-style sparse encoder (local)
-    pipeline.py   # chunks into the store, resumable
+    pipeline.py   # chunks into the store: incremental, resumable
+    manifest.py   # the SQLite manifest: one row per chunk
+    plan.py       # what to embed, move and remove, from the manifest and the chunks
+    reencode.py   # the sparse vectors again, in place
     migrate.py    # dense-only collection into a dense + sparse one, and the check of the copy
   graph/
     schema.py     # the SQLite tables and the schema version
@@ -286,6 +300,7 @@ src/coderag/
     build.py      # fills the tables from the chunks
     query.py      # symbol, callers and callees queries and their output
     report.py     # measures the graph and renders the report
+    sync.py       # keeps the graph in step with the repository
   eval/
     ast_check.py  # compares the chunks with Python's own parser
     markdown.py   # number, table and timing-block helpers for the reports
