@@ -132,7 +132,7 @@ class Manifest:
             ).fetchone()
             if exists is None:
                 connection.executescript(_DDL)
-                manifest._set_meta(
+                manifest._write_meta(
                     schema_version=str(SCHEMA_VERSION),
                     collection=collection,
                     model=model or "",
@@ -169,7 +169,7 @@ class Manifest:
                 f"gives {dim}; index again with --recreate"
             )
         if model is not None and found.get("model") == "":
-            self._set_meta(model=model, dim=str(dim or 0))
+            self._write_meta(model=model, dim=str(dim or 0))
             self._db.commit()
 
     def close(self) -> None:
@@ -180,18 +180,18 @@ class Manifest:
     def _meta(self) -> dict[str, str]:
         return dict(self._db.execute("SELECT key, value FROM meta"))
 
-    def _set_meta(self, **values: str) -> None:
+    def _write_meta(self, **values: str) -> None:
         self._db.executemany(
             "INSERT INTO meta (key, value) VALUES (?, ?) "
             "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             list(values.items()),
         )
 
-    def get(self, key: str) -> str | None:
+    def get_meta(self, key: str) -> str | None:
         return self._meta().get(key)
 
-    def set(self, **values: str) -> None:
-        self._set_meta(**values)
+    def set_meta(self, **values: str) -> None:
+        self._write_meta(**values)
         self._db.commit()
 
     # --- rows ------------------------------------------------------------------------------

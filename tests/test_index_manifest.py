@@ -114,12 +114,12 @@ def test_rows_survive_closing_and_opening_again(tmp_path, entries):
     path = tmp_path / "m.sqlite"
     first = Manifest.open(path, "coll", "model-a", 8)
     first.put(entries)
-    first.set(revision="repo@abc")
+    first.set_meta(revision="repo@abc")
     first.close()
 
     again = Manifest.open(path, "coll", "model-a", 8)
 
-    assert again.count() == len(entries) and again.get("revision") == "repo@abc"
+    assert again.count() == len(entries) and again.get_meta("revision") == "repo@abc"
     again.close()
 
 

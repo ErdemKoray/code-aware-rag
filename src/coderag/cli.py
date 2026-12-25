@@ -651,7 +651,7 @@ def index(
             typer.echo(f"  {done}/{total} chunks stored")
 
         result = index_chunks(chunks, embedder, store, manifest, on_progress=progress)
-        manifest.set(revision=repository_revision(root))
+        manifest.set_meta(revision=repository_revision(root))
     except IndexMismatchError as error:
         _fail(str(error))
     except EmbeddingError as error:
