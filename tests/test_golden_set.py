@@ -1,6 +1,7 @@
 """The committed golden set (eval/golden.jsonl): its shape, and its answers in the clone."""
 
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -17,24 +18,25 @@ def questions() -> list[GoldenQuestion]:
     return load_golden(GOLDEN)
 
 
-def test_the_set_has_fifteen_questions_with_ids_g01_to_g15(questions):
-    assert [q.id for q in questions] == [f"g{n:02d}" for n in range(1, 16)]
+def test_the_set_has_thirty_questions_with_ids_g01_to_g30(questions):
+    assert [q.id for q in questions] == [f"g{n:02d}" for n in range(1, 31)]
 
 
-def test_every_type_has_at_least_two_questions(questions):
-    counts = Counter(q.type for q in questions)
-
-    assert set(counts) == set(QuestionType)
-    assert min(counts.values()) >= 2
+def test_every_type_has_the_same_number_of_questions_in_each_batch(questions):
+    # g01-g15 (sprint 05) and g16-g30 (sprint 11) have three of each type.
+    for batch in (questions[:15], questions[15:]):
+        counts = Counter(q.type for q in batch)
+        assert set(counts) == set(QuestionType)
+        assert set(counts.values()) == {3}
 
 
 def test_the_answers_come_from_the_source_and_from_the_tests(questions):
     only_source = [q for q in questions if all(f.startswith("fastapi/") for f in q.expected_files)]
     only_tests = [q for q in questions if all(f.startswith("tests/") for f in q.expected_files)]
 
-    # More than half of the questions are answered by fastapi/ alone.
+    # More than half of the questions are answered by fastapi/ alone, and a good part by tests/.
     assert len(only_source) > len(questions) / 2
-    assert len(only_tests) >= 4
+    assert len(only_tests) >= 8
 
 
 def test_every_expected_file_is_in_an_indexed_directory(questions):
@@ -47,6 +49,13 @@ def test_questions_are_not_repeated(questions):
     texts = [q.question.lower() for q in questions]
 
     assert len(set(texts)) == len(texts)
+
+
+def test_no_question_asks_about_the_places_another_one_already_covers(questions):
+    for first, second in combinations(questions, 2):
+        shared = set(first.expected_symbols) & set(second.expected_symbols)
+        smaller = min(len(first.expected_symbols), len(second.expected_symbols))
+        assert len(shared) / smaller < 0.75, f"{first.id} and {second.id} share {sorted(shared)}"
 
 
 def test_every_expected_file_symbol_and_line_range_exists_in_the_clone(questions):
