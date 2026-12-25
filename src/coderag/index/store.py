@@ -15,7 +15,7 @@ connection is the only difference (`client_options`).
 import hashlib
 import uuid
 import warnings
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -425,28 +425,65 @@ class ChunkStore:
             must.append(models.FieldCondition(key="kind", match=models.MatchAny(any=list(kinds))))
         if not include_tests:
             must.append(models.FieldCondition(key="is_test", match=models.MatchValue(value=False)))
-        found = self._client.query_points(
-            self._collection,
-            query=query,
-            using=using,
-            limit=limit,
-            query_filter=models.Filter(must=must) if must else None,
-            with_payload=True,
-        ).points
-        return [
-            Hit(
-                score=point.score,
-                chunk_id=(point.payload or {})["chunk_id"],
-                path=(point.payload or {})["file_path"],
-                qualified_name=(point.payload or {})["qualified_name"],
-                kind=(point.payload or {})["kind"],
-                start_line=(point.payload or {})["start_line"],
-                end_line=(point.payload or {})["end_line"],
-                is_test=(point.payload or {})["is_test"],
-                text=(point.payload or {})["text"],
-            )
-            for point in found
-        ]
+
+        def fetch(count: int) -> list[Hit]:
+            found = self._client.query_points(
+                self._collection,
+                query=query,
+                using=using,
+                limit=count,
+                query_filter=models.Filter(must=must) if must else None,
+                with_payload=True,
+            ).points
+            return [_hit_of(point) for point in found]
+
+        return ranked(fetch, limit)
+
+
+def _hit_of(point: models.ScoredPoint) -> Hit:
+    payload = point.payload or {}
+    return Hit(
+        score=point.score,
+        chunk_id=payload["chunk_id"],
+        path=payload["file_path"],
+        qualified_name=payload["qualified_name"],
+        kind=payload["kind"],
+        start_line=payload["start_line"],
+        end_line=payload["end_line"],
+        is_test=payload["is_test"],
+        text=payload["text"],
+    )
+
+
+SCORE_DIGITS = 6  # scores equal to this many decimals are a tie
+MAX_FETCH = 4096  # how far a tie at the cut may be followed
+
+
+def tie_key(hit: Hit) -> tuple[float, str, int, str]:
+    """The order of results: best score first, ties by path, line and chunk id (decision L2).
+
+    The vector index returns equal scores in an order that depends on how its storage is laid
+    out, so the same query could rank tied chunks differently after an unrelated change of the
+    index. The path, the first line and the chunk id belong to the chunk alone.
+    """
+    return (-round(hit.score, SCORE_DIGITS), hit.path, hit.start_line, hit.chunk_id)
+
+
+def ranked(fetch: Callable[[int], list[Hit]], limit: int) -> list[Hit]:
+    """The best `limit` hits in a fixed order, whatever order the index gave equal scores in.
+
+    A tie that reaches over the cut would let the index choose which of its members come in, so
+    more is fetched until the score at the cut is different from the one after it.
+    """
+    count = limit + 1
+    while True:
+        found = fetch(count)
+        at_cut = round(found[limit - 1].score, SCORE_DIGITS) if len(found) >= limit else None
+        after = round(found[limit].score, SCORE_DIGITS) if len(found) > limit else None
+        if len(found) < count or at_cut != after or count >= MAX_FETCH:
+            break
+        count = min(count * 2, MAX_FETCH)
+    return sorted(found, key=tie_key)[:limit]
 
 
 def _qdrant_sparse(vector: SparseVec) -> models.SparseVector:
