@@ -98,7 +98,7 @@ def test_a_sparse_search_rejects_an_unknown_kind(indexed):
 def test_both_channels_at_once_are_refused():
     result = runner.invoke(app, ["search", "items", "--dense-only", "--sparse-only"])
 
-    assert result.exit_code == 2 and "choose one channel" in result.output
+    assert result.exit_code == 2 and "at most one channel" in result.output
 
 
 def test_a_sparse_search_without_an_index_says_to_index_first():
