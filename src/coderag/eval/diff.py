@@ -172,9 +172,9 @@ def render_comparison(comparison: Comparison) -> str:
         f"Found by both: {both}. Only by A: {counts[LOST]}. Only by B: {counts[WON]}. "
         f"By neither: {neither}. By at least one: {total - neither} of {total}.",
     ]
-    for title, key, order in (
-        ("By question type", lambda o: o.type, TYPE_ORDER),
-        ("By where the answer is", lambda o: o.source, SOURCES),
+    for title, column, key, order in (
+        ("By question type", "Type", lambda o: o.type, TYPE_ORDER),
+        ("By where the answer is", "Answer in", lambda o: o.source, SOURCES),
     ):
         outcomes_a = [q.outcome for q in a.questions if q.id in {c.id for c in comparison.changes}]
         outcomes_b = [q.outcome for q in b.questions if q.id in {c.id for c in comparison.changes}]
@@ -194,7 +194,7 @@ def render_comparison(comparison: Comparison) -> str:
         lines += ["", f"### {title}", ""]
         lines.append(
             table(
-                [title.split(" by ")[-1].capitalize(), "Questions", "Hit@10", "Recall@10", "MRR"],
+                [column, "Questions", "Hit@10", "Recall@10", "MRR"],
                 rows,
             )
         )
