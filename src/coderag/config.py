@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # `chunks_hybrid` holds the dense and the sparse vector of every chunk (sprint 09); the
     # dense-only `chunks` of sprint 08 is what `rag migrate-sparse` copies it from.
     qdrant_collection: str = "chunks_hybrid"
+    # What the index was made from, chunk by chunk (`rag index` compares with it, sprint 10).
+    manifest_path: Path = Path("data/index/manifest.sqlite")
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
