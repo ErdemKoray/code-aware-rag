@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # What the index was made from, chunk by chunk (`rag index` compares with it, sprint 10).
     manifest_path: Path = Path("data/index/manifest.sqlite")
 
+    # The query vectors of the evaluation (`rag eval --mode dense`), kept so a question is sent to
+    # the embedding service once (sprint 11).
+    query_cache_path: Path = Path("data/index/query_cache.sqlite")
+
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
 
