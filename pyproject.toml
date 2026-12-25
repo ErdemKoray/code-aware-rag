@@ -40,7 +40,10 @@ extend-exclude = ["data/**"]
 force-exclude = true
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+# "A" (flake8-builtins): a method, attribute, argument or variable named like a builtin shadows it
+# in its scope. In a class body that breaks annotations such as `set[str]` once Python evaluates
+# them while the class is defined (3.12 does, 3.14 does not), so it must not reach CI.
+select = ["E", "F", "I", "B", "UP", "A"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

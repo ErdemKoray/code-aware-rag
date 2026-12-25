@@ -32,12 +32,16 @@ from coderag.eval.compare import (
 from coderag.eval.golden import load_golden
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.eval.retrieval import TOP_K, evaluate_dense, evaluate_sparse, render_dense_report
-from coderag.graph.build import build_graph, read_repository, repository_revision
+from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
+from coderag.graph.sync import GraphSync, graph_difference, sync_graph
+from coderag.index.manifest import Manifest, ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
-from coderag.index.pipeline import index_chunks, select_chunks
+from coderag.index.pipeline import index_chunks, plan_index, select_chunks
+from coderag.index.plan import Plan
+from coderag.index.reencode import reencode_sparse
 from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
@@ -491,6 +495,101 @@ def _open_client(settings: Settings) -> QdrantClient:
         raise
 
 
+DRIFT_HINT_RATIO = 0.10  # the sparse weights are worth recomputing past this much drift
+
+
+def _plan_lines(plan: Plan) -> list[str]:
+    return [
+        f"  files:   {plan.files_added} added, {plan.files_changed} changed, "
+        f"{plan.files_deleted} deleted",
+        f"  chunks:  {plan.added} to add, {plan.updated} to update, {len(plan.moved)} moved "
+        f"(payload only), {plan.deleted} to delete, {plan.unchanged} unchanged",
+    ]
+
+
+def _dry_run(
+    settings: Settings, files: Sequence[SourceFile], chunks: Sequence[Chunk], recreate: bool
+) -> None:
+    """Say what `rag index` would do. Nothing is sent, written or created."""
+    client: QdrantClient | None = None
+    store: ChunkStore | None = None
+    if not recreate and (settings.qdrant_url or settings.qdrant_path.is_dir()):
+        client = _open_client(settings)
+        if client.collection_exists(settings.qdrant_collection):
+            store = ChunkStore(
+                client, settings.qdrant_collection, settings.embedding_dim, settings.voyage_model
+            )
+        else:
+            client.close()
+            client = None
+    try:
+        manifest = _read_manifest(settings, recreate or store is None)
+        try:
+            plan, reconciled = plan_index(chunks, store, manifest)
+        finally:
+            manifest.close()
+    except (ManifestError, IndexMismatchError) as error:
+        _fail(str(error))
+    finally:
+        if client is not None:
+            client.close()
+    typer.echo(f"Dry run: {len(chunks)} chunks from {len(files)} files; nothing was changed.")
+    for line in _plan_lines(plan):
+        typer.echo(line)
+    adopted = len(reconciled.adopt)
+    if adopted or reconciled.drop:
+        typer.echo(
+            f"  manifest: {adopted} points to take in, {len(reconciled.drop)} rows to drop "
+            "(the manifest is brought in line with the index at the next run)"
+        )
+    tokens = plan.estimated_tokens
+    typer.echo(f"  to embed: about {tokens} tokens in {len(plan.embed)} chunks")
+    typer.echo(
+        f"  cost at list price: about {format_cost(estimate_cost(settings.voyage_model, tokens))}"
+    )
+    difference = graph_difference(files, settings.graph_db_path)
+    typer.echo(_graph_line(difference, dry=True))
+
+
+def _read_manifest(settings: Settings, empty: bool) -> Manifest:
+    """The manifest to plan from, opened for reading: a missing file is an empty manifest."""
+    if not empty and settings.manifest_path.is_file():
+        return Manifest.open(
+            settings.manifest_path,
+            settings.qdrant_collection,
+            settings.voyage_model,
+            settings.embedding_dim,
+            create=False,
+        )
+    return Manifest.open(":memory:", settings.qdrant_collection)
+
+
+def _open_manifest(settings: Settings, embedder: Embedder, recreate: bool) -> Manifest:
+    """The manifest of the collection; with `recreate` one made for another model is replaced."""
+    try:
+        return Manifest.open(
+            settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
+        )
+    except ManifestError:
+        if not recreate:
+            raise
+    settings.manifest_path.unlink()
+    return Manifest.open(
+        settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
+    )
+
+
+def _graph_line(difference: GraphSync, dry: bool) -> str:
+    if difference.status == "unchanged":
+        return "  graph:   up to date"
+    verb = "would be " if dry else "was "
+    what = "made" if difference.status == "created" else "built again"
+    return (
+        f"  graph:   {verb}{what} ({difference.files_added} files added, "
+        f"{difference.files_changed} changed, {difference.files_removed} removed)"
+    )
+
+
 @app.command()
 def index(
     repo: Annotated[
@@ -504,15 +603,31 @@ def index(
         bool,
         typer.Option("--recreate", help="Drop the collection first (needed after a model change)."),
     ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Print what would be added, updated and deleted. Sends and changes nothing.",
+        ),
+    ] = False,
+    no_graph: Annotated[
+        bool, typer.Option("--no-graph", help="Leave the symbol graph as it is.")
+    ] = False,
 ) -> None:
-    """Embed every chunk and store it in the vector index; a rerun continues where it stopped."""
+    """Bring the vector index (and the symbol graph) to the state of the repository.
+
+    Only new and changed chunks are embedded; chunks of deleted code are removed.
+    """
     settings = Settings()
     root = repo if repo is not None else settings.fastapi_repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
-    embedder = _open_embedder(settings)
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
     chunks = select_chunks(files, include_tests=not no_tests)
+    if dry_run:
+        _dry_run(settings, files, chunks, recreate)
+        return
+    embedder = _open_embedder(settings)
     typer.echo(
         f"{len(chunks)} chunks from {len(files)} files"
         f"{' (tests left out)' if no_tests else ''}; model {embedder.model}"
@@ -520,15 +635,23 @@ def index(
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     try:
+        manifest = _open_manifest(settings, embedder, recreate)
+    except ManifestError as error:
+        client.close()
+        _fail(str(error))
+    try:
         store.ensure(
             recreate=recreate,
             average_length=average_length(embedding_text(chunk) for chunk in chunks),
         )
+        if recreate:
+            manifest.clear()
 
         def progress(done: int, total: int) -> None:
             typer.echo(f"  {done}/{total} chunks stored")
 
-        result = index_chunks(chunks, embedder, store, on_progress=progress)
+        result = index_chunks(chunks, embedder, store, manifest, on_progress=progress)
+        manifest.set_meta(revision=repository_revision(root))
     except IndexMismatchError as error:
         _fail(str(error))
     except EmbeddingError as error:
@@ -544,15 +667,28 @@ def index(
         )
         raise typer.Exit(code=130) from None
     finally:
+        manifest.close()
         client.close()
     typer.echo(f"Indexed {result.chunks} chunks into {settings.qdrant_collection!r}")
     typer.echo(f"  already stored: {result.already_done}")
-    typer.echo(f"  embedded now:   {result.embedded}")
+    typer.echo(
+        f"  embedded now:   {result.embedded} ({result.added} new, {result.updated} changed)"
+    )
+    typer.echo(f"  payload only:   {result.moved} (moved to other lines)")
     typer.echo(f"  removed:        {result.deleted}")
     typer.echo(f"  points stored:  {result.stored}")
     typer.echo(f"  tokens:         {result.tokens} in {result.requests} requests")
     typer.echo(f"  cost at list price: {format_cost(estimate_cost(embedder.model, result.tokens))}")
     typer.echo(f"  time:           {result.elapsed_seconds:.1f} s")
+    stored_length, now_length = result.average_length_stored, result.average_length_now
+    if stored_length > 0 and abs(now_length - stored_length) / stored_length > DRIFT_HINT_RATIO:
+        typer.echo(
+            f"  note: the chunks now average {now_length:.1f} tokens, the sparse weights were made "
+            f"for {stored_length:.1f}; `rag reencode-sparse` brings them up to date (no embedding)"
+        )
+    if not no_graph:
+        sync = sync_graph(files, settings.graph_db_path, source=repository_revision(root))
+        typer.echo(_graph_line(sync, dry=False))
 
 
 def format_hits(hits: Sequence[Hit]) -> str:
@@ -754,6 +890,59 @@ def eval_dense(
     typer.echo(
         f"Wrote {output.as_posix()}: expected file in the top {top} for {found}/{len(results)}"
     )
+
+
+@app.command("reencode-sparse")
+def reencode_sparse_command(
+    collection: Annotated[
+        str | None,
+        typer.Option("--collection", help="The collection. Defaults to the configured one."),
+    ] = None,
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the index was made from. Defaults to FastAPI."),
+    ] = None,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="The index was made without the test files.")
+    ] = False,
+) -> None:
+    """Make the sparse vectors again, in place, leaving the dense vectors and payloads alone.
+
+    Nothing is embedded and nothing is sent to the embedding service. The collection must be
+    exactly the chunks of the repository. Afterwards the command checks that every dense vector
+    and payload is unchanged and that every sparse vector is the one its chunk's text gives.
+    """
+    settings = Settings()
+    name = collection if collection is not None else settings.qdrant_collection
+    root = repo if repo is not None else settings.fastapi_repo_path
+    if not root.is_dir():
+        _fail(f"{root} is not a directory")
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    chunks = select_chunks(files, include_tests=not no_tests)
+    client = _open_client(settings)
+    try:
+        store = open_source(client, name)
+
+        def progress(done: int, total: int) -> None:
+            typer.echo(f"  {done}/{total} sparse vectors made")
+
+        result = reencode_sparse(store, chunks, on_progress=progress)
+    except (MigrationError, IndexMismatchError) as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+    typer.echo(
+        f"Average length: {result.average_length_before:.2f} -> {result.average_length_after:.2f}"
+    )
+    typer.echo(
+        f"{result.points} points; sparse vectors that changed: {result.sparse_changed}; "
+        f"dense vectors and payloads {'unchanged' if result.dense_unchanged else 'CHANGED'}"
+    )
+    if not result.ok:
+        for problem in result.problems[:20]:
+            typer.echo(f"  PROBLEM: {problem}", err=True)
+        _fail(f"the re-encoding is not faithful ({len(result.problems)} problems)", code=1)
+    typer.echo("Done; nothing was sent to the embedding service.")
 
 
 @app.command("eval-sparse")

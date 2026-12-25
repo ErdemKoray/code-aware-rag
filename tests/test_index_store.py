@@ -15,6 +15,7 @@ from coderag.index.store import (
     IndexMismatchError,
     client_options,
     connect,
+    embed_hash_of,
     point_id,
     text_hash,
 )
@@ -143,6 +144,7 @@ def test_every_chunk_becomes_one_point_with_the_payload(client, store, chunks):
         "text": chunk.text,
         "text_hash": text_hash(texts_of([chunk])[0]),
         "embedding_model": MODEL,
+        "embed_hash": embed_hash_of(texts_of([chunk])[0]),
     }
 
 

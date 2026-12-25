@@ -125,9 +125,10 @@ def test_progress_is_reported_after_each_group(store, files):
     assert len(seen) == 1 + -(-total // 3)
 
 
-def test_a_chunk_whose_embedding_text_changed_is_embedded_again(store, files):
+def test_a_chunk_that_only_moved_keeps_its_vector_and_gets_a_new_payload(store, client, files):
     chunks = select_chunks(files)
     index_chunks(chunks, FakeEmbedder(dim=DIM, model=MODEL), store)
+    before = client.retrieve("chunks", [point_id(chunks[1].id)], with_vectors=True)[0]
     moved = replace(
         chunks[1], start_line=chunks[1].start_line + 10, end_line=chunks[1].end_line + 10
     )
@@ -136,8 +137,27 @@ def test_a_chunk_whose_embedding_text_changed_is_embedded_again(store, files):
 
     result = index_chunks([chunks[0], moved, *chunks[2:]], again, store)
 
-    assert (result.embedded, result.already_done) == (1, len(chunks) - 1)
+    assert (result.embedded, result.moved, result.already_done) == (0, 1, len(chunks))
+    assert again.stats.calls == 0
+    after = client.retrieve("chunks", [point_id(moved.id)], with_vectors=True, with_payload=True)[0]
+    assert after.vector == before.vector  # the dense vector was not made again
+    assert after.payload["start_line"] == moved.start_line
     assert store.existing()[point_id(moved.id)] == text_hash(embedding_text(moved))
+    assert store.count() == len(chunks)
+
+
+def test_a_chunk_whose_context_changed_is_embedded_again(store, files):
+    chunks = select_chunks(files)
+    index_chunks(chunks, FakeEmbedder(dim=DIM, model=MODEL), store)
+    position = next(i for i, c in enumerate(chunks) if c.kind.value == "method")
+    changed = replace(chunks[position], context=chunks[position].context + "(Base)")
+    assert embedding_text(changed) != embedding_text(chunks[position])
+    again = FakeEmbedder(dim=DIM, model=MODEL)
+
+    result = index_chunks([*chunks[:position], changed, *chunks[position + 1 :]], again, store)
+
+    assert (result.embedded, result.updated, result.already_done) == (1, 1, len(chunks) - 1)
+    assert again.stats.calls == 1
     assert store.count() == len(chunks)
 
 
