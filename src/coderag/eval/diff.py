@@ -161,11 +161,16 @@ def render_comparison(comparison: Comparison) -> str:
         table(["Measure", "A", "B", "B - A"], _delta_rows(metrics_a, metrics_b), left=(0,))
     )
     counts = {s: len(comparison.with_status(s)) for s in (WON, LOST, BETTER, WORSE, SAME)}
+    both = counts[BETTER] + counts[WORSE] + sum(1 for c in comparison.with_status(SAME) if c.rank_a)
+    neither = sum(1 for c in comparison.with_status(SAME) if c.rank_a is None)
     lines += [
         "",
         f"Won {counts[WON]}, lost {counts[LOST]}; of those found by both, better rank "
         f"{counts[BETTER]}, worse rank {counts[WORSE]}, same rank or missed by both "
         f"{counts[SAME]}.",
+        "",
+        f"Found by both: {both}. Only by A: {counts[LOST]}. Only by B: {counts[WON]}. "
+        f"By neither: {neither}. By at least one: {total - neither} of {total}.",
     ]
     for title, key, order in (
         ("By question type", lambda o: o.type, TYPE_ORDER),

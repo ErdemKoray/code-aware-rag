@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own and are measured against a golden set of 15 questions ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)). `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Combining the two channels, reranking, graph expansion and answering are not implemented yet.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own and are measured against a golden set of 30 questions (`rag eval`, runs in [reports/eval](reports/eval)). `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Combining the two channels, reranking, graph expansion and answering are not implemented yet.
 
 ## Why
 
@@ -50,7 +50,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M0 | Project skeleton, config, CLI stubs | Done |
 | M1 | Structure-aware chunker validated on the target repo ([report](reports/phase1.md)) | Done |
 | M1b | SQLite symbol graph: definitions, imports, calls, inheritance, endpoint dependencies ([report](reports/graph.md)) | Done |
-| M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines ([dense](reports/dense-baseline.md), [sparse](reports/sparse-baseline.md)) | Done |
+| M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines | Done |
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking and graph expansion | Planned |
 | M4 | Cited answers via CLI and HTTP API | Planned |
@@ -224,7 +224,6 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 - **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks_hybrid`; the dense-only collection `chunks` of sprint 08 was dropped in sprint 10). To use a Qdrant server (for example in Docker) set one line in `.env`: `QDRANT_URL=http://localhost:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
 - `rag index [--repo PATH] [--no-tests] [--recreate] [--dry-run] [--no-graph]` brings the index to the state of the repository, embedding only what is new or changed (see below). It is resumable too: what was embedded is stored after every group of 64 chunks, so after an error, a rate limit or Ctrl+C the same command continues where it stopped. `--no-tests` leaves the test files out of the index (not out of the graph); `--recreate` starts over (the collection and the manifest), needed after a change of model or vector size. The summary shows what was stored, embedded, moved and removed, the tokens, requests, cost at list price and time.
 - `rag search "<question>" (--dense-only | --sparse-only) [--kind KIND ...] [--no-tests] [-n N]` prints the best chunks: rank, score, `file:start-end`, qualified name and kind. Exactly one channel must be chosen until the two are combined. `--dense-only` embeds the query (a request to the embedding service); `--sparse-only` does not: it needs no API key and sends nothing.
-- `rag eval-dense --output reports/dense-baseline.md` asks the golden questions of the dense index and reports whether the expected file is in the top 10 ([reports/dense-baseline.md](reports/dense-baseline.md)): the baseline later sprints must beat.
 
 ### Incremental indexing
 
@@ -237,6 +236,16 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 - `rag index --dry-run` prints the files added, changed and deleted and the chunks to add, update, move and delete, with the tokens and cost that embedding them would take. It makes no embedder (no key is needed), sends nothing and writes nothing.
 - `rag reencode-sparse [--collection NAME] [--repo PATH] [--no-tests]` makes the sparse vectors of a collection again in place, without touching the dense vectors or the payloads, and checks that nothing else moved.
 
+### Measuring retrieval
+
+`rag eval --mode dense|sparse` asks the 30 golden questions ([eval/README.md](eval/README.md)) of one channel of the index, `10` results each, and measures where the expected files rank. Nothing is combined, reranked or rewritten, so the numbers are what later sprints (fusion, rerank, graph expansion) have to beat; a new mode (`hybrid`) plugs into the same command.
+
+- **Measures:** *Hit@k* is the share of questions with a chunk of an expected file in the top k; *Recall@k* the mean share of the expected files that have a chunk in the top k; *MRR* the mean of 1 / rank of the first such chunk (0 if none in the top 10); *Place hit* a chunk that overlaps an expected line range, or is an expected symbol. k is 5 and 10. The report breaks them down by question type and by where the answer is (`source`: only in the project code, `tests`: only in test files, `mixed`), and lists the hits of every question.
+- **Every run is kept** in `reports/eval/<time>-<mode>-<commit>.json` (everything, including the ranked hits) and `.md` (the report): the git commit of this project (and whether the tree had changes), the repository revision, the digest of the golden set, the mode and the settings of the index. `--no-save` prints the report instead; `--runs DIR` keeps them elsewhere.
+- **`rag eval-compare A B`** lists what run B won and lost against run A, question by question (a run is a path, a file name or the start of an id), with the difference of every measure; `-o FILE` writes it.
+- **The query vectors are cached.** A dense run embeds each question once; the vector is kept by model, vector size and text in `data/index/query_cache.sqlite` (`QUERY_CACHE_PATH`), so a question is never sent to the embedding service twice: a second run costs nothing, needs no key and gives exactly the same numbers. The cache never expires; delete the file to ask the service again.
+- Runs of the current state: [reports/eval/](reports/eval/) (dense and sparse, with their comparison).
+
 ### Sparse (word) search
 
 The sparse channel looks for the words of the query in the words of the chunks, which is what finds an exact identifier. It is computed on this machine; the embedding service is not involved.
@@ -244,7 +253,6 @@ The sparse channel looks for the words of the query in the words of the chunks, 
 - **Tokens** (`coderag.index.sparse`): a word is cut into pieces at underscores and at the capitals of camelCase, and kept whole too, all lower case: `OAuth2PasswordBearer` gives `oauth2passwordbearer`, `oauth2`, `password`, `bearer`; `add_api_route` gives `add_api_route`, `add`, `api`, `route`. Numbers stay (`422`), one-letter tokens go.
 - **Weights:** a chunk's weight for a term is the saturated, length-normalised term frequency of BM25; Qdrant multiplies it by the inverse document frequency of the term at query time (the `IDF` modifier of the sparse vector), so the weights follow the collection as chunks come and go. The text is the embedding text of the chunk (its path, name and context included) without the line numbers. The score is the BM25 score.
 - `rag migrate-sparse [--source chunks] [--target NAME] [--no-tests] [--recreate] [--samples N] [--verify-only]` builds a dense + sparse collection from a dense-only one without embedding anything: the dense vectors are read out of the old collection and written as they are, the sparse ones are made from the chunks. It refuses a source that is not exactly the chunks of the repository, and then checks the copy: the point counts and ids, and for a random sample (all points with a large `--samples`) the payload, the dense vector (within rounding), the sparse vector, and that a dense search gives the same chunks in both collections.
-- `rag eval-sparse --output reports/sparse-baseline.md` asks the golden questions of the sparse index and compares the result with the dense baseline ([reports/sparse-baseline.md](reports/sparse-baseline.md)).
 - `rag compare-queries --output reports/identifier-queries.md` shows the first results of the sparse (and, with `--with-dense`, the dense) search for the identifiers in `eval/identifier_queries.txt`, side by side ([reports/identifier-queries.md](reports/identifier-queries.md)).
 
 `rag ask` is not implemented yet.
@@ -279,6 +287,7 @@ src/coderag/
     base.py       # the Embedder interface, its counters and EmbeddingError
     fake.py       # deterministic offline embedder for tests
     voyage.py     # Voyage AI client: input types, batches, rate limit, retries, logging
+    cache.py      # cache of query vectors by model, size and text
     batching.py   # splits texts into requests
     limits.py     # rate limiter and backoff
     tokens.py     # token estimates without an API call
@@ -306,10 +315,13 @@ src/coderag/
     markdown.py   # number, table and timing-block helpers for the reports
     phase1.py     # measures phase 1 and renders the report
     golden.py     # loads and checks the golden set
-    retrieval.py  # the golden questions asked of the dense or the sparse index
-    compare.py    # the sparse baseline beside the dense one; the identifier queries
+    retrieval.py  # the golden questions asked of a search function, and where the answers rank
+    metrics.py    # hit@k, recall@k, MRR, and their breakdowns
+    run.py        # a saved run: the JSON file, the report, the git state
+    diff.py       # two runs compared: questions won and lost
+    queries.py    # the identifier queries, dense and sparse side by side
 eval/             # golden set (questions with their expected files and symbols), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, dense-baseline.md, sparse-baseline.md, identifier-queries.md)
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

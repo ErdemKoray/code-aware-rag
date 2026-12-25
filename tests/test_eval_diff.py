@@ -125,6 +125,11 @@ def test_the_report_lists_the_won_and_the_lost_questions_and_the_deltas():
     assert "| q2 | flow | source | - | 2 |" in won
     lost = report.split("## Questions lost (1)")[1].split("## Better rank")[0]
     assert "| q3 | flow | tests | 4 | - |" in lost
+    # q1, q5 are found by both, q3 only by A, q2 only by B, q4 by neither.
+    assert (
+        "Found by both: 2. Only by A: 1. Only by B: 1. By neither: 1. By at least one: 4 of 5."
+        in report
+    )
     assert "## Better rank in B (1)" in report and "## Worse rank in B (1)" in report
     assert "| flow | 2 | 1 -> 1 |" in report
     assert "| tests | 1 | 1 -> 0 |" in report
