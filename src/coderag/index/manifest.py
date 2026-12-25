@@ -24,8 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from coderag.chunking.model import Chunk
-from coderag.index.sparse import document_text
-from coderag.index.store import point_id, text_hash
+from coderag.index.store import embed_hash_of, point_id, text_hash
 
 SCHEMA_VERSION = 1
 
@@ -55,11 +54,6 @@ class Entry:
     def key(self) -> tuple[str, str | None, str, int]:
         """What names the chunk apart from its text: where it is in the code."""
         return (self.path, self.qualname, self.kind, self.part)
-
-
-def embed_hash_of(embedding_text: str) -> str:
-    """What decides that a dense vector is out of date: the embedding text without its lines."""
-    return text_hash(document_text(embedding_text))
 
 
 def entry_of(chunk: Chunk, embedding_text: str) -> Entry:

@@ -48,6 +48,15 @@ def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def embed_hash_of(embedding_text: str) -> str:
+    """What decides that a dense vector is out of date: the embedding text without its lines.
+
+    The header of an embedding text ends with the line range of the chunk; a chunk that only
+    moves to other lines keeps this fingerprint and so keeps its vector (decision J3).
+    """
+    return text_hash(document_text(embedding_text))
+
+
 def client_options(settings: Settings) -> dict[str, Any]:
     """The arguments of QdrantClient: a server when a URL is set, else a folder."""
     if settings.qdrant_url:
@@ -92,6 +101,14 @@ def payload_of(chunk: Chunk, fingerprint: str, model: str) -> dict[str, Any]:
         "text": chunk.text,
         "text_hash": fingerprint,
         "embedding_model": model,
+    }
+
+
+def payload_for(chunk: Chunk, embedding_text: str, model: str) -> dict[str, Any]:
+    """The whole payload of a chunk that is embedded from `embedding_text`."""
+    return {
+        **payload_of(chunk, text_hash(embedding_text), model),
+        "embed_hash": embed_hash_of(embedding_text),
     }
 
 
@@ -244,7 +261,7 @@ class ChunkStore:
         self.put(
             [point_id(chunk.id) for chunk in chunks],
             [
-                payload_of(chunk, text_hash(text), self._model)
+                payload_for(chunk, text, self._model)
                 for chunk, text in zip(chunks, texts, strict=True)
             ],
             vectors,
@@ -274,6 +291,45 @@ class ChunkStore:
             )
         if points:
             self._client.upsert(self._collection, points=points)
+
+    def payloads(self) -> dict[str, dict[str, Any]]:
+        """The payload of every point, by point id (no vectors are read).
+
+        Points made by another embedding model are an error: their vectors cannot be compared
+        with the ones this embedder makes.
+        """
+        found: dict[str, dict[str, Any]] = {}
+        for record in self.records():
+            payload = dict(record.payload or {})
+            if payload.get("embedding_model") != self._model:
+                raise IndexMismatchError(
+                    f"collection {self._collection!r} was made with "
+                    f"{payload.get('embedding_model')!r}, the embedder is {self._model!r}; "
+                    "index again with --recreate"
+                )
+            found[str(record.id)] = payload
+        return found
+
+    def update_payloads(self, chunks: Sequence[Chunk], texts: Sequence[str]) -> None:
+        """Bring the payload of these points up to date (lines, fingerprints); no vector changes.
+
+        For chunks whose dense vector is still right: they only moved to other lines.
+        """
+        if len(chunks) != len(texts):
+            raise ValueError("chunks and texts must be as many")
+        for chunk, text in zip(chunks, texts, strict=True):
+            self._client.set_payload(
+                self._collection,
+                payload=payload_for(chunk, text, self._model),
+                points=[point_id(chunk.id)],
+            )
+
+    def set_embed_hashes(self, hashes: dict[str, str]) -> None:
+        """Write `embed_hash` into the payload of points made before it existed."""
+        for point, value in hashes.items():
+            self._client.set_payload(
+                self._collection, payload={"embed_hash": value}, points=[point]
+            )
 
     def set_average_length(self, average_length: float) -> None:
         """Change the average document length the sparse weights are made with.

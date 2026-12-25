@@ -83,3 +83,16 @@ def build_dense_only(
             for chunk, text, vector in zip(chunks, texts, vectors, strict=True)
         ],
     )
+
+
+FILES = {"app/main.py": APP, "app/helpers.py": HELPERS, "tests/test_main.py": TESTS}
+
+
+def chunks_for_files(files: dict[str, bytes]) -> list[Chunk]:
+    """The chunks of a small repository given as {path: source}; paths under tests/ are tests."""
+    return chunks_of(
+        [
+            SourceFile(path, source, path.startswith("tests/"), chunk_source(source, path, 4_000))
+            for path, source in files.items()
+        ]
+    )
