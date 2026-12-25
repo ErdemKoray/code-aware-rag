@@ -948,6 +948,7 @@ def reencode_sparse_command(
 class EvalMode(StrEnum):
     DENSE = "dense"  # the nearest chunks to the embedded question
     SPARSE = "sparse"  # the words of the question against the words of the chunks
+    HYBRID = "hybrid"  # the two fused by reciprocal rank fusion
 
 
 GoldenOption = Annotated[Path, typer.Option("--golden", help="The golden questions (JSON lines).")]
@@ -958,7 +959,7 @@ RunsOption = Annotated[
 
 @app.command("eval")
 def eval_command(
-    mode: Annotated[EvalMode, typer.Option("--mode", help="The channel to measure.")],
+    mode: Annotated[EvalMode, typer.Option("--mode", help="The search to measure.")],
     golden: GoldenOption = Path("eval/golden.jsonl"),
     repo: Annotated[
         Path | None,
@@ -970,12 +971,13 @@ def eval_command(
         typer.Option("--no-save", help="Print the report and keep nothing."),
     ] = False,
 ) -> None:
-    """Ask the golden questions of one channel of the index and measure where the answers rank.
+    """Ask the golden questions of one way of searching the index and measure where answers rank.
 
     The run (JSON and a markdown report) is kept in reports/eval with the git commit, the settings
     and the mode. A dense run embeds each question once: the vector is kept in a local cache
     (QUERY_CACHE_PATH), so a question is never sent to the embedding service twice and a second
-    run gives the same numbers without a request. Nothing is sent in a sparse run.
+    run gives the same numbers without a request. Nothing is sent in a sparse run. A hybrid run
+    fuses the two channels with the RRF_* settings, which the run record keeps.
     """
     settings = Settings()
     if not golden.is_file():
@@ -996,7 +998,7 @@ def eval_command(
             "qdrant": "server" if settings.qdrant_url else "local",
         }
         search: Search
-        if mode is EvalMode.DENSE:
+        if mode is not EvalMode.SPARSE:
             cache = QueryCache.open(settings.query_cache_path)
             embedder = CachedQueryEmbedder(
                 cache,
@@ -1009,9 +1011,26 @@ def eval_command(
             )
             query_embedder = embedder
 
-            def search(question: str) -> Sequence[Hit]:
-                return dense_store.search(query_embedder.embed_query(question), limit=DEPTH)
+            params = FusionParams.from_settings(settings)
 
+            def search(question: str) -> Sequence[Hit]:
+                vector = query_embedder.embed_query(question)
+                if mode is EvalMode.DENSE:
+                    return dense_store.search(vector, limit=DEPTH)
+                fused = hybrid_search(dense_store, vector, question, limit=DEPTH, params=params)
+                return [item.hit for item in fused]
+
+            if mode is EvalMode.HYBRID:
+                run_settings["sparse_average_length"] = dense_store.encoder.average_length
+                run_settings.update(
+                    {
+                        "rrf_k": params.k,
+                        "rrf_dense_weight": params.dense_weight,
+                        "rrf_sparse_weight": params.sparse_weight,
+                        "rrf_test_weight": params.test_weight,
+                        "rrf_depth": params.depth,
+                    }
+                )
             run_settings["embedding_model"] = embedder.model
             run_settings["embedding_dim"] = embedder.dim
             run_settings["points"] = dense_store.count()

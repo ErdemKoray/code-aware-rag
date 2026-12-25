@@ -144,6 +144,24 @@ def test_a_dense_question_is_embedded_again_only_when_it_is_new(setup):
     assert fake.stats.calls - before == 4 and "3 from the cache, 1 sent" in result.output
 
 
+def test_a_hybrid_run_fuses_the_channels_and_records_the_fusion_settings(setup, monkeypatch):
+    monkeypatch.setenv("RRF_K", "30")
+    monkeypatch.setenv("RRF_TEST_WEIGHT", "0.5")
+
+    first = run_eval(setup, "hybrid")
+    forbid_the_service(monkeypatch)
+    second = run_eval(setup, "hybrid")  # the query vectors come from the cache
+
+    assert first.exit_code == 0 and second.exit_code == 0, first.output + second.output
+    one, two = (json.loads(p.read_text(encoding="utf-8")) for p in saved(setup[2]))
+    assert one["mode"] == "hybrid" and one["questions"] == two["questions"]
+    settings = one["settings"]
+    assert (settings["rrf_k"], settings["rrf_test_weight"], settings["rrf_depth"]) == (30, 0.5, 50)
+    assert settings["rrf_dense_weight"] == 1.0 and settings["sparse_average_length"] > 0
+    assert one["query_cache"]["sent"] == 3 and two["query_cache"]["cached"] == 3
+    assert 0 < len(one["questions"][0]["hits"]) <= 10
+
+
 def test_runs_of_the_same_second_do_not_overwrite_each_other(setup):
     run_eval(setup, "sparse")
     run_eval(setup, "sparse")
@@ -195,7 +213,7 @@ def test_the_command_rejects_a_missing_index_golden_file_or_mode(setup, tmp_path
         app, ["eval", "--mode", "sparse", "--golden", str(tmp_path / "no.jsonl")]
     )
     bad = runner.invoke(app, ["eval", "--mode", "sparse", "--golden", str(broken)])
-    unknown = runner.invoke(app, ["eval", "--mode", "hybrid", "--golden", str(golden)])
+    unknown = runner.invoke(app, ["eval", "--mode", "banana", "--golden", str(golden)])
 
     assert no_index.exit_code == 2 and "no index yet" in no_index.output
     assert missing.exit_code == 2 and "is not a file" in missing.output
