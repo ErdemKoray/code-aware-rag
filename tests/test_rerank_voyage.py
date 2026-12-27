@@ -233,3 +233,23 @@ def test_from_settings_needs_the_key_and_takes_the_model(monkeypatch):
 
     assert reranker.model == "rerank-3-lite"
     reranker.close()
+
+
+@pytest.mark.parametrize(
+    ("voyage", "expected"),
+    [
+        ((2000, 3_000_000), (2000, 2_000_000)),  # an account with a payment method
+        ((3, 10_000), (3, 10_000)),  # an account without: the lower limits stay
+    ],
+)
+def test_the_limiter_takes_the_lower_of_the_embedding_and_the_rerank_limits(
+    monkeypatch, voyage, expected
+):
+    monkeypatch.setenv("VOYAGE_API_KEY", KEY)
+    monkeypatch.setenv("VOYAGE_REQUESTS_PER_MINUTE", str(voyage[0]))
+    monkeypatch.setenv("VOYAGE_TOKENS_PER_MINUTE", str(voyage[1]))
+    reranker = VoyageReranker.from_settings(Settings(_env_file=None))
+
+    limiter = reranker._limiter
+    assert (limiter.requests_per_minute, limiter.tokens_per_minute) == expected
+    reranker.close()

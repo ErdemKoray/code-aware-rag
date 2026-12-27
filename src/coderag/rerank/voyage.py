@@ -64,7 +64,8 @@ class VoyageReranker:
         settings = settings or Settings()
         key = require(settings.voyage_api_key, "VOYAGE_API_KEY")
         limiter = RateLimiter(
-            settings.voyage_requests_per_minute, settings.voyage_tokens_per_minute
+            min(settings.voyage_requests_per_minute, settings.rerank_requests_per_minute),
+            min(settings.voyage_tokens_per_minute, settings.rerank_tokens_per_minute),
         )
         return cls(
             key,

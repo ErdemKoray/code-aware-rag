@@ -62,6 +62,7 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setenv("EMBEDDING_DIM", str(DIM))
     monkeypatch.setenv("RERANK_MODEL", "rerank-fake")
     monkeypatch.delenv("RERANK_ENABLED", raising=False)
+    monkeypatch.setenv("RERANK_DOCUMENT", "text")
     fake = FakeEmbedder(dim=DIM, model=MODEL)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: fake)
     reranker = Reverser()
@@ -145,6 +146,19 @@ def test_the_text_the_reranker_reads_is_the_text_of_the_chunk_by_default(setup):
     runner.invoke(app, ["search", "shout", "-n", "3", "--rerank", "--candidates", "3"])
 
     assert any("def shout" in document for document in reranker.asked[0][1])
+
+
+def test_the_embedding_text_mode_gives_the_reranker_the_header_and_context(setup, monkeypatch):
+    monkeypatch.setenv("RERANK_DOCUMENT", "embedding")
+    monkeypatch.setenv("FASTAPI_REPO_PATH", str(setup[0]))
+    reranker = setup[3]
+
+    result = runner.invoke(app, ["search", "shout", "-n", "3", "--rerank", "--candidates", "3"])
+
+    assert result.exit_code == 0, result.output
+    documents = reranker.asked[0][1]
+    assert all(document.startswith("# ") for document in documents)  # the header line of each
+    assert any("def shout" in document for document in documents)
 
 
 def test_debug_shows_where_each_result_stood_before(setup):

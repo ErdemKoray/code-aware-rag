@@ -26,6 +26,7 @@ def rerank_run_settings(reranker: CachedReranker) -> dict[str, str | int | float
         "rerank_cached": reranker.cached,
         "rerank_sent": reranker.sent,
         "rerank_tokens": reranker.stats.tokens,
+        "rerank_retries": reranker.stats.retries,
     }
     if calls:
         seconds = [call.seconds for call in calls]
