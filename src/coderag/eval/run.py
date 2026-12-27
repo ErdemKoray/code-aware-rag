@@ -342,8 +342,8 @@ def render_run(run: EvalRun) -> str:
     lines = [
         f"# Retrieval evaluation: {run.mode}",
         "",
-        f"The {run.golden_questions} golden questions asked of the {run.mode} channel of the "
-        f"index, {run.depth} results each: no fusion, no rerank, no query rewriting. A question "
+        f"The {run.golden_questions} golden questions asked of the {run.mode} search of the "
+        f"index, {run.depth} results each, without query rewriting. A question "
         "is *hit* at k when a chunk of an expected file is among the top k.",
         "",
         f"- Run: `{run.run_id}` ({run.created_at})",

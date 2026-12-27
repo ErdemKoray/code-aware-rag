@@ -57,6 +57,12 @@ from coderag.index.reencode import reencode_sparse
 from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
+from coderag.rerank.base import Reranker, RerankError
+from coderag.rerank.cache import CachedReranker, RerankCache
+from coderag.rerank.documents import DocumentMode, document_reader
+from coderag.rerank.pipeline import RerankedHit, rerank_hits
+from coderag.rerank.summary import rerank_run_settings
+from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
 
 app = typer.Typer(
@@ -483,6 +489,11 @@ def make_embedder(settings: Settings) -> Embedder:
     return VoyageEmbedder.from_settings(settings)
 
 
+def make_reranker(settings: Settings) -> Reranker:
+    """The reranker the search and eval commands use (tests replace it with a fake)."""
+    return VoyageReranker.from_settings(settings)
+
+
 def _fail(message: str, code: int = 2) -> NoReturn:
     typer.echo(f"Error: {message}", err=True)
     raise typer.Exit(code=code)
@@ -491,6 +502,13 @@ def _fail(message: str, code: int = 2) -> NoReturn:
 def _open_embedder(settings: Settings) -> Embedder:
     try:
         return make_embedder(settings)
+    except MissingSettingError as error:
+        _fail(str(error))
+
+
+def _open_reranker(settings: Settings) -> Reranker:
+    try:
+        return make_reranker(settings)
     except MissingSettingError as error:
         _fail(str(error))
 
@@ -735,6 +753,44 @@ def format_fused(hits: Sequence[FusedHit], debug: bool = False) -> str:
     return "\n".join(lines)
 
 
+def format_reranked(
+    ranked: Sequence[RerankedHit], fused: dict[str, FusedHit], debug: bool = False
+) -> str:
+    """Reranked results. With `debug`, where the hybrid search had each result and why."""
+    if not debug:
+        return format_hits([item.hit for item in ranked])
+    lines = [f"{'':>3}  {'rerank':>7}  {'before':<16}  {'dense':<14}  {'sparse':<14}  result"]
+    for rank, item in enumerate(ranked, start=1):
+        hit = item.hit
+        place = f"{hit.path}:{hit.start_line}-{hit.end_line}"
+        name = hit.qualified_name or "<module>"
+        before = f"{item.before_rank} ({item.before_score:.5f})"
+        channels = fused.get(hit.chunk_id)
+        dense = _channel(channels.dense_rank, channels.dense_score, ".4f") if channels else "-"
+        sparse = _channel(channels.sparse_rank, channels.sparse_score, ".2f") if channels else "-"
+        lines.append(
+            f"{rank:>3}  {item.score:>7.4f}  {before:<16}  {dense:<14}  {sparse:<14}  "
+            f"{place}  {name}  [{hit.kind}]"
+        )
+    return "\n".join(lines)
+
+
+RerankOption = Annotated[
+    bool | None,
+    typer.Option(
+        "--rerank/--no-rerank",
+        help="Let the reranking model reorder the hybrid results (default: RERANK_ENABLED).",
+    ),
+]
+CandidatesOption = Annotated[
+    int | None,
+    typer.Option(
+        "--candidates",
+        help="How many hybrid results the reranker reads (default: RERANK_CANDIDATES).",
+    ),
+]
+
+
 @app.command()
 def search(
     query: Annotated[str, typer.Argument(help="The question or the words to look for.")],
@@ -761,11 +817,14 @@ def search(
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out.")
     ] = False,
     limit: Annotated[int, typer.Option("--limit", "-n", help="How many results.")] = 10,
+    rerank: RerankOption = None,
+    candidates: CandidatesOption = None,
 ) -> None:
     """Search the index without generating an answer.
 
     By default both channels are asked and their rankings fused (reciprocal rank fusion);
-    --dense-only and --sparse-only ask one of them.
+    --dense-only and --sparse-only ask one of them. --rerank lets a reranking model read the
+    best fused results with the question and put them in a better order.
     """
     if dense_only and sparse_only:
         _fail("choose at most one channel: --dense-only or --sparse-only")
@@ -779,6 +838,15 @@ def search(
     if limit < 1:
         _fail("--limit must be at least 1")
     settings = Settings()
+    hybrid = not (dense_only or sparse_only)
+    if rerank and not hybrid:
+        _fail("--rerank reorders the hybrid search; leave out --dense-only/--sparse-only")
+    reranking = hybrid and (settings.rerank_enabled if rerank is None else rerank)
+    depth = candidates if candidates is not None else settings.rerank_candidates
+    if reranking and depth < limit:
+        _fail(f"--candidates ({depth}) must be at least --limit ({limit})")
+    # The reranker is made first: a missing key must not cost a query embedding.
+    reranker = _open_reranker(settings) if reranking else None
     # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
     embedder = _open_embedder(settings) if not sparse_only else None
     client = _open_client(settings)
@@ -801,14 +869,26 @@ def search(
                     store,
                     vector,
                     query,
-                    limit=limit,
+                    limit=depth if reranker is not None else limit,
                     params=FusionParams.from_settings(settings),
                     kinds=kinds or (),
                     include_tests=not no_tests,
                 )
-                hits = [item.hit for item in fused]
-                output = format_fused(fused, debug=debug)
-    except EmbeddingError as error:
+                if reranker is None:
+                    hits = [item.hit for item in fused]
+                    output = format_fused(fused[:limit], debug=debug)
+                else:
+                    document_of = document_reader(
+                        DocumentMode(settings.rerank_document), settings.fastapi_repo_path, settings
+                    )
+                    ranked, _ = rerank_hits(
+                        reranker, query, [item.hit for item in fused], document_of, limit
+                    )
+                    hits = [item.hit for item in ranked]
+                    output = format_reranked(
+                        ranked, {item.hit.chunk_id: item for item in fused}, debug=debug
+                    )
+    except (EmbeddingError, RerankError) as error:
         _fail(str(error), code=1)
     except IndexMismatchError as error:
         _fail(str(error))
@@ -972,6 +1052,8 @@ def eval_command(
         bool,
         typer.Option("--no-save", help="Print the report and keep nothing."),
     ] = False,
+    rerank: RerankOption = None,
+    candidates: CandidatesOption = None,
 ) -> None:
     """Ask the golden questions of one way of searching the index and measure where answers rank.
 
@@ -979,9 +1061,18 @@ def eval_command(
     and the mode. A dense run embeds each question once: the vector is kept in a local cache
     (QUERY_CACHE_PATH), so a question is never sent to the embedding service twice and a second
     run gives the same numbers without a request. Nothing is sent in a sparse run. A hybrid run
-    fuses the two channels with the RRF_* settings, which the run record keeps.
+    fuses the two channels with the RRF_* settings, which the run record keeps. With --rerank
+    a hybrid run lets the reranking model reorder the best fused results (the RERANK_*
+    settings): its answers are kept in a local cache (RERANK_CACHE_PATH) too, so a second run
+    sends nothing.
     """
     settings = Settings()
+    if rerank and mode is not EvalMode.HYBRID:
+        _fail("--rerank reorders the hybrid search; use --mode hybrid")
+    reranking = mode is EvalMode.HYBRID and (settings.rerank_enabled if rerank is None else rerank)
+    depth = candidates if candidates is not None else settings.rerank_candidates
+    if reranking and depth < DEPTH:
+        _fail(f"--candidates ({depth}) must be at least {DEPTH}, the results a run keeps")
     if not golden.is_file():
         _fail(f"{golden} is not a file")
     try:
@@ -991,6 +1082,8 @@ def eval_command(
     root = repo if repo is not None else settings.fastapi_repo_path
     cache: QueryCache | None = None
     embedder: CachedQueryEmbedder | None = None
+    rerank_cache: RerankCache | None = None
+    cached_reranker: CachedReranker | None = None
     client = _open_client(settings)
     try:
         if not client.collection_exists(settings.qdrant_collection):
@@ -1014,13 +1107,28 @@ def eval_command(
             query_embedder = embedder
 
             params = FusionParams.from_settings(settings)
+            document_of = None
+            if reranking:
+                rerank_cache = RerankCache.open(settings.rerank_cache_path)
+                cached_reranker = CachedReranker(
+                    rerank_cache, settings.rerank_model, lambda: _open_reranker(settings)
+                )
+                document_of = document_reader(
+                    DocumentMode(settings.rerank_document), root, settings
+                )
+            reranker_in_use = cached_reranker
 
             def search(question: str) -> Sequence[Hit]:
                 vector = query_embedder.embed_query(question)
                 if mode is EvalMode.DENSE:
                     return dense_store.search(vector, limit=DEPTH)
-                fused = hybrid_search(dense_store, vector, question, limit=DEPTH, params=params)
-                return [item.hit for item in fused]
+                limit = depth if reranker_in_use is not None else DEPTH
+                fused = hybrid_search(dense_store, vector, question, limit=limit, params=params)
+                hits = [item.hit for item in fused]
+                if reranker_in_use is None or document_of is None:
+                    return hits
+                ranked, _ = rerank_hits(reranker_in_use, question, hits, document_of, DEPTH)
+                return [item.hit for item in ranked]
 
             if mode is EvalMode.HYBRID:
                 run_settings["sparse_average_length"] = dense_store.encoder.average_length
@@ -1031,6 +1139,14 @@ def eval_command(
                         "rrf_sparse_weight": params.sparse_weight,
                         "rrf_test_weight": params.test_weight,
                         "rrf_depth": params.depth,
+                    }
+                )
+            if reranking:
+                run_settings.update(
+                    {
+                        "rerank_model": settings.rerank_model,
+                        "rerank_candidates": depth,
+                        "rerank_document": settings.rerank_document,
                     }
                 )
             run_settings["embedding_model"] = embedder.model
@@ -1051,12 +1167,16 @@ def eval_command(
         results = evaluate(questions, search, on_question=progress)
     except IndexMismatchError as error:
         _fail(str(error))
-    except EmbeddingError as error:
+    except (EmbeddingError, RerankError) as error:
         _fail(str(error), code=1)
     finally:
         client.close()
         if cache is not None:
             cache.close()
+        if rerank_cache is not None:
+            rerank_cache.close()
+    if cached_reranker is not None:
+        run_settings.update(rerank_run_settings(cached_reranker))
     query_cache = None
     if embedder is not None:
         query_cache = {
@@ -1067,7 +1187,7 @@ def eval_command(
         }
     run = new_run(
         results,
-        mode=mode.value,
+        mode=f"{mode.value}-rerank" if reranking else mode.value,
         repository=repository_revision(root),
         golden=golden,
         settings=run_settings,
@@ -1078,13 +1198,18 @@ def eval_command(
         typer.echo(render_run(run), nl=False)
         return
     json_path, report_path = save_run(with_free_id(run, runs), runs)
-    typer.echo(f"Run {json_path.stem}: {len(questions)} questions, {mode.value}")
+    typer.echo(f"Run {json_path.stem}: {len(questions)} questions, {run.mode}")
     for label, value in measure_rows(run.metrics):
         typer.echo(f"  {label:<14}{value}")
     if query_cache is not None:
         typer.echo(
             f"  query vectors: {query_cache['cached']} from the cache, {query_cache['sent']} "
             f"sent ({query_cache['tokens']} tokens)"
+        )
+    if cached_reranker is not None:
+        typer.echo(
+            f"  rerank calls: {cached_reranker.cached} from the cache, {cached_reranker.sent} "
+            f"sent ({cached_reranker.stats.tokens} tokens)"
         )
     typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
 
