@@ -80,7 +80,7 @@ def test_it_is_an_embedder_with_the_model_and_dimension_given():
 def test_a_document_request_has_the_documented_shape():
     server = Server()
 
-    make(server).embed_documents(["alpha", "beta"])
+    make(server, model="voyage-code-3").embed_documents(["alpha", "beta"])
 
     (request,) = server.requests
     assert request.method == "POST"
@@ -546,7 +546,7 @@ def test_a_call_logs_its_tokens_and_the_estimated_cost(caplog):
     caplog.set_level(logging.INFO, logger="coderag.embed")
     server = Server(lambda n, r: answer(r, tokens_per_text=50_000))
 
-    make(server, max_batch_texts=1).embed_documents(["a", "b"])
+    make(server, model="voyage-code-3", max_batch_texts=1).embed_documents(["a", "b"])
 
     (record,) = [r for r in caplog.records if r.levelno == logging.INFO]
     message = record.getMessage()

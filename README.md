@@ -211,7 +211,7 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 
 `coderag.embed` turns chunk texts into vectors. `Embedder` is the interface (`embed_documents`, `embed_query`, `dim`, `model`, call and token counters); `VoyageEmbedder` talks to the Voyage AI API and `FakeEmbedder` is a deterministic offline stand-in that every unit test uses.
 
-- The model comes from the settings (`VOYAGE_MODEL`, default `voyage-code-3`), the vector size from `EMBEDDING_DIM` (default `1024`). The key is `VOYAGE_API_KEY` in `.env`; it is never printed, logged or put in an error message.
+- The model comes from the settings (`VOYAGE_MODEL`, default `voyage-4`; sprint 14 moved from `voyage-code-3`), the vector size from `EMBEDDING_DIM` (default `1024`). The key is `VOYAGE_API_KEY` in `.env`; it is never printed, logged or put in an error message.
 - Documents and queries are sent with their own `input_type`, in requests of at most 128 texts, with a rate limit, and with exponential backoff on 429 and 5xx. Every call logs its tokens and its estimated cost (list price). The Batch API is not used.
 - **Rate limits:** an account without a payment method may send 3 requests and 10,000 tokens a minute; the defaults follow that (`VOYAGE_REQUESTS_PER_MINUTE`, `VOYAGE_TOKENS_PER_MINUTE`). With a payment method set `2000` and `3000000`. If the service answers 429 with lower limits than the ones in use, the embedder follows them.
 - `rag embed-estimate --output reports/embedding.md` estimates the tokens, the cost and the time of embedding the whole repository, without calling the API ([reports/embedding.md](reports/embedding.md)).

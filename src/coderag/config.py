@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     # Embeddings (Voyage AI). The dimension is always sent, so it does not depend on the model's
     # default. The limits are those of an account without a payment method (3 requests and 10 000
     # tokens a minute, as the service states them); with one, raise them to 2 000 and 3 000 000.
-    voyage_model: str = "voyage-code-3"
+    voyage_model: str = "voyage-4"
     embedding_dim: int = Field(default=1024, gt=0)
     voyage_requests_per_minute: int = Field(default=3, gt=0)
     voyage_tokens_per_minute: int = Field(default=10_000, gt=0)

@@ -13,7 +13,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from coderag.embed.batching import DEFAULT_MAX_TEXTS, DEFAULT_MAX_TOKENS, batch_end
-from coderag.embed.pricing import PRICE_PER_MILLION_TOKENS_USD, estimate_cost, format_cost
+from coderag.embed.pricing import (
+    FREE_TOKENS,
+    PRICE_PER_MILLION_TOKENS_USD,
+    estimate_cost,
+    format_cost,
+)
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import (
     BUDGET_PIECES_PER_TOKEN,
@@ -200,13 +205,26 @@ def render_embedding_report(e: EmbeddingEstimate) -> str:
         "minute (`embed.batching`). The time is the larger of the requests and the tokens the "
         "limits allow, with no retries and nothing else running.\n\n"
         + table(["Account", "Limits (requests / tokens a minute)", "Requests", "Time"], plans)
-        + "\n\n`voyage-code-3` has no free tokens, so the cost above is a real charge: the list "
-        "price of the tokens. The exact amount is on the provider's dashboard.\n\n"
+        + f"\n\n{_free_note(e.model)}\n\n"
         "## Reproducing the numbers\n\n"
         "With the pinned clone in `data/repos/fastapi` (see the README):\n\n"
         "```bash\nuv run python -m coderag embed-estimate --output reports/embedding.md\n```\n\n"
         "The command reads and chunks the repository, makes no request and rewrites this file; "
         "`tests/test_embed_estimate.py` fails when the file no longer matches what it prints.\n"
+    )
+
+
+def _free_note(model: str) -> str:
+    free = FREE_TOKENS.get(model)
+    if free is None:
+        return (
+            f"`{model}` has no free tokens, so the cost above is a real charge: the list "
+            "price of the tokens. The exact amount is on the provider's dashboard."
+        )
+    return (
+        f"The first {free // 1_000_000} million tokens of `{model}` are free for every account, so "
+        "the cost above is what the tokens would cost without them: an index of this size is "
+        "inside the free tokens. The exact amount is on the provider's dashboard."
     )
 
 

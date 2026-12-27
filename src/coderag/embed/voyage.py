@@ -48,7 +48,7 @@ class VoyageEmbedder:
         self,
         api_key: str,
         *,
-        model: str = "voyage-code-3",
+        model: str = "voyage-4",
         dim: int = 1024,
         rate_limiter: RateLimiter | None = None,
         max_retries: int = 6,

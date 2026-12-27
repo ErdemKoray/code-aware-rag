@@ -32,3 +32,11 @@ def test_a_model_without_a_known_price_has_no_cost():
     assert estimate_cost("some-new-model", 1_000) is None
     assert format_cost(None) == "unknown price"
     assert format_cost(0.123456) == "$0.1235"
+
+
+def test_voyage_4_has_a_price_and_free_tokens_and_voyage_code_3_has_no_free_tokens():
+    from coderag.embed.pricing import FREE_TOKENS
+
+    assert estimate_cost("voyage-4", 1_000_000) == 0.06
+    assert FREE_TOKENS["voyage-4"] == 200_000_000
+    assert "voyage-code-3" not in FREE_TOKENS
