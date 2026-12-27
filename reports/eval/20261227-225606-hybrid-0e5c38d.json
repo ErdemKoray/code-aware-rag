@@ -1,0 +1,2941 @@
+{
+ "schema": 1,
+ "run_id": "20261227-225606-hybrid-0e5c38d",
+ "created_at": "2026-12-27T22:56:06+00:00",
+ "mode": "hybrid",
+ "code": {
+  "commit": "0e5c38d6bfbbc4f1cf23805fb5a4b60d317b8f8d",
+  "dirty": false
+ },
+ "repository": "fastapi@f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007",
+ "golden": {
+  "sha256": "db61b9a44348c75259319c8db33d1f18010386fbf7ca812e3c85a0958a465d17",
+  "questions": 30
+ },
+ "depth": 10,
+ "settings": {
+  "collection": "chunks_voyage4",
+  "qdrant": "local",
+  "sparse_average_length": 83.2414346895075,
+  "rrf_k": 10,
+  "rrf_dense_weight": 1.0,
+  "rrf_sparse_weight": 0.75,
+  "rrf_test_weight": 0.8,
+  "rrf_depth": 50,
+  "embedding_model": "voyage-4",
+  "embedding_dim": 1024,
+  "points": 5604
+ },
+ "query_cache": {
+  "queries": 30,
+  "cached": 30,
+  "sent": 0,
+  "tokens": 0
+ },
+ "questions": [
+  {
+   "id": "g01",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is the container class defined that records everything FastAPI learns about an endpoint's inputs (path, query, header, cookie and body fields, plus its sub-dependencies and scopes)?",
+   "expected_files": [
+    "fastapi/dependencies/models.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 31,
+     "end_line": 51,
+     "qualified_name": "Dependant",
+     "kind": "class",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.08636363636363636
+    },
+    {
+     "path": "fastapi/openapi/utils.py",
+     "start_line": 88,
+     "end_line": 96,
+     "qualified_name": "_OpenAPIDependencyData",
+     "kind": "class",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1402,
+     "end_line": 1453,
+     "qualified_name": "_EffectiveRouteContext",
+     "kind": "class_header",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "fastapi/params.py",
+     "start_line": 469,
+     "end_line": 469,
+     "qualified_name": "Body",
+     "kind": "class_header",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1581,
+     "end_line": 1584,
+     "qualified_name": "RouteContext",
+     "kind": "class_header",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 4336,
+     "end_line": 4420,
+     "qualified_name": "FastAPI.trace",
+     "kind": "method",
+     "score": 0.06372549019607843
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 951,
+     "end_line": 991,
+     "qualified_name": "_APIRouteLike",
+     "kind": "class",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 681,
+     "end_line": 731,
+     "qualified_name": "solve_dependencies",
+     "kind": "function",
+     "score": 0.05904377880184332
+    }
+   ]
+  },
+  {
+   "id": "g02",
+   "type": "definition",
+   "source": "source",
+   "question": "Which helper decides whether a response with a given status code is allowed to carry a body, and which codes does it rule out?",
+   "expected_files": [
+    "fastapi/utils.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/utils.py",
+     "start_line": 26,
+     "end_line": 40,
+     "qualified_name": "is_body_allowed_for_status_code",
+     "kind": "function",
+     "score": 0.10965909090909091
+    },
+    {
+     "path": "fastapi/exception_handlers.py",
+     "start_line": 11,
+     "end_line": 17,
+     "qualified_name": "http_exception_handler",
+     "kind": "function",
+     "score": 0.06845238095238095
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 799,
+     "end_line": 881,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "tests/test_starlette_exception.py",
+     "start_line": 68,
+     "end_line": 71,
+     "qualified_name": "test_no_body_status_code_exception_handlers",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2461,
+     "end_line": 2520,
+     "qualified_name": "FastAPI.post",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_response_code_no_body.py",
+     "start_line": 33,
+     "end_line": 35,
+     "qualified_name": "b",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3958,
+     "end_line": 4017,
+     "qualified_name": "FastAPI.patch",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_starlette_exception.py",
+     "start_line": 74,
+     "end_line": 77,
+     "qualified_name": "test_no_body_status_code_with_detail_exception_handlers",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3402,
+     "end_line": 3461,
+     "qualified_name": "APIRouter.get",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_response_code_no_body.py",
+     "start_line": 41,
+     "end_line": 45,
+     "qualified_name": "test_get_response",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "g03",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is SecurityScopes defined and what attributes does an instance expose?",
+   "expected_files": [
+    "fastapi/security/oauth2.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.1486013986013986
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 666,
+     "end_line": 693,
+     "qualified_name": "SecurityScopes.__init__",
+     "kind": "method",
+     "score": 0.12916666666666665
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 10,
+     "end_line": 11,
+     "qualified_name": "security1",
+     "kind": "function",
+     "score": 0.10952380952380952
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 14,
+     "end_line": 15,
+     "qualified_name": "security2",
+     "kind": "function",
+     "score": 0.09714285714285714
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.08654545454545455
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 8,
+     "end_line": 9,
+     "qualified_name": "get_user",
+     "kind": "function",
+     "score": 0.07960526315789473
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 1,
+     "end_line": 7,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07777777777777778
+    },
+    {
+     "path": "fastapi/params.py",
+     "start_line": 752,
+     "end_line": 754,
+     "qualified_name": "Security",
+     "kind": "class",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "tests/test_security_scopes_sub_dependency.py",
+     "start_line": 1,
+     "end_line": 9,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06636155606407322
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.06382275132275132
+    }
+   ]
+  },
+  {
+   "id": "g04",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does OAuth2PasswordBearer pull the token out of a request, and what does it do when the Authorization header is missing or is not a bearer one?",
+   "expected_files": [
+    "fastapi/security/oauth2.py",
+    "fastapi/security/utils.py"
+   ],
+   "file_ranks": [
+    1,
+    null
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 536,
+     "end_line": 544,
+     "qualified_name": "OAuth2PasswordBearer.__call__",
+     "kind": "method",
+     "score": 0.13257575757575757
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 433,
+     "end_line": 440,
+     "qualified_name": "OAuth2PasswordBearer",
+     "kind": "class_header",
+     "score": 0.12435897435897436
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 642,
+     "end_line": 650,
+     "qualified_name": "OAuth2AuthorizationCodeBearer.__call__",
+     "kind": "method",
+     "score": 0.1016260162601626
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 442,
+     "end_line": 534,
+     "qualified_name": "OAuth2PasswordBearer.__init__",
+     "kind": "method",
+     "score": 0.09943181818181818
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional.py",
+     "start_line": 27,
+     "end_line": 30,
+     "qualified_name": "test_token",
+     "kind": "function",
+     "score": 0.07353846153846154
+    },
+    {
+     "path": "tests/test_security_oauth2.py",
+     "start_line": 57,
+     "end_line": 61,
+     "qualified_name": "test_security_oauth2_password_bearer_no_header",
+     "kind": "function",
+     "score": 0.06825396825396826
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional.py",
+     "start_line": 1,
+     "end_line": 8,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06524064171122994
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 423,
+     "end_line": 430,
+     "qualified_name": "OAuth2.__call__",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 553,
+     "end_line": 640,
+     "qualified_name": "OAuth2AuthorizationCodeBearer.__init__",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+     "start_line": 31,
+     "end_line": 34,
+     "qualified_name": "test_token",
+     "kind": "function",
+     "score": 0.05620915032679739
+    }
+   ]
+  },
+  {
+   "id": "g05",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does FastAPI decide, for each parameter of a path operation function, whether it is a path parameter, a query parameter, a body field or a dependency?",
+   "expected_files": [
+    "fastapi/dependencies/utils.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 473,
+     "end_line": 547,
+     "qualified_name": "analyze_param",
+     "kind": "function",
+     "score": 0.09821428571428571
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 550,
+     "end_line": 563,
+     "qualified_name": "add_param_to_fields",
+     "kind": "function",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 1323,
+     "end_line": 1421,
+     "qualified_name": "Body",
+     "kind": "function",
+     "score": 0.0890151515151515
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 31,
+     "end_line": 51,
+     "qualified_name": "Dependant",
+     "kind": "class",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 13,
+     "end_line": 118,
+     "qualified_name": "Path",
+     "kind": "function",
+     "score": 0.08333333333333334
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 888,
+     "end_line": 902,
+     "qualified_name": "_build_dependant_with_parameterless_dependencies",
+     "kind": "function",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2156,
+     "end_line": 2248,
+     "qualified_name": "FastAPI.put",
+     "kind": "method",
+     "score": 0.07614942528735633
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3852,
+     "end_line": 3944,
+     "qualified_name": "APIRouter.put",
+     "kind": "method",
+     "score": 0.07083333333333333
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 6134,
+     "end_line": 6226,
+     "qualified_name": "APIRouter.trace",
+     "kind": "method",
+     "score": 0.06971153846153846
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 271,
+     "end_line": 347,
+     "qualified_name": "get_dependant",
+     "kind": "function",
+     "score": 0.06666666666666667
+    }
+   ]
+  },
+  {
+   "id": "g06",
+   "type": "how_it_works",
+   "source": "tests",
+   "question": "For a dependency that uses yield, what does the scope argument of Depends change about when its cleanup runs if the endpoint returns a StreamingResponse?",
+   "expected_files": [
+    "tests/test_dependency_yield_scope.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 79,
+     "end_line": 84,
+     "qualified_name": "function_scope",
+     "kind": "function",
+     "score": 0.11022727272727273
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 87,
+     "end_line": 92,
+     "qualified_name": "request_scope",
+     "kind": "function",
+     "score": 0.10196078431372549
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 127,
+     "end_line": 134,
+     "qualified_name": "get_regular_function_scope",
+     "kind": "function",
+     "score": 0.09487179487179487
+    },
+    {
+     "path": "tests/test_telemetry/test_http.py",
+     "start_line": 302,
+     "end_line": 328,
+     "qualified_name": "test_stream_completes_before_background_and_cleanup",
+     "kind": "function",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 117,
+     "end_line": 124,
+     "qualified_name": "get_named_function_scope",
+     "kind": "function",
+     "score": 0.0887218045112782
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 95,
+     "end_line": 104,
+     "qualified_name": "get_stream_session",
+     "kind": "function",
+     "score": 0.07641025641025641
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 1,
+     "end_line": 8,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07608695652173914
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 107,
+     "end_line": 114,
+     "qualified_name": "get_sub",
+     "kind": "function",
+     "score": 0.07433155080213903
+    },
+    {
+     "path": "tests/test_stream_status_code.py",
+     "start_line": 89,
+     "end_line": 97,
+     "qualified_name": "raw_dependency",
+     "kind": "function",
+     "score": 0.07210526315789474
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 1,
+     "end_line": 8,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06513409961685823
+    }
+   ]
+  },
+  {
+   "id": "g07",
+   "type": "flow",
+   "source": "source",
+   "question": "Walk through what happens inside a path operation from the moment a JSON POST body arrives until the Response object is built from the endpoint's return value.",
+   "expected_files": [
+    "fastapi/routing.py",
+    "fastapi/dependencies/utils.py"
+   ],
+   "file_ranks": [
+    1,
+    null
+   ],
+   "place_rank": 10,
+   "hits": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4161,
+     "end_line": 4233,
+     "qualified_name": "APIRouter.post",
+     "kind": "method",
+     "score": 0.08298319327731092
+    },
+    {
+     "path": "tests/test_generate_unique_id_function.py",
+     "start_line": 1018,
+     "end_line": 1087,
+     "qualified_name": "test_router_path_operation_overrides_generate_unique_id",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "tests/test_tutorial/test_response_cookies/test_tutorial002.py",
+     "start_line": 8,
+     "end_line": 12,
+     "qualified_name": "test_path_operation",
+     "kind": "function",
+     "score": 0.07115384615384616
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 9,
+     "end_line": 19,
+     "qualified_name": "_html_safe_json",
+     "kind": "function",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "tests/test_generate_unique_id_function.py",
+     "start_line": 1234,
+     "end_line": 1303,
+     "qualified_name": "test_app_path_operation_overrides_generate_unique_id",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 1323,
+     "end_line": 1421,
+     "qualified_name": "Body",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_tutorial/test_additional_responses/test_tutorial001.py",
+     "start_line": 9,
+     "end_line": 12,
+     "qualified_name": "test_path_operation",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_tutorial/test_response_directly/test_tutorial001.py",
+     "start_line": 23,
+     "end_line": 37,
+     "qualified_name": "test_path_operation",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_tutorial/test_additional_responses/test_tutorial003.py",
+     "start_line": 9,
+     "end_line": 12,
+     "qualified_name": "test_path_operation",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 726,
+     "end_line": 784,
+     "qualified_name": "get_request_handler",
+     "kind": "function",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g08",
+   "type": "flow",
+   "source": "source",
+   "question": "What is the path from a request failing parameter validation to the client receiving a 422 JSON error, and where is the handler for that error registered?",
+   "expected_files": [
+    "fastapi/routing.py",
+    "fastapi/exceptions.py",
+    "fastapi/exception_handlers.py",
+    "fastapi/applications.py"
+   ],
+   "file_ranks": [
+    6,
+    null,
+    1,
+    2
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/exception_handlers.py",
+     "start_line": 20,
+     "end_line": 26,
+     "qualified_name": "request_validation_exception_handler",
+     "kind": "function",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2461,
+     "end_line": 2520,
+     "qualified_name": "FastAPI.post",
+     "kind": "method",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "tests/test_tutorial/test_handling_errors/test_tutorial006.py",
+     "start_line": 9,
+     "end_line": 21,
+     "qualified_name": "test_get_validation_error",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3958,
+     "end_line": 4017,
+     "qualified_name": "FastAPI.patch",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 12,
+     "end_line": 13,
+     "qualified_name": "request_validation_exception_handler",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3402,
+     "end_line": 3461,
+     "qualified_name": "APIRouter.get",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_additional_responses_custom_validationerror.py",
+     "start_line": 23,
+     "end_line": 29,
+     "qualified_name": "a",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4543,
+     "end_line": 4602,
+     "qualified_name": "APIRouter.delete",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_tutorial/test_query_params/test_tutorial003.py",
+     "start_line": 103,
+     "end_line": 154,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4920,
+     "end_line": 4979,
+     "qualified_name": "APIRouter.options",
+     "kind": "method",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g09",
+   "type": "flow",
+   "source": "source",
+   "question": "When I write @app.get(\"/items\") above a function, what chain of calls registers the route and builds the structure describing the function's parameters?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "fastapi/routing.py",
+    "fastapi/dependencies/utils.py"
+   ],
+   "file_ranks": [
+    null,
+    1,
+    null
+   ],
+   "place_rank": null,
+   "hits": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1690,
+     "end_line": 1763,
+     "qualified_name": "_IncludedRouter._build_effective_context",
+     "kind": "method",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2766,
+     "end_line": 2802,
+     "qualified_name": "APIRouter.app",
+     "kind": "method",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "tests/memory_benchmarks/test_dependency_graph.py",
+     "start_line": 21,
+     "end_line": 72,
+     "qualified_name": "_create_app",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 994,
+     "end_line": 1071,
+     "qualified_name": "_populate_api_route_state",
+     "kind": "function",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 386,
+     "end_line": 415,
+     "qualified_name": "test_original_api_route_get_route_handler_is_called_after_inclusion",
+     "kind": "function",
+     "score": 0.06837606837606838
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2422,
+     "end_line": 2527,
+     "qualified_name": "APIRouter.__init__",
+     "kind": "method",
+     "score": 0.06495098039215687
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2950,
+     "end_line": 2967,
+     "qualified_name": "APIRouter.route",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1517,
+     "end_line": 1540,
+     "qualified_name": "_EffectiveRouteContext.from_frontend_route_group",
+     "kind": "method",
+     "score": 0.058823529411764705
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 835,
+     "end_line": 864,
+     "qualified_name": "APIWebSocketRoute.__init__",
+     "kind": "method",
+     "score": 0.05555555555555555
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 423,
+     "end_line": 445,
+     "qualified_name": "test_frontend_dependencies_do_not_run_when_api_route_wins",
+     "kind": "function",
+     "score": 0.05454545454545454
+    }
+   ]
+  },
+  {
+   "id": "g10",
+   "type": "dependencies",
+   "source": "tests",
+   "question": "Which dependencies does the endpoint that opts out of caching declare, and does the shared counter dependency run once or twice per request there?",
+   "expected_files": [
+    "tests/test_dependency_cache.py"
+   ],
+   "file_ranks": [
+    2
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "qualified_name": "Depends",
+     "kind": "function",
+     "score": 0.0776923076923077
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 30,
+     "end_line": 35,
+     "qualified_name": "get_sub_counter_no_cache",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "tests/test_security_scopes.py",
+     "start_line": 39,
+     "end_line": 45,
+     "qualified_name": "test_security_scopes_dependency_called_once",
+     "kind": "function",
+     "score": 0.07083333333333333
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 74,
+     "end_line": 81,
+     "qualified_name": "test_sub_counter_no_cache",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 18,
+     "end_line": 20,
+     "qualified_name": "get_counter",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 54,
+     "end_line": 61,
+     "qualified_name": "test_normal_counter",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_dependency_contextvars.py",
+     "start_line": 41,
+     "end_line": 52,
+     "qualified_name": "test_dependency_contextvars",
+     "kind": "function",
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 126,
+     "end_line": 167,
+     "qualified_name": "request_response",
+     "kind": "function",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 23,
+     "end_line": 27,
+     "qualified_name": "get_sub_counter",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "g11",
+   "type": "dependencies",
+   "source": "tests",
+   "question": "What changes for an endpoint that lists Security(process_auth) in its decorator's dependencies when the scopes are omitted, compared with giving it scopes a and b?",
+   "expected_files": [
+    "tests/test_dependency_paramless.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.1272727272727273
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 35,
+     "end_line": 40,
+     "qualified_name": "get_parameterless_with_scopes",
+     "kind": "function",
+     "score": 0.11666666666666665
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 43,
+     "end_line": 48,
+     "qualified_name": "get_parameterless_without_scopes",
+     "kind": "function",
+     "score": 0.10439560439560441
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 28,
+     "end_line": 32,
+     "qualified_name": "get_credentials",
+     "kind": "function",
+     "score": 0.0887218045112782
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.07896890343698855
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.07564102564102565
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 68,
+     "end_line": 73,
+     "qualified_name": "test_parameterless_without_scopes",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 18,
+     "end_line": 22,
+     "qualified_name": "dep3",
+     "kind": "function",
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 28,
+     "end_line": 32,
+     "qualified_name": "get_scopes",
+     "kind": "function",
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 14,
+     "end_line": 57,
+     "qualified_name": "OAuth2PasswordRequestForm",
+     "kind": "class_header",
+     "score": 0.046875
+    }
+   ]
+  },
+  {
+   "id": "g12",
+   "type": "dependencies",
+   "source": "source",
+   "question": "If an APIRouter is created with dependencies, included into an app with more dependencies, and the endpoint also declares its own, how are they combined and in what order do they run relative to the endpoint's parameter dependencies?",
+   "expected_files": [
+    "fastapi/routing.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": null,
+   "hits": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1517,
+     "end_line": 1540,
+     "qualified_name": "_EffectiveRouteContext.from_frontend_route_group",
+     "kind": "method",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 48,
+     "end_line": 51,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 351,
+     "end_line": 364,
+     "qualified_name": "run_endpoint_function",
+     "kind": "function",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3548,
+     "end_line": 3621,
+     "qualified_name": "APIRouter.get",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 374,
+     "end_line": 398,
+     "qualified_name": "test_include_router_frontend_dependencies_apply_in_nested_order",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4689,
+     "end_line": 4762,
+     "qualified_name": "APIRouter.delete",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/memory_benchmarks/test_dependency_graph.py",
+     "start_line": 21,
+     "end_line": 72,
+     "qualified_name": "_create_app",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 5066,
+     "end_line": 5139,
+     "qualified_name": "APIRouter.options",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 22,
+     "end_line": 24,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3945,
+     "end_line": 4015,
+     "qualified_name": "APIRouter.put",
+     "kind": "method",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g13",
+   "type": "multi_file",
+   "source": "tests",
+   "question": "Two sub-modules each define a compute endpoint taking two body fields; how are they mounted into one application, and which request paths do the tests send?",
+   "expected_files": [
+    "tests/test_modules_same_name_body/app/a.py",
+    "tests/test_modules_same_name_body/app/b.py",
+    "tests/test_modules_same_name_body/app/main.py",
+    "tests/test_modules_same_name_body/test_main.py"
+   ],
+   "file_ranks": [
+    3,
+    2,
+    null,
+    1
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "tests/test_modules_same_name_body/test_main.py",
+     "start_line": 29,
+     "end_line": 91,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.10454545454545455
+    },
+    {
+     "path": "tests/test_modules_same_name_body/app/b.py",
+     "start_line": 6,
+     "end_line": 8,
+     "qualified_name": "compute",
+     "kind": "function",
+     "score": 0.09666666666666666
+    },
+    {
+     "path": "tests/test_modules_same_name_body/app/a.py",
+     "start_line": 6,
+     "end_line": 8,
+     "qualified_name": "compute",
+     "kind": "function",
+     "score": 0.0931174089068826
+    },
+    {
+     "path": "tests/test_modules_same_name_body/test_main.py",
+     "start_line": 10,
+     "end_line": 17,
+     "qualified_name": "test_post",
+     "kind": "function",
+     "score": 0.0893939393939394
+    },
+    {
+     "path": "tests/test_modules_same_name_body/test_main.py",
+     "start_line": 20,
+     "end_line": 26,
+     "qualified_name": "test_post_invalid",
+     "kind": "function",
+     "score": 0.07428571428571429
+    },
+    {
+     "path": "tests/test_modules_same_name_body/test_main.py",
+     "start_line": 92,
+     "end_line": 156,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1900,
+     "end_line": 1976,
+     "qualified_name": "FastAPI.get",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3029,
+     "end_line": 3105,
+     "qualified_name": "FastAPI.delete",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3402,
+     "end_line": 3478,
+     "qualified_name": "FastAPI.options",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3775,
+     "end_line": 3851,
+     "qualified_name": "FastAPI.head",
+     "kind": "method",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g14",
+   "type": "multi_file",
+   "source": "source",
+   "question": "When a test sets app.dependency_overrides[original] = replacement, how does the replacement end up being called at request time?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "fastapi/routing.py",
+    "fastapi/dependencies/utils.py"
+   ],
+   "file_ranks": [
+    null,
+    null,
+    null
+   ],
+   "place_rank": null,
+   "hits": [
+    {
+     "path": "tests/test_route_handler_wrapping.py",
+     "start_line": 108,
+     "end_line": 134,
+     "qualified_name": "test_cached_handler_uses_live_dependency_overrides_and_route_additions",
+     "kind": "function",
+     "score": 0.12272727272727274
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 252,
+     "end_line": 257,
+     "qualified_name": "test_override_with_sub_main_depends_k_bar",
+     "kind": "function",
+     "score": 0.10196078431372549
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 296,
+     "end_line": 301,
+     "qualified_name": "test_override_with_sub_decorator_depends_k_bar",
+     "kind": "function",
+     "score": 0.09903846153846155
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 44,
+     "end_line": 52,
+     "qualified_name": "test_override_data",
+     "kind": "function",
+     "score": 0.09321266968325792
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 55,
+     "end_line": 63,
+     "qualified_name": "test_override_security",
+     "kind": "function",
+     "score": 0.08730158730158731
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 340,
+     "end_line": 345,
+     "qualified_name": "test_override_with_sub_router_depends_k_bar",
+     "kind": "function",
+     "score": 0.08666666666666667
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 384,
+     "end_line": 389,
+     "qualified_name": "test_override_with_sub_router_decorator_depends_k_bar",
+     "kind": "function",
+     "score": 0.08441558441558442
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "qualified_name": "Depends",
+     "kind": "function",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 216,
+     "end_line": 231,
+     "qualified_name": "test_override_with_sub_main_depends",
+     "kind": "function",
+     "score": 0.06794258373205742
+    },
+    {
+     "path": "tests/test_dependency_overrides.py",
+     "start_line": 234,
+     "end_line": 249,
+     "qualified_name": "test_override_with_sub__main_depends_q_foo",
+     "kind": "function",
+     "score": 0.06608695652173913
+    }
+   ]
+  },
+  {
+   "id": "g15",
+   "type": "multi_file",
+   "source": "mixed",
+   "question": "How is /openapi.json served so that a per-request root_path shows up in servers without being stored in the cached schema, and which tests check this?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "tests/test_openapi_cache_root_path.py"
+   ],
+   "file_ranks": [
+    5,
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_openapi_cache_root_path.py",
+     "start_line": 5,
+     "end_line": 23,
+     "qualified_name": "test_root_path_does_not_persist_across_requests",
+     "kind": "function",
+     "score": 0.11272727272727275
+    },
+    {
+     "path": "tests/test_openapi_cache_root_path.py",
+     "start_line": 62,
+     "end_line": 75,
+     "qualified_name": "test_configured_servers_not_mutated",
+     "kind": "function",
+     "score": 0.10416666666666666
+    },
+    {
+     "path": "tests/test_openapi_cache_root_path.py",
+     "start_line": 26,
+     "end_line": 45,
+     "qualified_name": "test_multiple_different_root_paths_do_not_accumulate",
+     "kind": "function",
+     "score": 0.09683257918552038
+    },
+    {
+     "path": "tests/test_openapi_cache_root_path.py",
+     "start_line": 48,
+     "end_line": 59,
+     "qualified_name": "test_legitimate_root_path_still_appears",
+     "kind": "function",
+     "score": 0.08714285714285715
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 882,
+     "end_line": 967,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 610,
+     "end_line": 714,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1142,
+     "end_line": 1195,
+     "qualified_name": "FastAPI.setup",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 301,
+     "end_line": 391,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_openapi_servers.py",
+     "start_line": 30,
+     "end_line": 60,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_openapi_cache_root_path.py",
+     "start_line": 1,
+     "end_line": 2,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g16",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is the function that turns event name, id, retry, comment and data text into the bytes sent over a text/event-stream connection defined, and how does it lay out the lines?",
+   "expected_files": [
+    "fastapi/sse.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 165,
+     "end_line": 233,
+     "qualified_name": "format_sse_event",
+     "kind": "function",
+     "score": 0.1534090909090909
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 52,
+     "end_line": 146,
+     "qualified_name": "ServerSentEvent",
+     "kind": "class_header",
+     "score": 0.1270053475935829
+    },
+    {
+     "path": "tests/test_tutorial/test_server_sent_events/test_tutorial002.py",
+     "start_line": 20,
+     "end_line": 43,
+     "qualified_name": "test_stream_items",
+     "kind": "function",
+     "score": 0.10329670329670329
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 57,
+     "end_line": 62,
+     "qualified_name": "sse_items_event",
+     "kind": "function",
+     "score": 0.09619047619047619
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 190,
+     "end_line": 206,
+     "qualified_name": "test_sse_events_with_fields",
+     "kind": "function",
+     "score": 0.08000000000000002
+    },
+    {
+     "path": "tests/test_tutorial/test_server_sent_events/test_tutorial005.py",
+     "start_line": 20,
+     "end_line": 42,
+     "qualified_name": "test_stream_chat",
+     "kind": "function",
+     "score": 0.07777777777777778
+    },
+    {
+     "path": "tests/test_tutorial/test_server_sent_events/test_tutorial003.py",
+     "start_line": 20,
+     "end_line": 33,
+     "qualified_name": "test_stream_logs",
+     "kind": "function",
+     "score": 0.07165775401069518
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 511,
+     "end_line": 577,
+     "qualified_name": "get_request_handler",
+     "kind": "function",
+     "score": 0.06909722222222223
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 20,
+     "end_line": 33,
+     "qualified_name": "EventSourceResponse",
+     "kind": "class",
+     "score": 0.06851851851851852
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 395,
+     "end_line": 396,
+     "qualified_name": "test_format_sse_event_splitlines_behavior_in_comment",
+     "kind": "function",
+     "score": 0.06666666666666667
+    }
+   ]
+  },
+  {
+   "id": "g17",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is the lookup table defined that maps Python types such as Decimal, UUID, set, datetime and bytes to the function that makes them JSON-friendly?",
+   "expected_files": [
+    "fastapi/encoders.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 84,
+     "end_line": 112,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 57,
+     "end_line": 81,
+     "qualified_name": "decimal_encoder",
+     "kind": "function",
+     "score": 0.10117056856187291
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 1,
+     "end_line": 49,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.09429824561403508
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 219,
+     "end_line": 280,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 129,
+     "end_line": 218,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.078125
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 115,
+     "end_line": 123,
+     "qualified_name": "generate_encoders_by_class_tuples",
+     "kind": "function",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 281,
+     "end_line": 366,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1286,
+     "end_line": 1363,
+     "qualified_name": "FastAPI.frontend",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 126,
+     "end_line": 126,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.058823529411764705
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 294,
+     "end_line": 296,
+     "qualified_name": "test_decimal_encoder_float",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "g18",
+   "type": "definition",
+   "source": "tests",
+   "question": "Which dependency in the test suite reads a value stored on the application state through a generic connection object, so that it works for both HTTP and WebSocket routes?",
+   "expected_files": [
+    "tests/test_http_connection_injection.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "tests/test_http_connection_injection.py",
+     "start_line": 1,
+     "end_line": 7,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.11272727272727275
+    },
+    {
+     "path": "tests/test_http_connection_injection.py",
+     "start_line": 19,
+     "end_line": 25,
+     "qualified_name": "get_value_by_ws",
+     "kind": "function",
+     "score": 0.10769230769230771
+    },
+    {
+     "path": "fastapi/exceptions.py",
+     "start_line": 128,
+     "end_line": 154,
+     "qualified_name": "WebSocketException.__init__",
+     "kind": "method",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "tests/test_http_connection_injection.py",
+     "start_line": 10,
+     "end_line": 11,
+     "qualified_name": "extract_value_from_http_connection",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 968,
+     "end_line": 1052,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_http_connection_injection.py",
+     "start_line": 14,
+     "end_line": 16,
+     "qualified_name": "get_value_by_http",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_telemetry/test_websockets.py",
+     "start_line": 15,
+     "end_line": 73,
+     "qualified_name": "test_connection_context_route_and_data",
+     "kind": "function",
+     "score": 0.05364372469635628
+    },
+    {
+     "path": "fastapi/telemetry/_api.py",
+     "start_line": 88,
+     "end_line": 114,
+     "qualified_name": "TelemetryData",
+     "kind": "class",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_ws_router.py",
+     "start_line": 153,
+     "end_line": 156,
+     "qualified_name": "test_router_ws_depends",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_ws_router.py",
+     "start_line": 58,
+     "end_line": 59,
+     "qualified_name": "ws_dependency",
+     "kind": "function",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g19",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does jsonable_encoder convert arbitrary return values such as Pydantic models, dataclasses, enums, nested dicts, lists and types like UUID into something JSON-serializable?",
+   "expected_files": [
+    "fastapi/encoders.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 219,
+     "end_line": 280,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 281,
+     "end_line": 366,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.11639676113360324
+    },
+    {
+     "path": "fastapi/encoders.py",
+     "start_line": 129,
+     "end_line": 218,
+     "qualified_name": "jsonable_encoder",
+     "kind": "function",
+     "score": 0.096875
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 257,
+     "end_line": 265,
+     "qualified_name": "test_encode_model_with_pure_path",
+     "kind": "function",
+     "score": 0.09285714285714286
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 330,
+     "end_line": 345,
+     "qualified_name": "test_encode_color",
+     "kind": "function",
+     "score": 0.08714285714285715
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 325,
+     "end_line": 327,
+     "qualified_name": "test_encode_pydantic_undefined",
+     "kind": "function",
+     "score": 0.08666666666666667
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 1,
+     "end_line": 15,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.08541666666666667
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 268,
+     "end_line": 275,
+     "qualified_name": "test_encode_model_with_pure_posix_path",
+     "kind": "function",
+     "score": 0.08478260869565218
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 316,
+     "end_line": 322,
+     "qualified_name": "test_encode_deque_encodes_child_models",
+     "kind": "function",
+     "score": 0.08444444444444445
+    },
+    {
+     "path": "tests/test_jsonable_encoder.py",
+     "start_line": 278,
+     "end_line": 285,
+     "qualified_name": "test_encode_model_with_pure_windows_path",
+     "kind": "function",
+     "score": 0.08424908424908426
+    }
+   ]
+  },
+  {
+   "id": "g20",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does HTTPBasic turn the Authorization header into a username and password, and which situations raise a 401 error versus returning None?",
+   "expected_files": [
+    "fastapi/security/http.py",
+    "fastapi/security/utils.py"
+   ],
+   "file_ranks": [
+    1,
+    null
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 202,
+     "end_line": 219,
+     "qualified_name": "HTTPBasic.__call__",
+     "kind": "method",
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 105,
+     "end_line": 138,
+     "qualified_name": "HTTPBasic",
+     "kind": "class_header",
+     "score": 0.11011904761904762
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 94,
+     "end_line": 102,
+     "qualified_name": "HTTPBase.__call__",
+     "kind": "method",
+     "score": 0.09929078014184396
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 16,
+     "end_line": 26,
+     "qualified_name": "HTTPBasicCredentials",
+     "kind": "class",
+     "score": 0.09615384615384616
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 404,
+     "end_line": 417,
+     "qualified_name": "HTTPDigest.__call__",
+     "kind": "method",
+     "score": 0.09415584415584416
+    },
+    {
+     "path": "tests/test_security_http_basic_optional.py",
+     "start_line": 44,
+     "end_line": 50,
+     "qualified_name": "test_security_http_basic_non_basic_credentials",
+     "kind": "function",
+     "score": 0.08762541806020069
+    },
+    {
+     "path": "tests/test_security_http_basic_realm.py",
+     "start_line": 43,
+     "end_line": 49,
+     "qualified_name": "test_security_http_basic_non_basic_credentials",
+     "kind": "function",
+     "score": 0.07833333333333334
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 140,
+     "end_line": 195,
+     "qualified_name": "HTTPBasic.__init__",
+     "kind": "method",
+     "score": 0.0779616724738676
+    },
+    {
+     "path": "tests/test_security_http_basic_realm_description.py",
+     "start_line": 43,
+     "end_line": 49,
+     "qualified_name": "test_security_http_basic_non_basic_credentials",
+     "kind": "function",
+     "score": 0.074
+    },
+    {
+     "path": "fastapi/security/http.py",
+     "start_line": 303,
+     "end_line": 316,
+     "qualified_name": "HTTPBearer.__call__",
+     "kind": "method",
+     "score": 0.06889204545454546
+    }
+   ]
+  },
+  {
+   "id": "g21",
+   "type": "how_it_works",
+   "source": "tests",
+   "question": "How do the tests show that a handler registered for the base Exception class behaves differently from the ones for HTTPException and RequestValidationError, depending on whether the test client re-raises server errors?",
+   "expected_files": [
+    "tests/test_exception_handlers.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 20,
+     "end_line": 28,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.1272727272727273
+    },
+    {
+     "path": "tests/test_validation_error_context.py",
+     "start_line": 32,
+     "end_line": 36,
+     "qualified_name": "request_validation_handler",
+     "kind": "function",
+     "score": 0.08444444444444445
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 70,
+     "end_line": 72,
+     "qualified_name": "test_override_server_error_exception_raises",
+     "kind": "function",
+     "score": 0.07757575757575758
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 1,
+     "end_line": 5,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07205882352941177
+    },
+    {
+     "path": "tests/test_telemetry/test_exceptions.py",
+     "start_line": 208,
+     "end_line": 224,
+     "qualified_name": "test_exception_handler_failure_is_logged_once_as_unhandled",
+     "kind": "function",
+     "score": 0.06608695652173913
+    },
+    {
+     "path": "fastapi/exceptions.py",
+     "start_line": 17,
+     "end_line": 43,
+     "qualified_name": "HTTPException",
+     "kind": "class_header",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 58,
+     "end_line": 61,
+     "qualified_name": "test_override_http_exception",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_validation_error_context.py",
+     "start_line": 39,
+     "end_line": 43,
+     "qualified_name": "response_validation_handler",
+     "kind": "function",
+     "score": 0.060714285714285714
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 968,
+     "end_line": 1052,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 64,
+     "end_line": 67,
+     "qualified_name": "test_override_request_validation_exception",
+     "kind": "function",
+     "score": 0.05714285714285714
+    }
+   ]
+  },
+  {
+   "id": "g22",
+   "type": "flow",
+   "source": "source",
+   "question": "When a browser requests the interactive API docs page, how is the HTML for it built from the app's OpenAPI URL and Swagger settings, and how is the schema that page loads produced and cached on first access?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "fastapi/openapi/docs.py"
+   ],
+   "file_ranks": [
+    4,
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 123,
+     "end_line": 194,
+     "qualified_name": "get_swagger_ui_html",
+     "kind": "function",
+     "score": 0.1534090909090909
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 40,
+     "end_line": 122,
+     "qualified_name": "get_swagger_ui_html",
+     "kind": "function",
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 197,
+     "end_line": 298,
+     "qualified_name": "get_redoc_html",
+     "kind": "function",
+     "score": 0.13461538461538464
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1142,
+     "end_line": 1195,
+     "qualified_name": "FastAPI.setup",
+     "kind": "method",
+     "score": 0.08088235294117647
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 301,
+     "end_line": 389,
+     "qualified_name": "get_swagger_ui_oauth2_redirect_html",
+     "kind": "function",
+     "score": 0.07720588235294118
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1107,
+     "end_line": 1140,
+     "qualified_name": "FastAPI.openapi",
+     "kind": "method",
+     "score": 0.07275132275132275
+    },
+    {
+     "path": "tests/test_local_docs.py",
+     "start_line": 6,
+     "end_line": 15,
+     "qualified_name": "test_strings_in_generated_swagger",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 156,
+     "end_line": 240,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.05397727272727273
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 799,
+     "end_line": 881,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_local_docs.py",
+     "start_line": 18,
+     "end_line": 32,
+     "qualified_name": "test_strings_in_custom_swagger",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "g23",
+   "type": "flow",
+   "source": "source",
+   "question": "How does a route that depends on an OAuth2PasswordBearer end up with a security requirement and a securitySchemes entry in the generated OpenAPI document?",
+   "expected_files": [
+    "fastapi/openapi/utils.py",
+    "fastapi/dependencies/models.py"
+   ],
+   "file_ranks": [
+    null,
+    null
+   ],
+   "place_rank": null,
+   "hits": [
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 442,
+     "end_line": 534,
+     "qualified_name": "OAuth2PasswordBearer.__init__",
+     "kind": "method",
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 433,
+     "end_line": 440,
+     "qualified_name": "OAuth2PasswordBearer",
+     "kind": "class_header",
+     "score": 0.10597826086956522
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+     "start_line": 1,
+     "end_line": 12,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.10129870129870132
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional.py",
+     "start_line": 39,
+     "end_line": 70,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.09619047619047619
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+     "start_line": 43,
+     "end_line": 75,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.09615384615384616
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 1,
+     "end_line": 12,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.08762541806020069
+    },
+    {
+     "path": "tests/test_security_oauth2_password_bearer_optional.py",
+     "start_line": 1,
+     "end_line": 8,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.08021978021978023
+    },
+    {
+     "path": "tests/test_tutorial/test_security/test_tutorial001.py",
+     "start_line": 42,
+     "end_line": 73,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.06352941176470588
+    },
+    {
+     "path": "tests/test_tutorial/test_security/test_tutorial002.py",
+     "start_line": 41,
+     "end_line": 72,
+     "qualified_name": "test_openapi_schema",
+     "kind": "function",
+     "score": 0.06029411764705883
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 553,
+     "end_line": 640,
+     "qualified_name": "OAuth2AuthorizationCodeBearer.__init__",
+     "kind": "method",
+     "score": 0.05827702702702703
+    }
+   ]
+  },
+  {
+   "id": "g24",
+   "type": "flow",
+   "source": "source",
+   "question": "What happens to a plain synchronous generator dependency that uses yield, from the moment it is recognized as a generator until the code after its yield runs?",
+   "expected_files": [
+    "fastapi/dependencies/models.py",
+    "fastapi/dependencies/utils.py",
+    "fastapi/concurrency.py",
+    "fastapi/routing.py"
+   ],
+   "file_ranks": [
+    null,
+    null,
+    null,
+    7
+   ],
+   "place_rank": null,
+   "hits": [
+    {
+     "path": "tests/test_dependency_class.py",
+     "start_line": 37,
+     "end_line": 38,
+     "qualified_name": "MethodsDependency.synchronous_gen",
+     "kind": "method",
+     "score": 0.10802139037433156
+    },
+    {
+     "path": "tests/test_dependency_partial.py",
+     "start_line": 55,
+     "end_line": 56,
+     "qualified_name": "MethodsDependency.synchronous_gen",
+     "kind": "method",
+     "score": 0.1
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "qualified_name": "Depends",
+     "kind": "function",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 52,
+     "end_line": 146,
+     "qualified_name": "ServerSentEvent",
+     "kind": "class_header",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_after_yield_raise.py",
+     "start_line": 19,
+     "end_line": 21,
+     "qualified_name": "broken_dep",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_dependency_models.py",
+     "start_line": 30,
+     "end_line": 31,
+     "qualified_name": "generator_dependency",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 579,
+     "end_line": 650,
+     "qualified_name": "get_request_handler",
+     "kind": "function",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_dependency_partial.py",
+     "start_line": 24,
+     "end_line": 25,
+     "qualified_name": "async_gen_dependency",
+     "kind": "function",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/telemetry/_api.py",
+     "start_line": 88,
+     "end_line": 114,
+     "qualified_name": "TelemetryData",
+     "kind": "class",
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_dependency_models.py",
+     "start_line": 34,
+     "end_line": 35,
+     "qualified_name": "async_generator_dependency",
+     "kind": "function",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g25",
+   "type": "dependencies",
+   "source": "tests",
+   "question": "Which dependencies does the user endpoint declare in the security override test, and how do the requested scopes reach the dependency that returns the user?",
+   "expected_files": [
+    "tests/test_dependency_security_overrides.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 12,
+     "end_line": 13,
+     "qualified_name": "get_user_override",
+     "kind": "function",
+     "score": 0.09903846153846155
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 8,
+     "end_line": 9,
+     "qualified_name": "get_user",
+     "kind": "function",
+     "score": 0.09272727272727273
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 55,
+     "end_line": 63,
+     "qualified_name": "test_override_security",
+     "kind": "function",
+     "score": 0.08862745098039215
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.08636363636363636
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 24,
+     "end_line": 29,
+     "qualified_name": "read_user",
+     "kind": "function",
+     "score": 0.08095238095238096
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.07944915254237288
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 44,
+     "end_line": 52,
+     "qualified_name": "test_override_data",
+     "kind": "function",
+     "score": 0.07500000000000001
+    },
+    {
+     "path": "tests/test_security_scopes_sub_dependency.py",
+     "start_line": 77,
+     "end_line": 107,
+     "qualified_name": "test_security_scopes_sub_dependency_caching",
+     "kind": "function",
+     "score": 0.05907859078590786
+    },
+    {
+     "path": "tests/test_dependency_security_overrides.py",
+     "start_line": 35,
+     "end_line": 41,
+     "qualified_name": "test_normal",
+     "kind": "function",
+     "score": 0.05714285714285714
+    }
+   ]
+  },
+  {
+   "id": "g26",
+   "type": "dependencies",
+   "source": "tests",
+   "question": "For a WebSocket route on an APIRouter that is included in the app with its own dependencies, in which order do the app-level, include-level, router-level and route-level dependencies run?",
+   "expected_files": [
+    "tests/test_ws_dependencies.py"
+   ],
+   "file_ranks": [
+    3
+   ],
+   "place_rank": 5,
+   "hits": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3137,
+     "end_line": 3202,
+     "qualified_name": "APIRouter.websocket",
+     "kind": "method",
+     "score": 0.0952088452088452
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3115,
+     "end_line": 3135,
+     "qualified_name": "APIRouter.add_api_websocket_route",
+     "kind": "method",
+     "score": 0.08125
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 48,
+     "end_line": 51,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1690,
+     "end_line": 1763,
+     "qualified_name": "_IncludedRouter._build_effective_context",
+     "kind": "method",
+     "score": 0.06889204545454546
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 61,
+     "end_line": 65,
+     "qualified_name": "test_routerindex",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3309,
+     "end_line": 3400,
+     "qualified_name": "APIRouter.include_router",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 34,
+     "end_line": 38,
+     "qualified_name": "routerindex",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "qualified_name": "APIRouter",
+     "kind": "class_header",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 68,
+     "end_line": 72,
+     "qualified_name": "test_routerprefixindex",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 835,
+     "end_line": 864,
+     "qualified_name": "APIWebSocketRoute.__init__",
+     "kind": "method",
+     "score": 0.05555555555555555
+    }
+   ]
+  },
+  {
+   "id": "g27",
+   "type": "dependencies",
+   "source": "source",
+   "question": "How are dependencies listed in a decorator's dependencies argument, which have no matching parameter in the function, turned into dependants that run before the parameter-based ones, and how are Security scopes in that list carried along?",
+   "expected_files": [
+    "fastapi/routing.py",
+    "fastapi/dependencies/utils.py"
+   ],
+   "file_ranks": [
+    null,
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 132,
+     "end_line": 144,
+     "qualified_name": "get_parameterless_sub_dependant",
+     "kind": "function",
+     "score": 0.10919540229885057
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.0925720620842572
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.09203296703296704
+    },
+    {
+     "path": "fastapi/openapi/utils.py",
+     "start_line": 99,
+     "end_line": 129,
+     "qualified_name": "_get_openapi_dependency_data",
+     "kind": "function",
+     "score": 0.09126984126984126
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.07476190476190477
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 18,
+     "end_line": 22,
+     "qualified_name": "dep3",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 271,
+     "end_line": 347,
+     "qualified_name": "get_dependant",
+     "kind": "function",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 99,
+     "end_line": 120,
+     "qualified_name": "_uses_scopes",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 35,
+     "end_line": 40,
+     "qualified_name": "get_parameterless_with_scopes",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/security/api_key.py",
+     "start_line": 55,
+     "end_line": 85,
+     "qualified_name": "APIKeyQuery",
+     "kind": "class_header",
+     "score": 0.057692307692307696
+    }
+   ]
+  },
+  {
+   "id": "g28",
+   "type": "multi_file",
+   "source": "source",
+   "question": "When I call include_router on the FastAPI app with a dependencies list, where does the call go and which object holds the extra dependencies until each route's handler is built?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "fastapi/routing.py"
+   ],
+   "file_ranks": [
+    2,
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3309,
+     "end_line": 3400,
+     "qualified_name": "APIRouter.include_router",
+     "kind": "method",
+     "score": 0.10416666666666666
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1505,
+     "end_line": 1592,
+     "qualified_name": "FastAPI.include_router",
+     "kind": "method",
+     "score": 0.09829721362229102
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1517,
+     "end_line": 1540,
+     "qualified_name": "_EffectiveRouteContext.from_frontend_route_group",
+     "kind": "method",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1313,
+     "end_line": 1332,
+     "qualified_name": "_RouterIncludeContext",
+     "kind": "class_header",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2422,
+     "end_line": 2527,
+     "qualified_name": "APIRouter.__init__",
+     "kind": "method",
+     "score": 0.07921245421245421
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 218,
+     "end_line": 246,
+     "qualified_name": "test_live_route_addition_uses_include_metadata_for_runtime_and_openapi",
+     "kind": "function",
+     "score": 0.07918552036199096
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3213,
+     "end_line": 3308,
+     "qualified_name": "APIRouter.include_router",
+     "kind": "method",
+     "score": 0.07678571428571429
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1455,
+     "end_line": 1515,
+     "qualified_name": "_EffectiveRouteContext.from_api_route",
+     "kind": "method",
+     "score": 0.07535885167464115
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2147,
+     "end_line": 2164,
+     "qualified_name": "_FrontendRouteGroup.__init__",
+     "kind": "method",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1334,
+     "end_line": 1370,
+     "qualified_name": "_RouterIncludeContext.for_include",
+     "kind": "method",
+     "score": 0.06666666666666667
+    }
+   ]
+  },
+  {
+   "id": "g29",
+   "type": "multi_file",
+   "source": "mixed",
+   "question": "Why is a dependency used in several places of one request executed only once, and how can I opt out of that for a particular parameter?",
+   "expected_files": [
+    "fastapi/dependencies/models.py",
+    "fastapi/dependencies/utils.py",
+    "fastapi/params.py",
+    "tests/test_dependency_cache.py"
+   ],
+   "file_ranks": [
+    6,
+    4,
+    3,
+    8
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "qualified_name": "Depends",
+     "kind": "function",
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.0794314381270903
+    },
+    {
+     "path": "fastapi/params.py",
+     "start_line": 745,
+     "end_line": 749,
+     "qualified_name": "Depends",
+     "kind": "class",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 271,
+     "end_line": 347,
+     "qualified_name": "get_dependant",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_dependency_duplicates.py",
+     "start_line": 34,
+     "end_line": 36,
+     "qualified_name": "no_duplicates",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 99,
+     "end_line": 120,
+     "qualified_name": "_uses_scopes",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_cache.py",
+     "start_line": 30,
+     "end_line": 35,
+     "qualified_name": "get_sub_counter_no_cache",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/security/api_key.py",
+     "start_line": 87,
+     "end_line": 140,
+     "qualified_name": "APIKeyQuery.__init__",
+     "kind": "method",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 162,
+     "end_line": 224,
+     "qualified_name": "OAuth2PasswordRequestFormStrict",
+     "kind": "class_header",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "g30",
+   "type": "multi_file",
+   "source": "mixed",
+   "question": "How does a dependency that declares a SecurityScopes parameter receive the combined scopes of every Security declaration in its chain, and how do the tests expect those scopes to accumulate?",
+   "expected_files": [
+    "fastapi/security/oauth2.py",
+    "fastapi/dependencies/models.py",
+    "fastapi/dependencies/utils.py",
+    "tests/test_security_scopes_sub_dependency.py"
+   ],
+   "file_ranks": [
+    1,
+    null,
+    null,
+    null
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.11166007905138339
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.10333333333333333
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.07272727272727272
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 38,
+     "end_line": 44,
+     "qualified_name": "test_security_scopes_dont_propagate",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 10,
+     "end_line": 11,
+     "qualified_name": "security1",
+     "kind": "function",
+     "score": 0.06818181818181819
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 18,
+     "end_line": 22,
+     "qualified_name": "dep3",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 666,
+     "end_line": 693,
+     "qualified_name": "SecurityScopes.__init__",
+     "kind": "method",
+     "score": 0.06547619047619047
+    },
+    {
+     "path": "tests/test_security_scopes_dont_propagate.py",
+     "start_line": 14,
+     "end_line": 15,
+     "qualified_name": "security2",
+     "kind": "function",
+     "score": 0.06209150326797386
+    },
+    {
+     "path": "tests/test_dependency_models.py",
+     "start_line": 164,
+     "end_line": 184,
+     "qualified_name": "test_derived_values_follow_dependency_state",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/security/api_key.py",
+     "start_line": 55,
+     "end_line": 85,
+     "qualified_name": "APIKeyQuery",
+     "kind": "class_header",
+     "score": 0.057692307692307696
+    }
+   ]
+  }
+ ]
+}
