@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -62,6 +63,16 @@ class Settings(BaseSettings):
     rrf_sparse_weight: float = Field(default=0.75, ge=0)
     rrf_test_weight: float = Field(default=0.8, ge=0)  # multiplies the score of test chunks
     rrf_depth: int = Field(default=50, ge=1)  # results asked of each channel before fusing
+
+    # Reranking (sprint 13): a model reads the question with each candidate of the hybrid search
+    # and puts them in a better order. The defaults are decision M-defaults of notes/sprint-13.md.
+    rerank_model: str = "rerank-3"
+    rerank_enabled: bool = False  # `rag search` reranks without being asked
+    rerank_candidates: int = Field(default=30, ge=1)  # how many fused results the reranker reads
+    rerank_document: Literal["text", "embedding"] = "text"  # what it reads of a chunk
+    # What the reranker said about a question and its candidates, so an evaluation sends each
+    # call once.
+    rerank_cache_path: Path = Path("data/index/rerank_cache.sqlite")
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
