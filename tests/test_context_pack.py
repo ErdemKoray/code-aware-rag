@@ -175,10 +175,10 @@ def test_the_parts_are_in_a_fixed_order_whatever_the_order_given():
 def test_every_part_has_a_header_with_file_and_lines_and_then_its_text():
     result = pack([Piece(hit("a/b.py", 3, 4, "f"), "search result 1", 0)], 1000)
 
-    assert result.render() == ("### a/b.py:3-4\n# f · search result 1\nline 3\nline 4")
+    assert result.render() == ("### a/b.py:3-4\n# f | search result 1\nline 3\nline 4")
 
 
 def test_a_module_chunk_is_named_module():
     result = pack([Piece(hit("a.py", 1, 2, None), "search result 1", 0)], 1000)
 
-    assert "# <module> ·" in result.render()
+    assert "# <module> |" in result.render()

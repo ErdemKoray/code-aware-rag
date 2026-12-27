@@ -19,6 +19,8 @@ from coderag.chunking.model import (
     Route,
 )
 from coderag.config import MissingSettingError, Settings
+from coderag.context.build import ContextParams, build_context
+from coderag.context.expand import ExpandParams
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache
 from coderag.embed.estimate import measure_embedding, render_embedding_report
@@ -898,6 +900,91 @@ def search(
         typer.echo("No results.", err=True)
         raise typer.Exit(code=1)
     typer.echo(output)
+
+
+@app.command()
+def context(
+    query: Annotated[str, typer.Argument(help="The question to build the context for.")],
+    budget: Annotated[
+        int | None,
+        typer.Option("--budget", help="Token budget of the context (CONTEXT_TOKEN_BUDGET)."),
+    ] = None,
+    seeds: Annotated[
+        int | None,
+        typer.Option("--seeds", help="Search results put in the context (CONTEXT_SEED_RESULTS)."),
+    ] = None,
+    per_result: Annotated[
+        int | None,
+        typer.Option(
+            "--per-result",
+            help="Chunks the graph adds for each result (CONTEXT_EXPAND_PER_RESULT).",
+        ),
+    ] = None,
+    no_expand: Annotated[
+        bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
+    ] = False,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
+    ] = False,
+) -> None:
+    """Print the context a language model would be given for a question.
+
+    The best hybrid search results, the chunks the symbol graph adds to them (the class of a
+    method, the dependencies of an endpoint, what it calls, who calls it) and nothing more, packed
+    into the token budget: overlapping ranges are one block, every block has a `file:lines`
+    header, and the order is fixed. The context goes to the output exactly as it would be sent;
+    what was packed is written to the error output.
+    """
+    settings = Settings()
+    try:
+        chosen = ContextParams(
+            expand=ExpandParams(
+                seeds=seeds if seeds is not None else settings.context_seed_results,
+                per_result=0
+                if no_expand
+                else (per_result if per_result is not None else settings.context_expand_per_result),
+            ),
+            budget=budget if budget is not None else settings.context_token_budget,
+        )
+    except ValueError as error:
+        _fail(str(error))
+    if chosen.expand.seeds < 1:
+        _fail("--seeds must be at least 1")
+    if not settings.graph_db_path.is_file():
+        _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
+    embedder = _open_embedder(settings)
+    client = _open_client(settings)
+    graph = open_graph(settings.graph_db_path)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        found = hybrid_search(
+            store,
+            embedder.embed_query(query),
+            query,
+            limit=chosen.expand.seeds,
+            params=FusionParams.from_settings(settings),
+            include_tests=not no_tests,
+        )
+        results = [item.hit for item in found]
+        pack = build_context(results, graph, store, chosen) if results else None
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    except IndexMismatchError as error:
+        _fail(str(error))
+    finally:
+        graph.close()
+        client.close()
+    if pack is None or not pack.parts:
+        typer.echo("No results.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(pack.render())
+    typer.echo(
+        f"[{len(pack.parts)} blocks from {len(pack.files)} files, {pack.tokens} of "
+        f"{pack.budget} tokens, {len(pack.left_out)} chunks left out]",
+        err=True,
+    )
 
 
 @app.command("migrate-sparse")

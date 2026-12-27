@@ -54,7 +54,7 @@ class Part:
     def render(self) -> str:
         names = ", ".join(self.names)
         why = "; ".join(self.reasons)
-        return f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} · {why}\n{self.text}"
+        return f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n{self.text}"
 
 
 @dataclass(frozen=True, slots=True)
