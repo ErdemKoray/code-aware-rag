@@ -296,3 +296,22 @@ def test_the_index_folder_is_ignored_by_git():
     ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
 
     assert "data/index/" in ignore.splitlines()
+
+
+# --- chunks by id ----------------------------------------------------------------------------
+
+
+def test_chunks_come_back_by_id_in_the_order_asked_and_missing_ids_are_left_out(store, chunks):
+    filled(store, chunks)
+    wanted = [chunks[2].id, "no-such-chunk", chunks[0].id]
+
+    got = store.get_chunks(wanted)
+
+    assert [hit.chunk_id for hit in got] == [chunks[2].id, chunks[0].id]
+    assert got[0].text == chunks[2].text and got[0].path == chunks[2].path
+    assert (got[0].start_line, got[0].end_line) == (chunks[2].start_line, chunks[2].end_line)
+    assert got[0].score == 0.0
+
+
+def test_no_ids_ask_the_index_nothing(store):
+    assert store.get_chunks([]) == []
