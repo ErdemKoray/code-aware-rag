@@ -114,6 +114,9 @@ Dense'te voyage-4 1 soru kazandı (g08), 1 kaybetti (g07; ikisi de `flow`); hibr
 
 Resmi (temiz ağaç) çalıştırmaların hepsi önbellekten geldi: 0 istek. Gömme isteği (sorgu vektörü) yalnız canlı arama denemesinde: tek kısa sorgu.
 
+## Testler
+1398 test geçti (4 `live` seçilmedi), ruff check/format temiz; Python 3.12'de de (`data/out/venv312`, ayrı ortam) aynı sonuç. Not: yerel pytest koşularından birinin sonunda (3.14) bir kez "C stack trace" çıktısı görüldü, ardından üç koşu temiz bitti (çıkış kodu 0); yeniden üretilemedi, izlenecek.
+
 ## Voyage bütçesi özeti
 - Rerank (ücretsiz kotalı model, sınır 2M): ≈1.659.000 token (yukarıdaki tablo).
 - voyage-4 (ücretsiz kotalı, ~1M onaylı): 894.795 token.
