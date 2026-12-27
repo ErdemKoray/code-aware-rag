@@ -149,3 +149,33 @@ def test_the_fusion_defaults_are_the_setting_the_sweep_chose(monkeypatch):
     assert settings.rrf_sparse_weight == 0.75
     assert settings.rrf_test_weight == 0.8
     assert settings.rrf_depth == 50
+
+
+def test_the_rerank_defaults_are_the_setting_the_measurement_chose(monkeypatch):
+    for name in (
+        "RERANK_MODEL",
+        "RERANK_ENABLED",
+        "RERANK_CANDIDATES",
+        "RERANK_DOCUMENT",
+        "RERANK_REQUESTS_PER_MINUTE",
+        "RERANK_TOKENS_PER_MINUTE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.rerank_model == "rerank-3"
+    assert settings.rerank_enabled is False
+    assert settings.rerank_candidates == 50
+    assert settings.rerank_document == "embedding"
+    assert (settings.rerank_requests_per_minute, settings.rerank_tokens_per_minute) == (
+        2_000,
+        2_000_000,
+    )
+
+
+def test_an_unknown_rerank_document_is_refused(monkeypatch):
+    monkeypatch.setenv("RERANK_DOCUMENT", "summary")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
