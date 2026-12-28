@@ -331,5 +331,38 @@ class DoneEvent(BaseModel):
     monthly_limit_usd: float
 
 
+class RecordedDone(BaseModel):
+    """`done` of a recorded answer: without what it said about the service at that time."""
+
+    status: str
+    model: str
+    stop_reason: str
+    usage: Usage
+    cost_usd: float | None
+    seconds: float
+
+
+class ExampleLink(BaseModel):
+    slug: str
+    label: str
+    type: str = Field(description="Its kind in the golden set.")
+    question: str
+
+
+class ExampleList(BaseModel):
+    source: dict[str, str] = Field(description="What the recorded answers were made from.")
+    examples: list[ExampleLink]
+
+
+class ExampleAnswer(ExampleLink):
+    """A recorded answer: the events of `/query`, by name, with the text in one piece."""
+
+    start: StartEvent
+    trace: TraceEvent
+    text: str
+    sources: SourcesEvent
+    done: RecordedDone
+
+
 class ErrorEvent(ErrorBody):
     """`event: error`: the end of a stream that failed after it had started."""

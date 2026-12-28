@@ -9,6 +9,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from coderag.api import schemas
+from coderag.api.examples import find_example, load_examples
 from coderag.api.sse import HEADERS, stream_events
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
@@ -168,6 +169,21 @@ def code(
     that changed since it was indexed is refused (`index_mismatch`): its lines have moved.
     """
     return schemas.CodeResponse.model_validate(engine.code(path, start, end))
+
+
+@router.get("/examples")
+def examples() -> schemas.ExampleList:
+    """The example questions, whose answers are recorded: they need no key, index or budget."""
+    return schemas.ExampleList.model_validate(load_examples())
+
+
+@router.get("/examples/{slug}", responses=_errors(404))
+def example(slug: str) -> schemas.ExampleAnswer:
+    """One recorded answer, with everything `/query` streamed when it was made."""
+    found = find_example(slug)
+    if found is None:
+        raise ServiceError("not_found", "no example by that name")
+    return schemas.ExampleAnswer.model_validate(found)
 
 
 def _job(job: Job) -> schemas.JobResponse:
