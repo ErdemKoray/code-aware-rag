@@ -11,22 +11,24 @@ The rubric is `RUBRIC` and has a version (`JUDGE_VERSION`), which is part of the
 change of the rubric never gets an old judgement. A judgement is cached by (rubric, judge model,
 question, key points, context, answer, repeat), so scoring the same answer again costs nothing;
 `repeat` is how a second, independent scoring of the same answer is asked for (the consistency
-check). Every paid call goes to the judge log, and the spend limit counts the answer log and the
-judge log together. The judge is not shown the citation checker's verdict, so the two stay
-independent signals.
+check). Every paid call goes to the judge log and counts against the evaluation's spend limits,
+together with the evaluation's answers. The judge is not shown the citation checker's verdict, so
+the two stay independent signals.
 """
 
 import hashlib
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 
-from coderag.generate.answer import SpendLimitError, worst_case_usd
+from coderag.generate.answer import worst_case_usd
 from coderag.generate.base import Generation, GenerationRequest, Generator, Usage
 from coderag.generate.cache import AnswerCache
 from coderag.generate.log import AnswerLog, LogRecord
 from coderag.generate.pricing import cost_usd
+from coderag.generate.spend import SpendGuard
 
 JUDGE_VERSION = "j2"
 CRITERIA = ("correctness", "groundedness", "citations")
@@ -184,9 +186,6 @@ def cache_key(model: str, item: JudgeItem, repeat: int) -> str:
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
-SpentSoFar = Callable[[], float]
-
-
 def judge_answer(
     item: JudgeItem,
     generator: Generator,
@@ -194,62 +193,58 @@ def judge_answer(
     cache: AnswerCache | None = None,
     log: AnswerLog | None = None,
     repeat: int = 1,
-    spent: SpentSoFar | None = None,
-    spend_limit_usd: float | None = None,
+    guard: SpendGuard | None = None,
 ) -> Judgement:
-    """Score one answer. A cached judgement is free; a call that could take the spend past the
-    limit (`spent()` is what answers and judgements have cost so far) is refused unsent."""
+    """Score one answer. A cached judgement is free; a call that could take the spend past a
+    limit is refused unsent (`SpendLimitError`)."""
     request = build_request(item)
     key = cache_key(generator.model, item, repeat)
     cached = cache.get(key) if cache is not None else None
-    if cached is not None:
-        generation = Generation(cached.text, generator.model, cached.usage, "end_turn")
-        seconds = cached.seconds
-    else:
-        if spent is not None and spend_limit_usd is not None:
-            worst = worst_case_usd(generator.model, request) or 0.0
-            if spent() + worst > spend_limit_usd:
-                raise SpendLimitError(
-                    f"spent ${spent():.4f} so far and this judgement may cost ${worst:.4f}: "
-                    f"that is past the limit of ${spend_limit_usd:.2f}"
-                )
-        generation = generator.generate(request)
-        seconds = generation.seconds
-    try:
-        scores: dict[str, Score] | None = parse_judgement(generation.text)
-    except JudgeParseError:
-        scores = None
-    complete = generation.stop_reason == "end_turn" and scores is not None
-    if cached is None and cache is not None and complete:
-        cache.put(
-            key,
-            model=generator.model,
-            question=item.question,
-            context="",
-            text=generation.text,
-            usage=generation.usage,
-            seconds=seconds,
-            version=JUDGE_VERSION,
-        )
-    cost = cost_usd(generator.model, generation.usage)
-    paid = 0.0 if cached is not None else (cost or 0.0)
-    if log is not None and cached is None:
-        log.append(
-            LogRecord(
+    held = nullcontext()
+    if cached is None and guard is not None:
+        held = guard.reserve(worst_case_usd(generator.model, request) or 0.0)
+    with held:  # the line of the log is written before the reservation is given up
+        if cached is not None:
+            generation = Generation(cached.text, generator.model, cached.usage, "end_turn")
+            seconds = cached.seconds
+        else:
+            generation = generator.generate(request)
+            seconds = generation.seconds
+        try:
+            scores: dict[str, Score] | None = parse_judgement(generation.text)
+        except JudgeParseError:
+            scores = None
+        complete = generation.stop_reason == "end_turn" and scores is not None
+        if cached is None and cache is not None and complete:
+            cache.put(
+                key,
                 model=generator.model,
-                prompt_version=JUDGE_VERSION,
                 question=item.question,
-                status="JUDGED" if scores is not None else "UNREADABLE",
-                from_cache=False,
+                context="",
+                text=generation.text,
                 usage=generation.usage,
-                cost_usd=cost,
-                paid_usd=paid,
-                citations=0,
-                invalid_citations=0,
                 seconds=seconds,
-                request_id=generation.request_id,
+                version=JUDGE_VERSION,
             )
-        )
+        cost = cost_usd(generator.model, generation.usage)
+        paid = 0.0 if cached is not None else (cost or 0.0)
+        if log is not None and cached is None:
+            log.append(
+                LogRecord(
+                    model=generator.model,
+                    prompt_version=JUDGE_VERSION,
+                    question=item.question,
+                    status="JUDGED" if scores is not None else "UNREADABLE",
+                    from_cache=False,
+                    usage=generation.usage,
+                    cost_usd=cost,
+                    paid_usd=paid,
+                    citations=0,
+                    invalid_citations=0,
+                    seconds=seconds,
+                    request_id=generation.request_id,
+                )
+            )
     if generation.stop_reason != "end_turn":
         scores = None
     return Judgement(

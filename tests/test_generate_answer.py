@@ -11,10 +11,11 @@ from coderag.generate.answer import (
     answer_question,
     split_status,
 )
-from coderag.generate.base import Usage
+from coderag.generate.base import GenerationError, Usage
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.spend import SpendGuard
 
 PACK = make_pack(("fastapi/routing.py", 100, 150), ("app/main.py", 5, 9))
 MODEL = "claude-haiku-5-5"  # a name with a price, the fake does the writing
@@ -115,12 +116,46 @@ def test_every_answer_is_logged_and_a_cached_one_costs_nothing(tmp_path):
     assert log.spent_usd() == pytest.approx(first.paid_usd)
 
 
+def guard_of(log: AnswerLog, limit: float) -> SpendGuard:
+    return SpendGuard("use", [log], daily_usd=limit, monthly_usd=limit)
+
+
+@pytest.mark.parametrize("raised", [GenerationError("lost"), KeyboardInterrupt()])
+def test_a_reply_that_breaks_off_after_text_is_logged_at_its_worst_case(tmp_path, raised):
+    class Broken(FakeGenerator):
+        def generate(self, request, on_text=None):
+            on_text("STATUS: ANSWERED\nHalf of")
+            raise raised
+
+    log, cache = AnswerLog(tmp_path / "l"), AnswerCache.open(":memory:")
+
+    with pytest.raises(type(raised)):
+        answer_question("How?", PACK, Broken("claude-haiku-5-5"), cache=cache, log=log)
+
+    (line,) = log.records()
+    assert line["status"] == "ABORTED" and line["paid_usd"] > 0 and line["cost_usd"] is None
+    assert cache.count() == 0
+
+
+def test_a_call_that_fails_before_any_text_costs_nothing(tmp_path):
+    class Refused(FakeGenerator):
+        def generate(self, request, on_text=None):
+            raise GenerationError("refused")
+
+    log = AnswerLog(tmp_path / "l")
+
+    with pytest.raises(GenerationError):
+        answer_question("How?", PACK, Refused("claude-haiku-5-5"), log=log)
+
+    assert log.records() == []
+
+
 def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path):
     fake, log = FakeGenerator(MODEL), AnswerLog(tmp_path / "l")
     log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 1.9995, 0, 0, 0.0))
 
     with pytest.raises(SpendLimitError, match="past the limit"):
-        answer_question("How?", PACK, fake, log=log, spend_limit_usd=2.0)
+        answer_question("How?", PACK, fake, log=log, guard=guard_of(log, 2.0))
 
     assert fake.requests == [] and len(log.records()) == 1
 
@@ -128,9 +163,9 @@ def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path
 def test_a_call_within_the_limit_and_a_cached_one_past_it_both_go_through(tmp_path):
     fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
 
-    answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+    answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
     log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 5.0, 0, 0, 0.0))
-    again = answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+    again = answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
 
     assert again.from_cache  # the answer is already there: no money, no limit to hit
 

@@ -77,7 +77,8 @@ def test_a_query_streams_start_then_deltas_then_sources_then_done(indexed):
     assert any(item["cited"] for item in sources["blocks"])
     assert done["status"] == "ANSWERED" and done["from_cache"] is False
     assert done["stop_reason"] == "end_turn" and done["usage"]["output_tokens"] > 0
-    assert set(done) >= {"model", "cost_usd", "paid_usd", "seconds", "spent_usd", "limit_usd"}
+    assert set(done) >= {"model", "cost_usd", "paid_usd", "seconds"}
+    assert set(done) >= {"spent_today_usd", "daily_limit_usd", "spent_month_usd"}
 
 
 def test_a_bad_citation_is_reported_in_the_sources(engine, settings):
@@ -130,7 +131,7 @@ def test_a_missing_key_is_503_not_configured(engine):
 
 
 def test_the_spend_limit_holds_for_the_api_and_the_answer_log_is_shared(settings):
-    limited = settings.model_copy(update={"answer_spend_limit_usd": 0.01})
+    limited = settings.model_copy(update={"answer_daily_limit_usd": 0.01})
     engine = make_engine(limited, FakeGenerator(model="claude-haiku-5-5"))
     try:
         index_it(engine)
@@ -145,7 +146,7 @@ def test_the_spend_limit_holds_for_the_api_and_the_answer_log_is_shared(settings
         refused = ask(client, use_cache=False)
 
         assert refused.status_code == 429 and refused.json()["code"] == "spend_limit"
-        assert "ANSWER_SPEND_LIMIT_USD" in refused.json()["detail"]
+        assert "ANSWER_DAILY_LIMIT_USD" in refused.json()["detail"]
         assert len(log.records()) == 2  # nothing was sent, nothing was logged
     finally:
         engine.close()
@@ -288,7 +289,8 @@ def test_health_says_what_there_is_and_never_a_key(engine, client, monkeypatch):
     assert body["status"] == "ok" and body["index_exists"] is False and body["points"] == 0
     assert body["voyage_configured"] is True and body["anthropic_configured"] is False
     assert "voyage-secret-value" not in json.dumps(body)
-    assert body["spend_limit_usd"] == 2.0 and body["spent_usd"] == 0.0
+    assert (body["daily_limit_usd"], body["monthly_limit_usd"]) == (0.5, 5.0)
+    assert body["spent_today_usd"] == 0.0 and body["spent_month_usd"] == 0.0
 
 
 # --- the app ----------------------------------------------------------------------------------

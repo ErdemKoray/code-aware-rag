@@ -36,6 +36,7 @@ from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.log import AnswerLog
 from coderag.generate.sources import source_blocks, source_citations
+from coderag.generate.spend import use_guard
 from coderag.graph.build import read_repository
 from coderag.graph.query import SymbolDetails, describe, find_symbols, format_symbol
 from coderag.graph.schema import SchemaVersionError, open_graph
@@ -66,8 +67,10 @@ class Health:
     embedding_model: str
     answer_model: str
     answer_final_model: str
-    spent_usd: float
-    spend_limit_usd: float
+    spent_today_usd: float  # on asking; the evaluation's spending is counted apart
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +206,8 @@ class Engine:
                     points = self._store(None).count() if exists else 0
             except ServiceError:
                 indexing = True  # a job started while this waited
+        guard = use_guard(settings)
+        spent = guard.spent()
         return Health(
             status="indexing" if indexing else "ok",
             indexing=indexing,
@@ -214,8 +219,10 @@ class Engine:
             embedding_model=settings.voyage_model,
             answer_model=settings.answer_model,
             answer_final_model=settings.answer_final_model,
-            spent_usd=AnswerLog(settings.answer_log_path).spent_usd(),
-            spend_limit_usd=settings.answer_spend_limit_usd,
+            spent_today_usd=spent.today_usd,
+            daily_limit_usd=guard.daily_usd,
+            spent_month_usd=spent.month_usd,
+            monthly_limit_usd=guard.monthly_usd,
         )
 
     def search(
@@ -309,6 +316,7 @@ class Engine:
             # sqlite connections belong to the thread that made them: open them here
             cache = AnswerCache.open(settings.answer_cache_path)
             log = AnswerLog(settings.answer_log_path)
+            guard = use_guard(settings)
             try:
                 answer = answer_question(
                     question,
@@ -317,7 +325,7 @@ class Engine:
                     params=params,
                     cache=cache if options.use_cache else WriteOnlyCache(cache),
                     log=log,
-                    spend_limit_usd=settings.answer_spend_limit_usd,
+                    guard=guard,
                     on_text=lambda piece: emit(Delta(piece)) if piece else None,
                 )
             except SpendLimitError as error:
@@ -326,12 +334,15 @@ class Engine:
                 raise ServiceError("generation_failed", str(error)) from error
             finally:
                 cache.close()
+            spent = guard.spent()
             return Finished(
                 answer,
                 source_blocks(pack, answer.citations),
                 source_citations(answer.citations),
-                log.spent_usd(),
-                settings.answer_spend_limit_usd,
+                spent.today_usd,
+                guard.daily_usd,
+                spent.month_usd,
+                guard.monthly_usd,
             )
 
         return AnswerStream(work)

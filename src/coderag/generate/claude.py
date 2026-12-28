@@ -14,7 +14,7 @@ import time
 
 import anthropic
 
-from coderag.config import Settings, require
+from coderag.config import MissingSettingError, Settings, require
 from coderag.generate.base import (
     Generation,
     GenerationError,
@@ -22,6 +22,7 @@ from coderag.generate.base import (
     OnText,
     Usage,
 )
+from coderag.generate.pricing import PRICES
 from coderag.generate.prompt import context_message, question_message
 
 CACHE = {"type": "ephemeral"}  # the 5-minute prompt cache
@@ -37,6 +38,11 @@ class AnthropicGenerator:
 
     @classmethod
     def from_settings(cls, settings: Settings, model: str) -> "AnthropicGenerator":
+        if model not in PRICES:  # its cost could not be held against the spend limits
+            raise MissingSettingError(
+                f"no list price is known for the model {model!r}; add it to "
+                "coderag/generate/pricing.py before using it"
+            )
         return cls(require(settings.anthropic_api_key, "ANTHROPIC_API_KEY"), model)
 
     @property

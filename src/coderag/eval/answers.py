@@ -27,6 +27,7 @@ from coderag.generate.answer import AnswerParams, SpendLimitError, answer_questi
 from coderag.generate.base import Generator
 from coderag.generate.cache import AnswerCache
 from coderag.generate.log import AnswerLog
+from coderag.generate.spend import SpendGuard
 
 _NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_.]*)(?:\(\))?`")
 _DISTINCT = re.compile(
@@ -244,19 +245,13 @@ def _judgement_record(judge: Judgement, repeat: int) -> JudgementRecord:
 
 @dataclass(slots=True)
 class Tools:
-    """What a run of answers uses besides the model: caches, logs and the spend limit."""
+    """What a run of answers uses besides the model: caches, logs and the spend limits."""
 
     answer_cache: AnswerCache | None
     answer_log: AnswerLog | None
     judge_cache: AnswerCache | None
     judge_log: AnswerLog | None
-    spend_limit_usd: float | None = None
-
-    def spent(self) -> float:
-        total = 0.0
-        for log in (self.answer_log, self.judge_log):
-            total += log.spent_usd() if log is not None else 0.0
-        return total
+    guard: SpendGuard | None = None
 
 
 ATTEMPTS = 2  # a judge reply that cannot be read is asked for again once
@@ -271,8 +266,7 @@ def _judge_once(item: JudgeItem, spec: JudgeSpec, repeat: int, tools: Tools) -> 
             cache=tools.judge_cache,
             log=tools.judge_log,
             repeat=repeat,
-            spent=tools.spent,
-            spend_limit_usd=tools.spend_limit_usd,
+            guard=tools.guard,
         )
         paid += last.paid_usd
         if last.ok:
@@ -294,7 +288,7 @@ def evaluate_answers(
     tools: Tools,
     on_question: Callable[[int, int], None] | None = None,
 ) -> list[AnswerRecord]:
-    """Answer and judge every question. Raises `SpendLimitError` when the next call would pass the
+    """Answer and judge every question. Raises `SpendLimitError` when the next call would pass a
     limit (what was done is in the caches, so a second run goes on from there)."""
     records = []
     for number, question in enumerate(questions, start=1):
@@ -331,8 +325,6 @@ def evaluate_answers(
                 )
             )
         else:
-            limit = tools.spend_limit_usd
-            judged_so_far = tools.judge_log.spent_usd() if tools.judge_log is not None else 0.0
             answer = answer_question(
                 question.question,
                 pack,
@@ -340,7 +332,7 @@ def evaluate_answers(
                 params=params,
                 cache=tools.answer_cache,
                 log=tools.answer_log,
-                spend_limit_usd=None if limit is None else limit - judged_so_far,
+                guard=tools.guard,
                 keep_cut=True,
             )
             context = pack.render(numbered=True)

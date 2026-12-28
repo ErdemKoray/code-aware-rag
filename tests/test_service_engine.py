@@ -145,9 +145,8 @@ def test_the_second_ask_comes_from_the_cache_and_costs_nothing(indexed):
 
 
 def test_the_spend_limit_stops_an_answer_before_the_first_word(settings, monkeypatch):
-    monkeypatch.setenv("ANSWER_SPEND_LIMIT_USD", "0.01")
     engine = make_engine(
-        settings.model_copy(update={"answer_spend_limit_usd": 0.01}),
+        settings.model_copy(update={"answer_daily_limit_usd": 0.01}),
         FakeGenerator(model="claude-haiku-5-5"),
     )
     try:

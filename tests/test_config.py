@@ -187,7 +187,10 @@ def test_the_answer_defaults_use_the_small_model_and_keep_the_spend_limited(monk
         "ANSWER_FINAL_MODEL",
         "ANSWER_MAX_TOKENS",
         "ANSWER_EFFORT",
-        "ANSWER_SPEND_LIMIT_USD",
+        "ANSWER_DAILY_LIMIT_USD",
+        "ANSWER_MONTHLY_LIMIT_USD",
+        "EVAL_DAILY_LIMIT_USD",
+        "EVAL_MONTHLY_LIMIT_USD",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -196,7 +199,18 @@ def test_the_answer_defaults_use_the_small_model_and_keep_the_spend_limited(monk
     assert settings.answer_model == "claude-haiku-5-5"
     assert settings.answer_final_model == "claude-sonnet-5-6"
     assert (settings.answer_max_tokens, settings.answer_effort) == (2_000, "low")
-    assert settings.answer_spend_limit_usd == 2.0
+    assert (settings.answer_daily_limit_usd, settings.answer_monthly_limit_usd) == (0.5, 5.0)
+    assert (settings.eval_daily_limit_usd, settings.eval_monthly_limit_usd) == (1.0, 5.0)
+
+
+@pytest.mark.parametrize("name", ["ANSWER_DAILY_LIMIT_USD", "EVAL_MONTHLY_LIMIT_USD"])
+def test_a_spend_limit_of_zero_is_allowed_and_a_negative_one_is_not(monkeypatch, name):
+    monkeypatch.setenv(name, "0")
+    assert getattr(Settings(_env_file=None), name.lower()) == 0
+
+    monkeypatch.setenv(name, "-1")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
 
 
 def test_an_unknown_answer_effort_is_refused(monkeypatch):

@@ -106,9 +106,13 @@ class Settings(BaseSettings):
     answer_log_path: Path = Path("data/index/answer_log.jsonl")  # tokens and cost of every answer
     judge_cache_path: Path = Path("data/index/judge_cache.sqlite")  # judgements already made
     judge_log_path: Path = Path("data/index/judge_log.jsonl")  # tokens and cost of every judgement
-    # A call that would take the money spent (the sum of the logs) past this is refused before it
-    # is sent. Raise it on purpose; the budget of the project is not this number.
-    answer_spend_limit_usd: float = Field(default=2.0, gt=0)
+    # A call that could take the money paid in a day or a month (UTC, read from the logs) past
+    # its limit is refused before it is sent. Asking (`rag ask`, the API) and evaluating are
+    # counted apart (sprint 20). Raise one on purpose; 0 means nothing may be spent.
+    answer_daily_limit_usd: float = Field(default=0.5, ge=0)
+    answer_monthly_limit_usd: float = Field(default=5.0, ge=0)
+    eval_daily_limit_usd: float = Field(default=1.0, ge=0)
+    eval_monthly_limit_usd: float = Field(default=5.0, ge=0)
 
     # The HTTP service (sprint 16): `rag serve`. It listens on this machine only unless it is told
     # otherwise on the command line; no origin may call it from a browser unless listed here

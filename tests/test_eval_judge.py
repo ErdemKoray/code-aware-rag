@@ -16,6 +16,7 @@ from coderag.generate.answer import SpendLimitError
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog
+from coderag.generate.spend import SpendGuard
 
 GOOD = {
     "correctness": {"reason": "All points.", "score": 5},
@@ -133,9 +134,10 @@ def test_a_reply_cut_off_at_the_limit_is_not_a_judgement(tmp_path):
 
 def test_the_spend_limit_stops_a_judgement_before_it_is_sent():
     generator = FakeGenerator(model="claude-haiku-5-5", reply=reply())
+    guard = SpendGuard("eval", [], daily_usd=0.000001, monthly_usd=1.0)
 
-    with pytest.raises(SpendLimitError):
-        judge_answer(ITEM, generator, spent=lambda: 2.999999, spend_limit_usd=3.0)
+    with pytest.raises(SpendLimitError, match="EVAL_DAILY_LIMIT_USD"):
+        judge_answer(ITEM, generator, guard=guard)
 
     assert generator.requests == []
 

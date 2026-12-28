@@ -208,8 +208,10 @@ class HealthResponse(Response):
     embedding_model: str
     answer_model: str
     answer_final_model: str
-    spent_usd: float
-    spend_limit_usd: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 class JobResponse(BaseModel):
@@ -278,8 +280,10 @@ class DoneEvent(BaseModel):
     cost_usd: float | None
     paid_usd: float
     seconds: float
-    spent_usd: float
-    limit_usd: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 class ErrorEvent(ErrorBody):

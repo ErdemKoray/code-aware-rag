@@ -82,6 +82,7 @@ from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.log import AnswerLog
 from coderag.generate.prompt import PROMPT_VERSION
+from coderag.generate.spend import SpendGuard, eval_guard, use_guard
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -1118,6 +1119,7 @@ def ask(
         _fail(str(error))
     cache = AnswerCache.open(settings.answer_cache_path)
     log = AnswerLog(settings.answer_log_path)
+    guard = use_guard(settings)
     try:
         answer = answer_question(
             question,
@@ -1126,7 +1128,7 @@ def ask(
             params=params,
             cache=WriteOnlyCache(cache) if no_cache else cache,
             log=log,
-            spend_limit_usd=settings.answer_spend_limit_usd,
+            guard=guard,
             on_text=lambda piece: typer.echo(piece, nl=False),
         )
     except GenerationError as error:
@@ -1135,13 +1137,13 @@ def ask(
     finally:
         cache.close()
     typer.echo("")
-    for line in _answer_summary(answer, log.spent_usd(), settings.answer_spend_limit_usd):
+    for line in _answer_summary(answer, guard):
         typer.echo(line, err=True)
     if strict and (answer.invalid_citations or answer.uncited):
         raise typer.Exit(code=3)
 
 
-def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
+def _answer_summary(answer: Answer, guard: SpendGuard) -> list[str]:
     usage = answer.usage
     price = "no list price" if answer.cost_usd is None else f"${answer.cost_usd:.4f}"
     lines = []
@@ -1164,7 +1166,11 @@ def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
         lines.append(f"  invalid citation {bad.citation.text}: {bad.reason}")
     if answer.uncited:
         lines.append("  the answer is marked ANSWERED but cites nothing")
-    lines.append(f"[spent so far: ${spent:.4f} of the ${limit:.2f} limit]")
+    spent = guard.spent()
+    lines.append(
+        f"[spent on asking (UTC): today ${spent.today_usd:.4f} of ${guard.daily_usd:.2f}, "
+        f"this month ${spent.month_usd:.4f} of ${guard.monthly_usd:.2f}]"
+    )
     return lines
 
 
@@ -1418,8 +1424,8 @@ def eval_command(
     With --answers (hybrid search, no reranking) every question is also answered from the context
     of `rag ask` and the answer is scored by the judge (correctness, groundedness, citations),
     next to the signals that need no model; the retrieval and the answer measures are in one
-    report. Answers and judgements are cached, so a second run costs nothing; the spend limit
-    counts both.
+    report. Answers and judgements are cached, so a second run costs nothing; both count against
+    the evaluation's spend limits (EVAL_DAILY_LIMIT_USD, EVAL_MONTHLY_LIMIT_USD).
     """
     settings = Settings()
     if answers and (mode is not EvalMode.HYBRID or rerank):
@@ -1647,18 +1653,21 @@ def _evaluate_answers(
     graph = open_graph(settings.graph_db_path)
     answer_cache = AnswerCache.open(settings.answer_cache_path)
     judge_cache = AnswerCache.open(settings.judge_cache_path)
+    guard = eval_guard(settings)
     tools = Tools(
         answer_cache,
-        AnswerLog(settings.answer_log_path),
+        AnswerLog(settings.answer_log_path, "eval"),
         judge_cache,
-        AnswerLog(settings.judge_log_path),
-        settings.answer_spend_limit_usd,
+        AnswerLog(settings.judge_log_path, "eval"),
+        guard,
     )
 
     pack_for = make_pack_for(graph)
 
     def progress(number: int, total: int) -> None:
-        typer.echo(f"  answer {number}/{total} (spent ${tools.spent():.4f})", err=True)
+        typer.echo(
+            f"  answer {number}/{total} (eval today ${guard.spent().today_usd:.4f})", err=True
+        )
 
     try:
         records = evaluate_answers(
@@ -2021,7 +2030,7 @@ def ablation_command(
     answers scored by the judge (both `ANSWER_MODEL`). The fixed-size chunks have an index of
     their own (ABLATION_QDRANT_PATH), built on the first run; the main index is only read. Query
     vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and
-    writes the same report. The spend limit (ANSWER_SPEND_LIMIT_USD) holds for the answers.
+    writes the same report. The evaluation's spend limits (EVAL_*_LIMIT_USD) hold for the answers.
     """
     settings = Settings()
     try:

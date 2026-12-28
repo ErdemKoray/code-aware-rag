@@ -4,17 +4,19 @@ The steps: the context is the pack of sprint 14, written with a line number befo
 (the model can then cite exact lines); the answer cache is asked first; on a miss the generator
 writes the answer, streamed; the status line (`STATUS: ANSWERED` or `STATUS: NOT_FOUND`, the
 first line of the reply) is taken off; every citation is checked against the blocks of the pack;
-the call is logged with its tokens and cost. A call that would take the spend over the limit is
-refused before anything is sent.
+the call is logged with its tokens and cost. A call that would take the spend over a limit is
+refused before anything is sent; one that breaks off after text has arrived was billed, so it is
+logged at its worst case.
 """
 
+import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from coderag.context.pack import Pack
 from coderag.embed.tokens import budget_tokens
 from coderag.generate.base import (
     Generation,
-    GenerationError,
     GenerationRequest,
     Generator,
     OnText,
@@ -31,12 +33,22 @@ from coderag.generate.prompt import (
     STATUS_NOT_FOUND,
     SYSTEM_PROMPT,
 )
+from coderag.generate.spend import SpendGuard, SpendLimitError
 
 STATUS_UNKNOWN = "UNKNOWN"  # the reply did not start with a status line
+STATUS_ABORTED = "ABORTED"  # in the log only: the reply broke off before its end
 
-
-class SpendLimitError(GenerationError):
-    """The call would take the money spent past the limit."""
+__all__ = [
+    "STATUS_ABORTED",
+    "STATUS_UNKNOWN",
+    "Answer",
+    "AnswerParams",
+    "SpendLimitError",
+    "StatusFilter",
+    "answer_question",
+    "split_status",
+    "worst_case_usd",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +144,7 @@ def answer_question(
     params: AnswerParams | None = None,
     cache: AnswerCache | None = None,
     log: AnswerLog | None = None,
-    spend_limit_usd: float | None = None,
+    guard: SpendGuard | None = None,
     on_text: OnText | None = None,
     keep_cut: bool = False,
 ) -> Answer:
@@ -155,72 +167,98 @@ def answer_question(
     if cached is None and keep_cut and cache is not None:
         cached = cache.get(cut_key)
         stop_reason = "max_tokens"
-    if cached is not None:
-        generation = Generation(cached.text, generator.model, cached.usage, stop_reason)
-        seconds = cached.seconds
-        status, body = split_status(cached.text)
-        if on_text is not None and body:
-            on_text(body)
-    else:
-        if log is not None and spend_limit_usd is not None:
-            spent = log.spent_usd()
-            worst = worst_case_usd(generator.model, request) or 0.0
-            if spent + worst > spend_limit_usd:
-                raise SpendLimitError(
-                    f"spent ${spent:.4f} so far and this call may cost ${worst:.4f}: that is past "
-                    f"the limit of ${spend_limit_usd:.2f} (ANSWER_SPEND_LIMIT_USD)"
+    worst = worst_case_usd(generator.model, request) or 0.0
+    held = guard.reserve(worst) if guard is not None and cached is None else nullcontext()
+    with held:  # the line of the log is written before the reservation is given up
+        if cached is not None:
+            generation = Generation(cached.text, generator.model, cached.usage, stop_reason)
+            seconds = cached.seconds
+            status, body = split_status(cached.text)
+            if on_text is not None and body:
+                on_text(body)
+        else:
+            shown = StatusFilter(on_text) if on_text is not None else None
+            received = False
+
+            def take(piece: str) -> None:
+                nonlocal received
+                received = True
+                if shown is not None:
+                    shown.feed(piece)
+
+            started = time.monotonic()
+            try:
+                generation = generator.generate(request, take)
+            except BaseException:  # also a reader that went away, or Ctrl+C
+                if received and log is not None:
+                    log.append(_aborted(generator.model, question, worst, started))
+                raise
+            if shown is not None:
+                shown.finish()
+            seconds = generation.seconds
+            status, body = split_status(generation.text)
+            kept = generation.stop_reason == "end_turn" or (
+                keep_cut and generation.stop_reason == "max_tokens"
+            )
+            if cache is not None and kept and generation.text.strip():
+                cache.put(
+                    key if generation.stop_reason == "end_turn" else cut_key,
+                    model=generator.model,
+                    question=question,
+                    context=context,
+                    text=generation.text,
+                    usage=generation.usage,
+                    seconds=seconds,
                 )
-        shown = StatusFilter(on_text) if on_text is not None else None
-        generation = generator.generate(request, shown.feed if shown else None)
-        if shown is not None:
-            shown.finish()
-        seconds = generation.seconds
-        status, body = split_status(generation.text)
-        kept = generation.stop_reason == "end_turn" or (
-            keep_cut and generation.stop_reason == "max_tokens"
+        cost = cost_usd(generator.model, generation.usage)
+        paid = 0.0 if cached is not None else (cost or 0.0)
+        checked = tuple(check_citations(body, pack.parts))
+        result = Answer(
+            text=body,
+            status=status,
+            model=generator.model,
+            usage=generation.usage,
+            cost_usd=cost,
+            paid_usd=paid,
+            from_cache=cached is not None,
+            stop_reason=generation.stop_reason,
+            seconds=seconds,
+            citations=checked,
+            context_tokens=pack.tokens,
+            request_id=generation.request_id,
         )
-        if cache is not None and kept and generation.text.strip():
-            cache.put(
-                key if generation.stop_reason == "end_turn" else cut_key,
-                model=generator.model,
-                question=question,
-                context=context,
-                text=generation.text,
-                usage=generation.usage,
-                seconds=seconds,
+        if log is not None:
+            log.append(
+                LogRecord(
+                    model=generator.model,
+                    prompt_version=PROMPT_VERSION,
+                    question=question,
+                    status=status,
+                    from_cache=result.from_cache,
+                    usage=generation.usage,
+                    cost_usd=cost,
+                    paid_usd=paid,
+                    citations=len(checked),
+                    invalid_citations=len(result.invalid_citations),
+                    seconds=seconds,
+                    request_id=generation.request_id,
+                )
             )
-    cost = cost_usd(generator.model, generation.usage)
-    paid = 0.0 if cached is not None else (cost or 0.0)
-    checked = tuple(check_citations(body, pack.parts))
-    result = Answer(
-        text=body,
-        status=status,
-        model=generator.model,
-        usage=generation.usage,
-        cost_usd=cost,
-        paid_usd=paid,
-        from_cache=cached is not None,
-        stop_reason=generation.stop_reason,
-        seconds=seconds,
-        citations=checked,
-        context_tokens=pack.tokens,
-        request_id=generation.request_id,
-    )
-    if log is not None:
-        log.append(
-            LogRecord(
-                model=generator.model,
-                prompt_version=PROMPT_VERSION,
-                question=question,
-                status=status,
-                from_cache=result.from_cache,
-                usage=generation.usage,
-                cost_usd=cost,
-                paid_usd=paid,
-                citations=len(checked),
-                invalid_citations=len(result.invalid_citations),
-                seconds=seconds,
-                request_id=generation.request_id,
-            )
-        )
     return result
+
+
+def _aborted(model: str, question: str, worst: float, started: float) -> LogRecord:
+    """The line of a call that broke off: its usage is unknown, so it counts at its worst case."""
+    return LogRecord(
+        model=model,
+        prompt_version=PROMPT_VERSION,
+        question=question,
+        status=STATUS_ABORTED,
+        from_cache=False,
+        usage=Usage(),
+        cost_usd=None,
+        paid_usd=worst,
+        citations=0,
+        invalid_citations=0,
+        seconds=time.monotonic() - started,
+    )

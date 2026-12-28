@@ -62,7 +62,7 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setenv("ANSWER_LOG_PATH", str(tmp_path / "answer_log.jsonl"))
     monkeypatch.setenv("JUDGE_CACHE_PATH", str(tmp_path / "judge.sqlite"))
     monkeypatch.setenv("JUDGE_LOG_PATH", str(tmp_path / "judge_log.jsonl"))
-    for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "ANSWER_SPEND_LIMIT_USD"):
+    for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "EVAL_DAILY_LIMIT_USD"):
         monkeypatch.delenv(name, raising=False)
     fake = FakeEmbedder(dim=DIM, model=MODEL)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: fake)
@@ -210,7 +210,7 @@ def test_a_missing_api_key_is_reported(setup, monkeypatch):
 
 
 def test_the_spend_limit_stops_the_run_and_says_how_to_go_on(setup, monkeypatch):
-    monkeypatch.setenv("ANSWER_SPEND_LIMIT_USD", "0.0000001")
+    monkeypatch.setenv("EVAL_DAILY_LIMIT_USD", "0.0000001")
 
     result = run_eval(setup, "--answers")
 
