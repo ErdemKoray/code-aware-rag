@@ -97,9 +97,44 @@ def test_the_better_result_adds_first(world):
     assert "(result 1)" in pieces[2].reason
 
 
+def test_further_results_come_after_everything_the_graph_added(world):
+    results = [world.hit("read_items"), world.hit("shout"), world.hit("Base.run")]
+    default = expand(results, world.graph, world.store, ExpandParams(seeds=1, per_result=2))
+
+    filled = expand(results, world.graph, world.store, ExpandParams(1, 2, fill_to=10))
+
+    assert filled[: len(default)] == default  # the context without the filler is untouched
+    further = filled[len(default) :]
+    assert names(further) == ["shout", "Base.run"]
+    assert [p.reason for p in further] == ["search result 2", "search result 3"]
+    assert min(p.priority for p in further) > max(p.priority for p in default)
+
+
+def test_filling_stops_at_the_place_asked_for_and_works_without_the_graph(world):
+    results = [world.hit("read_items"), world.hit("shout"), world.hit("Base.run")]
+
+    pieces = expand(results, world.graph, world.store, ExpandParams(1, 0, fill_to=2))
+
+    assert names(pieces) == ["read_items", "shout"]
+    assert [p.priority for p in pieces] == [0, 1]
+
+
+@pytest.mark.parametrize("fill_to", [0, 1, 2])
+def test_a_fill_that_does_not_reach_past_the_seeds_changes_nothing(world, fill_to):
+    results = [world.hit("read_items"), world.hit("shout"), world.hit("Base.run")]
+    params = ExpandParams(seeds=2, per_result=1, fill_to=fill_to)
+
+    assert expand(results, world.graph, world.store, params) == expand(
+        results, world.graph, world.store, ExpandParams(seeds=2, per_result=1)
+    )
+    assert params.wanted_results == 2
+
+
 def test_wrong_parameters_are_refused():
     with pytest.raises(ValueError):
         ExpandParams(per_result=-1)
+    with pytest.raises(ValueError):
+        ExpandParams(fill_to=-1)
     with pytest.raises(ValueError, match="unknown relations: friend"):
         ExpandParams(relations=("friend",))
 
