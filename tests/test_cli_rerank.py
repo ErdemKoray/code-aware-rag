@@ -150,7 +150,7 @@ def test_the_text_the_reranker_reads_is_the_text_of_the_chunk_by_default(setup):
 
 def test_the_embedding_text_mode_gives_the_reranker_the_header_and_context(setup, monkeypatch):
     monkeypatch.setenv("RERANK_DOCUMENT", "embedding")
-    monkeypatch.setenv("FASTAPI_REPO_PATH", str(setup[0]))
+    monkeypatch.setenv("REPO_PATH", str(setup[0]))
     reranker = setup[3]
 
     result = runner.invoke(app, ["search", "shout", "-n", "3", "--rerank", "--candidates", "3"])

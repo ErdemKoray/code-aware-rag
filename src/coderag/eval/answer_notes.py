@@ -93,7 +93,7 @@ def load_notes(path: Path) -> dict[str, AnswerNote]:
     return notes
 
 
-def verify_point(point: KeyPoint, root: Path) -> list[str]:
+def verify_point(point: KeyPoint, root: Path, roots: tuple[str, ...] = ROOTS) -> list[str]:
     """What is wrong with a point in the repository at `root`; empty when it checks out."""
     path = PurePosixPath(point.file)
     if (
@@ -101,9 +101,9 @@ def verify_point(point: KeyPoint, root: Path) -> list[str]:
         or ".." in path.parts
         or "\\" in point.file
         or path.suffix != ".py"
-        or not point.file.startswith(ROOTS)
+        or not point.file.startswith(roots)
     ):
-        return [f"{point.file!r} is not a .py file under fastapi/ or tests/"]
+        return [f"{point.file!r} is not a .py file under {' or '.join(roots)}"]
     target = root / point.file
     if not target.is_file():
         return [f"{point.file} does not exist"]
@@ -126,11 +126,11 @@ def verify_point(point: KeyPoint, root: Path) -> list[str]:
     return problems
 
 
-def verify_note(note: AnswerNote, root: Path) -> list[str]:
+def verify_note(note: AnswerNote, root: Path, roots: tuple[str, ...] = ROOTS) -> list[str]:
     return [
         f"{note.id} point {number}: {problem}"
         for number, point in enumerate(note.points, start=1)
-        for problem in verify_point(point, root)
+        for problem in verify_point(point, root, roots)
     ]
 
 

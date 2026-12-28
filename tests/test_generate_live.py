@@ -32,7 +32,7 @@ def generator() -> AnthropicGenerator:
 
 def spent_log() -> AnswerLog:
     """What a live test spends is in the answer log, like any other answer."""
-    return AnswerLog(Settings().answer_log_path)
+    return AnswerLog(Settings().answer_log_path, "eval")  # a test is not use
 
 
 PACK = make_pack(("app/math.py", 10, 14))

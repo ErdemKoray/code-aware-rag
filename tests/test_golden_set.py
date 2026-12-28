@@ -61,7 +61,7 @@ def test_no_question_asks_about_the_places_another_one_already_covers(questions)
 
 def test_every_expected_file_symbol_and_line_range_exists_in_the_clone(questions):
     settings = Settings()
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     indexed = frozenset(f.path for f in scan(root, settings.max_file_size_bytes).included)

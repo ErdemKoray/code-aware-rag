@@ -1,20 +1,25 @@
+import sqlite3
 from dataclasses import replace
 
 import pytest
 from generate_helpers import make_pack
 
 from coderag.context.pack import Pack
+from coderag.embed.tokens import budget_tokens
 from coderag.generate.answer import (
     AnswerParams,
     SpendLimitError,
     StatusFilter,
     answer_question,
     split_status,
+    worst_case_usd,
 )
-from coderag.generate.base import Usage
+from coderag.generate.base import GenerationError, GenerationRequest, Usage
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.pricing import cost_usd
+from coderag.generate.spend import SpendGuard
 
 PACK = make_pack(("fastapi/routing.py", 100, 150), ("app/main.py", 5, 9))
 MODEL = "claude-haiku-5-5"  # a name with a price, the fake does the writing
@@ -115,12 +120,46 @@ def test_every_answer_is_logged_and_a_cached_one_costs_nothing(tmp_path):
     assert log.spent_usd() == pytest.approx(first.paid_usd)
 
 
+def guard_of(log: AnswerLog, limit: float) -> SpendGuard:
+    return SpendGuard("use", [log], daily_usd=limit, monthly_usd=limit)
+
+
+@pytest.mark.parametrize("raised", [GenerationError("lost"), KeyboardInterrupt()])
+def test_a_reply_that_breaks_off_after_text_is_logged_at_its_worst_case(tmp_path, raised):
+    class Broken(FakeGenerator):
+        def generate(self, request, on_text=None):
+            on_text("STATUS: ANSWERED\nHalf of")
+            raise raised
+
+    log, cache = AnswerLog(tmp_path / "l"), AnswerCache.open(":memory:")
+
+    with pytest.raises(type(raised)):
+        answer_question("How?", PACK, Broken("claude-haiku-5-5"), cache=cache, log=log)
+
+    (line,) = log.records()
+    assert line["status"] == "ABORTED" and line["paid_usd"] > 0 and line["cost_usd"] is None
+    assert cache.count() == 0
+
+
+def test_a_call_that_fails_before_any_text_costs_nothing(tmp_path):
+    class Refused(FakeGenerator):
+        def generate(self, request, on_text=None):
+            raise GenerationError("refused")
+
+    log = AnswerLog(tmp_path / "l")
+
+    with pytest.raises(GenerationError):
+        answer_question("How?", PACK, Refused("claude-haiku-5-5"), log=log)
+
+    assert log.records() == []
+
+
 def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path):
     fake, log = FakeGenerator(MODEL), AnswerLog(tmp_path / "l")
     log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 1.9995, 0, 0, 0.0))
 
     with pytest.raises(SpendLimitError, match="past the limit"):
-        answer_question("How?", PACK, fake, log=log, spend_limit_usd=2.0)
+        answer_question("How?", PACK, fake, log=log, guard=guard_of(log, 2.0))
 
     assert fake.requests == [] and len(log.records()) == 1
 
@@ -128,9 +167,9 @@ def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path
 def test_a_call_within_the_limit_and_a_cached_one_past_it_both_go_through(tmp_path):
     fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
 
-    answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+    answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
     log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 5.0, 0, 0, 0.0))
-    again = answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+    again = answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
 
     assert again.from_cache  # the answer is already there: no money, no limit to hit
 
@@ -210,3 +249,33 @@ def test_a_cut_reply_is_kept_only_for_an_evaluation_and_stays_marked(tmp_path):
     assert first.stop_reason == again.stop_reason == "max_tokens"
     assert again.from_cache and again.text == first.text and again.paid_usd == 0.0
     assert not plain.from_cache and len(generator.requests) == 2
+
+
+def test_a_cache_that_cannot_be_written_does_not_lose_the_answer_or_its_cost(tmp_path):
+    class Locked(AnswerCache):
+        def put(self, *args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+
+    log = AnswerLog(tmp_path / "l")
+
+    answer = answer_question(
+        "How?",
+        PACK,
+        FakeGenerator("claude-haiku-5-5"),
+        cache=Locked.open(":memory:"),
+        log=log,
+    )
+
+    assert answer.text and len(log.records()) == 1 and log.spent_usd() > 0
+
+
+def test_the_worst_case_prices_the_prompt_as_a_cache_write():
+    request = GenerationRequest("s" * 3000, "c" * 3000, "q" * 3000, 100, "low")
+    prompt = budget_tokens(request.system + request.context + request.question)
+
+    worst = worst_case_usd("claude-haiku-5-5", request)
+
+    assert worst == cost_usd(
+        "claude-haiku-5-5", Usage(cache_write_tokens=prompt, output_tokens=100)
+    )
+    assert worst > cost_usd("claude-haiku-5-5", Usage(input_tokens=prompt, output_tokens=100))

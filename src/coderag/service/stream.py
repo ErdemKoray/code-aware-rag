@@ -42,8 +42,10 @@ class Finished:
     answer: Answer
     blocks: list[SourceBlock]
     citations: list[SourceCitation]
-    spent_usd: float
-    limit_usd: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 @dataclass(frozen=True, slots=True)

@@ -3,8 +3,11 @@
 import tomllib
 from pathlib import Path
 
+import httpx
 import pytest
 from live_guard import live_skip_reason
+
+from coderag.config import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,3 +47,14 @@ def test_a_live_test_may_run_with_a_key_outside_ci():
 def test_the_key_name_of_a_live_test_is_in_its_skip_reason():
     assert live_skip_reason({}, None, "ANTHROPIC_API_KEY") == "ANTHROPIC_API_KEY is not set"
     assert live_skip_reason({"CI": "true"}, "a-key", "ANTHROPIC_API_KEY") is not None
+
+
+def test_a_test_cannot_reach_voyage_with_a_real_client():
+    with pytest.raises(AssertionError, match="Voyage"), httpx.Client() as client:
+        client.post("https://api.voyageai.com/v1/embeddings", json={})
+
+
+def test_a_test_does_not_see_the_real_cost_logs():
+    settings = Settings()
+
+    assert "data" not in (settings.answer_log_path.parent.name, settings.judge_log_path.parent.name)

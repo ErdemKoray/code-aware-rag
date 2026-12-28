@@ -35,7 +35,7 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setenv("EMBEDDING_DIM", str(DIM))
     monkeypatch.setenv("ANSWER_CACHE_PATH", str(tmp_path / "answers.sqlite"))
     monkeypatch.setenv("ANSWER_LOG_PATH", str(tmp_path / "answer_log.jsonl"))
-    for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "ANSWER_SPEND_LIMIT_USD"):
+    for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "ANSWER_DAILY_LIMIT_USD"):
         monkeypatch.delenv(name, raising=False)
     fake = FakeEmbedder(dim=DIM, model=MODEL)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: fake)
@@ -69,7 +69,7 @@ def test_the_answer_is_printed_with_its_citation_and_the_report_goes_to_the_erro
     assert result.stdout.startswith("The code is in") and "STATUS" not in result.stdout
     assert "claude-haiku-5-5" in result.stderr and "tokens:" in result.stderr
     assert "1 citations, 0 invalid" in result.stderr
-    assert "spent so far: $" in result.stderr
+    assert "spent on asking (UTC): today $" in result.stderr
     assert "tokens:" not in result.stdout
 
 
@@ -148,7 +148,7 @@ def test_a_missing_key_is_named_and_a_failed_call_is_reported(setup, monkeypatch
 def test_the_spend_limit_stops_a_call_before_it_is_made(setup, monkeypatch):
     first = ask()
     assert first.exit_code == 0
-    monkeypatch.setenv("ANSWER_SPEND_LIMIT_USD", "0.0000001")
+    monkeypatch.setenv("ANSWER_DAILY_LIMIT_USD", "0.0000001")
 
     result = ask("--no-cache")
 

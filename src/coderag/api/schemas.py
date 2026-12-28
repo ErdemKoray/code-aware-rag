@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from coderag.chunking.model import ChunkKind
+
 Mode = Literal["hybrid", "dense", "sparse"]
 Tier = Literal["dev", "final"]
 
@@ -56,7 +58,9 @@ class SearchRequest(Request):
     query: str = Field(min_length=1, max_length=4000)
     limit: int = Field(10, ge=1, le=50)
     mode: Mode = "hybrid"
-    kinds: list[str] | None = Field(None, description="Only these kinds (function, class, ...).")
+    kinds: list[ChunkKind] | None = Field(
+        None, max_length=len(ChunkKind), description="Only these kinds."
+    )
     include_tests: bool = True
     include_text: bool = Field(False, description="Put the text of each chunk in the result.")
 
@@ -208,8 +212,10 @@ class HealthResponse(Response):
     embedding_model: str
     answer_model: str
     answer_final_model: str
-    spent_usd: float
-    spend_limit_usd: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 class JobResponse(BaseModel):
@@ -278,8 +284,10 @@ class DoneEvent(BaseModel):
     cost_usd: float | None
     paid_usd: float
     seconds: float
-    spent_usd: float
-    limit_usd: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
 
 
 class ErrorEvent(ErrorBody):

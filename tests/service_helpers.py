@@ -27,13 +27,17 @@ def service_env(monkeypatch, tmp_path: Path) -> Settings:
     for key, value in {
         "QDRANT_PATH": tmp_path / "qdrant",
         "QDRANT_COLLECTION": "test_chunks",
-        "FASTAPI_REPO_PATH": repo,
+        "REPO_PATH": repo,
         "ANSWER_CACHE_PATH": tmp_path / "answer_cache.sqlite",
         "ANSWER_LOG_PATH": tmp_path / "answer_log.jsonl",
         "MAX_FILE_SIZE_BYTES": 500_000,
         "MAX_CHUNK_BYTES": 4_000,
         "VOYAGE_MODEL": MODEL,
         "EMBEDDING_DIM": DIM,
+        # the API's guards are tested on their own (test_api_guards.py)
+        "API_INDEX_ENABLED": "true",
+        "API_ALLOW_COSTLY_OPTIONS": "true",
+        "API_ALLOWED_HOSTS": "testserver",
     }.items():
         monkeypatch.setenv(key, str(value))
     return Settings(_env_file=None)

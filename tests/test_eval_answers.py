@@ -20,6 +20,7 @@ from coderag.generate.answer import AnswerParams, SpendLimitError
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog
+from coderag.generate.spend import SpendGuard
 
 HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-6"
 SCORES = {
@@ -52,12 +53,17 @@ def question(**changes) -> GoldenQuestion:
 
 
 def tools(tmp_path, limit=None) -> Tools:
+    answer_log = AnswerLog(tmp_path / "answers.jsonl", "eval")
+    judge_log = AnswerLog(tmp_path / "judge.jsonl", "eval")
+    guard = None
+    if limit is not None:
+        guard = SpendGuard("eval", [answer_log, judge_log], daily_usd=limit, monthly_usd=limit)
     return Tools(
         answer_cache=AnswerCache.open(tmp_path / "answers.sqlite"),
-        answer_log=AnswerLog(tmp_path / "answers.jsonl"),
+        answer_log=answer_log,
         judge_cache=AnswerCache.open(tmp_path / "judge.sqlite"),
-        judge_log=AnswerLog(tmp_path / "judge.jsonl"),
-        spend_limit_usd=limit,
+        judge_log=judge_log,
+        guard=guard,
     )
 
 

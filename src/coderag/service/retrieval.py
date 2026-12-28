@@ -28,16 +28,19 @@ def retrieve_hits(
     mode: Mode = "hybrid",
     kinds: Sequence[str] | None = None,
     include_tests: bool = True,
+    vector: list[float] | None = None,
 ) -> list[FusedHit]:
-    """The best `limit` chunks for the query. A sparse search needs no embedder."""
+    """The best `limit` chunks for the query. A sparse search needs no embedder; with `vector`
+    the query has been embedded already."""
     if mode == "sparse":
         hits = store.search_sparse(query, limit=limit, kinds=kinds, include_tests=include_tests)
         return [
             FusedHit(hit, None, rank, None, hit.score) for rank, hit in enumerate(hits, start=1)
         ]
-    if embedder is None:
-        raise ValueError("a dense or hybrid search needs an embedder")
-    vector = embedder.embed_query(query)
+    if vector is None:
+        if embedder is None:
+            raise ValueError("a dense or hybrid search needs an embedder")
+        vector = embedder.embed_query(query)
     if mode == "dense":
         hits = store.search(vector, limit=limit, kinds=kinds, include_tests=include_tests)
         return [
@@ -63,6 +66,7 @@ def retrieve_pack(
     fusion: FusionParams,
     *,
     include_tests: bool = True,
+    vector: list[float] | None = None,
 ) -> Pack | None:
     """The context for a question: None when nothing was found or nothing fits the budget."""
     found = retrieve_hits(
@@ -72,6 +76,7 @@ def retrieve_pack(
         limit=chosen.expand.wanted_results,
         fusion=fusion,
         include_tests=include_tests,
+        vector=vector,
     )
     results = [item.hit for item in found]
     pack = build_context(results, graph, store, chosen) if results else None

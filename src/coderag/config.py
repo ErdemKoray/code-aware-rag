@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -22,8 +22,18 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     voyage_api_key: SecretStr | None = None
 
-    # Target repository, pinned so evaluation results stay comparable.
-    fastapi_repo_path: Path = Path("data/repos/fastapi")
+    # The repository that is scanned, indexed and asked about (REPO_PATH; the older name
+    # FASTAPI_REPO_PATH still works). The default is the pinned target of the evaluation.
+    repo_path: Path = Field(
+        default=Path("data/repos/fastapi"),
+        validation_alias=AliasChoices("repo_path", "fastapi_repo_path"),
+    )
+    # The folder of what is made from the repository: the vector index, its manifest and the
+    # symbol graph. Give another repository a folder of its own. A path set on its own
+    # (QDRANT_PATH, MANIFEST_PATH, GRAPH_DB_PATH) wins over it. Caches and cost logs are not
+    # per repository and stay where their own settings say.
+    index_dir: Path = Path("data/index")
+    # The pinned version of the default repository.
     fastapi_tag: str = "0.143.0"
     fastapi_sha: str = "f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007"
 
@@ -106,9 +116,13 @@ class Settings(BaseSettings):
     answer_log_path: Path = Path("data/index/answer_log.jsonl")  # tokens and cost of every answer
     judge_cache_path: Path = Path("data/index/judge_cache.sqlite")  # judgements already made
     judge_log_path: Path = Path("data/index/judge_log.jsonl")  # tokens and cost of every judgement
-    # A call that would take the money spent (the sum of the logs) past this is refused before it
-    # is sent. Raise it on purpose; the budget of the project is not this number.
-    answer_spend_limit_usd: float = Field(default=2.0, gt=0)
+    # A call that could take the money paid in a day or a month (UTC, read from the logs) past
+    # its limit is refused before it is sent. Asking (`rag ask`, the API) and evaluating are
+    # counted apart (sprint 20). Raise one on purpose; 0 means nothing may be spent.
+    answer_daily_limit_usd: float = Field(default=0.5, ge=0)
+    answer_monthly_limit_usd: float = Field(default=5.0, ge=0)
+    eval_daily_limit_usd: float = Field(default=1.0, ge=0)
+    eval_monthly_limit_usd: float = Field(default=5.0, ge=0)
 
     # The HTTP service (sprint 16): `rag serve`. It listens on this machine only unless it is told
     # otherwise on the command line; no origin may call it from a browser unless listed here
@@ -120,10 +134,38 @@ class Settings(BaseSettings):
     # anything is sent (a full index of the FastAPI repository is about 900 000 tokens: build it
     # with `rag index`, which is a decision of the owner).
     api_index_max_tokens: int = Field(default=100_000, ge=0)
+    # The API has no authentication, so what a stranger could do with it is off unless asked for
+    # (sprint 20): `POST /index` changes the index and spends on embeddings, and a request may
+    # not ask for more than the settings give (the final model, no answer cache, a longer answer
+    # or a larger context).
+    api_index_enabled: bool = False
+    api_allow_costly_options: bool = False
+    # The host names the service answers to (without port). A page that points a name of its own
+    # at 127.0.0.1 is refused.
+    api_allowed_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["127.0.0.1", "localhost", "[::1]"]
+    )
 
-    @field_validator("api_cors_origins", mode="before")
+    @model_validator(mode="after")
+    def _paths_under_index_dir(self) -> "Settings":
+        for name, file in (
+            ("qdrant_path", "qdrant"),
+            ("manifest_path", "manifest.sqlite"),
+            ("graph_db_path", "graph.sqlite"),
+        ):
+            if name not in self.model_fields_set:
+                setattr(self, name, self.index_dir / file)
+        return self
+
+    @property
+    def project_name(self) -> str:
+        """What the repository is called where a text names it (the judge's rubric)."""
+        name = self.repo_path.resolve().name
+        return "FastAPI" if name == "fastapi" else name
+
+    @field_validator("api_cors_origins", "api_allowed_hosts", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_list(cls, value: object) -> object:
         if isinstance(value, str):
             text = value.strip()
             if text.startswith("["):

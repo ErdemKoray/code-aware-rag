@@ -160,6 +160,15 @@ def test_the_key_comes_from_the_settings_and_a_missing_one_is_named_not_shown(mo
     assert made.model == "claude-sonnet-5-6"
 
 
+def test_a_model_without_a_price_is_refused_because_it_could_not_be_limited(monkeypatch):
+    from coderag.config import MissingSettingError, Settings
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+
+    with pytest.raises(MissingSettingError, match="no list price is known"):
+        AnthropicGenerator.from_settings(Settings(_env_file=None), "claude-unheard-of")
+
+
 def test_a_test_cannot_reach_the_api_even_with_a_real_client_and_a_key():
     real = AnthropicGenerator(KEY, "claude-haiku-5-5")  # the real SDK client, no stub
 

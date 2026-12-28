@@ -19,7 +19,7 @@ def settings() -> Settings:
 
 @pytest.fixture(scope="module")
 def clone(settings: Settings) -> Path:
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     # Without its own .git, `git -C` would silently answer for the enclosing repository.
     if not (root / ".git").exists():
         pytest.skip(f"FastAPI clone not found at {root}")

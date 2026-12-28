@@ -63,8 +63,10 @@ def encode(event: Event) -> Iterator[str]:
                 cost_usd=answer.cost_usd,
                 paid_usd=answer.paid_usd,
                 seconds=answer.seconds,
-                spent_usd=event.spent_usd,
-                limit_usd=event.limit_usd,
+                spent_today_usd=event.spent_today_usd,
+                daily_limit_usd=event.daily_limit_usd,
+                spent_month_usd=event.spent_month_usd,
+                monthly_limit_usd=event.monthly_limit_usd,
             ),
         )
     elif isinstance(event, Failed):

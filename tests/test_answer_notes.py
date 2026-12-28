@@ -150,7 +150,7 @@ def test_every_golden_question_has_key_points_that_are_in_the_clone():
     notes = load_notes(root / "answer_notes.jsonl")
 
     assert sorted(notes) == sorted(q.id for q in questions)  # a note for each, none extra
-    clone = Settings().fastapi_repo_path
+    clone = Settings().repo_path
     if not clone.is_dir():
         pytest.skip(f"FastAPI clone not found at {clone}")
     problems = [problem for note in notes.values() for problem in verify_note(note, clone)]

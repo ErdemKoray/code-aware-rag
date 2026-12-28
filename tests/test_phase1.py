@@ -245,7 +245,7 @@ def test_the_command_fails_for_a_missing_directory(tmp_path):
 
 def test_the_committed_report_is_what_the_command_prints_now():
     settings = Settings()
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     if not REPORT.exists():

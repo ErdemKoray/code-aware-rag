@@ -43,7 +43,7 @@ def test_every_question_has_its_key_points(heldout):
 
 def test_the_places_and_the_points_are_in_the_clone(heldout):
     settings = Settings()
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     indexed = frozenset(f.path for f in scan(root, settings.max_file_size_bytes).included)

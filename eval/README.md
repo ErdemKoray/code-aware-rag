@@ -36,6 +36,19 @@ A number seen once is no longer unseen, so every use is listed here:
 |---|---|---|
 | 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
 
+## The second repository (`click.jsonl`, `click_notes.jsonl`)
+
+10 questions, `c01`-`c10`, two of each type, about click (`data/repos/click`, tag `8.5.1`), with their
+key points; a check that the pipeline works on a repository it was not built around
+([reports/second-repo.md](../reports/second-repo.md)). No setting is chosen on them. One fresh
+subagent wrote both files; it was told to read only the click clone, and its tool calls, read back
+from the transcript, stayed there and in its output folder. The tool it runs in had put this
+project's `CLAUDE.md`, the sprint instructions and recent commit titles into its context. The
+instruction was that of `g01`-`g15` with these changes: two questions of each type, answers under
+`src/click/` (at least 6) or `tests/` (at least 2), and `dependencies` meaning the helpers, classes
+and settings a feature relies on (click has no `Depends`). `tests/test_click_set.py` checks every
+file, symbol, line range, quote and term against the clone.
+
 ## Schema
 
 One JSON object per line. Unknown fields are rejected.

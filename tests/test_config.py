@@ -187,7 +187,10 @@ def test_the_answer_defaults_use_the_small_model_and_keep_the_spend_limited(monk
         "ANSWER_FINAL_MODEL",
         "ANSWER_MAX_TOKENS",
         "ANSWER_EFFORT",
-        "ANSWER_SPEND_LIMIT_USD",
+        "ANSWER_DAILY_LIMIT_USD",
+        "ANSWER_MONTHLY_LIMIT_USD",
+        "EVAL_DAILY_LIMIT_USD",
+        "EVAL_MONTHLY_LIMIT_USD",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -196,7 +199,18 @@ def test_the_answer_defaults_use_the_small_model_and_keep_the_spend_limited(monk
     assert settings.answer_model == "claude-haiku-5-5"
     assert settings.answer_final_model == "claude-sonnet-5-6"
     assert (settings.answer_max_tokens, settings.answer_effort) == (2_000, "low")
-    assert settings.answer_spend_limit_usd == 2.0
+    assert (settings.answer_daily_limit_usd, settings.answer_monthly_limit_usd) == (0.5, 5.0)
+    assert (settings.eval_daily_limit_usd, settings.eval_monthly_limit_usd) == (1.0, 5.0)
+
+
+@pytest.mark.parametrize("name", ["ANSWER_DAILY_LIMIT_USD", "EVAL_MONTHLY_LIMIT_USD"])
+def test_a_spend_limit_of_zero_is_allowed_and_a_negative_one_is_not(monkeypatch, name):
+    monkeypatch.setenv(name, "0")
+    assert getattr(Settings(_env_file=None), name.lower()) == 0
+
+    monkeypatch.setenv(name, "-1")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
 
 
 def test_an_unknown_answer_effort_is_refused(monkeypatch):
@@ -207,13 +221,23 @@ def test_an_unknown_answer_effort_is_refused(monkeypatch):
 
 
 def test_the_service_listens_on_this_machine_only_and_lets_no_origin_in_by_default(monkeypatch):
-    for name in ("API_HOST", "API_PORT", "API_CORS_ORIGINS", "API_INDEX_MAX_TOKENS"):
+    for name in (
+        "API_HOST",
+        "API_PORT",
+        "API_CORS_ORIGINS",
+        "API_INDEX_MAX_TOKENS",
+        "API_INDEX_ENABLED",
+        "API_ALLOW_COSTLY_OPTIONS",
+        "API_ALLOWED_HOSTS",
+    ):
         monkeypatch.delenv(name, raising=False)
 
     settings = Settings(_env_file=None)
 
     assert (settings.api_host, settings.api_port) == ("127.0.0.1", 8000)
     assert settings.api_cors_origins == [] and settings.api_index_max_tokens == 100_000
+    assert not settings.api_index_enabled and not settings.api_allow_costly_options
+    assert settings.api_allowed_hosts == ["127.0.0.1", "localhost", "[::1]"]
 
 
 @pytest.mark.parametrize(

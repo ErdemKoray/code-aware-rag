@@ -1,11 +1,14 @@
 """Staying under the rate limit, and waiting before a retry (decisions E9 and E10).
 
 `RateLimiter` keeps the requests of the last 60 seconds (their count and their tokens) and makes
-a new request wait until it fits under both limits. The clock and the sleep are parameters, so
-tests do not wait. `backoff_delay` is the exponential wait between two tries of a failed request.
+a new request wait until it fits under both limits. Threads may share one (the service embeds
+queries of several requests at once); they sleep without holding each other up. The clock and the
+sleep are parameters, so tests do not wait. `backoff_delay` is the exponential wait between two
+tries of a failed request.
 """
 
 import random
+import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -44,6 +47,7 @@ class RateLimiter:
         self._sleep = sleep
         self._window: deque[Reservation] = deque()
         self._last: float | None = None  # when the latest request was let through
+        self._lock = threading.Lock()  # guards the window; never held while sleeping
         self.waited = 0.0  # seconds spent waiting for room, for the logs
 
     @property
@@ -72,24 +76,25 @@ class RateLimiter:
     def acquire(self, tokens: int) -> Reservation:
         """Wait until a request of about `tokens` tokens fits, then take its room."""
         while True:
-            now = self._clock()
-            while self._window and now - self._window[0].at >= WINDOW_SECONDS:
-                self._window.popleft()
-            used = sum(r.tokens for r in self._window)
-            fits = len(self._window) < self._requests and (
-                not self._window or used + tokens <= self._tokens
-            )
-            gap = self._gap_wait(now)
-            if fits and gap <= 0:
-                reservation = Reservation(at=now, tokens=tokens)
-                self._window.append(reservation)
-                self._last = now
-                return reservation
-            wait = max(
-                self._window[0].at + WINDOW_SECONDS - now if not fits else 0.0,
-                gap,
-            )
-            self.waited += wait
+            with self._lock:
+                now = self._clock()
+                while self._window and now - self._window[0].at >= WINDOW_SECONDS:
+                    self._window.popleft()
+                used = sum(r.tokens for r in self._window)
+                fits = len(self._window) < self._requests and (
+                    not self._window or used + tokens <= self._tokens
+                )
+                gap = self._gap_wait(now)
+                if fits and gap <= 0:
+                    reservation = Reservation(at=now, tokens=tokens)
+                    self._window.append(reservation)
+                    self._last = now
+                    return reservation
+                wait = max(
+                    self._window[0].at + WINDOW_SECONDS - now if not fits else 0.0,
+                    gap,
+                )
+                self.waited += wait
             self._sleep(wait)
 
     def _gap_wait(self, now: float) -> float:

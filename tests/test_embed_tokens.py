@@ -79,7 +79,7 @@ def test_a_long_run_of_letters_is_not_counted_as_one_token():
 def calibration_requests():
     """(texts of a request, tokens the service counted) for every measured request."""
     settings = Settings(_env_file=None)
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
