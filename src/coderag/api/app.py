@@ -155,6 +155,21 @@ def symbols(
     )
 
 
+@router.get("/code", responses=_errors(404, 409, 422, 503))
+def code(
+    engine: EngineDep,
+    path: Annotated[str, Query(min_length=1, max_length=500, description="As in a citation.")],
+    start: Annotated[int, Query(ge=1)],
+    end: Annotated[int, Query(ge=1)],
+) -> schemas.CodeResponse:
+    """Lines of an indexed file, to show what a citation points at.
+
+    Only files of the index are read, by their exact path; anything else is `not_found`. A file
+    that changed since it was indexed is refused (`index_mismatch`): its lines have moved.
+    """
+    return schemas.CodeResponse.model_validate(engine.code(path, start, end))
+
+
 def _job(job: Job) -> schemas.JobResponse:
     return schemas.JobResponse(
         id=job.id,

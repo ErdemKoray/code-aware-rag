@@ -48,6 +48,7 @@ from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexOutcome, IndexRefused, plan_dry_run, run_index
 from coderag.service.jobs import Job, JobRunner
 from coderag.service.retrieval import Found, Mode, retrieve_context, retrieve_hits
+from coderag.service.source import SourceLines, read_lines
 from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
 from coderag.service.trace import NO_PIECES, PieceMap, piece_map, trace_of
 
@@ -119,6 +120,7 @@ class Engine:
         self._embedder_lock = threading.Lock()
         self._lock = threading.Lock()  # one thread at a time on the Qdrant client
         self._indexing = False
+        self._files: tuple[tuple[int, int], dict[str, str]] | None = None  # see `_indexed_files`
         self.jobs = JobRunner()
 
     def close(self) -> None:
@@ -340,6 +342,33 @@ class Engine:
                 return SymbolLookup([describe(connection, symbol) for symbol in found], text)
             finally:
                 connection.close()
+
+    def code(self, path: str, start: int, end: int) -> SourceLines:
+        """Lines of a file of the index (see `service.source` for what is refused)."""
+        return read_lines(self.settings.repo_path, self._indexed_files(), path, start, end)
+
+    def _indexed_files(self) -> dict[str, str]:
+        """{path: sha256} of the graph's files, read again only when the graph was replaced. While
+        an index job runs the last list serves, so the notes of an answer can still be opened."""
+        kept = self._files
+        if kept is not None and self._indexing:
+            return kept[1]
+        try:
+            stat = self.settings.graph_db_path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+        except FileNotFoundError:
+            stamp = None
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
+        with self._reading():
+            graph = self._graph()
+            try:
+                files = dict(graph.execute("SELECT path, sha256 FROM files").fetchall())
+            finally:
+                graph.close()
+        if stamp is not None:
+            self._files = (stamp, files)
+        return files
 
     # --- answering ---------------------------------------------------------------------------
 

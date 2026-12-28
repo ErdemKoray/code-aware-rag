@@ -142,6 +142,14 @@ class Citation(Response):
     reason: str = Field(description="Why it is not valid; empty when it is.")
 
 
+class CodeResponse(Response):
+    path: str
+    start_line: int
+    end_line: int = Field(description="The last line given; the file may end before the request.")
+    line_count: int = Field(description="Lines of the whole file.")
+    lines: list[str]
+
+
 class LinkOut(Response):
     resolution: str
     target: str | None
