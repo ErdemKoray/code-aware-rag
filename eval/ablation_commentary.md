@@ -63,3 +63,6 @@ The default settings were not changed. **"Fill the budget" is a finding made aft
 the same 50 questions, and it is not verified:** `3b` was added after the first results were
 seen. A held-out set of new questions is needed before either it or the reranker becomes a
 default.
+
+Since sprint 19 the default does fill the budget, decided on a held-out set
+([heldout.md](heldout.md)). "Default" on this page means the default of sprint 18.
