@@ -1,0 +1,4825 @@
+{
+ "schema": 1,
+ "run_id": "20261228-183706-hybrid-28a868a",
+ "created_at": "2026-12-28T18:37:06+00:00",
+ "mode": "hybrid",
+ "code": {
+  "commit": "28a868ad509a141b4a0eca075e070fa0b4ba089a",
+  "dirty": false
+ },
+ "repository": "click@cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+ "golden": {
+  "sha256": "8c0ebca8cd1887af24ae9b49dc93d2e58d6d83b5bf6ec9c1bdd67772549ff1b3",
+  "questions": 10
+ },
+ "depth": 10,
+ "settings": {
+  "collection": "chunks_hybrid",
+  "qdrant": "local",
+  "sparse_average_length": 103.7547918043622,
+  "rrf_k": 10,
+  "rrf_dense_weight": 1.0,
+  "rrf_sparse_weight": 0.75,
+  "rrf_test_weight": 0.8,
+  "rrf_depth": 50,
+  "embedding_model": "voyage-4",
+  "embedding_dim": 1024,
+  "points": 1513
+ },
+ "query_cache": {
+  "queries": 10,
+  "cached": 20,
+  "sent": 0,
+  "tokens": 0
+ },
+ "questions": [
+  {
+   "id": "c01",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is the marker defined that lets click tell a value nobody supplied apart from an explicit None?",
+   "expected_files": [
+    "src/click/_utils.py"
+   ],
+   "file_ranks": [
+    9
+   ],
+   "place_rank": 9,
+   "hits": [
+    {
+     "path": "src/click/core.py",
+     "start_line": 3082,
+     "end_line": 3113,
+     "qualified_name": "Option._infer_flag_kind",
+     "kind": "method",
+     "score": 0.1125
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2409,
+     "end_line": 2415,
+     "qualified_name": "Parameter._hide_unset",
+     "kind": "method",
+     "score": 0.10111662531017371
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 464,
+     "end_line": 496,
+     "qualified_name": "test_default_map_with_callable_flag_value",
+     "kind": "function",
+     "score": 0.09665071770334928
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3154,
+     "end_line": 3176,
+     "qualified_name": "Option._resolve_lazy_default",
+     "kind": "method",
+     "score": 0.0875
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3069,
+     "end_line": 3080,
+     "qualified_name": "Option.flag_activation_value",
+     "kind": "method",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 3344,
+     "end_line": 3400,
+     "qualified_name": "test_flag_group_unset_vs_none_vs_explicit",
+     "kind": "function",
+     "score": 0.07857142857142857
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3222,
+     "end_line": 3252,
+     "qualified_name": "Option.get_default",
+     "kind": "method",
+     "score": 0.075
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 458,
+     "end_line": 461,
+     "qualified_name": "_Marker",
+     "kind": "class",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "src/click/_utils.py",
+     "start_line": 31,
+     "end_line": 45,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3627,
+     "end_line": 3681,
+     "qualified_name": "Option.consume_value",
+     "kind": "method",
+     "score": 0.07026143790849673
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "type": "definition",
+   "source": "tests",
+   "question": "Where is the shared pytest fixture defined that hands each test a fresh command line runner?",
+   "expected_files": [
+    "tests/conftest.py"
+   ],
+   "file_ranks": [
+    3
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "src/click/testing.py",
+     "start_line": 740,
+     "end_line": 796,
+     "qualified_name": "CliRunner.isolated_filesystem",
+     "kind": "method",
+     "score": 0.12373737373737373
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 805,
+     "end_line": 838,
+     "qualified_name": "test_capture_pytest_matrix",
+     "kind": "function",
+     "score": 0.11153846153846154
+    },
+    {
+     "path": "tests/conftest.py",
+     "start_line": 6,
+     "end_line": 8,
+     "qualified_name": "runner",
+     "kind": "function",
+     "score": 0.10430622009569378
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 317,
+     "end_line": 357,
+     "qualified_name": "CliRunner",
+     "kind": "class_header",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "tests/conftest.py",
+     "start_line": 1,
+     "end_line": 3,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 506,
+     "end_line": 512,
+     "qualified_name": "_restore_available_shells",
+     "kind": "function",
+     "score": 0.060714285714285714
+    },
+    {
+     "path": "tests/test_stream_lifecycle.py",
+     "start_line": 1,
+     "end_line": 63,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "src/click/formatting.py",
+     "start_line": 31,
+     "end_line": 107,
+     "qualified_name": "wrap_text",
+     "kind": "function",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 505,
+     "end_line": 593,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 434,
+     "end_line": 517,
+     "qualified_name": "test_no_state_leaks",
+     "kind": "function",
+     "score": 0.047058823529411764
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does click take apart several single-letter options bundled into one argument, possibly with a value glued to the end?",
+   "expected_files": [
+    "src/click/parser.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 4,
+   "hits": [
+    {
+     "path": "src/click/parser.py",
+     "start_line": 111,
+     "end_line": 117,
+     "qualified_name": "_split_opt",
+     "kind": "function",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3760,
+     "end_line": 3777,
+     "qualified_name": "Argument._parse_decls",
+     "kind": "method",
+     "score": 0.08805418719211822
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3264,
+     "end_line": 3323,
+     "qualified_name": "Option._parse_decls",
+     "kind": "method",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 390,
+     "end_line": 428,
+     "qualified_name": "_OptionParser._match_short_opt",
+     "kind": "method",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 327,
+     "end_line": 361,
+     "qualified_name": "_OptionParser._process_args_for_options",
+     "kind": "method",
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 241,
+     "end_line": 263,
+     "qualified_name": "_OptionParser.__init__",
+     "kind": "method",
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 470,
+     "end_line": 500,
+     "qualified_name": "_OptionParser._process_opts",
+     "kind": "method",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 363,
+     "end_line": 388,
+     "qualified_name": "_OptionParser._match_long_opt",
+     "kind": "method",
+     "score": 0.06357649442755825
+    },
+    {
+     "path": "examples/imagepipe/imagepipe.py",
+     "start_line": 23,
+     "end_line": 39,
+     "qualified_name": "process_commands",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/formatting.py",
+     "start_line": 302,
+     "end_line": 320,
+     "qualified_name": "join_options",
+     "kind": "function",
+     "score": 0.05555555555555555
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "type": "how_it_works",
+   "source": "tests",
+   "question": "How does the test suite make sure that importing click does not drag in more modules than it is allowed to?",
+   "expected_files": [
+    "tests/test_imports.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_imports.py",
+     "start_line": 69,
+     "end_line": 80,
+     "qualified_name": "test_light_imports",
+     "kind": "function",
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "tests/test_imports.py",
+     "start_line": 1,
+     "end_line": 66,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 957,
+     "end_line": 984,
+     "qualified_name": "getchar",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 1,
+     "end_line": 9,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "qualified_name": "_detect_program_name",
+     "kind": "function",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "qualified_name": "test_version_option_ambiguous_import_name_errors",
+     "kind": "function",
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 2069,
+     "end_line": 2073,
+     "qualified_name": "EnumSentinel.__bool__",
+     "kind": "method",
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 213,
+     "end_line": 264,
+     "qualified_name": "Context",
+     "kind": "class_header",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_custom_classes.py",
+     "start_line": 1,
+     "end_line": 1,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 53,
+     "end_line": 60,
+     "qualified_name": "test_unknown_attribute_raises",
+     "kind": "function",
+     "score": 0.05
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "type": "flow",
+   "source": "source",
+   "question": "In what order does click settle on an option's value, going from what was typed on the command line to what finally reaches the callback?",
+   "expected_files": [
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 6,
+   "hits": [
+    {
+     "path": "src/click/core.py",
+     "start_line": 3683,
+     "end_line": 3695,
+     "qualified_name": "Option.process_value",
+     "kind": "method",
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 732,
+     "end_line": 772,
+     "qualified_name": "test_evaluation_order",
+     "kind": "function",
+     "score": 0.09580419580419582
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 378,
+     "end_line": 431,
+     "qualified_name": "test_multiple_eager_callbacks",
+     "kind": "function",
+     "score": 0.07922077922077922
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2891,
+     "end_line": 2961,
+     "qualified_name": "Option",
+     "kind": "class_header",
+     "score": 0.07852564102564102
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 1675,
+     "end_line": 1734,
+     "qualified_name": "test_default_dual_option_callback",
+     "kind": "function",
+     "score": 0.07430441898527006
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2640,
+     "end_line": 2700,
+     "qualified_name": "Parameter.process_value",
+     "kind": "method",
+     "score": 0.07072368421052631
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 184,
+     "end_line": 233,
+     "qualified_name": "test_hiding_of_unset_sentinel_in_callbacks",
+     "kind": "function",
+     "score": 0.06914285714285714
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3506,
+     "end_line": 3553,
+     "qualified_name": "Option.prompt_for_value",
+     "kind": "method",
+     "score": 0.06298557158712542
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 147,
+     "end_line": 171,
+     "qualified_name": "iter_params_for_processing",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 169,
+     "end_line": 182,
+     "qualified_name": "_Option.process",
+     "kind": "method",
+     "score": 0.0625
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "type": "flow",
+   "source": "source",
+   "question": "What happens, step by step, from the shell setting the completion environment variable until the suggestions are printed?",
+   "expected_files": [
+    "src/click/core.py",
+    "src/click/shell_completion.py"
+   ],
+   "file_ranks": [
+    4,
+    2
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 24,
+     "end_line": 28,
+     "qualified_name": "show_env",
+     "kind": "function",
+     "score": 0.14090909090909093
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 19,
+     "end_line": 55,
+     "qualified_name": "shell_complete",
+     "kind": "function",
+     "score": 0.10614035087719298
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 588,
+     "end_line": 595,
+     "qualified_name": "get_completion_class",
+     "kind": "function",
+     "score": 0.09675324675324674
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1619,
+     "end_line": 1649,
+     "qualified_name": "Command._main_shell_completion",
+     "kind": "method",
+     "score": 0.09203296703296704
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 346,
+     "end_line": 351,
+     "qualified_name": "ShellComplete.get_completion_args",
+     "kind": "method",
+     "score": 0.08836206896551724
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 277,
+     "end_line": 304,
+     "qualified_name": "ShellComplete",
+     "kind": "class_header",
+     "score": 0.08710407239819004
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 104,
+     "end_line": 206,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 560,
+     "end_line": 577,
+     "qualified_name": "add_completion_class",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 481,
+     "end_line": 492,
+     "qualified_name": "test_context_settings",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 338,
+     "end_line": 344,
+     "qualified_name": "ShellComplete.source",
+     "kind": "method",
+     "score": 0.06123058542413381
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "type": "dependencies",
+   "source": "source",
+   "question": "What does the version option rely on to work out the version number and program name when you pass neither?",
+   "expected_files": [
+    "src/click/decorators.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 421,
+     "end_line": 480,
+     "qualified_name": "version_option",
+     "kind": "function",
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 559,
+     "end_line": 598,
+     "qualified_name": "custom_version_option",
+     "kind": "function",
+     "score": 0.12916666666666665
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 482,
+     "end_line": 556,
+     "qualified_name": "version_option",
+     "kind": "function",
+     "score": 0.11333333333333333
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 855,
+     "end_line": 882,
+     "qualified_name": "test_version_option_resolves_import_name_to_distribution",
+     "kind": "function",
+     "score": 0.09903846153846155
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "qualified_name": "test_version_option_ambiguous_import_name_errors",
+     "kind": "function",
+     "score": 0.09000000000000001
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 914,
+     "end_line": 931,
+     "qualified_name": "test_version_option_unknown_package_errors",
+     "kind": "function",
+     "score": 0.08991596638655462
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 946,
+     "end_line": 954,
+     "qualified_name": "test_custom_version_option_receives_context",
+     "kind": "function",
+     "score": 0.07714285714285714
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "qualified_name": "_detect_program_name",
+     "kind": "function",
+     "score": 0.07406015037593985
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1483,
+     "end_line": 1546,
+     "qualified_name": "Command.main",
+     "kind": "method",
+     "score": 0.06964573268921095
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "qualified_name": "echo",
+     "kind": "function",
+     "score": 0.057692307692307696
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "type": "dependencies",
+   "source": "source",
+   "question": "Which helpers and internal hooks does CliRunner rely on to capture a command's output and fake what the user types?",
+   "expected_files": [
+    "src/click/testing.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "src/click/testing.py",
+     "start_line": 317,
+     "end_line": 357,
+     "qualified_name": "CliRunner",
+     "kind": "class_header",
+     "score": 0.125
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 595,
+     "end_line": 663,
+     "qualified_name": "CliRunner.invoke",
+     "kind": "method",
+     "score": 0.125
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 665,
+     "end_line": 738,
+     "qualified_name": "CliRunner.invoke",
+     "kind": "method",
+     "score": 0.09672619047619047
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 397,
+     "end_line": 503,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 359,
+     "end_line": 379,
+     "qualified_name": "CliRunner.__init__",
+     "kind": "method",
+     "score": 0.08571428571428572
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 805,
+     "end_line": 838,
+     "qualified_name": "test_capture_pytest_matrix",
+     "kind": "function",
+     "score": 0.08455882352941177
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 739,
+     "end_line": 755,
+     "qualified_name": "test_capture_sys_fileno_raises",
+     "kind": "function",
+     "score": 0.08311688311688312
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 505,
+     "end_line": 593,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 85,
+     "end_line": 105,
+     "qualified_name": "_readline_prompt",
+     "kind": "function",
+     "score": 0.06884615384615385
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 678,
+     "end_line": 721,
+     "qualified_name": "test_capture_fd_logging_handler",
+     "kind": "function",
+     "score": 0.06777546777546778
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "type": "multi_file",
+   "source": "source",
+   "question": "When a command takes a file to write to as a parameter, how is opening it put off until it is needed and how does it get closed afterwards?",
+   "expected_files": [
+    "src/click/types.py",
+    "src/click/utils.py",
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    3,
+    1,
+    null
+   ],
+   "place_rank": 7,
+   "hits": [
+    {
+     "path": "src/click/utils.py",
+     "start_line": 381,
+     "end_line": 427,
+     "qualified_name": "open_file",
+     "kind": "function",
+     "score": 0.1534090909090909
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 103,
+     "end_line": 118,
+     "qualified_name": "_LazyFile",
+     "kind": "class_header",
+     "score": 0.14102564102564102
+    },
+    {
+     "path": "src/click/types.py",
+     "start_line": 915,
+     "end_line": 952,
+     "qualified_name": "File",
+     "kind": "class_header",
+     "score": 0.1396103896103896
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 374,
+     "end_line": 452,
+     "qualified_name": "open_stream",
+     "kind": "function",
+     "score": 0.067671809256662
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 120,
+     "end_line": 143,
+     "qualified_name": "_LazyFile.__init__",
+     "kind": "method",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_utils/test_open_file.py",
+     "start_line": 11,
+     "end_line": 29,
+     "qualified_name": "test_open_file",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "src/click/types.py",
+     "start_line": 984,
+     "end_line": 1027,
+     "qualified_name": "File.convert",
+     "kind": "method",
+     "score": 0.060454545454545455
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 176,
+     "end_line": 181,
+     "qualified_name": "_LazyFile.close_intelligently",
+     "kind": "method",
+     "score": 0.05555555555555555
+    },
+    {
+     "path": "src/click/_termui_impl.py",
+     "start_line": 494,
+     "end_line": 515,
+     "qualified_name": "get_pager_file",
+     "kind": "function",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 431,
+     "end_line": 468,
+     "qualified_name": "test_file_lazy_mode",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "type": "multi_file",
+   "source": "source",
+   "question": "How does a bad command line turn into a usage line, a help hint and an error message, and what exit status does the program end with?",
+   "expected_files": [
+    "src/click/exceptions.py",
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    1,
+    6
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 87,
+     "end_line": 111,
+     "qualified_name": "UsageError.show",
+     "kind": "method",
+     "score": 0.14090909090909093
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 146,
+     "end_line": 156,
+     "qualified_name": "BadParameter.format_message",
+     "kind": "method",
+     "score": 0.09967320261437909
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 68,
+     "end_line": 80,
+     "qualified_name": "UsageError",
+     "kind": "class_header",
+     "score": 0.0955128205128205
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 251,
+     "end_line": 311,
+     "qualified_name": "test_formatting_usage_error_help_hint",
+     "kind": "function",
+     "score": 0.08157894736842106
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 603,
+     "end_line": 629,
+     "qualified_name": "test_command_write_usage_no_args",
+     "kind": "function",
+     "score": 0.08035190615835777
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 811,
+     "end_line": 817,
+     "qualified_name": "Context.fail",
+     "kind": "method",
+     "score": 0.07916666666666666
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 114,
+     "end_line": 133,
+     "qualified_name": "BadParameter",
+     "kind": "class_header",
+     "score": 0.06798245614035087
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 135,
+     "end_line": 144,
+     "qualified_name": "BadParameter.__init__",
+     "kind": "method",
+     "score": 0.06709145427286356
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 220,
+     "end_line": 232,
+     "qualified_name": "test_formatting_usage_error_no_help",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 184,
+     "end_line": 197,
+     "qualified_name": "test_formatting_usage_error_metavar_bad_arg",
+     "kind": "function",
+     "score": 0.064
+    }
+   ]
+  }
+ ],
+ "answers": {
+  "model": "claude-haiku-5-5",
+  "judges": [
+   "claude-haiku-5-5"
+  ],
+  "repeats": 2,
+  "settings": {
+   "context_seeds": 10,
+   "context_per_result": 2,
+   "context_budget": 8000,
+   "context_fill": 50,
+   "answer_max_tokens": 2000,
+   "answer_effort": "low",
+   "prompt_version": "v2",
+   "judge_version": "j2"
+  },
+  "records": [
+   {
+    "id": "c01",
+    "type": "definition",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "The marker is the `UNSET` sentinel. It is a member of the `Sentinel` enum, `UNSET = object()` [src/click/_utils.py:L7-16], and the module-level name is bound to it as `UNSET: t.Literal[Sentinel.UNSET] = Sentinel.UNSET` [src/click/_utils.py:L31-32]. Because it is a distinct object, it can be told apart from `None`.\n\nClick uses identity checks (`is UNSET`) against this sentinel to decide whether a value was supplied. For example, `Parameter.consume_value` starts with `opts.get(self.name, UNSET)` [src/click/core.py:L2532] and only falls through to the environment, default map, or parameter default while the value is still `UNSET` [src/click/core.py:L2541-2562]. `Context._default_map_has` also rejects a stored `UNSET` [src/click/core.py:L776]. The tests check that an explicit `default=None` is kept as a real value, distinct from `UNSET` [tests/test_options.py:L3358-3362].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.001984925,
+    "paid_usd": 0.001984925,
+    "seconds": 3.2779331999990973,
+    "input_tokens": 13655,
+    "output_tokens": 558,
+    "context_tokens": 8000,
+    "blocks": [
+     {
+      "path": "src/click/core.py",
+      "start_line": 174,
+      "end_line": 210,
+      "names": [
+       "ParameterSource"
+      ],
+      "score": 0.06960227272727273
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 765,
+      "end_line": 777,
+      "names": [
+       "Context._default_map_has"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 779,
+      "end_line": 782,
+      "names": [
+       "Context.lookup_default"
+      ],
+      "score": 0.047619047619047616
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2209,
+      "end_line": 2253,
+      "names": [
+       "Parameter"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2409,
+      "end_line": 2415,
+      "names": [
+       "Parameter._hide_unset"
+      ],
+      "score": 0.10111662531017371
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2417,
+      "end_line": 2441,
+      "names": [
+       "Parameter.to_info_dict"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2472,
+      "end_line": 2475,
+      "names": [
+       "Parameter.get_default"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2518,
+      "end_line": 2564,
+      "names": [
+       "Parameter.consume_value"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2622,
+      "end_line": 2638,
+      "names": [
+       "Parameter.value_is_missing"
+      ],
+      "score": 0.058823529411764705
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2891,
+      "end_line": 2961,
+      "names": [
+       "Option"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2983,
+      "end_line": 3058,
+      "names": [
+       "Option.__init__"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3069,
+      "end_line": 3080,
+      "names": [
+       "Option.flag_activation_value"
+      ],
+      "score": 0.08333333333333333
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3082,
+      "end_line": 3113,
+      "names": [
+       "Option._infer_flag_kind"
+      ],
+      "score": 0.1125
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3154,
+      "end_line": 3176,
+      "names": [
+       "Option._resolve_lazy_default"
+      ],
+      "score": 0.0875
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3200,
+      "end_line": 3220,
+      "names": [
+       "Option.to_info_dict"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3222,
+      "end_line": 3252,
+      "names": [
+       "Option.get_default"
+      ],
+      "score": 0.075
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3627,
+      "end_line": 3681,
+      "names": [
+       "Option.consume_value"
+      ],
+      "score": 0.07026143790849673
+     },
+     {
+      "path": "tests/test_defaults.py",
+      "start_line": 458,
+      "end_line": 461,
+      "names": [
+       "_Marker"
+      ],
+      "score": 0.07272727272727274
+     },
+     {
+      "path": "tests/test_defaults.py",
+      "start_line": 464,
+      "end_line": 496,
+      "names": [
+       "test_default_map_with_callable_flag_value"
+      ],
+      "score": 0.09665071770334928
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 3344,
+      "end_line": 3400,
+      "names": [
+       "test_flag_group_unset_vs_none_vs_explicit"
+      ],
+      "score": 0.07857142857142857
+     },
+     {
+      "path": "src/click/_utils.py",
+      "start_line": 7,
+      "end_line": 16,
+      "names": [
+       "Sentinel"
+      ],
+      "score": 0.04
+     },
+     {
+      "path": "src/click/_utils.py",
+      "start_line": 31,
+      "end_line": 45,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.07142857142857142
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 205,
+      "end_line": 213,
+      "names": [
+       "ParamType.split_envvar_value"
+      ],
+      "score": 0.057692307692307696
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/_utils.py:L7-16",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/_utils.py:L31-32",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2532",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2541-2562",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L776",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_options.py:L3358-3362",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     false,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Answer names UNSET as a Sentinel enum member and module-level constant indicating not set (points 1-2 covered), but omits FLAG_NEEDS_VALUE (point 3, though it is not really the asked marker) and says nothing about copy/deepcopy returning the same object (point 4, absent from context). It covers about half the points.",
+       "groundedness": "Claims about UNSET = object(), identity checks, consume_value, _default_map_has and tests are all shown in the context. The claim that the distinct object lets it be told apart from None is a reasonable reading. No unsupported facts stated.",
+       "citations": "Citations mostly point at the right lines: _utils.py L15/L31-32, core.py L2532, L2541-2562, L776, and test_options L3358-3362 which matches the None-vs-UNSET comments. The enum definition cited as L7-16 is correct range. Citations are accurate."
+      },
+      "paid_usd": 0.00196885,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Answer names the Sentinel enum and UNSET constant (points 1-2) but omits FLAG_NEEDS_VALUE (point 3) and says nothing about copy/deepcopy returning the same object (point 4), so it states about half the points.",
+       "groundedness": "Claims about UNSET being an enum member, identity checks, consume_value and _default_map_has behavior, and the tests are all shown in the context; the claim that 'object()' makes it distinct from None is a reasonable reading of the code.",
+       "citations": "Citations are specific and the cited ranges show the claimed lines (_utils.py enum and constant, core.py consume_value and _default_map_has, test_options.py None vs UNSET cases); the L2541-2562 range is a slightly loose but accurate span."
+      },
+      "paid_usd": 0.00034589999999999995,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/_utils.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "identifiers": 2,
+    "identifiers_in_context": 2
+   },
+   {
+    "id": "c02",
+    "type": "definition",
+    "source": "tests",
+    "status": "ANSWERED",
+    "answer": "The fixture is named `runner`, defined in `tests/conftest.py`. It is decorated with `@pytest.fixture(scope=\"function\")`, so each test gets a new one, and it returns `CliRunner()` [tests/conftest.py:L6-8]. The module imports `CliRunner` from `click.testing` [tests/conftest.py:L3].\n\nTests use it by taking `runner` as a parameter, for example `test_isolated_runner(runner)` [tests/test_testing.py:L442-447] and `test_flag_value_dual_options(runner, ...)` [tests/test_basic.py:L355-407].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.0017200899999999999,
+    "paid_usd": 0.0017200899999999999,
+    "seconds": 1.3941459999987273,
+    "input_tokens": 13548,
+    "output_tokens": 218,
+    "context_tokens": 7994,
+    "blocks": [
+     {
+      "path": "src/click/testing.py",
+      "start_line": 211,
+      "end_line": 228,
+      "names": [
+       "make_input_stream"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 317,
+      "end_line": 357,
+      "names": [
+       "CliRunner"
+      ],
+      "score": 0.08333333333333333
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 381,
+      "end_line": 386,
+      "names": [
+       "CliRunner.get_default_prog_name"
+      ],
+      "score": 0.041666666666666664
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 505,
+      "end_line": 593,
+      "names": [
+       "CliRunner.isolation"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 595,
+      "end_line": 663,
+      "names": [
+       "CliRunner.invoke"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 740,
+      "end_line": 796,
+      "names": [
+       "CliRunner.isolated_filesystem"
+      ],
+      "score": 0.12373737373737373
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 1,
+      "end_line": 13,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.0380952380952381
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 191,
+      "end_line": 210,
+      "names": [
+       "test_catch_exceptions_cli_runner"
+      ],
+      "score": 0.03605263157894737
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 442,
+      "end_line": 447,
+      "names": [
+       "test_isolated_runner"
+      ],
+      "score": 0.034782608695652174
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 805,
+      "end_line": 838,
+      "names": [
+       "test_capture_pytest_matrix"
+      ],
+      "score": 0.11153846153846154
+     },
+     {
+      "path": "tests/conftest.py",
+      "start_line": 1,
+      "end_line": 3,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "tests/conftest.py",
+      "start_line": 6,
+      "end_line": 8,
+      "names": [
+       "runner"
+      ],
+      "score": 0.10430622009569378
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 506,
+      "end_line": 512,
+      "names": [
+       "_restore_available_shells"
+      ],
+      "score": 0.060714285714285714
+     },
+     {
+      "path": "tests/test_stream_lifecycle.py",
+      "start_line": 1,
+      "end_line": 63,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.05714285714285714
+     },
+     {
+      "path": "tests/test_stream_lifecycle.py",
+      "start_line": 382,
+      "end_line": 394,
+      "names": [
+       "test_output_isolation_across_invokes"
+      ],
+      "score": 0.042105263157894736
+     },
+     {
+      "path": "tests/test_stream_lifecycle.py",
+      "start_line": 537,
+      "end_line": 551,
+      "names": [
+       "test_stress_gc_between_invocations"
+      ],
+      "score": 0.04171122994652407
+     },
+     {
+      "path": "src/click/formatting.py",
+      "start_line": 31,
+      "end_line": 107,
+      "names": [
+       "wrap_text"
+      ],
+      "score": 0.05357142857142857
+     },
+     {
+      "path": "src/click/formatting.py",
+      "start_line": 158,
+      "end_line": 202,
+      "names": [
+       "HelpFormatter.write_usage"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_context.py",
+      "start_line": 434,
+      "end_line": 517,
+      "names": [
+       "test_no_state_leaks"
+      ],
+      "score": 0.047058823529411764
+     },
+     {
+      "path": "src/click/_textwrap.py",
+      "start_line": 38,
+      "end_line": 46,
+      "names": [
+       "TextWrapper"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 388,
+      "end_line": 404,
+      "names": [
+       "Choice._normalized_mapping"
+      ],
+      "score": 0.046875
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 355,
+      "end_line": 407,
+      "names": [
+       "test_flag_value_dual_options"
+      ],
+      "score": 0.046153846153846156
+     },
+     {
+      "path": "tests/test_command_decorators.py",
+      "start_line": 1,
+      "end_line": 3,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.03636363636363637
+     },
+     {
+      "path": "tests/test_commands.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.02857142857142857
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "tests/conftest.py:L6-8",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/conftest.py:L3",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_testing.py:L442-447",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_basic.py:L355-407",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "States all three reference points: the function is named runner, returns a new CliRunner(), and is function scoped, all matching tests/conftest.py:L6-8.",
+       "groundedness": "Every claim (fixture name, scope decorator, returns CliRunner(), import from click.testing, tests taking runner as a parameter) is shown in the context.",
+       "citations": "Cited conftest.py L6-8 and L3 match the fixture and import; test_testing.py L442-447 and test_basic.py L355-407 do take runner as a parameter, though the test_isolated_runner citation range is a bit broad, and the test_flag_value_dual_options range starts at the parametrize decorator, which is acceptable."
+      },
+      "paid_usd": 0.0017787200000000001,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "States all three reference points: the function is named runner, it returns a new CliRunner, and it is function scoped.",
+       "groundedness": "Every claim (fixture name, location, scope decorator, returns CliRunner(), CliRunner import, tests taking runner as parameter) is shown in the context; the test_isolated_runner signature at L443 and test_flag_value_dual_options at L390 are visible.",
+       "citations": "Citations to tests/conftest.py:L6-8 and L3 match the fixture and import; test_testing.py:L442-447 and test_basic.py:L355-407 contain the cited test functions, though the ranges are broader than the signature lines."
+      },
+      "paid_usd": 0.00030026,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "tests/conftest.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true
+    ],
+    "identifiers": 2,
+    "identifiers_in_context": 2
+   },
+   {
+    "id": "c03",
+    "type": "how_it_works",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "Click handles a bundle such as `-abc` or `-otest` in `_OptionParser`, in the short-option path.\n\n1. Dispatch: `_process_args_for_options` sends any argument starting with a known prefix (`-` or `--`) to `_process_opts` [src/click/parser.py:L333-336]. `_process_opts` first tries the whole token as a long option; if that raises `NoSuchOption` and the token does not start with a double prefix, it falls back to `_match_short_opt` [src/click/parser.py:L479-495].\n\n2. Walking the characters: `_match_short_opt` takes the prefix from `arg[0]` and loops over the remaining characters `arg[1:]`, rebuilding each as `prefix + ch` (e.g. `-a`, `-b`, `-c`), normalizing it, and looking it up in `_short_opt` [src/click/parser.py:L390-398]. The counter `i` tracks the position after each character [src/click/parser.py:L399].\n\n3. Flags: if the option takes no value, its value is `UNSET` and it is processed immediately; the loop continues with the next character [src/click/parser.py:L406-418].\n\n4. Glued values: if the option takes a value and characters remain (`i < len(arg)`), the rest of the bundle (`arg[i:]`) is pushed back onto `state.rargs` as the next argument, and `stop` is set so the loop ends after this option [src/click/parser.py:L406-411, L420-421]. The value is then read by `_get_value_from_state`, which pops the next argument from `rargs` [src/click/parser.py:L413, L450-463]. So `-otest` yields option `-o` with value `test`, and `-abc` where `-a` takes a value yields `-a` with value `bc`. Tests confirm `-otest` gives `(\"test\", ...)` [tests/test_options.py:L1483].\n\n5. Unknown characters: with `ignore_unknown_options`, unknown letters are collected and re-attached to the prefix as a new leftover argument; otherwise `NoSuchOption` is raised [src/click/parser.py:L401-405, L427-428].\n\n6. Normalization: each candidate short option passes through `_normalize_opt`, which splits off the prefix with `_split_opt` and applies `ctx.token_normalize_func` only to the name part [src/click/parser.py:L120-124, L111-117].\n\nNote that the bundle is split by character, so a single-letter option is recognized only as `prefix + one char`. Long options (`--name`) are not split this way; they go through `_match_long_opt` [src/click/parser.py:L363-388].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.0020499900000000002,
+    "paid_usd": 0.0020499900000000002,
+    "seconds": 4.172974499997508,
+    "input_tokens": 13536,
+    "output_tokens": 881,
+    "context_tokens": 7986,
+    "blocks": [
+     {
+      "path": "src/click/parser.py",
+      "start_line": 111,
+      "end_line": 117,
+      "names": [
+       "_split_opt"
+      ],
+      "score": 0.09090909090909091
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 120,
+      "end_line": 124,
+      "names": [
+       "_normalize_opt"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 128,
+      "end_line": 163,
+      "names": [
+       "_Option.__init__"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 224,
+      "end_line": 239,
+      "names": [
+       "_OptionParser"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 241,
+      "end_line": 263,
+      "names": [
+       "_OptionParser.__init__"
+      ],
+      "score": 0.06818181818181818
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 298,
+      "end_line": 314,
+      "names": [
+       "_OptionParser.parse_args"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 316,
+      "end_line": 325,
+      "names": [
+       "_OptionParser._process_args_for_args"
+      ],
+      "score": 0.043478260869565216
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 327,
+      "end_line": 361,
+      "names": [
+       "_OptionParser._process_args_for_options"
+      ],
+      "score": 0.07142857142857142
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 363,
+      "end_line": 388,
+      "names": [
+       "_OptionParser._match_long_opt"
+      ],
+      "score": 0.06357649442755825
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 390,
+      "end_line": 428,
+      "names": [
+       "_OptionParser._match_short_opt"
+      ],
+      "score": 0.07692307692307693
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 430,
+      "end_line": 468,
+      "names": [
+       "_OptionParser._get_value_from_state"
+      ],
+      "score": 0.05263157894736842
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 470,
+      "end_line": 500,
+      "names": [
+       "_OptionParser._process_opts"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2088,
+      "end_line": 2112,
+      "names": [
+       "Group.resolve_command"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2891,
+      "end_line": 2961,
+      "names": [
+       "Option"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3264,
+      "end_line": 3323,
+      "names": [
+       "Option._parse_decls"
+      ],
+      "score": 0.08333333333333333
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3367,
+      "end_line": 3396,
+      "names": [
+       "Option.get_help_spec"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3423,
+      "end_line": 3504,
+      "names": [
+       "Option.get_help_extra"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3698,
+      "end_line": 3711,
+      "names": [
+       "Argument"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3760,
+      "end_line": 3777,
+      "names": [
+       "Argument._parse_decls"
+      ],
+      "score": 0.08805418719211822
+     },
+     {
+      "path": "examples/imagepipe/imagepipe.py",
+      "start_line": 23,
+      "end_line": 39,
+      "names": [
+       "process_commands"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/formatting.py",
+      "start_line": 302,
+      "end_line": 320,
+      "names": [
+       "join_options"
+      ],
+      "score": 0.05555555555555555
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 232,
+      "end_line": 239,
+      "names": [
+       "NoSuchOption"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 1472,
+      "end_line": 1500,
+      "names": [
+       "test_option_with_optional_value"
+      ],
+      "score": 0.047058823529411764
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 1503,
+      "end_line": 1523,
+      "names": [
+       "test_multiple_option_with_optional_value"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 957,
+      "end_line": 984,
+      "names": [
+       "getchar"
+      ],
+      "score": 0.046875
+     },
+     {
+      "path": "tests/test_parser.py",
+      "start_line": 8,
+      "end_line": 19,
+      "names": [
+       "test_split_arg_string"
+      ],
+      "score": 0.032
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/parser.py:L333-336",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L479-495",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L390-398",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L399",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L406-418",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L406-411",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L420-421",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L413",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L450-463",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_options.py:L1483",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L401-405",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L427-428",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L120-124",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L111-117",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/parser.py:L363-388",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers the long-first then short fallback, per-character lookup, pushing back the rest of the bundle as a value with stop, UNSET for flags, and unknown-letter handling with ignore_unknown_options; it omits the explicit NoSuchOption detail only partly but states it, so nearly all points are present.",
+       "groundedness": "Claims about dispatch, the loop, flags, glued values, unknown letters, and normalization all follow from the shown _process_opts, _match_short_opt, _get_value_from_state and _normalize_opt code; the test claim matches test_options L1483.",
+       "citations": "Citations mostly point at the right ranges (L333-336, L390-398, L406-421, L427-428); a few are slightly loose, such as citing L479-495 for the fallback, which is within the function, and the note's L363-388 reference is accurate."
+      },
+      "paid_usd": 0.0018851200000000001,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers the long-then-short dispatch, per-character lookup, value pushback with stop, UNSET for flags, and unknown-letter handling with ignore_unknown_options, matching all five reference points.",
+       "groundedness": "Claims about dispatch, the loop, pushback, UNSET, unknown letters, and normalization are all shown in the context; the test claim for -otest matches tests/test_options.py L1483. The example that -abc gives -a the value 'bc' follows from the shown code.",
+       "citations": "Citations mostly point at the right lines (e.g. L390-398, L406-411, L427-428), though the dispatch citation L333-336 cites the double-dash check and prefix test rather than the exact call, and the L479-495 range is slightly wide. Overall they support the claims."
+      },
+      "paid_usd": 0.000405,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/parser.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "identifiers": 13,
+    "identifiers_in_context": 13
+   },
+   {
+    "id": "c04",
+    "type": "how_it_works",
+    "source": "tests",
+    "status": "ANSWERED",
+    "answer": "The test runs `import click` in a fresh Python process, records every absolute import that click's own modules make, and asserts each recorded name is on an allowlist.\n\n1. **Tracking script.** `IMPORT_TEST` is a small program passed to a subprocess. It saves the real `builtins.__import__` and replaces it with `tracking_import`, which calls the real import and adds the module name to `found_imports` only when the importing module's `__name__` starts with `click` and `level == 0` [tests/test_imports.py:L14-20]. It then runs `import click`, and prints the collected names as JSON [tests/test_imports.py:L22-25].\n\n2. **Subprocess run.** `test_light_imports` starts `sys.executable` with `-` so the script is read from stdin, sends `IMPORT_TEST`, and decodes and parses the JSON output [tests/test_imports.py:L70-75]. Running in a separate process keeps the test runner's own imports out of the result.\n\n3. **Assertion.** For each module name, it skips `click` and `click.*`, and asserts that every other name is in `ALLOWED_IMPORTS` [tests/test_imports.py:L77-80].\n\n4. **Allowlist.** `ALLOWED_IMPORTS` is a set of standard-library names such as `os`, `sys`, `re`, `typing`, and `weakref` [tests/test_imports.py:L28-55]. On Windows, the list is extended with `ctypes`, `ctypes._layout`, `ctypes.wintypes`, `msvcrt`, and `time` when `WIN` from `click._compat` is true [tests/test_imports.py:L57-66].\n\nLimitation: the hook only sees imports with `level == 0`, so relative imports inside click are not checked. Imports done before the hook is installed are also not seen.",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.00212244,
+    "paid_usd": 0.00212244,
+    "seconds": 4.804068099998403,
+    "input_tokens": 13743,
+    "output_tokens": 974,
+    "context_tokens": 7988,
+    "blocks": [
+     {
+      "path": "tests/test_imports.py",
+      "start_line": 1,
+      "end_line": 66,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "tests/test_imports.py",
+      "start_line": 69,
+      "end_line": 80,
+      "names": [
+       "test_light_imports"
+      ],
+      "score": 0.07272727272727274
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 85,
+      "end_line": 105,
+      "names": [
+       "_readline_prompt"
+      ],
+      "score": 0.04411764705882353
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 957,
+      "end_line": 984,
+      "names": [
+       "getchar"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 993,
+      "end_line": 1024,
+      "names": [
+       "pause"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_deprecations.py",
+      "start_line": 1,
+      "end_line": 9,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.06153846153846154
+     },
+     {
+      "path": "tests/test_deprecations.py",
+      "start_line": 53,
+      "end_line": 60,
+      "names": [
+       "test_unknown_attribute_raises"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "tests/test_deprecations.py",
+      "start_line": 63,
+      "end_line": 67,
+      "names": [
+       "test_context_protected_args_deprecated"
+      ],
+      "score": 0.03333333333333333
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 62,
+      "end_line": 100,
+      "names": [
+       "_make_default_short_help"
+      ],
+      "score": 0.03125
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 103,
+      "end_line": 118,
+      "names": [
+       "_LazyFile"
+      ],
+      "score": 0.039473684210526314
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 550,
+      "end_line": 602,
+      "names": [
+       "_detect_program_name"
+      ],
+      "score": 0.057692307692307696
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 885,
+      "end_line": 911,
+      "names": [
+       "test_version_option_ambiguous_import_name_errors"
+      ],
+      "score": 0.05714285714285714
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 2066,
+      "end_line": 2067,
+      "names": [
+       "EnumSentinel"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 2069,
+      "end_line": 2073,
+      "names": [
+       "EnumSentinel.__bool__"
+      ],
+      "score": 0.05454545454545454
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 2076,
+      "end_line": 2141,
+      "names": [
+       "test_dual_options_custom_type_sentinel_flag_value"
+      ],
+      "score": 0.04000000000000001
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 213,
+      "end_line": 264,
+      "names": [
+       "Context"
+      ],
+      "score": 0.05357142857142857
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 861,
+      "end_line": 911,
+      "names": [
+       "Context.invoke"
+      ],
+      "score": 0.03571428571428571
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1483,
+      "end_line": 1546,
+      "names": [
+       "Command.main"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1671,
+      "end_line": 1728,
+      "names": [
+       "Group"
+      ],
+      "score": 0.046875
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3579,
+      "end_line": 3625,
+      "names": [
+       "Option.value_from_envvar"
+      ],
+      "score": 0.0375
+     },
+     {
+      "path": "tests/test_custom_classes.py",
+      "start_line": 1,
+      "end_line": 1,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.05333333333333334
+     },
+     {
+      "path": "tests/test_utils/test__expand_args.py",
+      "start_line": 1,
+      "end_line": 3,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.047058823529411764
+     },
+     {
+      "path": "tests/test_commands.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.044444444444444446
+     },
+     {
+      "path": "tests/test_utils/test__detect_program_name.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.042105263157894736
+     },
+     {
+      "path": "src/click/_termui_impl.py",
+      "start_line": 878,
+      "end_line": 970,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.041666666666666664
+     },
+     {
+      "path": "tests/test_utils/test_LazyFile.py",
+      "start_line": 1,
+      "end_line": 1,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.04000000000000001
+     },
+     {
+      "path": "tests/test_chain.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.0380952380952381
+     },
+     {
+      "path": "tests/test_arguments.py",
+      "start_line": 1,
+      "end_line": 7,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.03636363636363637
+     },
+     {
+      "path": "tests/test_utils/test_confirm.py",
+      "start_line": 1,
+      "end_line": 1,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.034782608695652174
+     },
+     {
+      "path": "tests/test_command_decorators.py",
+      "start_line": 1,
+      "end_line": 3,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.032
+     },
+     {
+      "path": "tests/test_exceptions/test_FileError.py",
+      "start_line": 1,
+      "end_line": 1,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.03076923076923077
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "tests/test_imports.py:L14-20",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_imports.py:L22-25",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_imports.py:L70-75",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_imports.py:L77-80",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_imports.py:L28-55",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_imports.py:L57-66",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 4,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Covers all five points: subprocess via stdin, tracking __import__ replacement, JSON output, assertion against ALLOWED_IMPORTS excluding click, and Windows extensions. Adds a limitation note that is accurate per the code.",
+       "groundedness": "All claims about the script, subprocess, assertion, allowlist, and Windows extension are shown in the context. The limitation claims (level==0 filter, hook installed late) follow directly from the shown code; the 'test runner's own imports' rationale is a reasonable inference but stated as fact without hedging, a minor point.",
+       "citations": "Citations map precisely to the relevant line ranges (L14-20, L22-25, L70-75, L77-80, L28-55, L57-66), and each cited range shows the claimed content."
+      },
+      "paid_usd": 0.00186907,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "States the subprocess run, the __import__ tracking, the JSON output, the allowlist assertion and the Windows extension; all reference points are covered and nothing contradicts them.",
+       "groundedness": "All claims match the shown test_imports.py code; the closing limitation about level==0 and pre-hook imports follows from the shown hook code, and the 'keeps the runner's imports out' rationale is a reasonable reading.",
+       "citations": "Citations point to the correct ranges (L14-20, L22-25, L70-75, L77-80, L28-55, L57-66) and each shows the claimed code."
+      },
+      "paid_usd": 0.00034330000000000005,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "tests/test_imports.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "identifiers": 11,
+    "identifiers_in_context": 11
+   },
+   {
+    "id": "c05",
+    "type": "flow",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "The context covers most of the path, but not `handle_parse_result` or the base `consume_value`, which read the raw value from the parser, environment, or default map. Those steps are inferred from the calls shown.\n\n1. **Parsing records order.** The low-level parser's `_Option.process` stores the value in `state.opts` and appends the option object to `state.order` [src/click/parser.py:L169-182]. `Command.parse_args` gets back `opts`, the leftover args, and `param_order` [src/click/core.py:L1371-1372].\n\n2. **Processing order is chosen.** `iter_params_for_processing` sorts the declared parameters by eagerness first, then by position in the invocation order. Parameters that were never typed sort last [src/click/core.py:L163-171]. Eager parameters therefore run before normal ones, and each group runs in the order the user typed them [src/click/core.py:L151-157]. The test `test_evaluation_order` confirms this, with the `missing` default processed last [tests/test_basic.py:L764-772].\n\n3. **Each parameter is handled.** `parse_args` calls `handle_parse_result` on each parameter in that order [src/click/core.py:L1374-1375].\n\n4. **Option-level value sourcing (`Option.consume_value`).** After the base class returns the raw value, the option:\n   - If the value is the flag-needs-value sentinel, it prompts or uses `flag_activation_value` [src/click/core.py:L3644-3652].\n   - If it is a multiple option still holding that sentinel, it replaces each occurrence with the activation value [src/click/core.py:L3657-3668].\n   - If the value is `UNSET` or came from the default, and the option is required or has `prompt_required`, it prompts [src/click/core.py:L3672-3679].\n   - A prompt calls `get_default` first to fix the default before asking [src/click/core.py:L3516, L3546]. `get_default` resolves the lazy default and calls a callable default only when it was not substituted [src/click/core.py:L3244-3252].\n\n5. **Option.process_value.** A boolean flag left `UNSET` becomes `False`, and its callback runs right away [src/click/core.py:L3686-3692]. Otherwise the call goes to `Parameter.process_value` [src/click/core.py:L3695].\n\n6. **Parameter.process_value.** If the value is not `UNSET`, it goes through `type_cast_value` [src/click/core.py:L2658-2662]. An `UNSET` value for a multiple or `nargs=-1` option becomes `()` [src/click/core.py:L2659-2660]. The required check raises `MissingParameter` if the value is still missing [src/click/core.py:L2664-2665].\n\n7. **Type conversion.** `type_cast_value` maps `None` to `()` for multiple or `nargs=-1` options and otherwise returns it unchanged [src/click/core.py:L2570-2574]. It then converts each item with the parameter type, and for `multiple` converts each occurrence [src/click/core.py:L2589-2620].\n\n8. **Callback.** The callback receives the converted value. An `UNSET` value is passed as `None`, and other `UNSET` entries in `ctx.params` are hidden as `None` while it runs, then restored [src/click/core.py:L2667-2698]. The callback's return value becomes the final value [src/click/core.py:L2700].\n\n9. **Cleanup.** After all parameters have been handled, any `UNSET` left in `ctx.params` becomes `None` [src/click/core.py:L1383-1385].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.00248644,
+    "paid_usd": 0.00248644,
+    "seconds": 8.315665499998431,
+    "input_tokens": 13244,
+    "output_tokens": 1827,
+    "context_tokens": 7944,
+    "blocks": [
+     {
+      "path": "src/click/core.py",
+      "start_line": 147,
+      "end_line": 171,
+      "names": [
+       "iter_params_for_processing"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1367,
+      "end_line": 1398,
+      "names": [
+       "Command.parse_args"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2209,
+      "end_line": 2253,
+      "names": [
+       "Parameter"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2566,
+      "end_line": 2620,
+      "names": [
+       "Parameter.type_cast_value"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2640,
+      "end_line": 2700,
+      "names": [
+       "Parameter.process_value"
+      ],
+      "score": 0.07072368421052631
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2891,
+      "end_line": 2961,
+      "names": [
+       "Option"
+      ],
+      "score": 0.07852564102564102
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3222,
+      "end_line": 3252,
+      "names": [
+       "Option.get_default"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3506,
+      "end_line": 3553,
+      "names": [
+       "Option.prompt_for_value"
+      ],
+      "score": 0.06298557158712542
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3627,
+      "end_line": 3681,
+      "names": [
+       "Option.consume_value"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 3683,
+      "end_line": 3695,
+      "names": [
+       "Option.process_value"
+      ],
+      "score": 0.1515151515151515
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 732,
+      "end_line": 772,
+      "names": [
+       "test_evaluation_order"
+      ],
+      "score": 0.09580419580419582
+     },
+     {
+      "path": "tests/test_context.py",
+      "start_line": 184,
+      "end_line": 233,
+      "names": [
+       "test_hiding_of_unset_sentinel_in_callbacks"
+      ],
+      "score": 0.06914285714285714
+     },
+     {
+      "path": "tests/test_context.py",
+      "start_line": 378,
+      "end_line": 431,
+      "names": [
+       "test_multiple_eager_callbacks"
+      ],
+      "score": 0.07922077922077922
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 1675,
+      "end_line": 1734,
+      "names": [
+       "test_default_dual_option_callback"
+      ],
+      "score": 0.07430441898527006
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 127,
+      "end_line": 127,
+      "names": [
+       "_Option"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 165,
+      "end_line": 167,
+      "names": [
+       "_Option.takes_value"
+      ],
+      "score": 0.021739130434782608
+     },
+     {
+      "path": "src/click/parser.py",
+      "start_line": 169,
+      "end_line": 182,
+      "names": [
+       "_Option.process"
+      ],
+      "score": 0.0625
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/parser.py:L169-182",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1371-1372",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L163-171",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L151-157",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_basic.py:L764-772",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1374-1375",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3644-3652",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3657-3668",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3672-3679",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3516",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3546",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3244-3252",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3686-3692",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L3695",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2658-2662",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2659-2660",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2664-2665",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2570-2574",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2589-2620",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2667-2698",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2700",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1383-1385",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     false,
+     true,
+     true,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 4,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers parser value, eager/invocation ordering, consume_value prompting, process_value type cast, MissingParameter, and callback, but omits the explicit environment variable then default map then default chain (reference point 2) and misses that handle_parse_result records the source; it does say those steps are not in context, which is honest but leaves point 2 unstated.",
+       "groundedness": "Claims about handle_parse_result and base consume_value are explicitly marked as inferred, which is allowed. Claims like the test confirming the order and the sentinel handling are shown in the context. Step 7 and step 8 descriptions match code shown. Little ungrounded stated as fact.",
+       "citations": "Most claims are cited with ranges that match the shown code (e.g., L3644-3652, L2658-2665, L1383-1385). Some citations are loose: L3516/L3546 for prompt default, and the claim that test_evaluation_order confirms 'missing' last cites L764-772 which is the expected list, acceptable. Overall good citation discipline."
+      },
+      "paid_usd": 0.0019070699999999999,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 4,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers parser value, invocation/eagerness ordering, consume_value prompting, process_value with type cast, MissingParameter, and callback, but omits the environment variable and default map sources (reference point 2) and misses the explicit handle_parse_result step as a source-recording step; it also explicitly disclaims handle_parse_result and consume_value's base logic.",
+       "groundedness": "Most claims about the shown code are grounded; the answer honestly flags that handle_parse_result and the base consume_value are not shown. The claim that the test confirms the default is processed last is supported by the test listing. Minor inferred claims are presented as inference.",
+       "citations": "Citations mostly point at the right ranges and show the claimed behavior, e.g. consume_value sentinel handling, process_value UNSET handling, and cleanup at L1383-1385. Some ranges are loose, such as the test citation L764-772 and L2667-2698 for a broader claim."
+      },
+      "paid_usd": 0.00045725999999999997,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/core.py"
+    ],
+    "points_in_context": [
+     false,
+     false,
+     true,
+     false,
+     true
+    ],
+    "identifiers": 18,
+    "identifiers_in_context": 18
+   },
+   {
+    "id": "c06",
+    "type": "flow",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "The flow is partly visible in the context. The parts that resolve the command and the parameter (`_resolve_context`, `_resolve_incomplete`, and `shell_complete` on the command or parameter) are not shown.\n\n1. **The shell script sets the variable and calls the program.** The generated Bash script runs the program with `_CLI_COMPLETE=bash_complete`, plus `COMP_WORDS` and `COMP_CWORD`, and reads the response into `COMPREPLY` [src/click/shell_completion.py:L105-111]. The variable name is derived from the program name (`_{PROG}_COMPLETE`) [src/click/core.py:L1637-1639].\n\n2. **`Command.main` hands off early.** `main` calls `self._main_shell_completion(...)` before running the command [src/click/core.py:L1545-1546]. That method reads the variable with `os.environ.get`. If it is empty, it returns and normal execution continues [src/click/core.py:L1641-1644]. Otherwise it imports `shell_complete` and calls it, then `sys.exit(rv)` [src/click/core.py:L1646-1649].\n\n3. **`shell_complete` parses the instruction.** `\"bash_complete\"` is split into shell `bash` and instruction `complete` [src/click/shell_completion.py:L38]. The class registered for `bash` is looked up, and an unknown shell returns 1 [src/click/shell_completion.py:L39-42]. The class is instantiated with the CLI, extra args, program name and variable [src/click/shell_completion.py:L44]. For `complete`, the result of `comp.complete()` is encoded and echoed, and the function returns 0 [src/click/shell_completion.py:L51-53].\n\n4. **`complete()` gathers the arguments.** It calls `get_completion_args()` [src/click/shell_completion.py:L382]. For Bash, this splits `COMP_WORDS`, takes `cwords[1:cword]` as the preceding args, and uses `cwords[cword]` (or `\"\"`) as the incomplete word [src/click/shell_completion.py:L431-441].\n\n5. **Completions are computed.** `get_completions` resolves the context and the object being completed, then returns `obj.shell_complete(ctx, incomplete)` [src/click/shell_completion.py:L363-365]. A parameter's `shell_complete` callback may return `CompletionItem`s or plain strings [src/click/core.py:L2246-2250]. The example `get_env_vars` returns plain strings that match the incomplete text [examples/completion/completion.py:L18-21].\n\n6. **Each item is formatted.** `complete()` maps every item through `format_completion` and joins them with newlines [src/click/shell_completion.py:L384-385]. For Bash, each line is `type,value` [src/click/shell_completion.py:L443-444].\n\n7. **The text is printed.** The joined string is encoded to bytes and passed to `echo` with the default `nl=True`, so a newline is added [src/click/shell_completion.py:L52; src/click/utils.py:L306-310].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "max_tokens",
+    "cost_usd": 0.0025758900000000004,
+    "paid_usd": 0.0025758900000000004,
+    "seconds": 8.608907000001636,
+    "input_tokens": 13267,
+    "output_tokens": 2000,
+    "context_tokens": 7950,
+    "blocks": [
+     {
+      "path": "examples/completion/completion.py",
+      "start_line": 1,
+      "end_line": 4,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "examples/completion/completion.py",
+      "start_line": 18,
+      "end_line": 21,
+      "names": [
+       "get_env_vars"
+      ],
+      "score": 0.043478260869565216
+     },
+     {
+      "path": "examples/completion/completion.py",
+      "start_line": 24,
+      "end_line": 28,
+      "names": [
+       "show_env"
+      ],
+      "score": 0.14090909090909093
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 19,
+      "end_line": 55,
+      "names": [
+       "shell_complete"
+      ],
+      "score": 0.10614035087719298
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 104,
+      "end_line": 206,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.08333333333333333
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 271,
+      "end_line": 274,
+      "names": [
+       "_SourceVarsDict"
+      ],
+      "score": 0.05263157894736842
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 277,
+      "end_line": 304,
+      "names": [
+       "ShellComplete"
+      ],
+      "score": 0.08710407239819004
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 326,
+      "end_line": 336,
+      "names": [
+       "ShellComplete.source_vars"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 338,
+      "end_line": 344,
+      "names": [
+       "ShellComplete.source"
+      ],
+      "score": 0.06123058542413381
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 346,
+      "end_line": 351,
+      "names": [
+       "ShellComplete.get_completion_args"
+      ],
+      "score": 0.08836206896551724
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 353,
+      "end_line": 365,
+      "names": [
+       "ShellComplete.get_completions"
+      ],
+      "score": 0.048426150121065374
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 367,
+      "end_line": 373,
+      "names": [
+       "ShellComplete.format_completion"
+      ],
+      "score": 0.047857142857142855
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 375,
+      "end_line": 385,
+      "names": [
+       "ShellComplete.complete"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 427,
+      "end_line": 429,
+      "names": [
+       "BashComplete.source"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 431,
+      "end_line": 441,
+      "names": [
+       "BashComplete.get_completion_args"
+      ],
+      "score": 0.047619047619047616
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 443,
+      "end_line": 444,
+      "names": [
+       "BashComplete.format_completion"
+      ],
+      "score": 0.02702702702702703
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 453,
+      "end_line": 463,
+      "names": [
+       "ZshComplete.get_completion_args"
+      ],
+      "score": 0.058823529411764705
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 560,
+      "end_line": 577,
+      "names": [
+       "add_completion_class"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 588,
+      "end_line": 595,
+      "names": [
+       "get_completion_class"
+      ],
+      "score": 0.09675324675324674
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 960,
+      "end_line": 1034,
+      "names": [
+       "Command"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1483,
+      "end_line": 1546,
+      "names": [
+       "Command.main"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1619,
+      "end_line": 1649,
+      "names": [
+       "Command._main_shell_completion"
+      ],
+      "score": 0.09203296703296704
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2209,
+      "end_line": 2253,
+      "names": [
+       "Parameter"
+      ],
+      "score": 0.04411764705882353
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2702,
+      "end_line": 2745,
+      "names": [
+       "Parameter.resolve_envvar_value"
+      ],
+      "score": 0.046875
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 349,
+      "end_line": 354,
+      "names": [
+       "test_full_source"
+      ],
+      "score": 0.05714285714285714
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 357,
+      "end_line": 365,
+      "names": [
+       "test_full_source_powershell"
+      ],
+      "score": 0.04833333333333333
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 368,
+      "end_line": 391,
+      "names": [
+       "test_full_complete"
+      ],
+      "score": 0.044444444444444446
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 481,
+      "end_line": 492,
+      "names": [
+       "test_context_settings"
+      ],
+      "score": 0.06153846153846154
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 240,
+      "end_line": 334,
+      "names": [
+       "echo"
+      ],
+      "score": 0.0
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/shell_completion.py:L105-111",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1637-1639",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1545-1546",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1641-1644",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1646-1649",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L38",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L39-42",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L44",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L51-53",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L382",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L431-441",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L363-365",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2246-2250",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "examples/completion/completion.py:L18-21",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L384-385",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L443-444",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/shell_completion.py:L52",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L306-310",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     false,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers all five reference points: main calls _main_shell_completion, default variable name and exit with return value, shell_complete splitting and echoing complete(), complete() using get_completion_args/format_completion/join, and get_completions resolving context then calling shell_complete. Minor imprecision: it says the variable is set by the shell script, which is accurate enough, and it does not explicitly say the 'complete' echo happens only for that instruction beyond what it states.",
+       "groundedness": "Claims about the Bash script, main, _main_shell_completion, shell_complete, complete, get_completion_args, and format_completion all match the shown code. The statement that the parts for _resolve_context and _resolve_incomplete are not shown is true. The claim that the variable is 'read into COMPREPLY' and that the script runs the program with the variable is shown. Nothing significant is invented.",
+       "citations": "Citations are mostly precise and match the lines shown, e.g. L38-42, L44, L51-53, L382, L431-441, L363-365, L384-385, L443-444. A few are loose: L105-111 for the script runs and L306-310 for the newline are right-area rather than exact, and the L2246-2250 citation for plain strings is fine. Overall nearly every claim is cited with accurate ranges."
+      },
+      "paid_usd": 0.00193942,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 5,
+       "groundedness": 4,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers the main reference points: main calls _main_shell_completion, default variable name, shell_complete splits and dispatches, complete() uses get_completion_args, format_completion and newline join, and get_completions calls shell_complete on the resolved object. Misses little, though it does not say the program exits with rv explicitly beyond noting sys.exit(rv), which it does state.",
+       "groundedness": "Nearly all claims are in the context. The claim that the Bash script reads the response into COMPREPLY is shown. The claim that an unknown shell returns 1 is shown. The claim that the flow goes through _resolve_context and _resolve_incomplete is acknowledged as not shown. One minor stretch: step 1 says the script 'runs the program with _CLI_COMPLETE=bash_complete' which is a reasonable reading of the template.",
+       "citations": "Citations are specific and mostly point to the right lines, e.g. L1645-1649 for sys.exit, L382 for get_completion_args, L431-441 for Bash args, L443-444 for format. Some ranges are a bit loose, such as L1545-1546 vs the actual main call at L1546 and the citation for the echo default nl at L306-310, which is accurate."
+      },
+      "paid_usd": 0.00049012,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/core.py",
+     "src/click/shell_completion.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "identifiers": 13,
+    "identifiers_in_context": 13
+   },
+   {
+    "id": "c07",
+    "type": "dependencies",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "With neither `version` nor `package_name`, `version_option` works out the package name from the caller's module globals, and the version comes from `importlib.metadata`. The program name comes from the context at run time.\n\n1. **Package name (at decoration time):** It calls `inspect.currentframe()` and reads the caller's `f_globals`. It takes `__name__`, or `__package__` if the name is `__main__`, and keeps the part before the first dot. [src/click/decorators.py:L482-497]\n\n2. **Version (at invocation time):** The `callback` runs only when the flag is set and the parser is not in resilient mode. If `version` is still unset and `package_name` is set, it calls `importlib.metadata.version(package_name)`. If that raises `PackageNotFoundError`, it looks up `importlib.metadata.packages_distributions()` for the name. One distribution is used; several or none raise a `RuntimeError`. [src/click/decorators.py:L499-500, L510-535]\n\n3. **Failure:** If no version was found, it raises `RuntimeError` saying the version could not be determined automatically. [src/click/decorators.py:L537-540]\n\n4. **Program name:** If `prog_name` was not given, the callback uses `ctx.find_root().info_name`. [src/click/decorators.py:L507-508]\n\nThe output is then printed with the `message` template, which fills `%(prog)s`, `%(package)s`, and `%(version)s`. [src/click/decorators.py:L542-546]\n\nThe `_detect_program_name` helper in `src/click/utils.py` is not used by `version_option`. `Command.main` uses it only when `prog_name` is not passed to `main`. [src/click/utils.py:L550-602; src/click/core.py:L1542-1543]",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.00203194,
+    "paid_usd": 0.00203194,
+    "seconds": 4.11858100000245,
+    "input_tokens": 13510,
+    "output_tokens": 851,
+    "context_tokens": 7994,
+    "blocks": [
+     {
+      "path": "src/click/decorators.py",
+      "start_line": 352,
+      "end_line": 377,
+      "names": [
+       "option"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/decorators.py",
+      "start_line": 421,
+      "end_line": 480,
+      "names": [
+       "version_option"
+      ],
+      "score": 0.1590909090909091
+     },
+     {
+      "path": "src/click/decorators.py",
+      "start_line": 482,
+      "end_line": 556,
+      "names": [
+       "version_option"
+      ],
+      "score": 0.11333333333333333
+     },
+     {
+      "path": "src/click/decorators.py",
+      "start_line": 559,
+      "end_line": 598,
+      "names": [
+       "custom_version_option"
+      ],
+      "score": 0.12916666666666665
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 855,
+      "end_line": 882,
+      "names": [
+       "test_version_option_resolves_import_name_to_distribution"
+      ],
+      "score": 0.09903846153846155
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 885,
+      "end_line": 911,
+      "names": [
+       "test_version_option_ambiguous_import_name_errors"
+      ],
+      "score": 0.09000000000000001
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 914,
+      "end_line": 931,
+      "names": [
+       "test_version_option_unknown_package_errors"
+      ],
+      "score": 0.08991596638655462
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 946,
+      "end_line": 954,
+      "names": [
+       "test_custom_version_option_receives_context"
+      ],
+      "score": 0.07714285714285714
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 240,
+      "end_line": 334,
+      "names": [
+       "echo"
+      ],
+      "score": 0.057692307692307696
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 550,
+      "end_line": 602,
+      "names": [
+       "_detect_program_name"
+      ],
+      "score": 0.07406015037593985
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 605,
+      "end_line": 654,
+      "names": [
+       "_expand_args"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 960,
+      "end_line": 1034,
+      "names": [
+       "Command"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1483,
+      "end_line": 1546,
+      "names": [
+       "Command.main"
+      ],
+      "score": 0.06964573268921095
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 194,
+      "end_line": 209,
+      "names": [
+       "_find_binary_writer"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_termui_impl.py",
+      "start_line": 250,
+      "end_line": 294,
+      "names": [
+       "ProgressBar.render_progress"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 381,
+      "end_line": 386,
+      "names": [
+       "CliRunner.get_default_prog_name"
+      ],
+      "score": 0.05555555555555555
+     },
+     {
+      "path": "src/click/__init__.py",
+      "start_line": 76,
+      "end_line": 144,
+      "names": [
+       "__getattr__"
+      ],
+      "score": 0.054086538461538464
+     },
+     {
+      "path": "tests/test_options.py",
+      "start_line": 1092,
+      "end_line": 1116,
+      "names": [
+       "test_option_help_preserve_paragraphs"
+      ],
+      "score": 0.048853439680957136
+     },
+     {
+      "path": "src/click/shell_completion.py",
+      "start_line": 427,
+      "end_line": 429,
+      "names": [
+       "BashComplete.source"
+      ],
+      "score": 0.041666666666666664
+     },
+     {
+      "path": "tests/typing/typing_version_option.py",
+      "start_line": 10,
+      "end_line": 13,
+      "names": [
+       "hello"
+      ],
+      "score": 0.0380952380952381
+     },
+     {
+      "path": "tests/test_utils/test__detect_program_name.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.03636363636363637
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/decorators.py:L482-497",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/decorators.py:L499-500",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/decorators.py:L510-535",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/decorators.py:L537-540",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/decorators.py:L507-508",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/decorators.py:L542-546",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L550-602",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1542-1543",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 4,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Covers package name from caller globals (__name__/__package__), importlib.metadata.version, packages_distributions fallback with RuntimeError for zero or multiple, and program name from root info_name. Misses point 5 (built on option as eager flag not exposed to the function), which it never states.",
+       "groundedness": "Every factual claim about the code matches the context. The claim that _detect_program_name is not used by version_option is an inference from the shown code, not stated in the context, but it is accurate for the shown callback.",
+       "citations": "Claims are cited with specific line ranges that show the relevant code: frame inspection L482-497, callback and lookup L499-535, failure L537-540, prog name L507-508, message echo L542-546. The citation for the _detect_program_name claim points at a correct area of the code."
+      },
+      "paid_usd": 0.00184037,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers package name from caller globals (__name__/__package__ for __main__), importlib.metadata.version, packages_distributions fallback with RuntimeError for zero or multiple, and root info_name for prog name. Misses that the option is built on option() as an eager, non-exposed flag (expose_value=False, is_eager=True), which is reference point 5.",
+       "groundedness": "Claims match the shown code. The statement that _detect_program_name is not used by version_option is true of the shown decorators code. No unsupported facts are asserted.",
+       "citations": "Citations mostly point at the right ranges (L482-497, L499-500, L510-535, L537-540, L507-508, L542-546). Citing L499-500 for the callback guard is accurate. The claim that Command.main uses _detect_program_name is cited to core.py L1542-1543, which shows exactly that. Minor looseness only."
+      },
+      "paid_usd": 0.00038782000000000004,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/decorators.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "identifiers": 14,
+    "identifiers_in_context": 14
+   },
+   {
+    "id": "c08",
+    "type": "dependencies",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "`CliRunner` gets output through a stream mixer and swapped `sys` streams, optionally backed by fd-level redirection. It fakes input by swapping `sys.stdin` and Click's prompt functions. Some helpers it relies on are not defined in the given blocks.\n\n**Output capture**\n- `CliRunner.isolation` creates a `StreamMixer` and wraps its `stdout` and `stderr` in `_NamedTextIOWrapper` objects, which replace `sys.stdout` and `sys.stderr` [src/click/testing.py:L442-442], [src/click/testing.py:L458-471]. It yields the mixer's `stdout`, `stderr`, and `output` streams, which `invoke` reads after the run [src/click/testing.py:L574-574], [src/click/testing.py:L725-727]. The `StreamMixer` and `BytesIOCopy` classes are not in the context. `BytesIOCopy` is said to mirror writes into the combined output stream [src/click/testing.py:L714-716].\n- With `capture=\"fd\"`, `invoke` creates two `_FDCapture` objects for fds 1 and 2 before isolation starts [src/click/testing.py:L652-663]. It points the captured streams' `_original_fd` at the saved fds [src/click/testing.py:L665-671]. After the command, it stops both captures and writes the bytes into the stdout and stderr streams [src/click/testing.py:L717-723]. `_FDCapture` saves the fd with `os.dup` and redirects it to a temp file with `os.dup2` [src/click/testing.py:L80-86].\n- `isolation` also sets `formatting.FORCED_WIDTH` to 80 and restores it afterwards [src/click/testing.py:L437-438], [src/click/testing.py:L592-592].\n\n**Faking user input**\n- `make_input_stream` turns the `input` argument into a binary stream. It accepts an existing reader, `None`, a string (encoded with the runner's charset), or bytes [src/click/testing.py:L211-228].\n- If `echo_stdin` is set, the input is wrapped in `EchoingStdin`, which writes what it reads to the output stream unless paused [src/click/testing.py:L444-447], [src/click/testing.py:L45-49]. Reads are forced to one byte at a time so the echo is not early [src/click/testing.py:L453-456].\n- `sys.stdin` is replaced by a `_NamedTextIOWrapper` over that binary input [src/click/testing.py:L449-451].\n- Click's prompt hooks are replaced with local functions: `visible_input`, `hidden_input`, and `_getchar`. These read from the fake stdin and write the prompt and echoed value to the captured stdout [src/click/testing.py:L473-501]. Each is wrapped by the `_pause_echo` decorator, whose definition is not in the context. A `StopIteration` becomes `EOFError` [src/click/testing.py:L474-482].\n- The hooks are installed on `termui.visible_prompt_func`, `termui.hidden_prompt_func`, and `termui._getchar`, and the originals are restored in `finally` [src/click/testing.py:L512-520], [src/click/testing.py:L587-589].\n\n**Related patches**\n- `utils.should_strip_ansi` and `_compat.should_strip_ansi` are replaced during isolation so color stripping follows the runner's `color` setting [src/click/testing.py:L514-522]. `termui._readline_prompt` calls `_compat.should_strip_ansi` so that this patch is honored [src/click/termui.py:L97-99], [src/click/_compat.py:L502-513].\n- `pdb.Pdb.__init__` is patched to default to the original terminal streams during isolation [src/click/testing.py:L524-561].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.002566165,
+    "paid_usd": 0.002566165,
+    "seconds": 7.7806009000050835,
+    "input_tokens": 13882,
+    "output_tokens": 1827,
+    "context_tokens": 7982,
+    "blocks": [
+     {
+      "path": "src/click/testing.py",
+      "start_line": 32,
+      "end_line": 35,
+      "names": [
+       "EchoingStdin"
+      ],
+      "score": 0.05263157894736842
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 37,
+      "end_line": 40,
+      "names": [
+       "EchoingStdin.__init__"
+      ],
+      "score": 0.041666666666666664
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 45,
+      "end_line": 49,
+      "names": [
+       "EchoingStdin._echo"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 60,
+      "end_line": 61,
+      "names": [
+       "EchoingStdin.readlines"
+      ],
+      "score": 0.043478260869565216
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 80,
+      "end_line": 93,
+      "names": [
+       "_FDCapture"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 211,
+      "end_line": 228,
+      "names": [
+       "make_input_stream"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 317,
+      "end_line": 357,
+      "names": [
+       "CliRunner"
+      ],
+      "score": 0.125
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 359,
+      "end_line": 379,
+      "names": [
+       "CliRunner.__init__"
+      ],
+      "score": 0.08571428571428572
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 381,
+      "end_line": 386,
+      "names": [
+       "CliRunner.get_default_prog_name"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 388,
+      "end_line": 395,
+      "names": [
+       "CliRunner.make_env"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 397,
+      "end_line": 503,
+      "names": [
+       "CliRunner.isolation"
+      ],
+      "score": 0.09090909090909091
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 505,
+      "end_line": 593,
+      "names": [
+       "CliRunner.isolation"
+      ],
+      "score": 0.07692307692307693
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 595,
+      "end_line": 663,
+      "names": [
+       "CliRunner.invoke"
+      ],
+      "score": 0.125
+     },
+     {
+      "path": "src/click/testing.py",
+      "start_line": 665,
+      "end_line": 738,
+      "names": [
+       "CliRunner.invoke"
+      ],
+      "score": 0.09672619047619047
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 635,
+      "end_line": 649,
+      "names": [
+       "test_capture_fd_os_write"
+      ],
+      "score": 0.051515151515151514
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 652,
+      "end_line": 675,
+      "names": [
+       "test_capture_fd_stale_reference"
+      ],
+      "score": 0.06758620689655173
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 678,
+      "end_line": 721,
+      "names": [
+       "test_capture_fd_logging_handler"
+      ],
+      "score": 0.06777546777546778
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 739,
+      "end_line": 755,
+      "names": [
+       "test_capture_sys_fileno_raises"
+      ],
+      "score": 0.08311688311688312
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 758,
+      "end_line": 779,
+      "names": [
+       "test_capture_fd_stderr_separation"
+      ],
+      "score": 0.053071895424836604
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 782,
+      "end_line": 802,
+      "names": [
+       "test_capture_fd_nesting"
+      ],
+      "score": 0.05189340813464236
+     },
+     {
+      "path": "tests/test_testing.py",
+      "start_line": 805,
+      "end_line": 838,
+      "names": [
+       "test_capture_pytest_matrix"
+      ],
+      "score": 0.08455882352941177
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 85,
+      "end_line": 105,
+      "names": [
+       "_readline_prompt"
+      ],
+      "score": 0.06884615384615385
+     },
+     {
+      "path": "src/click/termui.py",
+      "start_line": 168,
+      "end_line": 233,
+      "names": [
+       "prompt"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 502,
+      "end_line": 513,
+      "names": [
+       "should_strip_ansi"
+      ],
+      "score": 0.0
+     }
+    ],
+    "expected_files_in_context": [
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/testing.py:L442-442",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L458-471",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L574-574",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L725-727",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L714-716",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L652-663",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L665-671",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L717-723",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L80-86",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L437-438",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L592-592",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L211-228",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L444-447",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L45-49",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L453-456",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L449-451",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L473-501",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L474-482",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L512-520",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L587-589",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L514-522",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/termui.py:L97-99",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/_compat.py:L502-513",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/testing.py:L524-561",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     false,
+     true,
+     true,
+     true,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers isolation with StreamMixer and swapped sys streams, fd capture on 1 and 2, input faking via termui hooks, and the Result object. It never mentions the Result object or the captured return value, exit code and exception, which is reference point 5, and it adds extra material about should_strip_ansi and pdb.",
+       "groundedness": "Nearly every claim is in the shown code. The main exception is 'Reads are forced to one byte at a time' (the code sets _CHUNK_SIZE = 1, which is shown), and the claim that BytesIOCopy mirrors writes is stated from a code comment, so it is grounded. Claims about the Result return are absent rather than invented.",
+       "citations": "Most claims carry citations, and the ranges match the code shown: L442, L458-471, L574, L725-727, L652-663, L717-723, L211-228, L473-501 and the termui hook installs. The citation L592 for the FORCED_WIDTH restore is slightly loose but correct. Some citations are not shown as exact lines for the Result return, which is absent."
+      },
+      "paid_usd": 0.002002295,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers isolation with StreamMixer and swapped sys streams, fd capture on fds 1 and 2, prompt/getchar patching, and input faking. It omits the Result object (point 5) entirely, so it misses one of five reference points.",
+       "groundedness": "Claims are drawn from the shown code. The answer says StreamMixer and _pause_echo are not in the context, which is true. The claim that BytesIOCopy mirrors writes is attributed to a code comment, which is accurate.",
+       "citations": "Most claims carry line citations that show the claimed code. A few ranges are loose: the L592 citation for FORCED_WIDTH restore is right, but the L474-482 citation for StopIteration to EOFError is slightly off because the exception handling sits within the cited range. The answer never cites the Result construction at L729-738."
+      },
+      "paid_usd": 0.00045373,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/testing.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "identifiers": 28,
+    "identifiers_in_context": 28
+   },
+   {
+    "id": "c09",
+    "type": "multi_file",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "A `click.File` parameter in write mode defers the real open by returning a `_LazyFile` wrapper, and the wrapper's close is registered on the context so it runs when the command finishes.\n\n**Deferring the open**\n- `File.convert` asks `resolve_lazy_flag`, which returns the explicit `lazy` setting if one was given, `False` for `-`, and `True` when the mode contains `\"w\"` [src/click/types.py:L975-982].\n- If lazy, `convert` builds a `_LazyFile` and returns it without opening anything [src/click/types.py:L996-1004].\n- `_LazyFile.__init__` only stores the name, mode, encoding, errors and atomic flag, and sets `_f = None`. It opens the file only when the mode contains `\"r\"`, and then just to check for errors early and close it again. For a write mode, nothing is opened [src/click/utils.py:L120-143].\n- The real open happens in `_LazyFile.open()`, which returns the cached handle if one exists. Otherwise it calls `open_stream` and stores the result in `_f`. An `OSError` is turned into a `FileError` [src/click/utils.py:L153-169]. The blocks do not show what calls `open()` on first write. The test `test_file_lazy_mode` shows that a write to an unwritable path fails with exit code 1 only when the command actually writes [tests/test_basic.py:L431-457].\n\n**Closing afterwards**\n- When the context is set up, `convert` registers `lf.close_intelligently` with `ctx.call_on_close` [src/click/types.py:L1001-1004].\n- `close_intelligently` calls `close()` only if `should_close` is true [src/click/utils.py:L176-181].\n- `close()` closes `_f` only if it was ever opened, so a file that was never written to is never touched [src/click/utils.py:L171-174].\n- `__exit__` also calls `close_intelligently`, so a `with` block closes it the same way [src/click/utils.py:L186-192].\n\n**Non-lazy and atomic cases**\n- Without laziness, `convert` opens the file at once with `open_stream` and registers `f.close` (or `f.flush` if it should not be closed) on the context [src/click/types.py:L1006-1019].\n- With `atomic=True`, `open_stream` writes to a temporary file in the same folder. `_AtomicFile.close` then calls `os.replace` to move it over the target [src/click/_compat.py:L416-452, L466-471].",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.00239854,
+    "paid_usd": 0.00239854,
+    "seconds": 7.3380898000032175,
+    "input_tokens": 13634,
+    "output_tokens": 1554,
+    "context_tokens": 7991,
+    "blocks": [
+     {
+      "path": "src/click/utils.py",
+      "start_line": 103,
+      "end_line": 118,
+      "names": [
+       "_LazyFile"
+      ],
+      "score": 0.14102564102564102
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 120,
+      "end_line": 143,
+      "names": [
+       "_LazyFile.__init__"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 153,
+      "end_line": 169,
+      "names": [
+       "_LazyFile.open"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 171,
+      "end_line": 174,
+      "names": [
+       "_LazyFile.close"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 176,
+      "end_line": 181,
+      "names": [
+       "_LazyFile.close_intelligently"
+      ],
+      "score": 0.05555555555555555
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 186,
+      "end_line": 192,
+      "names": [
+       "_LazyFile.__exit__"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 199,
+      "end_line": 214,
+      "names": [
+       "_KeepOpenFile"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 216,
+      "end_line": 217,
+      "names": [
+       "_KeepOpenFile.__init__"
+      ],
+      "score": 0.047619047619047616
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 222,
+      "end_line": 223,
+      "names": [
+       "_KeepOpenFile.__enter__"
+      ],
+      "score": 0.03125
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 240,
+      "end_line": 334,
+      "names": [
+       "echo"
+      ],
+      "score": 0.05
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 381,
+      "end_line": 427,
+      "names": [
+       "open_file"
+      ],
+      "score": 0.1534090909090909
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 915,
+      "end_line": 952,
+      "names": [
+       "File"
+      ],
+      "score": 0.1396103896103896
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 975,
+      "end_line": 982,
+      "names": [
+       "File.resolve_lazy_flag"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 984,
+      "end_line": 1027,
+      "names": [
+       "File.convert"
+      ],
+      "score": 0.060454545454545455
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 1046,
+      "end_line": 1047,
+      "names": [
+       "_is_file_like"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 326,
+      "end_line": 330,
+      "names": [
+       "get_binary_stdout"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 374,
+      "end_line": 452,
+      "names": [
+       "open_stream"
+      ],
+      "score": 0.067671809256662
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 466,
+      "end_line": 471,
+      "names": [
+       "_AtomicFile.close"
+      ],
+      "score": 0.038461538461538464
+     },
+     {
+      "path": "tests/test_utils/test_open_file.py",
+      "start_line": 11,
+      "end_line": 29,
+      "names": [
+       "test_open_file"
+      ],
+      "score": 0.06153846153846154
+     },
+     {
+      "path": "src/click/_termui_impl.py",
+      "start_line": 383,
+      "end_line": 395,
+      "names": [
+       "_PagerWriter"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_termui_impl.py",
+      "start_line": 449,
+      "end_line": 491,
+      "names": [
+       "_pager_contextmanager"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_termui_impl.py",
+      "start_line": 494,
+      "end_line": 515,
+      "names": [
+       "get_pager_file"
+      ],
+      "score": 0.05357142857142857
+     },
+     {
+      "path": "tests/test_basic.py",
+      "start_line": 431,
+      "end_line": 468,
+      "names": [
+       "test_file_lazy_mode"
+      ],
+      "score": 0.05333333333333334
+     },
+     {
+      "path": "tests/test_termui.py",
+      "start_line": 1135,
+      "end_line": 1164,
+      "names": [
+       "test_get_pager_file_close_does_not_close_borrowed_stream"
+      ],
+      "score": 0.05018359853121175
+     },
+     {
+      "path": "tests/test_termui.py",
+      "start_line": 1258,
+      "end_line": 1305,
+      "names": [
+       "test_tempfile_pager_closes_file_before_unlink"
+      ],
+      "score": 0.051059322033898305
+     },
+     {
+      "path": "examples/inout/inout.py",
+      "start_line": 4,
+      "end_line": 30,
+      "names": [
+       "cli"
+      ],
+      "score": 0.048924731182795694
+     },
+     {
+      "path": "tests/test_arguments.py",
+      "start_line": 138,
+      "end_line": 153,
+      "names": [
+       "test_file_atomics"
+      ],
+      "score": 0.047058823529411764
+     },
+     {
+      "path": "tests/test_shell_completion.py",
+      "start_line": 576,
+      "end_line": 596,
+      "names": [
+       "test_files_closed"
+      ],
+      "score": 0.04337568058076225
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2209,
+      "end_line": 2253,
+      "names": [
+       "Parameter"
+      ],
+      "score": 0.041666666666666664
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     true,
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/types.py:L975-982",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/types.py:L996-1004",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L120-143",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L153-169",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_basic.py:L431-457",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/types.py:L1001-1004",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L176-181",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L171-174",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/utils.py:L186-192",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/types.py:L1006-1019",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/_compat.py:L416-452",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/_compat.py:L466-471",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers points 1, 2, 4 and 5 well (lazy default for write mode, dash not lazy, call_on_close registration, should_close guard). Point 3 is stated as open happening on the first call to open(), but the answer says the call site is not shown, and it does not say the open happens on first attribute access. It also says the real open is not triggered at construction, which is consistent.",
+       "groundedness": "Claims about resolve_lazy_flag, _LazyFile init/open/close, and the convert registration are all shown. The atomic claim about os.replace and the test claim are grounded. The answer does hedge that the first-write trigger is not shown. The 'close() only if ever opened' wording is a reasonable reading of the code.",
+       "citations": "Citations are accurate for nearly all claims. The atomic citation L416-452 is a broad range but does cover open_stream's atomic branch. The test citation L431-457 is a correct range for the lazy test."
+      },
+      "paid_usd": 0.0019048700000000001,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 4,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers points 1, 2, 4 and partly 3 (open happens on first use, though it says the blocks don't show the caller), and 5 is only implied via call_on_close registration without explaining the exit stack. Says lazy default for write mode correctly and stdin not closed via should_close. Mostly correct but misses the first-attribute-access detail and the exit-stack unwinding.",
+       "groundedness": "Most claims are in the context; the claim that the lazy wrapper's close is registered 'so it runs when the command finishes' and the statement about the test's exit code are grounded. The claim that a write to an unwritable path fails 'only when the command actually writes' is inferred from the test and reasonably supported. The hedged note about what calls open() is honest. No significant invented facts.",
+       "citations": "Citations mostly match the shown lines (resolve_lazy_flag, convert, _LazyFile init/open/close, open_stream). The citation for the atomic case is a bit loose (L416-452 is wide), and the test citation L431-457 is acceptable; the claim that a file never written is never touched is supported by close's check."
+      },
+      "paid_usd": 0.0004519,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/types.py",
+     "src/click/utils.py",
+     "src/click/core.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    "identifiers": 19,
+    "identifiers_in_context": 19
+   },
+   {
+    "id": "c10",
+    "type": "multi_file",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "A bad value becomes a `BadParameter` exception, which is later shown as a usage block, a help hint, and an error line. The program exits with status 2.\n\n**1. Raising the error.** A parameter's `type_cast_value` converts the value. If the value is not an iterable, or the count does not match `nargs`, it raises `BadParameter` directly [src/click/core.py:L2583-2585] [src/click/core.py:L2605-2613]. A type's conversion failure goes through `ParamType.fail`, which raises `BadParameter(message, ctx=ctx, param=param)` [src/click/types.py:L215-222]. `Context.fail` raises a plain `UsageError` [src/click/core.py:L811-817].\n\n**2. Storing the context.** `BadParameter.__init__` passes the message and context up to `UsageError.__init__`, which stores `ctx` and sets `cmd` from `ctx.command` [src/click/exceptions.py:L135-144] [src/click/exceptions.py:L82-85].\n\n**3. The error line.** `UsageError.show` writes to stderr when no file is given [src/click/exceptions.py:L87-89]. The error line comes from `format_message()`. For a `BadParameter`, it uses the explicit `param_hint`, or else `param.get_error_hint(ctx)`, joins the hints, and returns \"Invalid value for {hint}: {message}\". With no hint and no parameter it returns \"Invalid value: {message}\" [src/click/exceptions.py:L146-156] [src/click/exceptions.py:L19-23]. For a missing value, `MissingParameter.format_message` builds text such as \"Missing argument 'ARG'.\" [src/click/exceptions.py:L184-222]. The final line is \"Error: {message}\" [src/click/exceptions.py:L107-111].\n\n**4. The usage line.** If `ctx` is set, `show` prints `ctx.get_usage()` [src/click/exceptions.py:L104-106]. That calls `Command.get_usage`, which calls `format_usage`, which calls `HelpFormatter.write_usage` [src/click/core.py:L833-837] [src/click/core.py:L1094-1101] [src/click/core.py:L1159-1165] [src/click/formatting.py:L158-202].\n\n**5. The help hint.** If the command has a help option, `show` picks the longest help name, such as `--help` over `-h`, and formats \"Try '{command} {option}' for help.\" [src/click/exceptions.py:L92-103]. Names shadowed by subcommand options are dropped, and if none remain there is no hint line [tests/test_formatting.py:L268-273] [tests/test_formatting.py:L308-311].\n\n**6. Output order.** The printed order is the usage line, then the hint line (if any), then the \"Error:\" line.\n\n**7. Exit status.** `UsageError.exit_code` is the class attribute `2` [src/click/exceptions.py:L77]. The tests check `result.exit_code == 2` for usage errors [tests/test_formatting.py:L154-155]. The context does not show the code that catches these exceptions and calls `sys.exit`, so that step is not confirmed here.",
+    "model": "claude-haiku-5-5",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.002450915,
+    "paid_usd": 0.002450915,
+    "seconds": 7.643353200001002,
+    "input_tokens": 13300,
+    "output_tokens": 1742,
+    "context_tokens": 8000,
+    "blocks": [
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 19,
+      "end_line": 23,
+      "names": [
+       "_join_param_hints"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 68,
+      "end_line": 80,
+      "names": [
+       "UsageError"
+      ],
+      "score": 0.0955128205128205
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 82,
+      "end_line": 85,
+      "names": [
+       "UsageError.__init__"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 87,
+      "end_line": 111,
+      "names": [
+       "UsageError.show"
+      ],
+      "score": 0.14090909090909093
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 114,
+      "end_line": 133,
+      "names": [
+       "BadParameter"
+      ],
+      "score": 0.06798245614035087
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 135,
+      "end_line": 144,
+      "names": [
+       "BadParameter.__init__"
+      ],
+      "score": 0.06709145427286356
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 146,
+      "end_line": 156,
+      "names": [
+       "BadParameter.format_message"
+      ],
+      "score": 0.09967320261437909
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 173,
+      "end_line": 182,
+      "names": [
+       "MissingParameter.__init__"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 184,
+      "end_line": 222,
+      "names": [
+       "MissingParameter.format_message"
+      ],
+      "score": 0.03588516746411483
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 298,
+      "end_line": 301,
+      "names": [
+       "NoSuchCommand.format_message"
+      ],
+      "score": 0.037037037037037035
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 304,
+      "end_line": 314,
+      "names": [
+       "BadOptionUsage"
+      ],
+      "score": 0.06142857142857143
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 316,
+      "end_line": 320,
+      "names": [
+       "BadOptionUsage.__init__"
+      ],
+      "score": 0.05545112781954887
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 323,
+      "end_line": 329,
+      "names": [
+       "BadArgumentUsage"
+      ],
+      "score": 0.058333333333333334
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 332,
+      "end_line": 333,
+      "names": [
+       "NoArgsIsHelpError"
+      ],
+      "score": 0.05263157894736842
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 335,
+      "end_line": 336,
+      "names": [
+       "NoArgsIsHelpError.__init__"
+      ],
+      "score": 0.043478260869565216
+     },
+     {
+      "path": "src/click/exceptions.py",
+      "start_line": 338,
+      "end_line": 339,
+      "names": [
+       "NoArgsIsHelpError.show"
+      ],
+      "score": 0.047619047619047616
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 148,
+      "end_line": 161,
+      "names": [
+       "test_formatting_usage_error"
+      ],
+      "score": 0.06153846153846154
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 184,
+      "end_line": 197,
+      "names": [
+       "test_formatting_usage_error_metavar_bad_arg"
+      ],
+      "score": 0.064
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 200,
+      "end_line": 217,
+      "names": [
+       "test_formatting_usage_error_nested"
+      ],
+      "score": 0.05714285714285714
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 220,
+      "end_line": 232,
+      "names": [
+       "test_formatting_usage_error_no_help"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 235,
+      "end_line": 248,
+      "names": [
+       "test_formatting_usage_custom_help"
+      ],
+      "score": 0.047058823529411764
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 251,
+      "end_line": 311,
+      "names": [
+       "test_formatting_usage_error_help_hint"
+      ],
+      "score": 0.08157894736842106
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 517,
+      "end_line": 587,
+      "names": [
+       "test_help_formatter_write_usage"
+      ],
+      "score": 0.05918367346938776
+     },
+     {
+      "path": "tests/test_formatting.py",
+      "start_line": 603,
+      "end_line": 629,
+      "names": [
+       "test_command_write_usage_no_args"
+      ],
+      "score": 0.08035190615835777
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 213,
+      "end_line": 264,
+      "names": [
+       "Context"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 811,
+      "end_line": 817,
+      "names": [
+       "Context.fail"
+      ],
+      "score": 0.07916666666666666
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 833,
+      "end_line": 837,
+      "names": [
+       "Context.get_usage"
+      ],
+      "score": 0.0196078431372549
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1094,
+      "end_line": 1101,
+      "names": [
+       "Command.get_usage"
+      ],
+      "score": 0.0512205754141238
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1159,
+      "end_line": 1165,
+      "names": [
+       "Command.format_usage"
+      ],
+      "score": 0.053639846743295014
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 1308,
+      "end_line": 1319,
+      "names": [
+       "Command.format_arguments"
+      ],
+      "score": 0.046875
+     },
+     {
+      "path": "src/click/core.py",
+      "start_line": 2566,
+      "end_line": 2620,
+      "names": [
+       "Parameter.type_cast_value"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/_compat.py",
+      "start_line": 354,
+      "end_line": 358,
+      "names": [
+       "get_text_stderr"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/utils.py",
+      "start_line": 240,
+      "end_line": 334,
+      "names": [
+       "echo"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "src/click/types.py",
+      "start_line": 215,
+      "end_line": 222,
+      "names": [
+       "ParamType.fail"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "examples/repo/repo.py",
+      "start_line": 116,
+      "end_line": 151,
+      "names": [
+       "commit"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "src/click/formatting.py",
+      "start_line": 158,
+      "end_line": 202,
+      "names": [
+       "HelpFormatter.write_usage"
+      ],
+      "score": 0.05634920634920634
+     },
+     {
+      "path": "tests/test_commands.py",
+      "start_line": 98,
+      "end_line": 101,
+      "names": [
+       "test_command_no_args_is_help"
+      ],
+      "score": 0.03636363636363637
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "src/click/core.py:L2583-2585",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L2605-2613",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/types.py:L215-222",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L811-817",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L135-144",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L82-85",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L87-89",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L146-156",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L19-23",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L184-222",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L107-111",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L104-106",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L833-837",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1094-1101",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/core.py:L1159-1165",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/formatting.py:L158-202",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L92-103",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_formatting.py:L268-273",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_formatting.py:L308-311",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "src/click/exceptions.py:L77",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_formatting.py:L154-155",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "States exit code 2, the stderr usage/hint/Error order, the longest-help-name hint, and the no-hint case; omits reference points 4 and 5 (Command.main catching ClickException and standalone_mode re-raise), explicitly saying the context does not show that step.",
+       "groundedness": "Claims about raising, storing ctx, format_message, show order, and exit_code are shown in the context; the statement that the catching code is absent is true of the context. Minor extra claims like 'Names shadowed by subcommand options are dropped' are supported by the test cases.",
+       "citations": "Most claims are cited with ranges that show the claimed code; a few ranges are loose (e.g., the hint citation L92-103 is correct, but the 'Output order' step has no citation), and the 'Error:' line citation L107-111 is accurate."
+      },
+      "paid_usd": 0.001864645,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 2,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers exit code 2, show writing usage then Error: line, help hint with longest name and omitted when no help option. Misses point 4 (Command.main catching ClickException in standalone mode) and point 5 (re-raise when standalone_mode off), explicitly saying the catching code is not in context. Also the hint is only conditioned on help option existing, which the answer does state.",
+       "groundedness": "Claims largely match the shown code. The claim that the help hint is dropped when shadowed is supported by tests. The statement that the catching code is not shown is true of the context. No invented facts found.",
+       "citations": "Most claims are cited with ranges that show the claimed code; a few ranges are slightly loose (e.g., L2583-2585 and L2605-2613 are correct, L104-106 for get_usage is correct). Citations are generally accurate."
+      },
+      "paid_usd": 0.00042301,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "src/click/exceptions.py",
+     "src/click/core.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    "identifiers": 18,
+    "identifiers_in_context": 18
+   }
+  ]
+ }
+}

@@ -1,0 +1,989 @@
+{
+ "schema": 1,
+ "run_id": "20261228-183503-dense-28a868a",
+ "created_at": "2026-12-28T18:35:03+00:00",
+ "mode": "dense",
+ "code": {
+  "commit": "28a868ad509a141b4a0eca075e070fa0b4ba089a",
+  "dirty": false
+ },
+ "repository": "click@cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+ "golden": {
+  "sha256": "8c0ebca8cd1887af24ae9b49dc93d2e58d6d83b5bf6ec9c1bdd67772549ff1b3",
+  "questions": 10
+ },
+ "depth": 10,
+ "settings": {
+  "collection": "chunks_hybrid",
+  "qdrant": "local",
+  "embedding_model": "voyage-4",
+  "embedding_dim": 1024,
+  "points": 1513
+ },
+ "query_cache": {
+  "queries": 10,
+  "cached": 0,
+  "sent": 10,
+  "tokens": 225
+ },
+ "questions": [
+  {
+   "id": "c01",
+   "type": "definition",
+   "source": "source",
+   "question": "Where is the marker defined that lets click tell a value nobody supplied apart from an explicit None?",
+   "expected_files": [
+    "src/click/_utils.py"
+   ],
+   "file_ranks": [
+    4
+   ],
+   "place_rank": 4,
+   "hits": [
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 458,
+     "end_line": 461,
+     "qualified_name": "_Marker",
+     "kind": "class",
+     "score": 0.5769191816503685
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3069,
+     "end_line": 3080,
+     "qualified_name": "Option.flag_activation_value",
+     "kind": "method",
+     "score": 0.5361462011225702
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2409,
+     "end_line": 2415,
+     "qualified_name": "Parameter._hide_unset",
+     "kind": "method",
+     "score": 0.5300179396442404
+    },
+    {
+     "path": "src/click/_utils.py",
+     "start_line": 31,
+     "end_line": 45,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.5236933408833371
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 765,
+     "end_line": 777,
+     "qualified_name": "Context._default_map_has",
+     "kind": "method",
+     "score": 0.5209878024735057
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3082,
+     "end_line": 3113,
+     "qualified_name": "Option._infer_flag_kind",
+     "kind": "method",
+     "score": 0.49815831322744136
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2622,
+     "end_line": 2638,
+     "qualified_name": "Parameter.value_is_missing",
+     "kind": "method",
+     "score": 0.49534234520796927
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3627,
+     "end_line": 3681,
+     "qualified_name": "Option.consume_value",
+     "kind": "method",
+     "score": 0.49287874739856846
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 464,
+     "end_line": 496,
+     "qualified_name": "test_default_map_with_callable_flag_value",
+     "kind": "function",
+     "score": 0.4918611900989396
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3154,
+     "end_line": 3176,
+     "qualified_name": "Option._resolve_lazy_default",
+     "kind": "method",
+     "score": 0.4912890565828373
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "type": "definition",
+   "source": "tests",
+   "question": "Where is the shared pytest fixture defined that hands each test a fresh command line runner?",
+   "expected_files": [
+    "tests/conftest.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/conftest.py",
+     "start_line": 6,
+     "end_line": 8,
+     "qualified_name": "runner",
+     "kind": "function",
+     "score": 0.6848036327494214
+    },
+    {
+     "path": "tests/conftest.py",
+     "start_line": 1,
+     "end_line": 3,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.6075715432174944
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 805,
+     "end_line": 838,
+     "qualified_name": "test_capture_pytest_matrix",
+     "kind": "function",
+     "score": 0.5245226952676854
+    },
+    {
+     "path": "tests/test_stream_lifecycle.py",
+     "start_line": 1,
+     "end_line": 63,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.5128433157219805
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 317,
+     "end_line": 357,
+     "qualified_name": "CliRunner",
+     "kind": "class_header",
+     "score": 0.5112694035942005
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 506,
+     "end_line": 512,
+     "qualified_name": "_restore_available_shells",
+     "kind": "function",
+     "score": 0.49597387757026645
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 434,
+     "end_line": 517,
+     "qualified_name": "test_no_state_leaks",
+     "kind": "function",
+     "score": 0.4912645954919966
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 740,
+     "end_line": 796,
+     "qualified_name": "CliRunner.isolated_filesystem",
+     "kind": "method",
+     "score": 0.4895042584172364
+    },
+    {
+     "path": "tests/test_stream_lifecycle.py",
+     "start_line": 382,
+     "end_line": 394,
+     "qualified_name": "test_output_isolation_across_invokes",
+     "kind": "function",
+     "score": 0.4892552432701008
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 505,
+     "end_line": 593,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.4891146383364641
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "type": "how_it_works",
+   "source": "source",
+   "question": "How does click take apart several single-letter options bundled into one argument, possibly with a value glued to the end?",
+   "expected_files": [
+    "src/click/parser.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "src/click/parser.py",
+     "start_line": 111,
+     "end_line": 117,
+     "qualified_name": "_split_opt",
+     "kind": "function",
+     "score": 0.6773277251283139
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3264,
+     "end_line": 3323,
+     "qualified_name": "Option._parse_decls",
+     "kind": "method",
+     "score": 0.6497467602427598
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 390,
+     "end_line": 428,
+     "qualified_name": "_OptionParser._match_short_opt",
+     "kind": "method",
+     "score": 0.6333256110675649
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 327,
+     "end_line": 361,
+     "qualified_name": "_OptionParser._process_args_for_options",
+     "kind": "method",
+     "score": 0.6282020667156849
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 470,
+     "end_line": 500,
+     "qualified_name": "_OptionParser._process_opts",
+     "kind": "method",
+     "score": 0.6264566502079232
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 1503,
+     "end_line": 1523,
+     "qualified_name": "test_multiple_option_with_optional_value",
+     "kind": "function",
+     "score": 0.616577580269363
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 1472,
+     "end_line": 1500,
+     "qualified_name": "test_option_with_optional_value",
+     "kind": "function",
+     "score": 0.6084730408389327
+    },
+    {
+     "path": "src/click/formatting.py",
+     "start_line": 302,
+     "end_line": 320,
+     "qualified_name": "join_options",
+     "kind": "function",
+     "score": 0.6054571821737355
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 430,
+     "end_line": 468,
+     "qualified_name": "_OptionParser._get_value_from_state",
+     "kind": "method",
+     "score": 0.6002912601312373
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 128,
+     "end_line": 163,
+     "qualified_name": "_Option.__init__",
+     "kind": "method",
+     "score": 0.5954727707138063
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "type": "how_it_works",
+   "source": "tests",
+   "question": "How does the test suite make sure that importing click does not drag in more modules than it is allowed to?",
+   "expected_files": [
+    "tests/test_imports.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_imports.py",
+     "start_line": 69,
+     "end_line": 80,
+     "qualified_name": "test_light_imports",
+     "kind": "function",
+     "score": 0.6766855147909374
+    },
+    {
+     "path": "tests/test_imports.py",
+     "start_line": 1,
+     "end_line": 66,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.580608875733146
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 1,
+     "end_line": 9,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4968300408250746
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "qualified_name": "test_version_option_ambiguous_import_name_errors",
+     "kind": "function",
+     "score": 0.4758622492417536
+    },
+    {
+     "path": "tests/test_custom_classes.py",
+     "start_line": 1,
+     "end_line": 1,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4734220680469434
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 53,
+     "end_line": 60,
+     "qualified_name": "test_unknown_attribute_raises",
+     "kind": "function",
+     "score": 0.47277892843969516
+    },
+    {
+     "path": "tests/test_utils/test__expand_args.py",
+     "start_line": 1,
+     "end_line": 3,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4726420773372514
+    },
+    {
+     "path": "tests/test_commands.py",
+     "start_line": 1,
+     "end_line": 5,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4628626564064442
+    },
+    {
+     "path": "tests/test_utils/test__detect_program_name.py",
+     "start_line": 1,
+     "end_line": 5,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4603199816151816
+    },
+    {
+     "path": "tests/test_utils/test_LazyFile.py",
+     "start_line": 1,
+     "end_line": 1,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.4564243653141633
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "type": "flow",
+   "source": "source",
+   "question": "In what order does click settle on an option's value, going from what was typed on the command line to what finally reaches the callback?",
+   "expected_files": [
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    2
+   ],
+   "place_rank": 8,
+   "hits": [
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 732,
+     "end_line": 772,
+     "qualified_name": "test_evaluation_order",
+     "kind": "function",
+     "score": 0.633861823730918
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3683,
+     "end_line": 3695,
+     "qualified_name": "Option.process_value",
+     "kind": "method",
+     "score": 0.599599558727619
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 1675,
+     "end_line": 1734,
+     "qualified_name": "test_default_dual_option_callback",
+     "kind": "function",
+     "score": 0.595736790815538
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 184,
+     "end_line": 233,
+     "qualified_name": "test_hiding_of_unset_sentinel_in_callbacks",
+     "kind": "function",
+     "score": 0.5876568071347013
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 387,
+     "end_line": 411,
+     "qualified_name": "test_parameter_source_on_parse_result_bypass",
+     "kind": "function",
+     "score": 0.5867415589795866
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 169,
+     "end_line": 182,
+     "qualified_name": "_Option.process",
+     "kind": "method",
+     "score": 0.5829089624881558
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 235,
+     "end_line": 289,
+     "qualified_name": "test_hiding_of_unset_sentinel_in_callbacks",
+     "kind": "function",
+     "score": 0.5822163535092022
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3627,
+     "end_line": 3681,
+     "qualified_name": "Option.consume_value",
+     "kind": "method",
+     "score": 0.5801779540673198
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2763,
+     "end_line": 2849,
+     "qualified_name": "Parameter.handle_parse_result",
+     "kind": "method",
+     "score": 0.5792184296216186
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 314,
+     "end_line": 341,
+     "qualified_name": "test_parameter_source_during_eager_callback",
+     "kind": "function",
+     "score": 0.5742948725134356
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "type": "flow",
+   "source": "source",
+   "question": "What happens, step by step, from the shell setting the completion environment variable until the suggestions are printed?",
+   "expected_files": [
+    "src/click/core.py",
+    "src/click/shell_completion.py"
+   ],
+   "file_ranks": [
+    null,
+    2
+   ],
+   "place_rank": 5,
+   "hits": [
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 24,
+     "end_line": 28,
+     "qualified_name": "show_env",
+     "kind": "function",
+     "score": 0.5777342690986182
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 104,
+     "end_line": 206,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.5726326356328582
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 481,
+     "end_line": 492,
+     "qualified_name": "test_context_settings",
+     "kind": "function",
+     "score": 0.5672557300543615
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 349,
+     "end_line": 354,
+     "qualified_name": "test_full_source",
+     "kind": "function",
+     "score": 0.5672268469871788
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 19,
+     "end_line": 55,
+     "qualified_name": "shell_complete",
+     "kind": "function",
+     "score": 0.5579857820174562
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 346,
+     "end_line": 351,
+     "qualified_name": "ShellComplete.get_completion_args",
+     "kind": "method",
+     "score": 0.5566633948562673
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 453,
+     "end_line": 463,
+     "qualified_name": "ZshComplete.get_completion_args",
+     "kind": "method",
+     "score": 0.5566419301071808
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 368,
+     "end_line": 391,
+     "qualified_name": "test_full_complete",
+     "kind": "function",
+     "score": 0.5564304251660905
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 271,
+     "end_line": 274,
+     "qualified_name": "_SourceVarsDict",
+     "kind": "class",
+     "score": 0.5549008000863168
+    },
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 1,
+     "end_line": 4,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.5509942349212665
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "type": "dependencies",
+   "source": "source",
+   "question": "What does the version option rely on to work out the version number and program name when you pass neither?",
+   "expected_files": [
+    "src/click/decorators.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 2,
+   "hits": [
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 421,
+     "end_line": 480,
+     "qualified_name": "version_option",
+     "kind": "function",
+     "score": 0.5303980028244935
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 482,
+     "end_line": 556,
+     "qualified_name": "version_option",
+     "kind": "function",
+     "score": 0.522600299626616
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 855,
+     "end_line": 882,
+     "qualified_name": "test_version_option_resolves_import_name_to_distribution",
+     "kind": "function",
+     "score": 0.47888354864432525
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 946,
+     "end_line": 954,
+     "qualified_name": "test_custom_version_option_receives_context",
+     "kind": "function",
+     "score": 0.47674225793430725
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 559,
+     "end_line": 598,
+     "qualified_name": "custom_version_option",
+     "kind": "function",
+     "score": 0.46122560552840786
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "qualified_name": "test_version_option_ambiguous_import_name_errors",
+     "kind": "function",
+     "score": 0.45242169294029
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 914,
+     "end_line": 931,
+     "qualified_name": "test_version_option_unknown_package_errors",
+     "kind": "function",
+     "score": 0.4517494075431632
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 381,
+     "end_line": 386,
+     "qualified_name": "CliRunner.get_default_prog_name",
+     "kind": "method",
+     "score": 0.4465518390229276
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "qualified_name": "_detect_program_name",
+     "kind": "function",
+     "score": 0.4390381228668475
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 934,
+     "end_line": 943,
+     "qualified_name": "test_custom_version_option",
+     "kind": "function",
+     "score": 0.43408547474763914
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "type": "dependencies",
+   "source": "source",
+   "question": "Which helpers and internal hooks does CliRunner rely on to capture a command's output and fake what the user types?",
+   "expected_files": [
+    "src/click/testing.py"
+   ],
+   "file_ranks": [
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "src/click/testing.py",
+     "start_line": 397,
+     "end_line": 503,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.6315251439733938
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 665,
+     "end_line": 738,
+     "qualified_name": "CliRunner.invoke",
+     "kind": "method",
+     "score": 0.5928706736960313
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 505,
+     "end_line": 593,
+     "qualified_name": "CliRunner.isolation",
+     "kind": "method",
+     "score": 0.5886783871583329
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 595,
+     "end_line": 663,
+     "qualified_name": "CliRunner.invoke",
+     "kind": "method",
+     "score": 0.5833880933247888
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 45,
+     "end_line": 49,
+     "qualified_name": "EchoingStdin._echo",
+     "kind": "method",
+     "score": 0.5787091730906213
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 317,
+     "end_line": 357,
+     "qualified_name": "CliRunner",
+     "kind": "class_header",
+     "score": 0.5777978769838971
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 805,
+     "end_line": 838,
+     "qualified_name": "test_capture_pytest_matrix",
+     "kind": "function",
+     "score": 0.5660787207386805
+    },
+    {
+     "path": "tests/test_utils/test_echo.py",
+     "start_line": 91,
+     "end_line": 168,
+     "qualified_name": "test_echo_writing_to_standard_error",
+     "kind": "function",
+     "score": 0.5617437679125332
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 32,
+     "end_line": 35,
+     "qualified_name": "EchoingStdin",
+     "kind": "class_header",
+     "score": 0.5577706921662907
+    },
+    {
+     "path": "src/click/testing.py",
+     "start_line": 359,
+     "end_line": 379,
+     "qualified_name": "CliRunner.__init__",
+     "kind": "method",
+     "score": 0.5559549308829725
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "type": "multi_file",
+   "source": "source",
+   "question": "When a command takes a file to write to as a parameter, how is opening it put off until it is needed and how does it get closed afterwards?",
+   "expected_files": [
+    "src/click/types.py",
+    "src/click/utils.py",
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    4,
+    1,
+    null
+   ],
+   "place_rank": 8,
+   "hits": [
+    {
+     "path": "src/click/utils.py",
+     "start_line": 381,
+     "end_line": 427,
+     "qualified_name": "open_file",
+     "kind": "function",
+     "score": 0.4729997483240822
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 103,
+     "end_line": 118,
+     "qualified_name": "_LazyFile",
+     "kind": "class_header",
+     "score": 0.46881404161920665
+    },
+    {
+     "path": "tests/test_utils/test_open_file.py",
+     "start_line": 11,
+     "end_line": 29,
+     "qualified_name": "test_open_file",
+     "kind": "function",
+     "score": 0.45228754543174376
+    },
+    {
+     "path": "src/click/types.py",
+     "start_line": 915,
+     "end_line": 952,
+     "qualified_name": "File",
+     "kind": "class_header",
+     "score": 0.4462506611705742
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 431,
+     "end_line": 468,
+     "qualified_name": "test_file_lazy_mode",
+     "kind": "function",
+     "score": 0.44546350503473964
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 120,
+     "end_line": 143,
+     "qualified_name": "_LazyFile.__init__",
+     "kind": "method",
+     "score": 0.4454590678825924
+    },
+    {
+     "path": "tests/test_arguments.py",
+     "start_line": 138,
+     "end_line": 153,
+     "qualified_name": "test_file_atomics",
+     "kind": "function",
+     "score": 0.44426969330791
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 176,
+     "end_line": 181,
+     "qualified_name": "_LazyFile.close_intelligently",
+     "kind": "method",
+     "score": 0.4405138625496541
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 153,
+     "end_line": 169,
+     "qualified_name": "_LazyFile.open",
+     "kind": "method",
+     "score": 0.439001653644122
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 171,
+     "end_line": 174,
+     "qualified_name": "_LazyFile.close",
+     "kind": "method",
+     "score": 0.4294453104195948
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "type": "multi_file",
+   "source": "source",
+   "question": "How does a bad command line turn into a usage line, a help hint and an error message, and what exit status does the program end with?",
+   "expected_files": [
+    "src/click/exceptions.py",
+    "src/click/core.py"
+   ],
+   "file_ranks": [
+    1,
+    null
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 87,
+     "end_line": 111,
+     "qualified_name": "UsageError.show",
+     "kind": "method",
+     "score": 0.4788846320593173
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 220,
+     "end_line": 232,
+     "qualified_name": "test_formatting_usage_error_no_help",
+     "kind": "function",
+     "score": 0.4741071848750098
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 148,
+     "end_line": 161,
+     "qualified_name": "test_formatting_usage_error",
+     "kind": "function",
+     "score": 0.4679114627701032
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 200,
+     "end_line": 217,
+     "qualified_name": "test_formatting_usage_error_nested",
+     "kind": "function",
+     "score": 0.4645953781084381
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 68,
+     "end_line": 80,
+     "qualified_name": "UsageError",
+     "kind": "class_header",
+     "score": 0.45784569190479096
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 251,
+     "end_line": 311,
+     "qualified_name": "test_formatting_usage_error_help_hint",
+     "kind": "function",
+     "score": 0.45562927763730887
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 235,
+     "end_line": 248,
+     "qualified_name": "test_formatting_usage_custom_help",
+     "kind": "function",
+     "score": 0.45448695630234137
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 146,
+     "end_line": 156,
+     "qualified_name": "BadParameter.format_message",
+     "kind": "method",
+     "score": 0.43966496704697383
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 332,
+     "end_line": 333,
+     "qualified_name": "NoArgsIsHelpError",
+     "kind": "class_header",
+     "score": 0.43301331913875374
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 184,
+     "end_line": 197,
+     "qualified_name": "test_formatting_usage_error_metavar_bad_arg",
+     "kind": "function",
+     "score": 0.42991143542890836
+    }
+   ]
+  }
+ ]
+}
