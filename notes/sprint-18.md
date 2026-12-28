@@ -3,9 +3,9 @@
 Branch: `sprint/s18-ablation` · Başlangıç: 2026-12-28
 
 ## Durum
-Rerank dışındaki her şey tamam. Konfigürasyon **5 (rerank) çalıştırılmadı**: Voyage tutarı onaylanan 1,2 M'u aşıyor, sahibin onayını bekliyor (bölüm 6). 1–4 ve üç kontrol (1b, 2b, 3b) 50 sorunun hepsinde ölçüldü: [reports/ablation.md](../reports/ablation.md).
+**Tamam.** 1–5 ve üç kontrol (1b, 2b, 3b) 50 sorunun hepsinde ölçüldü: [reports/ablation.md](../reports/ablation.md). Konfigürasyon 5 sahibin onayıyla (Voyage tavanı 1,9 M) çalıştırıldı.
 
-**Ana bulgu:** yapısal boru hattı arama ölçümlerinde ve bağlama giren dosyalarda daha iyi, ama **cevap doğruluğunda sabit boyutlu tabandan ayrılmıyor** (varsayılan 3,42 ↔ taban 3,42). Varsayılan 8.000 token bütçenin ~5.000'ini kullanıyor; bütçeyi arama sonuçlarıyla dolduran kontroller daha yüksek (3,62–3,70).
+**Ana bulgu:** yapısal yaklaşım arama ölçümlerini (MRR 0,72 → 0,86) ve bağlam recall'unu (0,78 → 0,90) iyileştiriyor; **cevap doğruluğunu ise en çok cevabı gösteren kodun ne kadarının bağlamda olduğu belirliyor.** Varsayılan ↔ sabit boyutlu taban 3,42 ↔ 3,42; bütçe dolu kontroller 3,62–3,70; rerank 3,68.
 
 ## Adımlar
 | # | Adım | Commit |
@@ -49,7 +49,10 @@ Tablolar raporda; kısaca:
 - **1→2 AST:** MRR +0,086, hit@5 +2; doğruluk −0,20 (4 yukarı, 14 aşağı; aralık 0'ı içeriyor). Neden büyük olasılıkla metin miktarı: bütçe dolu olunca (1b→2b) +0,08.
 - **2→3 hibrit:** sıralama biraz iyi, cevap aynı (11/11).
 - **3→4 graf:** bağlam recall +0,10, anahtar nokta +0,06 (aralıklar 0'ın üstünde); doğruluk +0,14 (aralık 0'ı içeriyor).
-- **Beklenmedik:** varsayılan = taban (3,42); `3b` > `4` (+0,22; 14/6); en yüksek üç puan üç bütçe-dolu kontrol.
+- **4→5 rerank:** anahtar nokta +0,069, doğruluk **+0,26 [+0,04, +0,48]** (16/6), bağlam neredeyse aynı büyüklükte (4.958 → 5.136 token). Zincirde doğruluk aralığı 0'ın üstünde olan tek adım. Kazanç en çok çok dosyalı sorularda (2,9 → 3,8). Sabit parça + rerank ölçülmedi.
+- **Beklenmedik:** varsayılan = taban (3,42); `3b` > `4` (+0,22; 14/6); rerank S13'te arama ölçümlerine bakılarak kapatılmıştı, cevaplarda en iyi adım çıktı. Varsayılan yine değiştirilmedi.
+
+**K13 — "Bağlamdaki kod miktarı" ifadesi daraltıldı.** Sahibin istediği özet "doğruluğu en çok bağlamdaki kod miktarı belirliyor" idi. Rerank metni büyütmeden bütçe dolu kontrollere yetiştiği için README ve raporda "cevabı gösteren kodun ne kadarı bağlamda" diye yazdım; S17'deki ρ = 0,87 de bunu destekliyor.
 
 ## 3. Sınırlar
 50 soru, tek depo; aralıklar ±0,2–0,35, yani bundan küçük farklar görülemez. Boru hattının ayarları (RRF, sonuç/ekleme sayısı, bütçe, rerank aday sayısı) aynı sette seçildi, taban hiç ayarlanmadı. Hakem, üretici ve anahtar nokta yazarı Claude; her cevap bir kez puanlandı (S17 tutarlılığı: κ 0,92, aynı puan %80); insan puanlaması yok. Tek bir taban (500 token, örtüşmesiz).
@@ -60,16 +63,17 @@ Kapı (`pytest` + `ruff check` + `ruff format --check`) her commit'te geçti: **
 ## 5. Harcama
 | Kalem | Tutar |
 |---|---:|
-| Claude cevaplar (Haiku) | 0,5332 $ |
-| Claude hakem (Haiku) | 0,4576 $ |
-| **Claude toplam (loglardan)** | **0,9908 $** (onay 1,5 $) |
+| Claude cevaplar (Haiku) | 0,6149 $ |
+| Claude hakem (Haiku) | 0,5242 $ |
+| **Claude toplam (loglardan)** | **1,1391 $** (tavan 1,5 $) |
 | Loglanmayan tek hakem yoklaması (`g45`) | 0,0003 $ |
-| **Voyage** (`voyage-4`, sabit parça indeksi) | **730.033 token** (onay 1,2 M) |
-| Voyage sorgu / rerank | 0 |
+| Voyage `voyage-4`, sabit parça indeksi | 730.033 token |
+| Voyage `rerank-3`, konfigürasyon 5 (50 istek) | 898.011 token |
+| **Voyage toplam** | **1.628.044 token** (ilk onay 1,2 M, sonra tavan 1,9 M) |
 
-Tahmin: indeks 719.164, gerçek 730.033 (+%1,5). `3b` için ≈ 0,17 $ demiştim; o koşu 0,216 $ ödedi (+%27): fark, K11'deki kesik cevapların yeniden sorulması. Tavanın altında kaldı. `ANSWER_SPEND_LIMIT_USD` yalnız süreçlere 4,4665 (= sprint öncesi log 3,2665 + 1,20) olarak verildi.
+`rerank-3` ücretsiz kotada olduğu çalıştırmadan önce fiyat sayfasından yeniden doğrulandı (docs.voyageai.com/docs/pricing, güncelleme 2026-11-25: hesap başına ilk 200 M token ücretsiz). Tahminler: indeks 719.164 (gerçek +%1,5), rerank ~895 bin (gerçek +%0,3). `3b` için ≈ 0,17 $ demiştim; o koşu 0,216 $ ödedi (+%27, K11'deki kesik cevapların yeniden sorulması). Hız sınırı ayarlarına dokunulmadı. `ANSWER_SPEND_LIMIT_USD` yalnız süreçlere verildi (sprint öncesi log 3,2665 $ + pay).
 
 ## 6. Açık işler
-- **Konfigürasyon 5 (rerank):** 50 sorunun rerank çağrıları önbellekte yok (indeks S14'te `voyage-4`'e geçti). Tahmin ~895 bin token (S13 ölçümü: sorgu başına ~17,9 bin), %25 payla ~1,12 M; harcanan 730 bin ile ~1,85 M > 1,2 M. `rerank-3` ücretsiz kotada. Claude tarafı ≈ 0,15 $ (payla 0,19; toplam ≈ 1,18 < 1,5). Onay gelince: `rag ablation` (`--configs` olmadan), yorumun "4 → 5" paragrafı, README ve roadmap.
-- `CONTEXT_SEED_RESULTS` / bütçenin doldurulması: graf eklemeleri **ve** daha çok sonuç birlikte hiç ölçülmedi; ayrı bir set ya da en azından ayrı bir sprintte.
-- Cevap üst sınırı (2000) birkaç cevabı kesiyor.
+- **Tutma seti (held-out) ile doğrulama.** Sonuçları görmemiş ve kodumuzu görmeyen bir subagent 20–30 yeni soru (anahtar noktalarıyla) yazacak; bu sette **"bütçe dolu" varsayılanı** ve **akış (flow) soruları** test edilecek. Rerank'ın varsayılan açılması da aynı sette karara bağlanmalı. Karar eşiği koşudan önce yazılmalı.
+- Ölçülmeyen birleşimler: graf eklemeleri + bütçe dolu; rerank + bütçe dolu; sabit parça + rerank.
+- Cevap üst sınırı (2000 token) birkaç cevabı kesiyor.

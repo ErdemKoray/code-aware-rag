@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); on the golden set it is not better on the whole, so it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Search results are expanded with the symbol graph, packed into a token budget and answered with citations (`rag ask`, `rag serve`); an [ablation](reports/ablation.md) compares this pipeline with fixed-size chunks.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); it is off by default (its retrieval measures were not better on the whole; its answers scored higher in the [ablation](reports/ablation.md)). `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Search results are expanded with the symbol graph, packed into a token budget and answered with citations (`rag ask`, `rag serve`); an [ablation](reports/ablation.md) compares this pipeline with fixed-size chunks.
 
 ## Why
 
@@ -54,7 +54,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
 | M4 | Cited answers via CLI and HTTP API | Done (`rag ask`, `rag serve`) |
-| M5 | Evaluation and ablation results | Answer quality (S17, [notes](notes/sprint-17.md)) and ablation ([report](reports/ablation.md), S18) measured; the rerank configuration is not run yet |
+| M5 | Evaluation and ablation results | Done: answer quality ([notes](notes/sprint-17.md)) and ablation ([report](reports/ablation.md)) |
 
 ## Getting started
 
@@ -380,15 +380,17 @@ What `rag eval --answers` found on the 50 golden questions (hybrid search, graph
 | 2. AST chunks, dense | 46/50 | 0.810 | 0.780 | 2,274 | 3.22 |
 | 3. AST chunks, hybrid | 47/50 | 0.863 | 0.797 | 3,244 | 3.28 |
 | 4. AST chunks, hybrid, graph (default) | 47/50 | 0.863 | 0.898 | 4,958 | 3.42 |
+| 5. 4 + rerank | 48/50 | 0.853 | 0.908 | 5,136 | 3.68 |
 | control: fixed-size, dense, budget filled | 44/50 | 0.724 | 0.847 | 7,935 | 3.62 |
 | control: AST, dense, budget filled | 46/50 | 0.810 | 0.865 | 7,486 | 3.70 |
 | control: AST, hybrid, budget filled | 47/50 | 0.863 | 0.892 | 7,967 | 3.64 |
 
-- **The structured pipeline ranks and gathers the right files better, but its answers are not measurably better:** the default and the fixed-size baseline both score 3.42. With the same amount of context AST chunks and fixed-size chunks score 3.70 and 3.62, within the noise.
-- **The default leaves room in its budget** (about 5,000 of 8,000 tokens), and filling it with more search results scored higher than the default (3.64 against 3.42, an interval that just holds 0). The defaults were not changed on this evidence.
+- **The structured pipeline improves retrieval and context recall:** MRR 0.72 → 0.86 and context recall 0.78 → 0.90 from the fixed-size baseline to the default.
+- **Answer correctness does not follow from that yet.** It depends most on how much of the code that answers the question is in the context. The default and the baseline both score 3.42; filling the 8,000-token budget with more results (the controls, 3.62 to 3.70) or reordering with the reranker (3.68, +0.26 over the default, interval above 0) scores higher. With the same amount of context AST chunks and fixed-size chunks are within the noise (3.70 and 3.62).
+- **"Fill the budget" is not verified.** It was found after the first results, on the same 50 questions; the default settings were not changed.
 - **Limits:** 50 questions about one repository; the pipeline's settings were tuned on these same questions and the baseline was not tuned at all; the judge, the answering model and the writer of the key points are all Claude models, and no human scored anything.
 
-The command builds the index of the fixed-size chunks on its first run (about 730,000 embedding tokens; `--max-embed-tokens` limits it) in `ABLATION_QDRANT_PATH` (default `data/index/qdrant_fixed`) and only reads the main index. Query vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and writes the same report. `--configs 1,2,3,4,1b,2b,3b` runs what the report holds; without `--configs` the rerank configuration (`5`) runs too, which takes about 900,000 rerank tokens when not cached. The findings in words are kept in [eval/ablation_commentary.md](eval/ablation_commentary.md). Decisions and spending: [notes/sprint-18.md](notes/sprint-18.md).
+The command builds the index of the fixed-size chunks on its first run (about 730,000 embedding tokens; `--max-embed-tokens` limits it) in `ABLATION_QDRANT_PATH` (default `data/index/qdrant_fixed`) and only reads the main index. Query vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and writes the same report. `--configs` picks some of them; the rerank configuration (`5`) takes about 900,000 rerank tokens when not cached. The findings in words are kept in [eval/ablation_commentary.md](eval/ablation_commentary.md). Decisions and spending: [notes/sprint-18.md](notes/sprint-18.md).
 
 ### Sparse (word) search
 
