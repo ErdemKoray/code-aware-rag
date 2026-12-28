@@ -1072,7 +1072,10 @@ def ask(
         str | None, typer.Option("--effort", help="low, medium, high, xhigh or max.")
     ] = None,
     strict: Annotated[
-        bool, typer.Option("--strict", help="Exit with 3 when a citation is not valid.")
+        bool,
+        typer.Option(
+            "--strict", help="Exit with 3 when a citation is not valid or an answer cites nothing."
+        ),
     ] = False,
 ) -> None:
     """Answer a question about the code, with a citation (file:Lx-y) for every claim.
@@ -1123,7 +1126,7 @@ def ask(
     typer.echo("")
     for line in _answer_summary(answer, log.spent_usd(), settings.answer_spend_limit_usd):
         typer.echo(line, err=True)
-    if strict and answer.invalid_citations:
+    if strict and (answer.invalid_citations or answer.uncited):
         raise typer.Exit(code=3)
 
 
@@ -1160,6 +1163,8 @@ def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
     )
     for bad in answer.invalid_citations:
         lines.append(f"  invalid citation {bad.citation.text}: {bad.reason}")
+    if answer.uncited:
+        lines.append("  the answer is marked ANSWERED but cites nothing")
     lines.append(f"[spent so far: ${spent:.4f} of the ${limit:.2f} limit]")
     return lines
 

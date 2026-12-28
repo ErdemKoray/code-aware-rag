@@ -12,10 +12,14 @@ from dataclasses import dataclass
 
 from coderag.context.pack import Part
 
-# path:L12 or path:L12-30 or path:L12-L30 (also an en dash); a path has a file extension.
+# path:L12 or path:L12-30 or path:L12-L30 (also an en dash); a path has a file extension. A
+# source-looking path with a number and no L (`path:12-30`) is read too, to be reported as written
+# in the wrong form: the model copied the header of a block and left the L out.
 CITATION = re.compile(
-    r"(?<![\w./-])(?P<path>\w[\w./-]*\.\w+):L(?P<start>\d+)(?:\s*[-\u2013]\s*L?(?P<end>\d+))?"
+    r"(?<![\w./-])(?P<path>\w[\w./-]*\.\w+):(?P<l>L)?(?P<start>\d+)"
+    r"(?:\s*[-\u2013]\s*L?(?P<end>\d+))?"
 )
+SOURCE_EXTENSIONS = {"py", "pyi", "md", "rst", "toml", "cfg", "ini", "txt", "json", "yml", "yaml"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +29,7 @@ class Citation:
     start: int
     end: int
     position: int  # where it starts in the answer
+    has_l: bool = True  # written `path:L12`, not `path:12`
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,13 +43,18 @@ def parse_citations(answer: str) -> list[Citation]:
     """Every citation in the text, in order of appearance."""
     found = []
     for match in CITATION.finditer(answer):
+        has_l = match["l"] is not None
+        if not has_l and match["path"].rsplit(".", 1)[-1].lower() not in SOURCE_EXTENSIONS:
+            continue  # `example.com:8000` is not a citation that lost its L
         start = int(match["start"])
         end = int(match["end"]) if match["end"] else start
-        found.append(Citation(match.group(0), match["path"], start, end, match.start()))
+        found.append(Citation(match.group(0), match["path"], start, end, match.start(), has_l))
     return found
 
 
 def check_citation(citation: Citation, blocks: Sequence[Part]) -> Checked:
+    if not citation.has_l:
+        return Checked(citation, False, "written without the L before the line number")
     if citation.end < citation.start:
         return Checked(citation, False, "the range ends before it starts")
     if citation.start < 1:

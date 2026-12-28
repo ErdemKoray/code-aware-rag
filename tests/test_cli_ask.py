@@ -171,3 +171,12 @@ def test_a_missing_graph_is_reported_before_anything_is_sent(setup, tmp_path, mo
 
     assert result.exit_code == 2 and "there is no graph" in result.stderr
     assert setup.made == []
+
+
+def test_an_answer_without_citations_is_reported_and_strict_fails_on_it(setup):
+    setup.generator = FakeGenerator("claude-haiku-5-5", reply="STATUS: ANSWERED\nIt just works.")
+
+    result = ask("--strict")
+
+    assert result.exit_code == 3 and "cites nothing" in result.stderr
+    assert result.stdout.startswith("It just works.")

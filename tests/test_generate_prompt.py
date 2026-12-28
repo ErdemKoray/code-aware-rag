@@ -9,7 +9,10 @@ from coderag.generate.prompt import (
 
 # The digest of the instructions of each version. Changing the text without a new
 # PROMPT_VERSION fails here: write the new version and its digest together.
-DIGESTS = {"v1": "ef8b49c03d7e141e261b614aa2c5b171f382179d0ecb055efc20f0eb56545491"}
+DIGESTS = {
+    "v1": "ef8b49c03d7e141e261b614aa2c5b171f382179d0ecb055efc20f0eb56545491",
+    "v2": "7db8f145ffe93a8f5ed53a49c0b0b31edc400aebedbb8d588c8617bdb8491e67",
+}
 
 
 def test_the_text_of_the_instructions_is_the_one_of_its_version():

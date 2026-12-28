@@ -21,7 +21,7 @@ def test_every_part_of_the_request_is_part_of_the_key():
         key(context="c2"),
         key(effort="high"),
         key(max_tokens=100),
-        key(version="v2"),
+        key(version="v0"),
         key(system="other instructions"),
     ):
         assert changed != base

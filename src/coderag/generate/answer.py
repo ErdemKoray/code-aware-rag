@@ -64,6 +64,11 @@ class Answer:
     def invalid_citations(self) -> tuple[Checked, ...]:
         return tuple(invalid(self.citations))
 
+    @property
+    def uncited(self) -> bool:
+        """An answer that says it found something and cites nothing."""
+        return self.status == STATUS_ANSWERED and not self.citations
+
 
 def split_status(reply: str) -> tuple[str, str]:
     """The status of a reply and its text without the status line."""

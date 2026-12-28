@@ -52,12 +52,15 @@ class Part:
     chunk_ids: tuple[str, ...]
 
     def render(self, numbered: bool = False) -> str:
-        """The block as printed; `numbered` puts the line number of the file before every line."""
+        """The block as printed; `numbered` is the form the model gets: the header is written as a
+        citation (`path:Lstart-end` with an L) and every line has its line number of the file."""
         names = ", ".join(self.names)
         why = "; ".join(self.reasons)
-        header = f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n"
         if not numbered:
+            header = f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n"
             return header + self.text
+        # The numbered header is written as a citation is (`path:Lstart-end`): the model copies it.
+        header = f"### {self.path}:L{self.start_line}-{self.end_line}\n# {names} | {why}\n"
         lines = self.text.split("\n")
         width = len(str(self.start_line + len(lines) - 1))
         body = "\n".join(

@@ -13,7 +13,7 @@ from coderag.embed.tokens import budget_tokens
 from coderag.generate.base import Generation, GenerationRequest, OnText, Usage
 from coderag.generate.prompt import STATUS_ANSWERED, STATUS_LINE, STATUS_NOT_FOUND
 
-HEADER = re.compile(r"^### (?P<path>\S+):(?P<start>\d+)-(?P<end>\d+)$", re.MULTILINE)
+HEADER = re.compile(r"^### (?P<path>\S+):L?(?P<start>\d+)-(?P<end>\d+)$", re.MULTILINE)
 NOT_FOUND_TEXT = "The context does not contain what the question asks."
 
 

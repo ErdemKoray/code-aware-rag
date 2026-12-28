@@ -174,3 +174,20 @@ def test_a_reply_without_a_status_line_goes_through_whole(reply):
     filtered.finish()
 
     assert "".join(out) == reply
+
+
+def test_an_answer_that_found_something_and_cites_nothing_is_flagged_but_not_a_refusal():
+    bare = answer_question("How?", PACK, FakeGenerator(reply="STATUS: ANSWERED\nNo citation."))
+    refusal = answer_question("How?", PACK, FakeGenerator(reply="STATUS: NOT_FOUND\nNot there."))
+    plain = answer_question("How?", PACK, FakeGenerator())
+
+    assert (bare.uncited, refusal.uncited, plain.uncited) == (True, False, False)
+
+
+def test_a_citation_that_lost_its_l_counts_as_invalid():
+    reply = "STATUS: ANSWERED\nIt is in `a.py` [fastapi/routing.py:100-120]."
+
+    answer = answer_question("How?", PACK, FakeGenerator(reply=reply))
+
+    (bad,) = answer.invalid_citations
+    assert "without the L" in bad.reason and not answer.uncited

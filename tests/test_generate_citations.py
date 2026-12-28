@@ -63,6 +63,14 @@ def test_an_invalid_citation_is_reported_with_its_reason(text, reason):
     assert not checked.valid and reason in checked.reason
 
 
+def test_a_citation_that_lost_its_l_is_read_and_reported_not_missed():
+    checked = check_citations("see [fastapi/routing.py:100-120] and `app/main.py:7`", BLOCKS)
+
+    assert [c.citation.text for c in checked] == ["fastapi/routing.py:100-120", "app/main.py:7"]
+    assert all(not c.valid and "without the L" in c.reason for c in checked)
+    assert parse_citations("host example.com:8000 and 127.0.0.1:8000") == []  # not source files
+
+
 def test_the_invalid_ones_are_picked_out_in_order_of_appearance():
     checked = check_citations(
         "[app/main.py:L5-6] [x.py:L1-2] [app/main.py:L7-8] [app/main.py:L1]", BLOCKS
