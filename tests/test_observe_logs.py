@@ -115,7 +115,6 @@ def test_the_worker_check_leaves_a_local_index_alone(monkeypatch, tmp_path):
     assert not (tmp_path / "qdrant").exists()
 
 
-@pytest.mark.filterwarnings("ignore:Failed to obtain server version")
 def test_the_worker_check_fails_when_a_server_is_missing(monkeypatch, tmp_path):
     service_env(monkeypatch, tmp_path)
     monkeypatch.setenv("QDRANT_URL", "http://127.0.0.1:1")

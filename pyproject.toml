@@ -59,3 +59,6 @@ addopts = "-m 'not live'"
 # take about 11 s here, CI is slower). Live tests, which wait for a rate limit, get more.
 timeout = 120
 markers = ["live: calls a real external service; needs its API key; run with -m live"]
+# Some tests point at a server that is not there on purpose; the client warns from a thread of its
+# own, so the warning cannot be caught by the test that causes it.
+filterwarnings = ["ignore:Failed to obtain server version:UserWarning"]
