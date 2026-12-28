@@ -60,3 +60,11 @@ repo adı farklıysa koşu reddediliyor (`--recreate` ile bilinçli değiştiril
 
 **K10 — Hakem rubriği proje adını alıyor.** Rubrik "FastAPI source code" diyordu. FastAPI için metin
 birebir aynı (önbellek geçerli); click için ad değişiyor. Cevap prompt'u zaten geneldi.
+
+**K11 — `src/` düzeni düzeltildi (ölçümün ilk turundan sonra, graf sayılarına bakarak).** Modül adı
+klasör yolundan geliyordu: `src/click/core.py` → `src.click.core`. Testlerdeki `import click` ve
+`from click.core import ...` "dış kütüphane" sayılıyordu (en çok kullanılan iki taban sınıf
+`click.ParamType` 12, `click.Group` 3). `src` bir paket değilse dosyalar `click.core` adıyla da
+bulunuyor. Bu bir hata düzeltmesi, ayar seçimi değil: karar soru sonuçlarına bakmadan verildi ve
+ikinci ölçüm ne derse desin kalıyor. FastAPI'de `src/` yok; grafiği değişmiyor. İlk ölçüm (`28a868a`)
+eski grafla, ikincisi yeni grafla; ikisi de raporda.

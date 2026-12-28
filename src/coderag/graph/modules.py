@@ -1,13 +1,17 @@
 """Module names of the files of a repository, and what an import refers to (decision D7).
 
 Files are named the way Python would import them from the repository root:
-`fastapi/routing.py` is `fastapi.routing`, `fastapi/__init__.py` is `fastapi`.
+`fastapi/routing.py` is `fastapi.routing`, `fastapi/__init__.py` is `fastapi`. In a `src` layout
+(a `src` folder that is not a package) the code is installed without that folder, so
+`src/click/core.py` is also found as `click.core` (decision K11 of notes/sprint-20.md).
 """
 
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 from coderag.graph.stdlib_names import STDLIB_MODULES
+
+SOURCE_ROOT = "src"  # the folder of a src layout, left out of the installed module names
 
 
 def module_name(path: str) -> str:
@@ -54,8 +58,13 @@ class ModuleMap:
 
     def __init__(self, paths: Iterable[str]) -> None:
         self._by_module: dict[str, str] = {}
-        for path in sorted(paths):
+        ordered = sorted(paths)
+        for path in ordered:
             self._by_module.setdefault(module_name(path), path)
+        if f"{SOURCE_ROOT}/__init__.py" not in ordered:
+            for path in ordered:  # after all real names, which win over these
+                if path.startswith(f"{SOURCE_ROOT}/"):
+                    self._by_module.setdefault(module_name(path[len(SOURCE_ROOT) + 1 :]), path)
 
     def __contains__(self, module: str) -> bool:
         return module in self._by_module
