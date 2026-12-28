@@ -53,7 +53,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines | Done |
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
-| M4 | Cited answers via CLI and HTTP API | In progress: CLI (`rag ask`) done, HTTP API planned |
+| M4 | Cited answers via CLI and HTTP API | Done (`rag ask`, `rag serve`) |
 | M5 | Evaluation and ablation results | Planned |
 
 ## Getting started
@@ -292,6 +292,37 @@ The service counts tokens as the query's tokens times the number of candidates p
 
 Tests never reach the API: they use `FakeGenerator` (same input, same answer, no network) and an automatic guard refuses any request from the SDK; the live smoke test (`uv run python -m pytest -m live`) is the only one that sends, costs about a tenth of a cent, and never runs in CI. Decisions, the checks of the sprint with sample answers and the spending: [notes/sprint-15.md](notes/sprint-15.md).
 
+### HTTP API
+
+`rag serve [--host H] [--port P]` runs the API (uvicorn). It listens on **127.0.0.1:8000** only; any other address needs `--allow-remote` (there is no authentication, and every request can spend the Voyage and Anthropic budget). Interactive docs are at `/docs`. Every route calls the same functions as the CLI (`coderag.service`); the API layer only turns requests into calls and results into JSON.
+
+| Route | What it does |
+|---|---|
+| `POST /query` | The answer of `rag ask`, streamed as server-sent events |
+| `POST /search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
+| `POST /context` | The context pack of `rag context` (text, tokens, blocks) |
+| `GET /symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
+| `POST /index` | Start a background index job (`202`); `GET /index` and `GET /index/{id}` give its state and progress |
+| `GET /health` | Whether there is an index and a graph, how many points, which keys are set (never the keys), the spend so far |
+
+**The stream of `/query`** is `start` (model, blocks, tokens of the context), many `delta` (a piece of the answer, in order), `sources` (every block of the context with file, lines, names, score and whether a valid citation falls in it, and every citation with its check) and `done` (status, model, tokens, cost, what was paid, the spend so far and the limit). A failure after the first word ends the stream with an `error` event; one before it is an ordinary HTTP error with `{"code", "detail"}` (404 nothing found, 409 no index, 429 spend limit, 502 upstream failure, 503 key not set or an index job running).
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/query -H "Content-Type: application/json" \
+     -d '{"question": "How does OAuth2PasswordBearer read the token?"}'
+```
+
+**The index while the service runs.** Local Qdrant allows one process at a time, so the service opens the index when it starts and keeps it: `rag index` in another terminal is refused ("in use by another process"). Index through the service instead (`POST /index`, which uses the same code as `rag index`), or stop it first. While a job writes, the read routes answer `503 indexing` with `Retry-After`; one job runs at a time. A job may embed at most `API_INDEX_MAX_TOKENS` tokens (it fails before sending anything otherwise): a full index is run with `rag index`.
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `API_HOST`, `API_PORT` | `127.0.0.1`, 8000 | where `rag serve` listens |
+| `API_CORS_ORIGINS` | empty | allowed origins (comma-separated or a JSON list); empty adds no CORS headers |
+| `API_INDEX_MAX_TOKENS` | 100000 | the most one index job may embed |
+| `ANSWER_SPEND_LIMIT_USD` | 2.0 | applies to API answers too (they are in the same cost log) |
+
+Tests use `TestClient` with the fake embedder and generator; no request leaves the machine. Decisions, the live check and the spending: [notes/sprint-16.md](notes/sprint-16.md).
+
 ### Incremental indexing
 
 `rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file, default `data/index/manifest.sqlite`, setting `MANIFEST_PATH`) that has one row per chunk: its id, content hash, embedding-text hash and place.
@@ -403,6 +434,18 @@ src/coderag/
     cache.py      # the cache of answers (model, prompt version, question, context)
     log.py        # the line per answer with tokens and cost, and the spend so far
     pricing.py    # list prices of the answer models
+    sources.py    # the blocks an answer was written from and which of them it cited
+  service/
+    retrieval.py  # search and context, the steps the CLI and the API share
+    indexing.py   # bring the index and the graph up to date (the steps of `rag index`)
+    engine.py     # what a running service holds: the index, the models, the lock, the jobs
+    stream.py     # an answer produced on a thread and read as events
+    jobs.py       # background index jobs, one at a time
+    errors.py     # the error codes a client can act on
+  api/
+    schemas.py    # request and response models
+    sse.py        # the events of /query as server-sent events
+    app.py        # the routes and the app (no logic of its own)
   eval/
     ast_check.py  # compares the chunks with Python's own parser
     markdown.py   # number, table and timing-block helpers for the reports

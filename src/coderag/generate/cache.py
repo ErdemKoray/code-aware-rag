@@ -14,6 +14,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from coderag.generate.base import Usage
 from coderag.generate.prompt import PROMPT_VERSION, SYSTEM_PROMPT
@@ -126,3 +127,16 @@ class AnswerCache:
             ),
         )
         self._db.commit()
+
+
+class WriteOnlyCache:
+    """An answer cache that is written but never read: `rag ask --no-cache`, `use_cache: false`."""
+
+    def __init__(self, inner: AnswerCache) -> None:
+        self._inner = inner
+
+    def get(self, key: str) -> None:
+        return None
+
+    def put(self, key: str, **fields: Any) -> None:
+        self._inner.put(key, **fields)

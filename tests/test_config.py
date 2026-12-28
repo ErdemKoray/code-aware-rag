@@ -204,3 +204,27 @@ def test_an_unknown_answer_effort_is_refused(monkeypatch):
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_the_service_listens_on_this_machine_only_and_lets_no_origin_in_by_default(monkeypatch):
+    for name in ("API_HOST", "API_PORT", "API_CORS_ORIGINS", "API_INDEX_MAX_TOKENS"):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert (settings.api_host, settings.api_port) == ("127.0.0.1", 8000)
+    assert settings.api_cors_origins == [] and settings.api_index_max_tokens == 100_000
+
+
+@pytest.mark.parametrize(
+    ("text", "origins"),
+    [
+        ("http://localhost:3000", ["http://localhost:3000"]),
+        ("http://a.test, http://b.test ,", ["http://a.test", "http://b.test"]),
+        ('["http://a.test", "http://b.test"]', ["http://a.test", "http://b.test"]),
+    ],
+)
+def test_the_allowed_origins_come_as_a_comma_separated_list_or_json(monkeypatch, text, origins):
+    monkeypatch.setenv("API_CORS_ORIGINS", text)
+
+    assert Settings(_env_file=None).api_cors_origins == origins

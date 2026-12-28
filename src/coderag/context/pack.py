@@ -50,6 +50,7 @@ class Part:
     reasons: tuple[str, ...]
     priority: int  # that of its most important piece
     chunk_ids: tuple[str, ...]
+    score: float = 0.0  # the best search score of its chunks (0 for what only the graph added)
 
     def render(self, numbered: bool = False) -> str:
         """The block as printed; `numbered` is the form the model gets: the header is written as a
@@ -157,6 +158,7 @@ def _part(path: str, cluster: list[Piece]) -> Part:
         reasons=reasons,
         priority=by_importance[0].priority,
         chunk_ids=tuple(sorted(piece.hit.chunk_id for piece in cluster)),
+        score=max(piece.hit.score for piece in cluster),
     )
 
 

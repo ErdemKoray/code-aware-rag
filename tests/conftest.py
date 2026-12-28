@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import httpx2
 import pytest
@@ -25,7 +26,11 @@ def _no_real_anthropic_requests(
     if request.node.get_closest_marker("live"):
         return
 
-    def refuse(self: object, *args: object, **kwargs: object) -> None:
+    send = httpx2.Client.send
+
+    def refuse(self: httpx2.Client, request: httpx2.Request, *args: Any, **kwargs: Any) -> Any:
+        if request.url.host == "testserver":  # starlette's TestClient talks to the app in-process
+            return send(self, request, *args, **kwargs)
         raise RealRequestRefused("a test sent a request to the API; use FakeGenerator")
 
     monkeypatch.setattr(httpx2.Client, "send", refuse)

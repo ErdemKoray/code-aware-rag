@@ -12,6 +12,7 @@ from coderag.graph.query import (
     callees,
     callers,
     callers_by_name,
+    describe,
     find_symbols,
     format_callees,
     format_callers,
@@ -183,6 +184,30 @@ def test_symbol_shows_routes_and_dependencies_of_an_endpoint(graph):
         "    Depends get_session  [alias]  line 25  -> app/deps.py::get_session  app/deps.py:6-7"
         in text
     )
+
+
+def test_describe_gives_what_the_symbol_text_says_as_data(graph):
+    (child,) = find_symbols(graph, "pkg/core.py::Child")
+    (endpoint,) = find_symbols(graph, "read_items")
+
+    details = describe(graph, child)
+    api = describe(graph, endpoint)
+
+    assert details.symbol == child and details.callee_count == 0 and details.caller_count == 1
+    (base,) = details.bases
+    assert (base.base, base.link.target, base.link.location) == (
+        "Base",
+        "pkg/core.py::Base",
+        "pkg/core.py:8-15",
+    )
+    assert [s.label for s in details.subclasses] == ["app/main.py::Local"]
+    (route, *_) = api.routes
+    assert (route.method, route.path, route.line, route.own) == ("GET", "/items", 24, True)
+    missing = next(d for d in api.dependencies if d.target == "missing")
+    assert missing.link.target is None and missing.link.resolution == "unknown"
+    assert missing.link.text == "-> not resolved (unknown)"
+    resolved = next(d for d in api.dependencies if d.target == "get_session")
+    assert resolved.link.location == "app/deps.py:6-7" and resolved.kind == "Depends"
 
 
 def test_a_long_signature_is_cut_when_shown(tmp_path):

@@ -1,3 +1,4 @@
+import ipaddress
 import sqlite3
 import time
 from collections.abc import Sequence
@@ -6,9 +7,11 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
+import uvicorn
 from qdrant_client import QdrantClient
 from tree_sitter import Node
 
+from coderag.api.app import create_app
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import (
     Chunk,
@@ -19,7 +22,7 @@ from coderag.chunking.model import (
     Route,
 )
 from coderag.config import MissingSettingError, Settings
-from coderag.context.build import ContextParams, build_context
+from coderag.context.build import ContextParams
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
 from coderag.embed.base import Embedder, EmbeddingError
@@ -50,21 +53,20 @@ from coderag.eval.run import (
 from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
 from coderag.generate.answer import Answer, AnswerParams, answer_question
 from coderag.generate.base import GenerationError, Generator
-from coderag.generate.cache import AnswerCache
+from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.log import AnswerLog
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
-from coderag.graph.sync import GraphSync, graph_difference, sync_graph
+from coderag.graph.sync import GraphSync
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
-from coderag.index.manifest import Manifest, ManifestError
+from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
-from coderag.index.pipeline import index_chunks, plan_index, select_chunks
+from coderag.index.pipeline import select_chunks
 from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
-from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.rerank.base import Reranker, RerankError
@@ -74,6 +76,10 @@ from coderag.rerank.pipeline import RerankedHit, rerank_hits
 from coderag.rerank.summary import rerank_run_settings
 from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
+from coderag.service.engine import Engine
+from coderag.service.errors import ServiceError
+from coderag.service.indexing import plan_dry_run, run_index
+from coderag.service.retrieval import retrieve_pack
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -568,16 +574,13 @@ def _dry_run(
             client.close()
             client = None
     try:
-        manifest = _read_manifest(settings, recreate or store is None)
-        try:
-            plan, reconciled = plan_index(chunks, store, manifest)
-        finally:
-            manifest.close()
+        report = plan_dry_run(settings, files, chunks, store, recreate)
     except (ManifestError, IndexMismatchError) as error:
         _fail(str(error))
     finally:
         if client is not None:
             client.close()
+    plan, reconciled = report.plan, report.reconciled
     typer.echo(f"Dry run: {len(chunks)} chunks from {len(files)} files; nothing was changed.")
     for line in _plan_lines(plan):
         typer.echo(line)
@@ -592,36 +595,7 @@ def _dry_run(
     typer.echo(
         f"  cost at list price: about {format_cost(estimate_cost(settings.voyage_model, tokens))}"
     )
-    difference = graph_difference(files, settings.graph_db_path)
-    typer.echo(_graph_line(difference, dry=True))
-
-
-def _read_manifest(settings: Settings, empty: bool) -> Manifest:
-    """The manifest to plan from, opened for reading: a missing file is an empty manifest."""
-    if not empty and settings.manifest_path.is_file():
-        return Manifest.open(
-            settings.manifest_path,
-            settings.qdrant_collection,
-            settings.voyage_model,
-            settings.embedding_dim,
-            create=False,
-        )
-    return Manifest.open(":memory:", settings.qdrant_collection)
-
-
-def _open_manifest(settings: Settings, embedder: Embedder, recreate: bool) -> Manifest:
-    """The manifest of the collection; with `recreate` one made for another model is replaced."""
-    try:
-        return Manifest.open(
-            settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
-        )
-    except ManifestError:
-        if not recreate:
-            raise
-    settings.manifest_path.unlink()
-    return Manifest.open(
-        settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
-    )
+    typer.echo(_graph_line(report.graph, dry=True))
 
 
 def _graph_line(difference: GraphSync, dry: bool) -> str:
@@ -679,25 +653,23 @@ def index(
     )
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+
+    def progress(done: int, total: int) -> None:
+        typer.echo(f"  {done}/{total} chunks stored")
+
     try:
-        manifest = _open_manifest(settings, embedder, recreate)
-    except ManifestError as error:
-        client.close()
-        _fail(str(error))
-    try:
-        store.ensure(
+        outcome = run_index(
+            settings,
+            embedder,
+            client,
+            files,
+            chunks,
+            root,
             recreate=recreate,
-            average_length=average_length(embedding_text(chunk) for chunk in chunks),
+            with_graph=not no_graph,
+            on_progress=progress,
         )
-        if recreate:
-            manifest.clear()
-
-        def progress(done: int, total: int) -> None:
-            typer.echo(f"  {done}/{total} chunks stored")
-
-        result = index_chunks(chunks, embedder, store, manifest, on_progress=progress)
-        manifest.set_meta(revision=repository_revision(root))
-    except IndexMismatchError as error:
+    except (ManifestError, IndexMismatchError) as error:
         _fail(str(error))
     except EmbeddingError as error:
         _fail(
@@ -712,8 +684,8 @@ def index(
         )
         raise typer.Exit(code=130) from None
     finally:
-        manifest.close()
         client.close()
+    result = outcome.result
     typer.echo(f"Indexed {result.chunks} chunks into {settings.qdrant_collection!r}")
     typer.echo(f"  already stored: {result.already_done}")
     typer.echo(
@@ -731,9 +703,8 @@ def index(
             f"  note: the chunks now average {now_length:.1f} tokens, the sparse weights were made "
             f"for {stored_length:.1f}; `rag reencode-sparse` brings them up to date (no embedding)"
         )
-    if not no_graph:
-        sync = sync_graph(files, settings.graph_db_path, source=repository_revision(root))
-        typer.echo(_graph_line(sync, dry=False))
+    if outcome.graph is not None:
+        typer.echo(_graph_line(outcome.graph, dry=False))
 
 
 def format_hits(hits: Sequence[Hit]) -> str:
@@ -1004,16 +975,15 @@ def _search_pack(
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-        found = hybrid_search(
+        pack = retrieve_pack(
             store,
-            embedder.embed_query(query),
+            embedder,
+            graph,
             query,
-            limit=chosen.expand.seeds,
-            params=FusionParams.from_settings(settings),
+            chosen,
+            FusionParams.from_settings(settings),
             include_tests=not no_tests,
         )
-        results = [item.hit for item in found]
-        pack = build_context(results, graph, store, chosen) if results else None
     except EmbeddingError as error:
         _fail(str(error), code=1)
     except IndexMismatchError as error:
@@ -1021,7 +991,7 @@ def _search_pack(
     finally:
         graph.close()
         client.close()
-    return pack if pack is not None and pack.parts else None
+    return pack
 
 
 def _pack_summary(pack: Pack) -> str:
@@ -1113,7 +1083,7 @@ def ask(
             pack,
             generator,
             params=params,
-            cache=_ReadlessCache(cache) if no_cache else cache,
+            cache=WriteOnlyCache(cache) if no_cache else cache,
             log=log,
             spend_limit_usd=settings.answer_spend_limit_usd,
             on_text=lambda piece: typer.echo(piece, nl=False),
@@ -1128,19 +1098,6 @@ def ask(
         typer.echo(line, err=True)
     if strict and (answer.invalid_citations or answer.uncited):
         raise typer.Exit(code=3)
-
-
-class _ReadlessCache:
-    """An answer cache that is written but never read: `rag ask --no-cache`."""
-
-    def __init__(self, inner: AnswerCache) -> None:
-        self._inner = inner
-
-    def get(self, key: str) -> None:
-        return None
-
-    def put(self, key: str, **fields) -> None:
-        self._inner.put(key, **fields)
 
 
 def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
@@ -1168,6 +1125,61 @@ def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
         lines.append("  the answer is marked ANSWERED but cites nothing")
     lines.append(f"[spent so far: ${spent:.4f} of the ${limit:.2f} limit]")
     return lines
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+@app.command()
+def serve(
+    host: Annotated[
+        str | None, typer.Option("--host", help="Address to listen on (default: API_HOST).")
+    ] = None,
+    port: Annotated[
+        int | None, typer.Option("--port", min=1, max=65535, help="Port (default: API_PORT).")
+    ] = None,
+    allow_remote: Annotated[
+        bool,
+        typer.Option(
+            "--allow-remote",
+            help="Listen on an address other than localhost. There is no authentication.",
+        ),
+    ] = False,
+) -> None:
+    """Run the HTTP API (docs at /docs). It listens on localhost only, unless told otherwise.
+
+    The service holds the local index while it runs, so `rag index` cannot run next to it: index
+    through the service (POST /index) instead, or stop the service first.
+    """
+    settings = Settings()
+    chosen_host = host if host is not None else settings.api_host
+    chosen_port = port if port is not None else settings.api_port
+    if not _is_loopback(chosen_host):
+        if not allow_remote:
+            _fail(
+                f"{chosen_host} is not a local address, and the API has no authentication (every "
+                "request can spend the Voyage and Anthropic budget); add --allow-remote to listen "
+                "there anyway"
+            )
+        typer.echo(f"Warning: listening on {chosen_host} with no authentication.", err=True)
+    try:
+        engine = Engine(
+            settings,
+            lambda chosen: make_embedder(chosen),
+            lambda chosen, model: make_generator(chosen, model),
+        )
+    except ServiceError as error:
+        _fail(error.detail)
+    try:
+        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port)
+    finally:
+        engine.close()
 
 
 @app.command("migrate-sparse")
