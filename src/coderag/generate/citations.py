@@ -19,6 +19,8 @@ CITATION = re.compile(
     r"(?<![\w./-])(?P<path>\w[\w./-]*\.\w+):(?P<l>L)?(?P<start>\d+)"
     r"(?:\s*[-\u2013]\s*L?(?P<end>\d+))?"
 )
+# More ranges of the same file after a citation: `path:L541; L417-420` or `path:L22-24, L48-51`.
+MORE_LINES = re.compile(r"\s*[;,]\s*L(?P<start>\d+)(?:\s*[-\u2013]\s*L?(?P<end>\d+))?")
 SOURCE_EXTENSIONS = {"py", "pyi", "md", "rst", "toml", "cfg", "ini", "txt", "json", "yml", "yaml"}
 
 
@@ -49,6 +51,15 @@ def parse_citations(answer: str) -> list[Citation]:
         start = int(match["start"])
         end = int(match["end"]) if match["end"] else start
         found.append(Citation(match.group(0), match["path"], start, end, match.start(), has_l))
+        position = match.end()
+        while has_l and (more := MORE_LINES.match(answer, position)):
+            start = int(more["start"])
+            end = int(more["end"]) if more["end"] else start
+            text = more.group(0).lstrip(" ;,")
+            found.append(
+                Citation(f"{match['path']}:{text}", match["path"], start, end, more.start() + 1)
+            )
+            position = more.end()
     return found
 
 

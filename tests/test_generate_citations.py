@@ -63,6 +63,22 @@ def test_an_invalid_citation_is_reported_with_its_reason(text, reason):
     assert not checked.valid and reason in checked.reason
 
 
+def test_more_ranges_of_the_same_file_after_a_citation_are_citations_too():
+    text = "[fastapi/routing.py:L541; L417-420] and [app/main.py:L5-6, L20-L25, L999]"
+
+    assert spans(text) == [
+        ("fastapi/routing.py", 541, 541),
+        ("fastapi/routing.py", 417, 420),
+        ("app/main.py", 5, 6),
+        ("app/main.py", 20, 25),
+        ("app/main.py", 999, 999),
+    ]
+    checked = check_citations(text, BLOCKS)
+    assert [c.valid for c in checked] == [False, False, True, True, False]
+    # a line after plain words is not a range of the citation before it
+    assert spans("see app/main.py:L5 then L7") == [("app/main.py", 5, 5)]
+
+
 def test_a_citation_that_lost_its_l_is_read_and_reported_not_missed():
     checked = check_citations("see [fastapi/routing.py:100-120] and `app/main.py:7`", BLOCKS)
 
