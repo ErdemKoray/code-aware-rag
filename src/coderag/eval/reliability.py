@@ -119,6 +119,12 @@ def signal_correlations(
     )
     add(
         "groundedness",
+        "identifiers in backticks that are in the context (share)",
+        "positive",
+        collect("groundedness", lambda r: r.identifier_share),
+    )
+    add(
+        "groundedness",
         "invalid citations (share of the answer's citations)",
         "negative",
         collect(
@@ -170,7 +176,7 @@ AGREEMENT_HEAD = [
     "Answers",
     "Same score",
     "Within 1",
-    "Mean |diff|",
+    "Mean abs diff",
     "Kappa (w)",
     "Spearman",
 ]

@@ -126,7 +126,7 @@ def test_groundedness_should_fall_with_invalid_citations():
         record(3, [judgement(SMALL, 1, 5, grounded=1)], invalid=2),
     ]
 
-    (row,) = [r for r in signal_correlations(section(answers)) if r.criterion == "groundedness"]
+    (row,) = [r for r in signal_correlations(section(answers)) if "invalid" in r.signal]
 
     assert row.expected == "negative" and row.holds is True
 
@@ -134,7 +134,7 @@ def test_groundedness_should_fall_with_invalid_citations():
 def test_a_signal_without_variation_gives_no_verdict():
     answers = [record(n, [judgement(SMALL, 1, 3 + n % 2)]) for n in range(1, 5)]
 
-    (row,) = [r for r in signal_correlations(section(answers)) if r.criterion == "groundedness"]
+    (row,) = [r for r in signal_correlations(section(answers)) if "invalid" in r.signal]
 
     assert row.rho is None and row.holds is None
 
@@ -182,3 +182,16 @@ def test_the_lowest_answers_are_the_least_correct_first():
     answers = [record(n, [judgement(SMALL, 1, score)]) for n, score in enumerate([5, 2, 4, 1], 1)]
 
     assert [r.id for r in lowest(section(answers), 2)] == ["g04", "g02"]
+
+
+def test_groundedness_should_rise_with_the_names_the_context_has():
+    answers = [
+        record(1, [judgement(SMALL, 1, 5, grounded=5)], identifiers=4, identifiers_in_context=4),
+        record(2, [judgement(SMALL, 1, 5, grounded=4)], identifiers=4, identifiers_in_context=3),
+        record(3, [judgement(SMALL, 1, 5, grounded=2)], identifiers=4, identifiers_in_context=1),
+        record(4, [judgement(SMALL, 1, 5, grounded=3)], identifiers=0),  # names nothing: left out
+    ]
+
+    (row,) = [r for r in signal_correlations(section(answers)) if "identifiers" in r.signal]
+
+    assert row.pairs == 3 and row.expected == "positive" and row.holds is True

@@ -13,6 +13,7 @@ was not in the context (a search failure) or was there and the answer is still w
 (a generation failure); it is a rule on the record, written out in `cause_of`.
 """
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -26,6 +27,11 @@ from coderag.generate.answer import AnswerParams, SpendLimitError, answer_questi
 from coderag.generate.base import Generator
 from coderag.generate.cache import AnswerCache
 from coderag.generate.log import AnswerLog
+
+_NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_.]*)(?:\(\))?`")
+_DISTINCT = re.compile(
+    r"_|\.|[a-z][A-Z]|^[A-Z][a-z]+[A-Z]"
+)  # not a plain word like `None` or `str`
 
 PackFor = Callable[[str], Pack | None]  # a question in, its context out (None: nothing found)
 LOW = 3  # a score at or under this is "went wrong" when finding the cause
@@ -81,6 +87,8 @@ class AnswerRecord:
     points_mentioned: tuple[bool, ...]  # per key point: its terms are in the answer
     judgements: tuple[JudgementRecord, ...] = ()
     expected_files: tuple[str, ...] = ()
+    identifiers: int = 0  # names the answer puts in backticks (`snake_case`, `CamelCase`, `a.b`)
+    identifiers_in_context: int = 0  # of those, how many appear in the context text
 
     @property
     def invalid_citations(self) -> int:
@@ -93,6 +101,12 @@ class AnswerRecord:
             if self.points_mentioned
             else 0.0
         )
+
+    @property
+    def identifier_share(self) -> float | None:
+        """The share of the answer's named identifiers that the context contains (a name that is
+        not there is a sign of a claim the context does not support); None when it names none."""
+        return self.identifiers_in_context / self.identifiers if self.identifiers else None
 
     @property
     def context_recall(self) -> float:
@@ -157,6 +171,17 @@ class AnswerSection:
     @property
     def paid_for_judging_usd(self) -> float:
         return sum(j.paid_usd for r in self.records for j in r.judgements)
+
+
+def named_identifiers(answer: str) -> tuple[str, ...]:
+    """The distinct identifiers an answer puts in backticks (not plain words or file paths)."""
+    names = dict.fromkeys(match for match in _NAME.findall(answer) if _DISTINCT.search(match))
+    return tuple(names)
+
+
+def _in_context(name: str, context: str) -> bool:
+    """A dotted name (`APIRouter.add_api_route`) is there when each of its parts is."""
+    return all(part in context for part in name.split("."))
 
 
 def _place_in_pack(pack: Pack, question: GoldenQuestion) -> bool:
@@ -292,6 +317,7 @@ def evaluate_answers(
                 for repeat in range(1, (spec.repeats if position == 0 else 1) + 1):
                     judgements.append(_judge_once(item, spec, repeat, tools))
             files = {part.path for part in pack.parts}
+            names = named_identifiers(answer.text)
             records.append(
                 AnswerRecord(
                     **base,
@@ -318,6 +344,8 @@ def evaluate_answers(
                     uncited=answer.uncited,
                     points_mentioned=points_mentioned(answer.text, note),
                     judgements=tuple(judgements),
+                    identifiers=len(names),
+                    identifiers_in_context=sum(_in_context(name, context) for name in names),
                 )
             )
         if on_question is not None:

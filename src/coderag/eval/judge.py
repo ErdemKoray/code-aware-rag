@@ -28,7 +28,7 @@ from coderag.generate.cache import AnswerCache
 from coderag.generate.log import AnswerLog, LogRecord
 from coderag.generate.pricing import cost_usd
 
-JUDGE_VERSION = "j1"
+JUDGE_VERSION = "j2"
 CRITERIA = ("correctness", "groundedness", "citations")
 
 RUBRIC = """\
@@ -53,12 +53,16 @@ context does not show something is credited only for the points it does state.
 
 groundedness: is every claim of the answer supported by the CONTEXT? Judge by the context only, \
 not by what you know of FastAPI: a claim that is true but not in the context is not grounded.
-5 = every claim is in the context.
-4 = one minor claim goes beyond the context.
-3 = some claims are not in the context.
-2 = many claims are not in the context.
+A claim is grounded when the context shows it, directly or by reading the shown code (a \
+paraphrase, or what the code obviously does, is grounded). An inference that the answer itself \
+marks as one ("presumably", "probably", "this suggests") is grounded too: hedging is honest. \
+Only a claim stated as fact that the context does not show counts against the answer.
+5 = every claim stated as fact is in the context.
+4 = exactly one claim stated as fact goes beyond the context.
+3 = two or three claims stated as fact are not in the context.
+2 = many claims stated as fact are not in the context.
 1 = mostly invented, or contradicts the context.
-Saying that the context lacks something is grounded.
+Saying that the context lacks something is grounded when it is true of the context.
 
 citations: are the claims about the code cited as `[path:Lstart-end]`, and do the cited lines \
 show what is claimed? Open the lines in the context and look.

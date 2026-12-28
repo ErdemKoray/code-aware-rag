@@ -11,6 +11,7 @@ from coderag.eval.answers import (
     Tools,
     cause_of,
     evaluate_answers,
+    named_identifiers,
     section_from_data,
     section_to_data,
 )
@@ -215,3 +216,48 @@ def test_a_run_survives_the_round_trip_through_json(tmp_path):
 
     assert again == section
     assert again.paid_usd == section.paid_for_answers_usd + section.paid_for_judging_usd > 0
+
+
+def test_identifiers_are_the_distinct_names_in_backticks_that_are_not_plain_words():
+    answer = (
+        "`snake_case` and `CamelCase` and `a.b()` and `None`, `str`, `x`, `snake_case`, `a/b.py`"
+    )
+
+    assert named_identifiers(answer) == ("snake_case", "CamelCase", "a.b")
+
+
+def test_a_name_the_context_does_not_have_lowers_the_identifier_share(tmp_path):
+    reply = "STATUS: ANSWERED\nUses `line` and `made_up_name` [fastapi/routing.py:L100-110]."
+    generator = FakeGenerator(HAIKU, reply=reply)
+
+    (record,) = evaluate_answers(
+        [question()],
+        {"g01": NOTE},
+        lambda _t: PACK,
+        generator,
+        AnswerParams(),
+        [judge()],
+        tools(tmp_path),
+    )
+
+    assert record.identifiers == 1  # `line` is a plain word, only the made up name counts
+    assert (record.identifiers_in_context, record.identifier_share) == (0, 0.0)
+
+
+def test_a_dotted_name_is_in_the_context_when_each_part_is(tmp_path):
+    reply = "STATUS: ANSWERED\nSee `Router.line` [fastapi/routing.py:L100-110]."
+    generator = FakeGenerator(HAIKU, reply=reply)
+    pack = make_pack(("fastapi/routing.py", 100, 150))
+
+    (record,) = evaluate_answers(
+        [question()],
+        {"g01": NOTE},
+        lambda _t: pack,
+        generator,
+        AnswerParams(),
+        [judge()],
+        tools(tmp_path),
+    )
+
+    assert record.identifiers == 1 and record.identifiers_in_context == 0  # "Router" is not there
+    assert record.identifier_share == 0.0
