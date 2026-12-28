@@ -23,6 +23,8 @@ CODES = {
     "embedding_failed": "the embedding service failed",
     "generation_failed": "the language model failed",
     "spend_limit": "the answer spending limit would be passed",
+    "index_unavailable": "the index server cannot be reached",
+    "ledger_unavailable": "the database of the spend limits cannot be used",
     "internal": "something unexpected failed",
 }
 

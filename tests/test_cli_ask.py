@@ -1,12 +1,11 @@
-import json
-
 import pytest
 from index_helpers import APP, HELPERS, TESTS
+from ledger_helpers import event_rows
 from typer.testing import CliRunner
 
 from coderag import cli
 from coderag.cli import app
-from coderag.config import MissingSettingError
+from coderag.config import MissingSettingError, Settings
 from coderag.embed.fake import FakeEmbedder
 from coderag.generate.base import GenerationError
 from coderag.generate.fake import FakeGenerator
@@ -21,7 +20,6 @@ class Setup:
     def __init__(self, generator: FakeGenerator, tmp_path) -> None:
         self.generator = generator
         self.made: list[str] = []  # the models asked for
-        self.log = tmp_path / "answer_log.jsonl"
 
 
 @pytest.fixture
@@ -34,7 +32,6 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setenv("VOYAGE_MODEL", MODEL)
     monkeypatch.setenv("EMBEDDING_DIM", str(DIM))
     monkeypatch.setenv("ANSWER_CACHE_PATH", str(tmp_path / "answers.sqlite"))
-    monkeypatch.setenv("ANSWER_LOG_PATH", str(tmp_path / "answer_log.jsonl"))
     for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "ANSWER_DAILY_LIMIT_USD"):
         monkeypatch.delenv(name, raising=False)
     fake = FakeEmbedder(dim=DIM, model=MODEL)
@@ -100,13 +97,18 @@ def test_no_cache_asks_again_and_show_context_prints_what_is_sent(setup):
     assert "### " in again.stderr and "| " in again.stderr
 
 
-def test_every_answer_is_in_the_log_with_its_tokens(setup):
+def test_every_answer_is_an_event_with_its_tokens_and_no_text(setup):
     ask()
     ask()
 
-    first, second = (json.loads(line) for line in setup.log.read_text("utf-8").splitlines())
-    assert first["usage"]["output_tokens"] > 0 and first["paid_usd"] > 0
-    assert second["from_cache"] and second["paid_usd"] == 0
+    first, second = event_rows(Settings())
+    assert (first["kind"], first["source"], first["mode"]) == ("answer", "cli", "hybrid")
+    assert first["status"] == "ANSWERED" and first["not_found"] is False
+    assert first["output_tokens"] > 0 and first["paid_usd"] > 0 and first["citations"] == 1
+    assert first["embedding_tokens"] > 0 and first["latency_ms"] >= 0 and first["results"] > 0
+    assert second["from_cache"] and second["paid_usd"] == 0 and second["output_tokens"] == 0
+    assert first["repo"] == second["repo"] and first["repo"]
+    assert "read_items" not in str(first) + str(second)  # the question is not kept
 
 
 def test_the_final_model_and_an_explicit_model_are_chosen_by_their_options(setup):

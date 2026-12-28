@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from coderag.generate.answer import worst_case_usd
 from coderag.generate.base import Generation, GenerationRequest, Generator, Usage
 from coderag.generate.cache import AnswerCache
-from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.log import CostLog, LogRecord
 from coderag.generate.pricing import cost_usd
 from coderag.generate.spend import SpendGuard
 
@@ -194,7 +194,7 @@ def judge_answer(
     generator: Generator,
     *,
     cache: AnswerCache | None = None,
-    log: AnswerLog | None = None,
+    log: CostLog | None = None,
     repeat: int = 1,
     guard: SpendGuard | None = None,
 ) -> Judgement:
@@ -236,7 +236,6 @@ def judge_answer(
                 LogRecord(
                     model=generator.model,
                     prompt_version=JUDGE_VERSION,
-                    question=item.question,
                     status="JUDGED" if scores is not None else "UNREADABLE",
                     from_cache=False,
                     usage=generation.usage,

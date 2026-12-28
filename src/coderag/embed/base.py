@@ -5,7 +5,9 @@ same text gives two different vectors. `dim` and `model` are known without a cal
 store can be created before anything is embedded.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -23,6 +25,35 @@ class EmbedStats:
     texts: int = 0
     tokens: int = 0  # as counted by the model, or estimated for a fake
     retries: int = 0  # requests sent again after a failure
+
+
+@dataclass
+class TokenTally:
+    """The embedding tokens used while one request was served."""
+
+    tokens: int = 0
+
+
+# Per thread (and per asyncio task): the stats of an embedder are shared by every request.
+_TALLY: ContextVar[TokenTally | None] = ContextVar("embedding_tokens", default=None)
+
+
+@contextmanager
+def tally_tokens() -> Iterator[TokenTally]:
+    """Count the tokens embedders use on this thread inside the block."""
+    tally = TokenTally()
+    before = _TALLY.set(tally)
+    try:
+        yield tally
+    finally:
+        _TALLY.reset(before)
+
+
+def count_tokens(tokens: int) -> None:
+    """An embedder says what a call used; it is added to the tally of the request, if any."""
+    tally = _TALLY.get()
+    if tally is not None:
+        tally.tokens += tokens
 
 
 @runtime_checkable

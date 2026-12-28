@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 from generate_helpers import make_pack
+from ledger_helpers import event_rows, ledger_of, settings_of, spend_rows
 
 from coderag.context.pack import Pack
 from coderag.embed.tokens import budget_tokens
@@ -17,7 +18,8 @@ from coderag.generate.answer import (
 from coderag.generate.base import GenerationError, GenerationRequest, Usage
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
-from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.ledger import Ledger
+from coderag.generate.log import LogRecord
 from coderag.generate.pricing import cost_usd
 from coderag.generate.spend import SpendGuard
 
@@ -107,21 +109,25 @@ def test_the_text_is_streamed_without_the_status_line():
 
 
 def test_every_answer_is_logged_and_a_cached_one_costs_nothing(tmp_path):
-    fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
+    fake, cache = FakeGenerator(MODEL), AnswerCache.open(":memory:")
+    log = ledger_of(tmp_path).log("use", event="answer")
 
     first = answer_question("How?", PACK, fake, cache=cache, log=log)
     answer_question("How?", PACK, fake, cache=cache, log=log)
 
-    one, two = log.records()
+    one, two = event_rows(settings_of(tmp_path))
     assert (one["from_cache"], two["from_cache"]) == (False, True)
     assert first.paid_usd > 0 and one["paid_usd"] == pytest.approx(first.paid_usd)
-    assert two["paid_usd"] == 0
-    assert one["usage"] == two["usage"] and one["citations"] == 1 and one["invalid_citations"] == 0
-    assert log.spent_usd() == pytest.approx(first.paid_usd)
+    assert two["paid_usd"] == 0 and one["citations"] == 1 and one["invalid_citations"] == 0
+    assert log.ledger.paid_usd() == pytest.approx(first.paid_usd)
 
 
-def guard_of(log: AnswerLog, limit: float) -> SpendGuard:
-    return SpendGuard("use", [log], daily_usd=limit, monthly_usd=limit)
+def guard_of(ledger: Ledger, limit: float) -> SpendGuard:
+    return SpendGuard("use", ledger, daily_usd=limit, monthly_usd=limit)
+
+
+def spent_before(ledger: Ledger, amount: float) -> None:
+    ledger.log().append(LogRecord(MODEL, "v1", "ANSWERED", False, Usage(), 0.0, amount, 0, 0, 0.0))
 
 
 @pytest.mark.parametrize("raised", [GenerationError("lost"), KeyboardInterrupt()])
@@ -131,12 +137,13 @@ def test_a_reply_that_breaks_off_after_text_is_logged_at_its_worst_case(tmp_path
             on_text("STATUS: ANSWERED\nHalf of")
             raise raised
 
-    log, cache = AnswerLog(tmp_path / "l"), AnswerCache.open(":memory:")
+    log = ledger_of(tmp_path).log("use", event="answer")
+    cache = AnswerCache.open(":memory:")
 
     with pytest.raises(type(raised)):
         answer_question("How?", PACK, Broken("claude-haiku-5-5"), cache=cache, log=log)
 
-    (line,) = log.records()
+    (line,) = event_rows(settings_of(tmp_path))
     assert line["status"] == "ABORTED" and line["paid_usd"] > 0 and line["cost_usd"] is None
     assert cache.count() == 0
 
@@ -146,30 +153,32 @@ def test_a_call_that_fails_before_any_text_costs_nothing(tmp_path):
         def generate(self, request, on_text=None):
             raise GenerationError("refused")
 
-    log = AnswerLog(tmp_path / "l")
+    log = ledger_of(tmp_path).log("use", event="answer")
 
     with pytest.raises(GenerationError):
         answer_question("How?", PACK, Refused("claude-haiku-5-5"), log=log)
 
-    assert log.records() == []
+    assert event_rows(settings_of(tmp_path)) == [] and log.ledger.paid_usd() == 0.0
 
 
 def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path):
-    fake, log = FakeGenerator(MODEL), AnswerLog(tmp_path / "l")
-    log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 1.9995, 0, 0, 0.0))
+    fake, ledger = FakeGenerator(MODEL), ledger_of(tmp_path)
+    spent_before(ledger, 1.9995)
 
     with pytest.raises(SpendLimitError, match="past the limit"):
-        answer_question("How?", PACK, fake, log=log, guard=guard_of(log, 2.0))
+        answer_question("How?", PACK, fake, log=ledger.log(), guard=guard_of(ledger, 2.0))
 
-    assert fake.requests == [] and len(log.records()) == 1
+    assert fake.requests == [] and len(spend_rows(settings_of(tmp_path))) == 1
 
 
 def test_a_call_within_the_limit_and_a_cached_one_past_it_both_go_through(tmp_path):
-    fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
+    fake, cache = FakeGenerator(MODEL), AnswerCache.open(":memory:")
+    ledger = ledger_of(tmp_path)
+    log, guard = ledger.log(), guard_of(ledger, 2.0)
 
-    answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
-    log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 5.0, 0, 0, 0.0))
-    again = answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard_of(log, 2.0))
+    answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard)
+    spent_before(ledger, 5.0)
+    again = answer_question("How?", PACK, fake, cache=cache, log=log, guard=guard)
 
     assert again.from_cache  # the answer is already there: no money, no limit to hit
 
@@ -256,7 +265,7 @@ def test_a_cache_that_cannot_be_written_does_not_lose_the_answer_or_its_cost(tmp
         def put(self, *args, **kwargs):
             raise sqlite3.OperationalError("database is locked")
 
-    log = AnswerLog(tmp_path / "l")
+    log = ledger_of(tmp_path).log()
 
     answer = answer_question(
         "How?",
@@ -266,7 +275,7 @@ def test_a_cache_that_cannot_be_written_does_not_lose_the_answer_or_its_cost(tmp
         log=log,
     )
 
-    assert answer.text and len(log.records()) == 1 and log.spent_usd() > 0
+    assert answer.text and log.ledger.paid_usd() > 0
 
 
 def test_the_worst_case_prices_the_prompt_as_a_cache_write():

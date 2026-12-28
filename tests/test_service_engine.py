@@ -3,7 +3,8 @@ from service_helpers import index_it, make_engine, service_env
 
 from coderag.generate.base import Usage
 from coderag.generate.fake import FakeGenerator
-from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.ledger import Ledger
+from coderag.generate.log import LogRecord
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
 from coderag.service.stream import Delta, Failed, Finished, Started, Traced
@@ -152,8 +153,8 @@ def test_the_spend_limit_stops_an_answer_before_the_first_word(settings, monkeyp
     )
     try:
         index_it(engine)
-        AnswerLog(settings.answer_log_path).append(
-            LogRecord("claude-haiku-5-5", "v", "q", "ANSWERED", False, Usage(), 0.05, 0.05, 0, 0, 0)
+        Ledger.from_settings(settings).log().append(
+            LogRecord("claude-haiku-5-5", "v", "ANSWERED", False, Usage(), 0.05, 0.05, 0, 0, 0)
         )
 
         stream = engine.ask("where is read_items?")

@@ -2,11 +2,12 @@ import json
 
 import pytest
 from index_helpers import APP, HELPERS, TESTS
+from ledger_helpers import event_rows, spend_rows
 from typer.testing import CliRunner
 
 from coderag import cli
 from coderag.cli import app
-from coderag.config import MissingSettingError
+from coderag.config import MissingSettingError, Settings
 from coderag.embed.fake import FakeEmbedder
 from coderag.eval.run import from_json
 from coderag.generate.fake import FakeGenerator
@@ -59,9 +60,7 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setenv("VOYAGE_MODEL", MODEL)
     monkeypatch.setenv("EMBEDDING_DIM", str(DIM))
     monkeypatch.setenv("ANSWER_CACHE_PATH", str(tmp_path / "answers.sqlite"))
-    monkeypatch.setenv("ANSWER_LOG_PATH", str(tmp_path / "answer_log.jsonl"))
     monkeypatch.setenv("JUDGE_CACHE_PATH", str(tmp_path / "judge.sqlite"))
-    monkeypatch.setenv("JUDGE_LOG_PATH", str(tmp_path / "judge_log.jsonl"))
     for name in ("ANSWER_MODEL", "ANSWER_FINAL_MODEL", "EVAL_DAILY_LIMIT_USD"):
         monkeypatch.delenv(name, raising=False)
     fake = FakeEmbedder(dim=DIM, model=MODEL)
@@ -119,7 +118,9 @@ def test_the_run_has_the_search_measures_and_the_answers_with_their_scores(setup
     first = run.answers.records[0]
     assert first.status == "ANSWERED" and first.score("correctness") == 5
     assert "## Answer quality" in saved.with_suffix(".md").read_text(encoding="utf-8")
-    assert (tmp_path / "judge_log.jsonl").is_file() and (tmp_path / "answer_log.jsonl").is_file()
+    kinds = [(row["kind"], row["source"]) for row in event_rows(Settings())]
+    assert sorted(set(kinds)) == [("answer", "eval"), ("judge", "eval")] and len(kinds) == 4
+    assert {row["purpose"] for row in spend_rows(Settings())} == {"eval"}
 
 
 def test_a_second_run_sends_nothing_new_to_the_models(setup):

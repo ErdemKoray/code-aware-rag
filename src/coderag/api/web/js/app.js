@@ -176,7 +176,8 @@ function explainProblem({ code, message: detail }) {
     unreachable: ["The server cannot be reached.", "Check that it is running and that you are online.", { retry: true }],
     broken: ["The connection was lost before the answer was complete.", "", { retry: true }],
   };
-  const setup = ["not_configured", "no_index", "no_graph", "index_locked", "index_mismatch", "not_allowed"];
+  const setup = ["not_configured", "no_index", "no_graph", "index_locked", "index_mismatch", "not_allowed",
+    "index_unavailable", "ledger_unavailable"];
   if (problems[code]) return say(...problems[code]);
   if (setup.includes(code)) return say("New questions are not set up on this server.", `The service says: ${detail}.`, { offer: true });
   say("Something failed on the server.", "The question was not answered.", { retry: true, offer: true });

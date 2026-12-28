@@ -2,13 +2,15 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from ledger_helpers import spend_rows
 from service_helpers import index_it, make_engine, service_env
 
 from coderag.api.app import create_app
 from coderag.config import MissingSettingError
 from coderag.generate.base import Usage
 from coderag.generate.fake import FakeGenerator
-from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.ledger import Ledger
+from coderag.generate.log import LogRecord
 
 
 @pytest.fixture
@@ -141,18 +143,18 @@ def test_the_spend_limit_holds_for_the_api_and_the_answer_log_is_shared(settings
     try:
         index_it(engine)
         client = TestClient(create_app(engine))
-        log = AnswerLog(settings.answer_log_path)
+        ledger = Ledger.from_settings(limited)
 
         assert ask(client, use_cache=False).status_code == 200
-        assert len(log.records()) == 1  # an API answer is in the log the CLI reads
-        log.append(
-            LogRecord("claude-haiku-5-5", "v", "q", "ANSWERED", False, Usage(), 0.05, 0.05, 0, 0, 0)
+        assert ledger.paid_usd("use") > 0  # an API answer is in the ledger the CLI reads
+        ledger.log().append(
+            LogRecord("claude-haiku-5-5", "v", "ANSWERED", False, Usage(), 0.05, 0.05, 0, 0, 0)
         )
         refused = ask(client, use_cache=False)
 
         assert refused.status_code == 429 and refused.json()["code"] == "spend_limit"
         assert "ANSWER_DAILY_LIMIT_USD" in refused.json()["detail"]
-        assert len(log.records()) == 2  # nothing was sent, nothing was logged
+        assert len(spend_rows(limited)) == 2  # nothing was sent, nothing was paid
     finally:
         engine.close()
 

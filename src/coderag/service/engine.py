@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import ResponseHandlingException
 
 from coderag.chunking.model import Chunk
 from coderag.config import MissingSettingError, Settings
@@ -34,7 +35,7 @@ from coderag.embed.base import Embedder, EmbeddingError
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
 from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
-from coderag.generate.log import AnswerLog
+from coderag.generate.ledger import Ledger, LedgerError
 from coderag.generate.sources import source_blocks, source_citations
 from coderag.generate.spend import use_guard
 from coderag.graph.build import read_repository
@@ -44,6 +45,7 @@ from coderag.index.fusion import FusedHit, FusionParams
 from coderag.index.manifest import Manifest, ManifestError
 from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore, IndexMismatchError, connect
+from coderag.observe.events import fill_answer, observed
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexOutcome, IndexRefused, plan_dry_run, run_index
 from coderag.service.jobs import Job, JobRunner
@@ -59,7 +61,7 @@ GeneratorFactory = Callable[[Settings, str], Generator]
 
 @dataclass(frozen=True, slots=True)
 class Health:
-    status: str  # "ok" or "indexing"
+    status: str  # "ok", "indexing", or "degraded" (the database or Qdrant cannot be reached)
     indexing: bool
     index_exists: bool
     points: int | None  # None while an index job holds the index
@@ -69,10 +71,12 @@ class Health:
     embedding_model: str
     answer_model: str
     answer_final_model: str
-    spent_today_usd: float  # on asking; the evaluation's spending is counted apart
+    spent_today_usd: float | None  # on asking; the evaluation's spending is counted apart
     daily_limit_usd: float
-    spent_month_usd: float
+    spent_month_usd: float | None  # None when the database cannot be read
     monthly_limit_usd: float
+    database: bool  # whether the database of events and spending answers
+    qdrant: str  # "local" or "server"
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,7 +155,12 @@ class Engine:
         with self._lock:
             if self._indexing:  # the job set the flag while this read waited
                 raise refusal
-            yield
+            try:
+                yield
+            except ResponseHandlingException as error:  # a Qdrant server that does not answer
+                raise ServiceError("index_unavailable", "the index server is not reachable") from (
+                    error
+                )
 
     def _store(self, embedder: Embedder | None) -> ChunkStore:
         collection = self.settings.qdrant_collection
@@ -228,18 +237,25 @@ class Engine:
     def health(self) -> Health:
         settings = self.settings
         indexing = self._indexing
-        exists, points = False, None
+        exists, points, reachable = False, None, True
         if not indexing:
             try:
                 with self._reading():
                     exists = self._client.collection_exists(settings.qdrant_collection)
                     points = self._store(None).count() if exists else 0
-            except ServiceError:
-                indexing = True  # a job started while this waited
+            except ServiceError as error:
+                if error.code == "index_unavailable":
+                    reachable = False
+                else:
+                    indexing = True  # a job started while this waited
         guard = use_guard(settings)
-        spent = guard.spent()
+        try:
+            spent = guard.spent()
+        except LedgerError:
+            spent = None
+        healthy = reachable and spent is not None
         return Health(
-            status="indexing" if indexing else "ok",
+            status="indexing" if indexing else "ok" if healthy else "degraded",
             indexing=indexing,
             index_exists=exists,
             points=points,
@@ -249,10 +265,12 @@ class Engine:
             embedding_model=settings.voyage_model,
             answer_model=settings.answer_model,
             answer_final_model=settings.answer_final_model,
-            spent_today_usd=spent.today_usd,
+            spent_today_usd=spent.today_usd if spent else None,
             daily_limit_usd=guard.daily_usd,
-            spent_month_usd=spent.month_usd,
+            spent_month_usd=spent.month_usd if spent else None,
             monthly_limit_usd=guard.monthly_usd,
+            database=spent is not None,
+            qdrant="server" if settings.qdrant_url else "local",
         )
 
     def search(
@@ -264,27 +282,40 @@ class Engine:
         kinds: Sequence[str] | None = None,
         include_tests: bool = True,
     ) -> list[FusedHit]:
-        embedder = None if mode == "sparse" else self.embedder()
-        vector = None if embedder is None else self._embed_query(embedder, query)
-        try:
-            with self._reading():
-                return retrieve_hits(
-                    self._store(embedder),
-                    embedder,
-                    query,
-                    limit=limit,
-                    fusion=FusionParams.from_settings(self.settings),
-                    mode=mode,
-                    kinds=kinds,
-                    include_tests=include_tests,
-                    vector=vector,
-                )
-        except IndexMismatchError as error:
-            raise ServiceError("index_mismatch", str(error)) from error
+        with observed(self.settings, "search", source="api", mode=mode) as event:
+            embedder = None if mode == "sparse" else self.embedder()
+            vector = None if embedder is None else self._embed_query(embedder, query)
+            try:
+                with self._reading():
+                    found = retrieve_hits(
+                        self._store(embedder),
+                        embedder,
+                        query,
+                        limit=limit,
+                        fusion=FusionParams.from_settings(self.settings),
+                        mode=mode,
+                        kinds=kinds,
+                        include_tests=include_tests,
+                        vector=vector,
+                    )
+            except IndexMismatchError as error:
+                raise ServiceError("index_mismatch", str(error)) from error
+            event.results = len(found)
+            event.not_found = not found
+        return found
 
     def context(self, query: str, chosen: ContextParams, *, include_tests: bool = True) -> Pack:
         """The pack for a question; `no_results` when nothing is found or nothing fits."""
-        return self.found_context(query, chosen, include_tests=include_tests)[0].pack
+        with observed(self.settings, "context", source="api", mode="hybrid") as event:
+            try:
+                pack = self.found_context(query, chosen, include_tests=include_tests)[0].pack
+            except ServiceError as error:
+                event.not_found = error.code == "no_results"
+                raise
+            event.results = len(pack.parts)
+            event.context_tokens = pack.tokens
+            event.not_found = False
+        return pack
 
     def found_context(
         self, query: str, chosen: ContextParams, *, include_tests: bool = True
@@ -398,34 +429,49 @@ class Engine:
         chosen = options.context or self.context_params()
 
         def work(emit: Callable[[Event], None]) -> Finished:
-            found, pieces = self.found_context(
-                question, chosen, include_tests=options.include_tests
-            )
-            pack = found.pack
-            emit(Started(generator.model, question, len(pack.parts), len(pack.files), pack.tokens))
-            emit(Traced(trace_of(pack, found.hits, chosen.expand.seeds, pieces)))
-            # sqlite connections belong to the thread that made them: open them here
-            cache = AnswerCache.open(settings.answer_cache_path)
-            log = AnswerLog(settings.answer_log_path)
-            guard = use_guard(settings)
-            try:
-                answer = answer_question(
-                    question,
-                    pack,
-                    generator,
-                    params=params,
-                    cache=cache if options.use_cache else WriteOnlyCache(cache),
-                    log=log,
-                    guard=guard,
-                    on_text=lambda piece: emit(Delta(piece)) if piece else None,
+            with observed(settings, "answer", source="api", mode="hybrid") as event:
+                event.model = generator.model
+                try:
+                    found, pieces = self.found_context(
+                        question, chosen, include_tests=options.include_tests
+                    )
+                except ServiceError as error:
+                    event.not_found = error.code == "no_results"
+                    raise
+                pack = found.pack
+                event.results = len(pack.parts)
+                event.context_tokens = pack.tokens
+                emit(
+                    Started(
+                        generator.model, question, len(pack.parts), len(pack.files), pack.tokens
+                    )
                 )
-            except SpendLimitError as error:
-                raise ServiceError("spend_limit", str(error)) from error
-            except GenerationError as error:
-                raise ServiceError("generation_failed", str(error)) from error
-            finally:
-                cache.close()
-            spent = guard.spent()
+                emit(Traced(trace_of(pack, found.hits, chosen.expand.seeds, pieces)))
+                # sqlite connections belong to the thread that made them: open them here
+                cache = AnswerCache.open(settings.answer_cache_path)
+                log = Ledger.from_settings(settings).log("use")
+                guard = use_guard(settings)
+                try:
+                    answer = answer_question(
+                        question,
+                        pack,
+                        generator,
+                        params=params,
+                        cache=cache if options.use_cache else WriteOnlyCache(cache),
+                        log=log,
+                        guard=guard,
+                        on_text=lambda piece: emit(Delta(piece)) if piece else None,
+                    )
+                    fill_answer(event, answer)
+                    spent = guard.spent()
+                except SpendLimitError as error:
+                    raise ServiceError("spend_limit", str(error)) from error
+                except LedgerError as error:
+                    raise ServiceError("ledger_unavailable", str(error)) from error
+                except GenerationError as error:
+                    raise ServiceError("generation_failed", str(error)) from error
+                finally:
+                    cache.close()
             return Finished(
                 answer,
                 source_blocks(pack, answer.citations),

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from ledger_helpers import event_rows, ledger_of, settings_of
 
 from coderag.eval.judge import (
     CRITERIA,
@@ -15,7 +16,6 @@ from coderag.eval.judge import (
 from coderag.generate.answer import SpendLimitError
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
-from coderag.generate.log import AnswerLog
 from coderag.generate.spend import SpendGuard
 
 GOOD = {
@@ -79,7 +79,7 @@ def test_a_reply_that_is_not_the_rubrics_json_is_refused(text):
 def test_a_judgement_is_cached_logged_and_free_the_second_time(tmp_path):
     generator = FakeGenerator(model="claude-haiku-5-5", reply=reply())
     cache = AnswerCache.open(tmp_path / "judge.sqlite")
-    log = AnswerLog(tmp_path / "judge.jsonl")
+    log = ledger_of(tmp_path).log("eval", event="judge")
 
     first = judge_answer(ITEM, generator, cache=cache, log=log)
     again = judge_answer(ITEM, generator, cache=cache, log=log)
@@ -87,8 +87,9 @@ def test_a_judgement_is_cached_logged_and_free_the_second_time(tmp_path):
     assert first.ok and first.scores["correctness"].score == 5 and not first.from_cache
     assert again.from_cache and again.paid_usd == 0 and again.scores == first.scores
     assert len(generator.requests) == 1  # the second one sent nothing
-    assert len(log.records()) == 1 and log.records()[0]["prompt_version"] == JUDGE_VERSION
-    assert first.paid_usd > 0 and log.spent_usd() == pytest.approx(first.paid_usd)
+    (event,) = event_rows(settings_of(tmp_path))
+    assert event["prompt_version"] == JUDGE_VERSION
+    assert first.paid_usd > 0 and log.ledger.paid_usd("eval") == pytest.approx(first.paid_usd)
 
 
 def test_a_repeat_is_a_new_scoring_of_the_same_answer(tmp_path):
@@ -114,12 +115,12 @@ def test_the_key_follows_the_model_the_answer_and_the_context():
 def test_an_unreadable_reply_is_reported_and_not_cached(tmp_path):
     generator = FakeGenerator(model="claude-haiku-5-5", reply="I think it is fine.")
     cache = AnswerCache.open(tmp_path / "judge.sqlite")
-    log = AnswerLog(tmp_path / "judge.jsonl")
+    log = ledger_of(tmp_path).log("eval", event="judge")
 
     result = judge_answer(ITEM, generator, cache=cache, log=log)
 
     assert not result.ok and result.reply == "I think it is fine."
-    assert cache.count() == 0 and log.records()[0]["status"] == "UNREADABLE"
+    assert cache.count() == 0 and event_rows(settings_of(tmp_path))[0]["status"] == "UNREADABLE"
     assert result.paid_usd > 0  # the call was paid for
 
 
@@ -132,9 +133,9 @@ def test_a_reply_cut_off_at_the_limit_is_not_a_judgement(tmp_path):
     assert not result.ok and cache.count() == 0
 
 
-def test_the_spend_limit_stops_a_judgement_before_it_is_sent():
+def test_the_spend_limit_stops_a_judgement_before_it_is_sent(tmp_path):
     generator = FakeGenerator(model="claude-haiku-5-5", reply=reply())
-    guard = SpendGuard("eval", [], daily_usd=0.000001, monthly_usd=1.0)
+    guard = SpendGuard("eval", ledger_of(tmp_path), daily_usd=0.000001, monthly_usd=1.0)
 
     with pytest.raises(SpendLimitError, match="EVAL_DAILY_LIMIT_USD"):
         judge_answer(ITEM, generator, guard=guard)

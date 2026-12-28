@@ -12,7 +12,7 @@ import re
 import struct
 from collections.abc import Sequence
 
-from coderag.embed.base import EmbedStats
+from coderag.embed.base import EmbedStats, count_tokens
 from coderag.embed.tokens import estimate_tokens
 
 _WORD = re.compile(r"\w+")
@@ -57,7 +57,9 @@ class FakeEmbedder:
         self._stats.calls += 1
         self._stats.requests += 1 if texts else 0
         self._stats.texts += len(texts)
-        self._stats.tokens += sum(estimate_tokens(text) for text in texts)
+        tokens = sum(estimate_tokens(text) for text in texts)
+        self._stats.tokens += tokens
+        count_tokens(tokens)
 
     def _embed(self, text: str, input_type: str) -> list[float]:
         total = [0.0] * self._dim

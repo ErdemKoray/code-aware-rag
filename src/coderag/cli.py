@@ -11,6 +11,8 @@ from typing import Annotated, NoReturn
 import typer
 import uvicorn
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import ResponseHandlingException
+from sqlalchemy.exc import SQLAlchemyError
 from tree_sitter import Node
 
 from coderag.api.app import create_app
@@ -29,6 +31,7 @@ from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache
 from coderag.embed.estimate import measure_embedding, render_embedding_report
@@ -82,9 +85,9 @@ from coderag.generate.answer import Answer, AnswerParams, answer_question
 from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
-from coderag.generate.log import AnswerLog
+from coderag.generate.ledger import Ledger
 from coderag.generate.prompt import PROMPT_VERSION
-from coderag.generate.spend import SpendGuard, eval_guard, use_guard
+from coderag.generate.spend import SpendGuard, SpendLimitError, eval_guard, use_guard
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -97,6 +100,7 @@ from coderag.index.pipeline import select_chunks
 from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
+from coderag.observe.events import Event, fill_answer, observed
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
@@ -563,7 +567,14 @@ def _open_reranker(settings: Settings) -> Reranker:
 
 def _open_client(settings: Settings) -> QdrantClient:
     try:
-        return connect(settings)
+        client = connect(settings)
+        if settings.qdrant_url:
+            try:
+                client.get_collections()  # a server is asked once, so its absence is said plainly
+            except ResponseHandlingException:
+                client.close()
+                _fail(f"cannot reach the Qdrant server at {settings.qdrant_url}")
+        return client
     except RuntimeError as error:
         if "already accessed" in str(error):
             _fail(
@@ -867,59 +878,68 @@ def search(
     depth = candidates if candidates is not None else settings.rerank_candidates
     if reranking and depth < limit:
         _fail(f"--candidates ({depth}) must be at least --limit ({limit})")
-    # The reranker is made first: a missing key must not cost a query embedding.
-    reranker = _open_reranker(settings) if reranking else None
-    # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
-    embedder = _open_embedder(settings) if not sparse_only else None
-    client = _open_client(settings)
-    output: str
-    try:
-        if not client.collection_exists(settings.qdrant_collection):
-            _fail("there is no index yet; run `rag index` first")
-        if embedder is None:
-            store = ChunkStore.reader(client, settings.qdrant_collection)
-            hits = store.search_sparse(query, limit=limit, kinds=kinds, include_tests=not no_tests)
-            output = format_hits(hits)
-        else:
-            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-            vector = embedder.embed_query(query)
-            if dense_only:
-                hits = store.search(vector, limit=limit, kinds=kinds, include_tests=not no_tests)
+    mode = "dense" if dense_only else "sparse" if sparse_only else "hybrid"
+    with observed(settings, "search", source="cli", mode=mode) as event:
+        # The reranker is made first: a missing key must not cost a query embedding.
+        reranker = _open_reranker(settings) if reranking else None
+        # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
+        embedder = _open_embedder(settings) if not sparse_only else None
+        client = _open_client(settings)
+        output: str
+        try:
+            if not client.collection_exists(settings.qdrant_collection):
+                _fail("there is no index yet; run `rag index` first")
+            if embedder is None:
+                store = ChunkStore.reader(client, settings.qdrant_collection)
+                hits = store.search_sparse(
+                    query, limit=limit, kinds=kinds, include_tests=not no_tests
+                )
                 output = format_hits(hits)
             else:
-                fused = hybrid_search(
-                    store,
-                    vector,
-                    query,
-                    limit=depth if reranker is not None else limit,
-                    params=FusionParams.from_settings(settings),
-                    kinds=kinds or (),
-                    include_tests=not no_tests,
-                )
-                if reranker is None:
-                    hits = [item.hit for item in fused]
-                    output = format_fused(fused[:limit], debug=debug)
+                store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+                vector = embedder.embed_query(query)
+                if dense_only:
+                    hits = store.search(
+                        vector, limit=limit, kinds=kinds, include_tests=not no_tests
+                    )
+                    output = format_hits(hits)
                 else:
-                    document_of = document_reader(
-                        DocumentMode(settings.rerank_document), settings.repo_path, settings
+                    fused = hybrid_search(
+                        store,
+                        vector,
+                        query,
+                        limit=depth if reranker is not None else limit,
+                        params=FusionParams.from_settings(settings),
+                        kinds=kinds or (),
+                        include_tests=not no_tests,
                     )
-                    ranked, _ = rerank_hits(
-                        reranker, query, [item.hit for item in fused], document_of, limit
-                    )
-                    hits = [item.hit for item in ranked]
-                    output = format_reranked(
-                        ranked, {item.hit.chunk_id: item for item in fused}, debug=debug
-                    )
-    except (EmbeddingError, RerankError) as error:
-        _fail(str(error), code=1)
-    except IndexMismatchError as error:
-        _fail(str(error))
-    finally:
-        client.close()
-    if not hits:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
-    typer.echo(output)
+                    if reranker is None:
+                        hits = [item.hit for item in fused]
+                        output = format_fused(fused[:limit], debug=debug)
+                    else:
+                        document_of = document_reader(
+                            DocumentMode(settings.rerank_document), settings.repo_path, settings
+                        )
+                        ranked, _ = rerank_hits(
+                            reranker, query, [item.hit for item in fused], document_of, limit
+                        )
+                        hits = [item.hit for item in ranked]
+                        output = format_reranked(
+                            ranked, {item.hit.chunk_id: item for item in fused}, debug=debug
+                        )
+        except (EmbeddingError, RerankError) as error:
+            _fail(str(error), code=1)
+        except IndexMismatchError as error:
+            _fail(str(error))
+        finally:
+            client.close()
+        event.results = len(hits)
+        event.not_found = not hits
+        if not hits:
+            event.status = "no_results"
+            typer.echo("No results.", err=True)
+            raise typer.Exit(code=1)
+        typer.echo(output)
 
 
 FillOption = Annotated[
@@ -977,10 +997,9 @@ def context(
     """
     settings = Settings()
     chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
-    pack = _search_pack(settings, query, chosen, no_tests)
-    if pack is None:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
+    with observed(settings, "context", source="cli", mode="hybrid") as event:
+        pack = _search_pack(settings, query, chosen, no_tests)
+        _found(event, pack)
     typer.echo(pack.render(numbered=numbered))
     typer.echo(_pack_summary(pack), err=True)
 
@@ -1010,6 +1029,17 @@ def _context_params(
     if chosen.expand.seeds < 1:
         _fail("--seeds must be at least 1")
     return chosen
+
+
+def _found(event: Event, pack: Pack | None) -> None:
+    """Note what was packed on the event, and leave the command when nothing was found."""
+    event.not_found = pack is None
+    if pack is None:
+        event.status = "no_results"
+        typer.echo("No results.", err=True)
+        raise typer.Exit(code=1)
+    event.results = len(pack.parts)
+    event.context_tokens = pack.tokens
 
 
 def _search_pack(
@@ -1115,36 +1145,40 @@ def ask(
     if params.max_tokens < 1 or params.effort not in ("low", "medium", "high", "xhigh", "max"):
         _fail("--max-tokens must be at least 1 and --effort one of low, medium, high, xhigh, max")
     chosen_model = model or (settings.answer_final_model if final else settings.answer_model)
-    pack = _search_pack(settings, question, chosen, no_tests)
-    if pack is None:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
-    typer.echo(_pack_summary(pack), err=True)
-    if show_context:
-        typer.echo(pack.render(numbered=True), err=True)
-    try:
-        generator = make_generator(settings, chosen_model)
-    except MissingSettingError as error:
-        _fail(str(error))
-    cache = AnswerCache.open(settings.answer_cache_path)
-    log = AnswerLog(settings.answer_log_path)
-    guard = use_guard(settings)
-    try:
-        answer = answer_question(
-            question,
-            pack,
-            generator,
-            params=params,
-            cache=WriteOnlyCache(cache) if no_cache else cache,
-            log=log,
-            guard=guard,
-            on_text=lambda piece: typer.echo(piece, nl=False),
-        )
-    except GenerationError as error:
-        typer.echo("", err=False)
-        _fail(str(error), code=1)
-    finally:
-        cache.close()
+    with observed(settings, "answer", source="cli", mode="hybrid") as event:
+        event.model = chosen_model
+        pack = _search_pack(settings, question, chosen, no_tests)
+        _found(event, pack)
+        typer.echo(_pack_summary(pack), err=True)
+        if show_context:
+            typer.echo(pack.render(numbered=True), err=True)
+        try:
+            generator = make_generator(settings, chosen_model)
+        except MissingSettingError as error:
+            _fail(str(error))
+        cache = AnswerCache.open(settings.answer_cache_path)
+        log = Ledger.from_settings(settings).log("use")
+        guard = use_guard(settings)
+        try:
+            answer = answer_question(
+                question,
+                pack,
+                generator,
+                params=params,
+                cache=WriteOnlyCache(cache) if no_cache else cache,
+                log=log,
+                guard=guard,
+                on_text=lambda piece: typer.echo(piece, nl=False),
+            )
+        except GenerationError as error:
+            event.status = (
+                "spend_limit" if isinstance(error, SpendLimitError) else "generation_failed"
+            )
+            typer.echo("", err=False)
+            _fail(str(error), code=1)
+        finally:
+            cache.close()
+        fill_answer(event, answer)
     typer.echo("")
     for line in _answer_summary(answer, guard):
         typer.echo(line, err=True)
@@ -1287,6 +1321,31 @@ def record_examples_command(
     text = json.dumps(recorded, ensure_ascii=False, indent=1) + "\n"
     output.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {len(recorded['examples'])} answers to {output}")
+
+
+db_app = typer.Typer(no_args_is_help=True, help="The database of events and spending.")
+app.add_typer(db_app, name="db")
+
+
+@db_app.command("upgrade")
+def db_upgrade_command() -> None:
+    """Make or update the tables, and take in the cost logs of before the database.
+
+    The database is the one of DATABASE_URL (PostgreSQL), else the file DATABASE_PATH (SQLite,
+    which needs no upgrade by hand). The old logs (ANSWER_LOG_PATH, JUDGE_LOG_PATH) are read and
+    left as they are; only lines the database does not have yet are added.
+    """
+    settings = Settings()
+    try:
+        imported = prepare(settings)
+    except SQLAlchemyError as error:
+        cause = getattr(error, "orig", None) or error
+        _fail(f"the database cannot be upgraded ({type(cause).__name__}); check DATABASE_URL")
+    typer.echo("The tables are up to date.")
+    typer.echo(
+        f"Old cost logs: {imported.lines} lines read, {imported.added} added "
+        f"(${imported.paid_usd:.4f} paid)."
+    )
 
 
 @app.command("migrate-sparse")
@@ -1714,11 +1773,12 @@ def _evaluate_answers(
     answer_cache = AnswerCache.open(settings.answer_cache_path)
     judge_cache = AnswerCache.open(settings.judge_cache_path)
     guard = eval_guard(settings)
+    ledger = Ledger.from_settings(settings)
     tools = Tools(
         answer_cache,
-        AnswerLog(settings.answer_log_path, "eval"),
+        ledger.log("eval", event="answer"),
         judge_cache,
-        AnswerLog(settings.judge_log_path, "eval"),
+        ledger.log("eval", event="judge"),
         guard,
         settings.project_name,
     )

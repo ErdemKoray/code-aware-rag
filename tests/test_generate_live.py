@@ -14,7 +14,7 @@ from live_guard import live_skip_reason
 from coderag.config import Settings
 from coderag.generate.answer import AnswerParams, answer_question
 from coderag.generate.claude import AnthropicGenerator
-from coderag.generate.log import AnswerLog
+from coderag.generate.ledger import Ledger, SpendLog
 from coderag.generate.pricing import cost_usd
 
 pytestmark = [pytest.mark.live, pytest.mark.timeout(300)]
@@ -30,9 +30,9 @@ def generator() -> AnthropicGenerator:
     return AnthropicGenerator.from_settings(settings, settings.answer_model)
 
 
-def spent_log() -> AnswerLog:
-    """What a live test spends is in the answer log, like any other answer."""
-    return AnswerLog(Settings().answer_log_path, "eval")  # a test is not use
+def spent_log() -> SpendLog:
+    """What a live test spends is in the ledger, like any other answer."""
+    return Ledger.from_settings(Settings()).log("eval")  # a test is not use
 
 
 PACK = make_pack(("app/math.py", 10, 14))

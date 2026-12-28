@@ -30,6 +30,8 @@ STATUS = {
     "index_refused": 422,
     "indexing": 503,
     "index_locked": 503,
+    "index_unavailable": 503,
+    "ledger_unavailable": 503,
     "not_configured": 503,
     "embedding_failed": 502,
     "generation_failed": 502,
