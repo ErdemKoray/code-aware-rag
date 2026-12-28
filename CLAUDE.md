@@ -12,6 +12,7 @@ Current sprint: **S21 — web UI**. Sprint notes live in `notes/`.
   - Lint: `uv run python -m ruff check .`
   - Format: `uv run python -m ruff format .`
   - CLI: `uv run python -m coderag --help`
+- Run the tests with at most two processes at a time (four at once coincided with a crash).
 - Never try to work around the App Control policy in any other way.
 
 ## Hard rules
@@ -22,6 +23,9 @@ Current sprint: **S21 — web UI**. Sprint notes live in `notes/`.
   decisions fixed beforehand: write what is compared and which result leads to which decision, commit
   that, then measure and follow it. Tune on the golden set. Record every use in `eval/README.md`.
 - You may commit after tests and ruff pass. Never push, tag or merge unless asked.
+  Exception for sprint 21: after every commit push the sprint branch, without asking
+  (`git push -u origin sprint/s21-web-ui`), so the work survives a crash. Only this branch: pushing
+  to `main`, merging and tagging stay forbidden.
 - Never create, edit or delete files outside the repository. The only exceptions are tool caches
   (uv, ruff, pytest) and pytest's temporary directories. Put temporary scripts and their output
   under `data/out/` (gitignored).
