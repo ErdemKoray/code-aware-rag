@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     qdrant_collection: str = "chunks_hybrid"
     # What the index was made from, chunk by chunk (`rag index` compares with it, sprint 10).
     manifest_path: Path = Path("data/index/manifest.sqlite")
+    # The index of the fixed-size chunks, which `rag ablation` compares with (sprint 18): a folder
+    # of its own, so the main index is never written to.
+    ablation_qdrant_path: Path = Path("data/index/qdrant_fixed")
+    ablation_collection: str = "chunks_fixed"
+    ablation_manifest_path: Path = Path("data/index/manifest_fixed.sqlite")
 
     # The query vectors of the evaluation (`rag eval --mode dense`), kept so a question is sent to
     # the embedding service once (sprint 11).
