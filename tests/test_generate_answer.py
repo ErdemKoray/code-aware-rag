@@ -1,20 +1,24 @@
+import sqlite3
 from dataclasses import replace
 
 import pytest
 from generate_helpers import make_pack
 
 from coderag.context.pack import Pack
+from coderag.embed.tokens import budget_tokens
 from coderag.generate.answer import (
     AnswerParams,
     SpendLimitError,
     StatusFilter,
     answer_question,
     split_status,
+    worst_case_usd,
 )
-from coderag.generate.base import GenerationError, Usage
+from coderag.generate.base import GenerationError, GenerationRequest, Usage
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.pricing import cost_usd
 from coderag.generate.spend import SpendGuard
 
 PACK = make_pack(("fastapi/routing.py", 100, 150), ("app/main.py", 5, 9))
@@ -245,3 +249,33 @@ def test_a_cut_reply_is_kept_only_for_an_evaluation_and_stays_marked(tmp_path):
     assert first.stop_reason == again.stop_reason == "max_tokens"
     assert again.from_cache and again.text == first.text and again.paid_usd == 0.0
     assert not plain.from_cache and len(generator.requests) == 2
+
+
+def test_a_cache_that_cannot_be_written_does_not_lose_the_answer_or_its_cost(tmp_path):
+    class Locked(AnswerCache):
+        def put(self, *args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+
+    log = AnswerLog(tmp_path / "l")
+
+    answer = answer_question(
+        "How?",
+        PACK,
+        FakeGenerator("claude-haiku-5-5"),
+        cache=Locked.open(":memory:"),
+        log=log,
+    )
+
+    assert answer.text and len(log.records()) == 1 and log.spent_usd() > 0
+
+
+def test_the_worst_case_prices_the_prompt_as_a_cache_write():
+    request = GenerationRequest("s" * 3000, "c" * 3000, "q" * 3000, 100, "low")
+    prompt = budget_tokens(request.system + request.context + request.question)
+
+    worst = worst_case_usd("claude-haiku-5-5", request)
+
+    assert worst == cost_usd(
+        "claude-haiku-5-5", Usage(cache_write_tokens=prompt, output_tokens=100)
+    )
+    assert worst > cost_usd("claude-haiku-5-5", Usage(input_tokens=prompt, output_tokens=100))

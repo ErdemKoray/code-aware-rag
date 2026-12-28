@@ -1,4 +1,7 @@
 import json
+import threading
+
+import pytest
 
 from coderag.generate.base import Usage
 from coderag.generate.log import AnswerLog, LogRecord
@@ -51,3 +54,32 @@ def test_a_cached_answer_adds_nothing_to_the_spend(tmp_path):
     log.append(record(0.5))
 
     assert log.spent_usd() == 0.75 and len(log.records()) == 3
+
+
+def test_threads_writing_at_once_lose_no_line(tmp_path):
+    log = AnswerLog(tmp_path / "log.jsonl")
+
+    def write() -> None:
+        for _ in range(100):
+            log.append(record(0.01))
+
+    threads = [threading.Thread(target=write) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(log.records()) == 800 and log.spent_usd() == pytest.approx(8.0)
+
+
+@pytest.mark.parametrize("torn", [b'{"time": "2026', b'{"question": "\xc3', b"[1]\n"])
+def test_a_line_that_cannot_be_read_is_skipped_and_does_not_take_the_next(tmp_path, torn, caplog):
+    log = AnswerLog(tmp_path / "log.jsonl")
+    log.append(record(0.25))
+    with log.path.open("ab") as handle:
+        handle.write(torn)
+
+    log.append(record(0.5))
+
+    assert log.spent_usd() == 0.75 and len(log.records()) == 2
+    assert "cannot be read" in caplog.text

@@ -9,6 +9,8 @@ refused before anything is sent; one that breaks off after text has arrived was 
 logged at its worst case.
 """
 
+import logging
+import sqlite3
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -34,6 +36,8 @@ from coderag.generate.prompt import (
     SYSTEM_PROMPT,
 )
 from coderag.generate.spend import SpendGuard, SpendLimitError
+
+logger = logging.getLogger(__name__)
 
 STATUS_UNKNOWN = "UNKNOWN"  # the reply did not start with a status line
 STATUS_ABORTED = "ABORTED"  # in the log only: the reply broke off before its end
@@ -128,12 +132,13 @@ class StatusFilter:
 
 
 def worst_case_usd(model: str, request: GenerationRequest) -> float | None:
-    """What the call costs at most: the whole prompt as plain input, the output up to the limit."""
+    """What the call costs at most: the whole prompt written to the prompt cache (the dearest way
+    to send it), the output up to the limit."""
     known = PRICES.get(model)
     if known is None:
         return None
     prompt = budget_tokens(request.system + request.context + request.question)
-    return cost_usd(model, Usage(input_tokens=prompt, output_tokens=request.max_tokens))
+    return cost_usd(model, Usage(cache_write_tokens=prompt, output_tokens=request.max_tokens))
 
 
 def answer_question(
@@ -201,15 +206,18 @@ def answer_question(
                 keep_cut and generation.stop_reason == "max_tokens"
             )
             if cache is not None and kept and generation.text.strip():
-                cache.put(
-                    key if generation.stop_reason == "end_turn" else cut_key,
-                    model=generator.model,
-                    question=question,
-                    context=context,
-                    text=generation.text,
-                    usage=generation.usage,
-                    seconds=seconds,
-                )
+                try:  # the call is paid for: it must reach the log and the reader
+                    cache.put(
+                        key if generation.stop_reason == "end_turn" else cut_key,
+                        model=generator.model,
+                        question=question,
+                        context=context,
+                        text=generation.text,
+                        usage=generation.usage,
+                        seconds=seconds,
+                    )
+                except (sqlite3.Error, OSError):
+                    logger.warning("the answer could not be kept in the cache", exc_info=True)
         cost = cost_usd(generator.model, generation.usage)
         paid = 0.0 if cached is not None else (cost or 0.0)
         checked = tuple(check_citations(body, pack.parts))
