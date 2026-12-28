@@ -1,0 +1,206 @@
+"""A cited answer for a question and its context (decision G9).
+
+The steps: the context is the pack of sprint 14, written with a line number before every line
+(the model can then cite exact lines); the answer cache is asked first; on a miss the generator
+writes the answer, streamed; the status line (`STATUS: ANSWERED` or `STATUS: NOT_FOUND`, the
+first line of the reply) is taken off; every citation is checked against the blocks of the pack;
+the call is logged with its tokens and cost. A call that would take the spend over the limit is
+refused before anything is sent.
+"""
+
+from dataclasses import dataclass
+
+from coderag.context.pack import Pack
+from coderag.embed.tokens import budget_tokens
+from coderag.generate.base import (
+    Generation,
+    GenerationError,
+    GenerationRequest,
+    Generator,
+    OnText,
+    Usage,
+)
+from coderag.generate.cache import AnswerCache, cache_key
+from coderag.generate.citations import Checked, check_citations, invalid
+from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.pricing import PRICES, cost_usd
+from coderag.generate.prompt import (
+    PROMPT_VERSION,
+    STATUS_ANSWERED,
+    STATUS_LINE,
+    STATUS_NOT_FOUND,
+    SYSTEM_PROMPT,
+)
+
+STATUS_UNKNOWN = "UNKNOWN"  # the reply did not start with a status line
+
+
+class SpendLimitError(GenerationError):
+    """The call would take the money spent past the limit."""
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerParams:
+    max_tokens: int = 2_000
+    effort: str = "low"
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    text: str  # without the status line
+    status: str  # ANSWERED, NOT_FOUND or UNKNOWN
+    model: str
+    usage: Usage  # of the call that made it (a cached answer: of the first call)
+    cost_usd: float | None  # of that call at the list price
+    paid_usd: float  # what this run paid
+    from_cache: bool
+    stop_reason: str
+    seconds: float
+    citations: tuple[Checked, ...]
+    context_tokens: int  # the context as sent, counted for the budget (an upper estimate)
+    request_id: str | None = None
+
+    @property
+    def invalid_citations(self) -> tuple[Checked, ...]:
+        return tuple(invalid(self.citations))
+
+
+def split_status(reply: str) -> tuple[str, str]:
+    """The status of a reply and its text without the status line."""
+    head, _, rest = reply.partition("\n")
+    if head.strip().startswith(STATUS_LINE):
+        value = head.strip()[len(STATUS_LINE) :].strip().upper()
+        status = value if value in (STATUS_ANSWERED, STATUS_NOT_FOUND) else STATUS_UNKNOWN
+        return status, rest.lstrip("\n").rstrip()
+    return STATUS_UNKNOWN, reply.strip()
+
+
+class StatusFilter:
+    """Passes a streamed reply on without its first line when that is the status line."""
+
+    def __init__(self, out: OnText) -> None:
+        self._out = out
+        self._held = ""
+        self._open = False  # the first line has been dealt with
+
+    def feed(self, piece: str) -> None:
+        if self._open:
+            self._out(piece)
+            return
+        self._held += piece
+        if "\n" in self._held:
+            head, _, rest = self._held.partition("\n")
+            self._open = True
+            self._held = ""
+            if head.strip().startswith(STATUS_LINE):
+                rest = rest.lstrip("\n")
+            else:
+                rest = head + "\n" + rest
+            if rest:
+                self._out(rest)
+        elif len(self._held) >= len(STATUS_LINE) and not self._held.startswith(STATUS_LINE):
+            self._open = True  # the reply has no status line: let it through
+            held, self._held = self._held, ""
+            self._out(held)
+
+    def finish(self) -> None:
+        if not self._open and self._held and not self._held.startswith(STATUS_LINE):
+            self._out(self._held)
+        self._open = True
+        self._held = ""
+
+
+def worst_case_usd(model: str, request: GenerationRequest) -> float | None:
+    """What the call costs at most: the whole prompt as plain input, the output up to the limit."""
+    known = PRICES.get(model)
+    if known is None:
+        return None
+    prompt = budget_tokens(request.system + request.context + request.question)
+    return cost_usd(model, Usage(input_tokens=prompt, output_tokens=request.max_tokens))
+
+
+def answer_question(
+    question: str,
+    pack: Pack,
+    generator: Generator,
+    *,
+    params: AnswerParams | None = None,
+    cache: AnswerCache | None = None,
+    log: AnswerLog | None = None,
+    spend_limit_usd: float | None = None,
+    on_text: OnText | None = None,
+) -> Answer:
+    """Answer the question from the pack, from the cache when it has been asked before."""
+    params = params or AnswerParams()
+    context = pack.render(numbered=True)
+    request = GenerationRequest(SYSTEM_PROMPT, context, question, params.max_tokens, params.effort)
+    key = cache_key(
+        generator.model, question, context, effort=params.effort, max_tokens=params.max_tokens
+    )
+    cached = cache.get(key) if cache is not None else None
+    if cached is not None:
+        generation = Generation(cached.text, generator.model, cached.usage, "end_turn")
+        seconds = cached.seconds
+        status, body = split_status(cached.text)
+        if on_text is not None and body:
+            on_text(body)
+    else:
+        if log is not None and spend_limit_usd is not None:
+            spent = log.spent_usd()
+            worst = worst_case_usd(generator.model, request) or 0.0
+            if spent + worst > spend_limit_usd:
+                raise SpendLimitError(
+                    f"spent ${spent:.4f} so far and this call may cost ${worst:.4f}: that is past "
+                    f"the limit of ${spend_limit_usd:.2f} (ANSWER_SPEND_LIMIT_USD)"
+                )
+        shown = StatusFilter(on_text) if on_text is not None else None
+        generation = generator.generate(request, shown.feed if shown else None)
+        if shown is not None:
+            shown.finish()
+        seconds = generation.seconds
+        status, body = split_status(generation.text)
+        if cache is not None and generation.stop_reason == "end_turn" and generation.text.strip():
+            cache.put(
+                key,
+                model=generator.model,
+                question=question,
+                context=context,
+                text=generation.text,
+                usage=generation.usage,
+                seconds=seconds,
+            )
+    cost = cost_usd(generator.model, generation.usage)
+    paid = 0.0 if cached is not None else (cost or 0.0)
+    checked = tuple(check_citations(body, pack.parts))
+    result = Answer(
+        text=body,
+        status=status,
+        model=generator.model,
+        usage=generation.usage,
+        cost_usd=cost,
+        paid_usd=paid,
+        from_cache=cached is not None,
+        stop_reason=generation.stop_reason,
+        seconds=seconds,
+        citations=checked,
+        context_tokens=pack.tokens,
+        request_id=generation.request_id,
+    )
+    if log is not None:
+        log.append(
+            LogRecord(
+                model=generator.model,
+                prompt_version=PROMPT_VERSION,
+                question=question,
+                status=status,
+                from_cache=result.from_cache,
+                usage=generation.usage,
+                cost_usd=cost,
+                paid_usd=paid,
+                citations=len(checked),
+                invalid_citations=len(result.invalid_citations),
+                seconds=seconds,
+                request_id=generation.request_id,
+            )
+        )
+    return result
