@@ -2,12 +2,18 @@
 
 Only prices that were read from the provider's pricing page are listed. `voyage-code-3` has no
 free tokens: the estimate is the list price of the tokens, which is what is charged (the exact
-amount is on the provider's dashboard).
+amount is on the provider's dashboard). `voyage-4` has free tokens for every account (the first
+200 million), so the estimate is what the tokens would cost without them.
 """
 
-# US dollars per million tokens (docs.voyageai.com/docs/pricing, read 2026-12-24).
+# US dollars per million tokens (docs.voyageai.com/docs/pricing, read 2026-12-24 and 2026-12-28).
 PRICE_PER_MILLION_TOKENS_USD: dict[str, float] = {
     "voyage-code-3": 0.18,
+    "voyage-4": 0.06,
+}
+# Tokens that are free for every account, per the same page (shared by the models of a family).
+FREE_TOKENS: dict[str, int] = {
+    "voyage-4": 200_000_000,
 }
 
 

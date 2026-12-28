@@ -387,6 +387,33 @@ class ChunkStore:
             self._collection, ids=list(ids), with_payload=True, with_vectors=True
         )
 
+    def get_chunks(self, chunk_ids: Sequence[str]) -> list[Hit]:
+        """The chunks with these ids, in the order asked; an id the index does not hold is left
+        out. Each has the score 0: it was not found by a search."""
+        if not chunk_ids:
+            return []
+        points = self._client.retrieve(
+            self._collection,
+            ids=[point_id(chunk_id) for chunk_id in chunk_ids],
+            with_payload=True,
+            with_vectors=False,
+        )
+        by_id = {}
+        for point in points:
+            payload = point.payload or {}
+            by_id[payload["chunk_id"]] = Hit(
+                score=0.0,
+                chunk_id=payload["chunk_id"],
+                path=payload["file_path"],
+                qualified_name=payload["qualified_name"],
+                kind=payload["kind"],
+                start_line=payload["start_line"],
+                end_line=payload["end_line"],
+                is_test=payload["is_test"],
+                text=payload["text"],
+            )
+        return [by_id[chunk_id] for chunk_id in chunk_ids if chunk_id in by_id]
+
     # --- search ----------------------------------------------------------------------------
 
     def search(

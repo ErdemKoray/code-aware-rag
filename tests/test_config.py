@@ -90,7 +90,7 @@ def test_embedding_settings_have_documented_defaults(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.voyage_model == "voyage-code-3"
+    assert settings.voyage_model == "voyage-4"
     assert settings.embedding_dim == 1024
     # The limits of an account without a payment method, as the service states them.
     assert settings.voyage_requests_per_minute == 3

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     # Embeddings (Voyage AI). The dimension is always sent, so it does not depend on the model's
     # default. The limits are those of an account without a payment method (3 requests and 10 000
     # tokens a minute, as the service states them); with one, raise them to 2 000 and 3 000 000.
-    voyage_model: str = "voyage-code-3"
+    voyage_model: str = "voyage-4"
     embedding_dim: int = Field(default=1024, gt=0)
     voyage_requests_per_minute: int = Field(default=3, gt=0)
     voyage_tokens_per_minute: int = Field(default=10_000, gt=0)
@@ -78,6 +78,12 @@ class Settings(BaseSettings):
     # tokens, the service's rate-limit page); the lower of this and the VOYAGE_* limits is used.
     rerank_requests_per_minute: int = Field(default=2_000, gt=0)
     rerank_tokens_per_minute: int = Field(default=2_000_000, gt=0)
+
+    # The context for a question (sprint 14): the first search results, the chunks the symbol graph
+    # adds to each, packed into a token budget.
+    context_seed_results: int = Field(default=10, ge=1)  # results put in the context
+    context_expand_per_result: int = Field(default=2, ge=0)  # chunks the graph adds per result
+    context_token_budget: int = Field(default=8_000, gt=0)  # the most the pack may hold
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")

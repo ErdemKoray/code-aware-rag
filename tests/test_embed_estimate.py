@@ -203,3 +203,10 @@ def test_the_committed_report_is_what_the_command_prints_now():
     )
 
     assert fresh == REPORT.read_text(encoding="utf-8")
+
+
+def test_the_report_of_a_model_with_free_tokens_says_so():
+    report = render_embedding_report(measure_embedding([], "voyage-4", "none"))
+
+    assert "The first 200 million tokens of `voyage-4` are free" in report
+    assert "has no free tokens" not in report
