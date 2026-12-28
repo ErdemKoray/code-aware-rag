@@ -13,6 +13,7 @@ The 50 golden questions asked of each configuration: retrieval measures on the 1
 | 2. AST chunks, dense | 43/50 | 46/50 | 0.780 | 0.810 | 0.780 | 0.590 | 2,274 | 3.22 |
 | 3. AST chunks, hybrid | 46/50 | 47/50 | 0.797 | 0.863 | 0.797 | 0.580 | 3,244 | 3.28 |
 | 4. AST chunks, hybrid, graph (default) | 46/50 | 47/50 | 0.797 | 0.863 | 0.898 | 0.641 | 4,958 | 3.42 |
+| 5. 4 + rerank | 46/50 | 48/50 | 0.848 | 0.853 | 0.908 | 0.710 | 5,136 | 3.68 |
 
 Hit@k and recall@10 are about the files of the first k chunks; context recall is the share of the expected files with a block in the context; key points in context is the share of a correct answer's facts whose code is there.
 
@@ -35,6 +36,7 @@ Mean paired difference over the questions, with the 95% bootstrap interval (10,0
 | 1 → 2: AST chunks instead of fixed-size | +0.005 [-0.055, +0.075] | +0.086 [-0.009, +0.184] | +0.005 [-0.055, +0.075] | -0.057 [-0.114, +0.002] | -0.200 [-0.440, +0.040] |
 | 2 → 3: adding the sparse channel (hybrid) | +0.017 [-0.045, +0.077] | +0.053 [-0.016, +0.128] | +0.017 [-0.045, +0.077] | -0.010 [-0.061, +0.039] | +0.060 [-0.180, +0.300] |
 | 3 → 4: adding graph expansion | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | +0.102 [+0.045, +0.168] | +0.061 [+0.032, +0.096] | +0.140 [-0.060, +0.360] |
+| 4 → 5: adding the reranker | +0.052 [-0.002, +0.113] | -0.009 [-0.065, +0.046] | +0.010 [-0.030, +0.050] | +0.069 [+0.032, +0.109] | +0.260 [+0.040, +0.480] |
 | 1 → 4: all three together (the default against the baseline) | +0.022 [-0.065, +0.108] | +0.138 [+0.025, +0.251] | +0.123 [+0.043, +0.208] | -0.006 [-0.085, +0.076] | +0.000 [-0.340, +0.340] |
 | 1b → 2b: AST chunks instead of fixed-size, budget filled | +0.005 [-0.055, +0.075] | +0.086 [-0.009, +0.184] | +0.018 [-0.015, +0.053] | +0.022 [-0.026, +0.070] | +0.080 [-0.140, +0.300] |
 | 2b → 3b: adding the sparse channel, budget filled | +0.017 [-0.045, +0.077] | +0.053 [-0.016, +0.128] | +0.027 [-0.027, +0.087] | -0.012 [-0.060, +0.036] | -0.060 [-0.260, +0.120] |
@@ -45,6 +47,7 @@ Mean paired difference over the questions, with the 95% bootstrap interval (10,0
 | 1 → 2: AST chunks instead of fixed-size | +2 | 4 | 14 | 32 |
 | 2 → 3: adding the sparse channel (hybrid) | +1 | 11 | 11 | 28 |
 | 3 → 4: adding graph expansion | +0 | 12 | 8 | 30 |
+| 4 → 5: adding the reranker | +1 | 16 | 6 | 28 |
 | 1 → 4: all three together (the default against the baseline) | +3 | 11 | 13 | 26 |
 | 1b → 2b: AST chunks instead of fixed-size, budget filled | +2 | 10 | 8 | 32 |
 | 2b → 3b: adding the sparse channel, budget filled | +1 | 5 | 7 | 38 |
@@ -58,6 +61,7 @@ Mean paired difference over the questions, with the 95% bootstrap interval (10,0
 | 2. AST chunks, dense | 4.10 | 3.50 | 2.50 | 3.40 | 2.60 |
 | 3. AST chunks, hybrid | 4.00 | 3.40 | 3.00 | 3.20 | 2.80 |
 | 4. AST chunks, hybrid, graph (default) | 4.30 | 3.50 | 3.00 | 3.40 | 2.90 |
+| 5. 4 + rerank | 4.40 | 3.60 | 2.80 | 3.80 | 3.80 |
 | 1b. fixed-size chunks, dense, budget filled | 4.50 | 4.20 | 2.70 | 3.60 | 3.10 |
 | 2b. AST chunks, dense, budget filled | 4.30 | 4.00 | 3.10 | 3.60 | 3.50 |
 | 3b. AST chunks, hybrid, budget filled | 4.20 | 3.90 | 3.10 | 3.70 | 3.30 |
@@ -72,6 +76,7 @@ A failure is an answer with correctness 3 or less: a search failure when less th
 | 2. AST chunks, dense | 4.78 | 4.48 | 4/366 | 2 | 16 | 12 | 0 |
 | 3. AST chunks, hybrid | 4.76 | 4.38 | 3/380 | 1 | 17 | 12 | 0 |
 | 4. AST chunks, hybrid, graph (default) | 4.80 | 4.48 | 0/412 | 1 | 14 | 13 | 0 |
+| 5. 4 + rerank | 4.74 | 4.42 | 8/465 | 0 | 12 | 10 | 0 |
 | 1b. fixed-size chunks, dense, budget filled | 4.58 | 4.28 | 3/421 | 1 | 14 | 8 | 0 |
 | 2b. AST chunks, dense, budget filled | 4.62 | 4.32 | 8/446 | 1 | 11 | 9 | 0 |
 | 3b. AST chunks, hybrid, budget filled | 4.72 | 4.52 | 5/474 | 0 | 11 | 11 | 0 |
@@ -85,10 +90,12 @@ A failure is an answer with correctness 3 or less: a search failure when less th
 
 ## Findings
 
-The short version: **on answer correctness this set does not show that the structured pipeline
-beats the fixed-size baseline.** The default (4) and the baseline (1) both score 3.42. The
-structure does show up in retrieval (MRR +0.14) and in which files reach the context (context
-recall +0.12), but not in the judged answers.
+The short version: **the structured pipeline retrieves better; what the answers follow is how
+much of the code that answers the question reaches the context.** The structure shows up in the
+ranking (MRR 0.72 → 0.86) and in the files the context holds (context recall 0.78 → 0.90), yet
+the default (4) and the fixed-size baseline (1) both score 3.42. What moved the score was getting
+more of the relevant code in: filling the budget (3.62 to 3.70) or reordering with the reranker
+(3.68).
 
 ### 1 → 2: AST chunks instead of fixed-size
 
@@ -115,8 +122,12 @@ points (0.58 → 0.64). Correctness rises by 0.14 (12 up, 8 down), with an inter
 
 ### 4 → 5: adding the reranker
 
-Not run yet: the rerank calls for these 50 questions are not in the cache and would take the
-Voyage tokens of the sprint past the approved amount.
+The largest step of the chain: more of the code that shows the key points (0.64 → 0.71) in a
+context of nearly the same size (4,958 → 5,136 tokens), and correctness 3.42 → 3.68 (16 up, 6
+down). Both intervals are above 0. The retrieval measures are mixed (recall@10 +0.05, hit@10 one
+more question, MRR −0.01), which is why sprint 13, which looked at retrieval only, left the
+reranker off. The gain is mostly on multi-file questions (2.9 → 3.8). Fixed-size chunks with the
+reranker were not measured, so this does not say that the reranker needs AST chunks.
 
 ## Unexpected results
 
@@ -129,12 +140,16 @@ Voyage tokens of the sprint past the approved amount.
   that has both the graph additions and more results has not been measured. It does say that the
   defaults of sprint 14, chosen by context recall of files, are probably not the best for
   answers.
-- **The three highest correctness scores are the three budget-filled controls** (3.62 to 3.70),
-  including the fixed-size one. The amount of relevant text in the context mattered more than any
-  of the four techniques compared.
+- **Four configurations stand close together at the top** (3.62 to 3.70): the three
+  budget-filled controls, the fixed-size one included, and the reranker. None of AST chunks,
+  hybrid search or graph expansion shows a gain in correctness whose interval is above 0.
+- **The reranker is off by default** (`RERANK_ENABLED`), from a decision of sprint 13 on
+  retrieval measures. These answers speak for it; the default was not changed here.
 - By question type (10 questions each, so only a hint): flow and multi-file questions stay the
   hardest in every configuration (2.5 to 3.5). With the budget filled, fixed-size chunks do well
   on definition and how-it-works questions and AST chunks on flow and multi-file ones.
 
-The default settings were not changed: `3b` was added after the first results were seen, and
-choosing new settings on these same 50 questions would need a check this sprint does not have.
+The default settings were not changed. **"Fill the budget" is a finding made after the fact, on
+the same 50 questions, and it is not verified:** `3b` was added after the first results were
+seen. A held-out set of new questions is needed before either it or the reranker becomes a
+default.
