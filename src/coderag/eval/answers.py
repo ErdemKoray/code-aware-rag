@@ -329,6 +329,7 @@ def evaluate_answers(
                 cache=tools.answer_cache,
                 log=tools.answer_log,
                 spend_limit_usd=None if limit is None else limit - judged_so_far,
+                keep_cut=True,
             )
             context = pack.render(numbered=True)
             item = JudgeItem(
