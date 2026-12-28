@@ -26,6 +26,12 @@ The first part of a real answer (Claude Haiku 5.5, $0.0022):
 
 Every citation is checked to lie inside the context the model was given. When the context does not answer the question, the model is told to say so.
 
+## Web page
+
+`rag serve` also serves a page to ask from, at `http://127.0.0.1:8000`. Footnotes open the lines they cite, and every answer shows how its code was found. Six questions come with recorded answers, which cost nothing and need no API key.
+
+![The web page: an answer with footnotes, and the cited code in the margin](notes/images/s21-desktop.png)
+
 ## How it works
 
 ```mermaid
@@ -101,7 +107,7 @@ The first index embeds about 900,000 tokens (a few cents at list price). The def
 uv run rag search "where are path operations registered?"   # ranked chunks
 uv run rag callers add_api_route                            # from the symbol graph
 uv run rag ask "How does dependency caching work?"          # cited answer
-uv run rag serve                                            # HTTP API on 127.0.0.1:8000, docs at /docs
+uv run rag serve                                            # web page and HTTP API on 127.0.0.1:8000
 ```
 
 Claude spending is capped by default: $0.50 a day and $5 a month for `ask` and the API, counted apart from evaluation runs ([spend limits](docs/reference.md#spend-limits)). Another repository is chosen with `REPO_PATH` and `INDEX_DIR` ([how](docs/reference.md#another-repository)).

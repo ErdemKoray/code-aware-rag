@@ -1208,7 +1208,7 @@ def serve(
         ),
     ] = False,
 ) -> None:
-    """Run the HTTP API (docs at /docs). It listens on localhost only, unless told otherwise.
+    """Run the web page (at /) and the HTTP API (docs at /docs), on localhost unless told otherwise.
 
     The service holds the local index while it runs, so `rag index` cannot run next to it: index
     through the service (POST /index) instead, or stop the service first.
