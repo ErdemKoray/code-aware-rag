@@ -21,6 +21,7 @@ def test_the_workflow_gives_the_tests_no_key_or_secret():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
     assert "VOYAGE" not in workflow
+    assert "ANTHROPIC" not in workflow
     assert "secrets." not in workflow
     assert "-m live" not in workflow
 
@@ -38,3 +39,8 @@ def test_a_live_test_is_skipped_without_a_key():
 def test_a_live_test_may_run_with_a_key_outside_ci():
     assert live_skip_reason({"PATH": "x"}, "a-key") is None
     assert live_skip_reason({"CI": ""}, "a-key") is None
+
+
+def test_the_key_name_of_a_live_test_is_in_its_skip_reason():
+    assert live_skip_reason({}, None, "ANTHROPIC_API_KEY") == "ANTHROPIC_API_KEY is not set"
+    assert live_skip_reason({"CI": "true"}, "a-key", "ANTHROPIC_API_KEY") is not None

@@ -179,3 +179,28 @@ def test_an_unknown_rerank_document_is_refused(monkeypatch):
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_the_answer_defaults_use_the_small_model_and_keep_the_spend_limited(monkeypatch):
+    for name in (
+        "ANSWER_MODEL",
+        "ANSWER_FINAL_MODEL",
+        "ANSWER_MAX_TOKENS",
+        "ANSWER_EFFORT",
+        "ANSWER_SPEND_LIMIT_USD",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.answer_model == "claude-haiku-5-5"
+    assert settings.answer_final_model == "claude-sonnet-5-6"
+    assert (settings.answer_max_tokens, settings.answer_effort) == (2_000, "low")
+    assert settings.answer_spend_limit_usd == 2.0
+
+
+def test_an_unknown_answer_effort_is_refused(monkeypatch):
+    monkeypatch.setenv("ANSWER_EFFORT", "extreme")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

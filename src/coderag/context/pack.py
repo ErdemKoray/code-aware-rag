@@ -51,10 +51,22 @@ class Part:
     priority: int  # that of its most important piece
     chunk_ids: tuple[str, ...]
 
-    def render(self) -> str:
+    def render(self, numbered: bool = False) -> str:
+        """The block as printed; `numbered` is the form the model gets: the header is written as a
+        citation (`path:Lstart-end` with an L) and every line has its line number of the file."""
         names = ", ".join(self.names)
         why = "; ".join(self.reasons)
-        return f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n{self.text}"
+        if not numbered:
+            header = f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n"
+            return header + self.text
+        # The numbered header is written as a citation is (`path:Lstart-end`): the model copies it.
+        header = f"### {self.path}:L{self.start_line}-{self.end_line}\n# {names} | {why}\n"
+        lines = self.text.split("\n")
+        width = len(str(self.start_line + len(lines) - 1))
+        body = "\n".join(
+            f"{number:>{width}}| {line}" for number, line in enumerate(lines, self.start_line)
+        )
+        return header + body
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +81,8 @@ class Pack:
         """The files of the parts, in the order they are printed, each once."""
         return tuple(dict.fromkeys(part.path for part in self.parts))
 
-    def render(self) -> str:
-        return "\n\n".join(part.render() for part in self.parts)
+    def render(self, numbered: bool = False) -> str:
+        return "\n\n".join(part.render(numbered) for part in self.parts)
 
 
 def _name(hit: Hit) -> str:

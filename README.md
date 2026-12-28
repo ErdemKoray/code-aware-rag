@@ -53,7 +53,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines | Done |
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
-| M4 | Cited answers via CLI and HTTP API | Planned |
+| M4 | Cited answers via CLI and HTTP API | In progress: CLI (`rag ask`) done, HTTP API planned |
 | M5 | Evaluation and ablation results | Planned |
 
 ## Getting started
@@ -270,6 +270,28 @@ The service counts tokens as the query's tokens times the number of candidates p
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request): **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](reports/context-eval.md), decisions in [notes/sprint-14.md](notes/sprint-14.md).
 
+### Cited answers
+
+`rag ask "<question>"` answers a question about the code from the context of `rag context`, with a citation `[path:Lstart-end]` for every claim. It needs `ANTHROPIC_API_KEY` in `.env` (never printed or logged) and the Voyage key for the query vector.
+
+- **The context** is the pack of the section above, written with the line number of the file before every line (the model cannot cite lines it cannot see), and the header of a block written as a citation is (`### path:L10-40`). `rag context` prints exactly this (`--no-numbered` leaves the numbers off; the token budget counts the text without them, which they enlarge by about 12-17%).
+- **The prompt** (`coderag.generate.prompt`, version `v2`) says: use only the context, cite lines inside one block, say so when the context does not answer (and do not guess), answer in the language of the question. The first line of a reply is `STATUS: ANSWERED` or `STATUS: NOT_FOUND`; it is taken off before the answer is shown. The answer streams to the output; the model, tokens (input, written to and read from the prompt cache, output), cost, status and citations go to the error output.
+- **Citations are checked** (`coderag.generate.citations`): each must fall inside one block of the context, same file, whole range. Invalid ones are listed with the reason (file not in the context, lines outside the blocks, a range over two blocks, no `L`); an answer that says it found something and cites nothing is flagged. `--strict` exits with 3 on either.
+- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0014 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.024 $ a question; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
+- **Caches:** the instructions and the context each end with a prompt-cache breakpoint (a second question reads the instructions from the cache; the same question again reads the whole prompt). A question asked before with the same model, prompt version, settings and context is answered from `data/index/answer_cache.sqlite` without a request (`--no-cache` asks again).
+- **Cost log and limit:** every answer is a line of `data/index/answer_log.jsonl` (tokens by kind, cost at the list price, what the run paid). A call that could take the sum paid past `ANSWER_SPEND_LIMIT_USD` (default 2) is refused before it is sent.
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `ANSWER_MODEL` | `claude-haiku-5-5` | the development model |
+| `ANSWER_FINAL_MODEL` | `claude-sonnet-5-6` | the model of the final measurements (`--final`) |
+| `ANSWER_MAX_TOKENS` | 2000 | the most an answer may write |
+| `ANSWER_EFFORT` | `low` | how hard the model thinks (`low` to `max`) |
+| `ANSWER_CACHE_PATH`, `ANSWER_LOG_PATH` | `data/index/answer_cache.sqlite`, `answer_log.jsonl` | the answer cache and the cost log |
+| `ANSWER_SPEND_LIMIT_USD` | 2.0 | the most the log may add up to |
+
+Tests never reach the API: they use `FakeGenerator` (same input, same answer, no network) and an automatic guard refuses any request from the SDK; the live smoke test (`uv run python -m pytest -m live`) is the only one that sends, costs about a tenth of a cent, and never runs in CI. Decisions, the checks of the sprint with sample answers and the spending: [notes/sprint-15.md](notes/sprint-15.md).
+
 ### Incremental indexing
 
 `rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file, default `data/index/manifest.sqlite`, setting `MANIFEST_PATH`) that has one row per chunk: its id, content hash, embedding-text hash and place.
@@ -371,6 +393,16 @@ src/coderag/
     expand.py     # the results plus what the graph adds, as prioritised pieces
     pack.py       # merges and orders the pieces within a token budget
     build.py      # search results in, the pack out (settings -> parameters)
+  generate/
+    base.py       # the Generator interface, the request, the usage of a call
+    prompt.py     # the instructions of the answer and their version
+    claude.py     # the Anthropic generator: streamed, prompt-cache breakpoints
+    fake.py       # a generator without a network, for the tests
+    citations.py  # reads the citations of an answer and checks them against the context
+    answer.py     # context in, cited answer out: cache, status line, citation check, log
+    cache.py      # the cache of answers (model, prompt version, question, context)
+    log.py        # the line per answer with tokens and cost, and the spend so far
+    pricing.py    # list prices of the answer models
   eval/
     ast_check.py  # compares the chunks with Python's own parser
     markdown.py   # number, table and timing-block helpers for the reports

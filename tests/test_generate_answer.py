@@ -1,0 +1,193 @@
+import pytest
+from generate_helpers import make_pack
+
+from coderag.context.pack import Pack
+from coderag.generate.answer import (
+    AnswerParams,
+    SpendLimitError,
+    StatusFilter,
+    answer_question,
+    split_status,
+)
+from coderag.generate.base import Usage
+from coderag.generate.cache import AnswerCache
+from coderag.generate.fake import FakeGenerator
+from coderag.generate.log import AnswerLog, LogRecord
+
+PACK = make_pack(("fastapi/routing.py", 100, 150), ("app/main.py", 5, 9))
+MODEL = "claude-haiku-5-5"  # a name with a price, the fake does the writing
+
+
+def test_the_answer_is_cited_checked_and_has_no_status_line():
+    answer = answer_question("How does it route?", PACK, FakeGenerator(MODEL))
+
+    assert answer.status == "ANSWERED" and answer.text.startswith("The code is in")
+    assert "STATUS" not in answer.text
+    assert len(answer.citations) == 1 and not answer.invalid_citations
+    assert answer.model == MODEL and not answer.from_cache
+    assert answer.cost_usd is not None and answer.paid_usd == answer.cost_usd > 0
+
+
+def test_the_model_is_given_the_numbered_context_and_the_fixed_instructions():
+    fake = FakeGenerator()
+
+    answer_question("How?", PACK, fake, params=AnswerParams(max_tokens=300, effort="medium"))
+
+    (sent,) = fake.requests
+    assert sent.context == PACK.render(numbered=True) and "100| line 100" in sent.context
+    assert (sent.question, sent.max_tokens, sent.effort) == ("How?", 300, "medium")
+    assert sent.system.startswith("You answer questions about a Python code base")
+
+
+def test_invalid_citations_are_reported_not_dropped():
+    answer = answer_question("How?", PACK, FakeGenerator(bad_citation=True))
+
+    assert len(answer.citations) == 2
+    (bad,) = answer.invalid_citations
+    assert bad.citation.path == "no/such_file.py" and "not in the context" in bad.reason
+    assert "no/such_file.py" in answer.text
+
+
+def test_an_empty_context_gets_the_not_found_status():
+    empty = Pack((), 0, 8000, ())
+
+    answer = answer_question("How does the Django ORM work?", empty, FakeGenerator())
+
+    assert answer.status == "NOT_FOUND" and answer.citations == ()
+
+
+def test_the_second_ask_comes_from_the_cache_and_sends_nothing():
+    fake, cache = FakeGenerator(MODEL), AnswerCache.open(":memory:")
+    first = answer_question("How?", PACK, fake, cache=cache)
+    shown: list[str] = []
+
+    second = answer_question("How?", PACK, fake, cache=cache, on_text=shown.append)
+
+    assert len(fake.requests) == 1
+    assert second.from_cache and second.paid_usd == 0.0
+    assert (second.text, second.usage, second.cost_usd) == (first.text, first.usage, first.cost_usd)
+    assert "".join(shown) == first.text
+
+
+def test_another_question_model_or_context_is_asked_again():
+    fake, cache = FakeGenerator(MODEL), AnswerCache.open(":memory:")
+    answer_question("How?", PACK, fake, cache=cache)
+
+    answer_question("Why?", PACK, fake, cache=cache)
+    answer_question("How?", make_pack(("a.py", 1, 2)), fake, cache=cache)
+    answer_question("How?", PACK, FakeGenerator("claude-sonnet-5-6"), cache=cache)
+    answer_question("How?", PACK, fake, cache=cache, params=AnswerParams(effort="high"))
+
+    assert len(fake.requests) == 4 and cache.count() == 5
+
+
+@pytest.mark.parametrize("stop", ["max_tokens", "refusal"])
+def test_an_answer_that_did_not_end_on_its_own_is_not_kept(stop):
+    fake, cache = FakeGenerator(stop_reason=stop), AnswerCache.open(":memory:")
+
+    answer = answer_question("How?", PACK, fake, cache=cache)
+    answer_question("How?", PACK, fake, cache=cache)
+
+    assert answer.stop_reason == stop and cache.count() == 0 and len(fake.requests) == 2
+
+
+def test_the_text_is_streamed_without_the_status_line():
+    shown: list[str] = []
+
+    answer = answer_question("How?", PACK, FakeGenerator(), on_text=shown.append)
+
+    assert "".join(shown) == answer.text and len(shown) > 3
+
+
+def test_every_answer_is_logged_and_a_cached_one_costs_nothing(tmp_path):
+    fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
+
+    first = answer_question("How?", PACK, fake, cache=cache, log=log)
+    answer_question("How?", PACK, fake, cache=cache, log=log)
+
+    one, two = log.records()
+    assert (one["from_cache"], two["from_cache"]) == (False, True)
+    assert first.paid_usd > 0 and one["paid_usd"] == pytest.approx(first.paid_usd)
+    assert two["paid_usd"] == 0
+    assert one["usage"] == two["usage"] and one["citations"] == 1 and one["invalid_citations"] == 0
+    assert log.spent_usd() == pytest.approx(first.paid_usd)
+
+
+def test_a_call_past_the_spend_limit_is_refused_before_anything_is_sent(tmp_path):
+    fake, log = FakeGenerator(MODEL), AnswerLog(tmp_path / "l")
+    log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 1.9995, 0, 0, 0.0))
+
+    with pytest.raises(SpendLimitError, match="past the limit"):
+        answer_question("How?", PACK, fake, log=log, spend_limit_usd=2.0)
+
+    assert fake.requests == [] and len(log.records()) == 1
+
+
+def test_a_call_within_the_limit_and_a_cached_one_past_it_both_go_through(tmp_path):
+    fake, cache, log = FakeGenerator(MODEL), AnswerCache.open(":memory:"), AnswerLog(tmp_path / "l")
+
+    answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+    log.append(LogRecord(MODEL, "v1", "q", "ANSWERED", False, Usage(), 0.0, 5.0, 0, 0, 0.0))
+    again = answer_question("How?", PACK, fake, cache=cache, log=log, spend_limit_usd=2.0)
+
+    assert again.from_cache  # the answer is already there: no money, no limit to hit
+
+
+# --- the status line ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reply", "status", "text"),
+    [
+        ("STATUS: ANSWERED\nThe answer.", "ANSWERED", "The answer."),
+        ("STATUS: NOT_FOUND\n\nNot there.\n", "NOT_FOUND", "Not there."),
+        ("STATUS: SOMETHING\nx", "UNKNOWN", "x"),
+        ("No status line.\nSecond.", "UNKNOWN", "No status line.\nSecond."),
+        ("STATUS: ANSWERED", "ANSWERED", ""),
+        ("", "UNKNOWN", ""),
+    ],
+)
+def test_the_status_line_is_the_first_line_of_the_reply(reply, status, text):
+    assert split_status(reply) == (status, text)
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 5, 8, 100])
+def test_the_filter_passes_on_the_text_whatever_the_size_of_the_pieces(size):
+    reply = "STATUS: ANSWERED\nLine one.\nLine two."
+    out: list[str] = []
+    filtered = StatusFilter(out.append)
+
+    for start in range(0, len(reply), size):
+        filtered.feed(reply[start : start + size])
+    filtered.finish()
+
+    assert "".join(out) == "Line one.\nLine two."
+
+
+@pytest.mark.parametrize("reply", ["No status here.\nMore.", "Hi", "STATUSES differ.\nx"])
+def test_a_reply_without_a_status_line_goes_through_whole(reply):
+    out: list[str] = []
+    filtered = StatusFilter(out.append)
+
+    for character in reply:
+        filtered.feed(character)
+    filtered.finish()
+
+    assert "".join(out) == reply
+
+
+def test_an_answer_that_found_something_and_cites_nothing_is_flagged_but_not_a_refusal():
+    bare = answer_question("How?", PACK, FakeGenerator(reply="STATUS: ANSWERED\nNo citation."))
+    refusal = answer_question("How?", PACK, FakeGenerator(reply="STATUS: NOT_FOUND\nNot there."))
+    plain = answer_question("How?", PACK, FakeGenerator())
+
+    assert (bare.uncited, refusal.uncited, plain.uncited) == (True, False, False)
+
+
+def test_a_citation_that_lost_its_l_counts_as_invalid():
+    reply = "STATUS: ANSWERED\nIt is in `a.py` [fastapi/routing.py:100-120]."
+
+    answer = answer_question("How?", PACK, FakeGenerator(reply=reply))
+
+    (bad,) = answer.invalid_citations
+    assert "without the L" in bad.reason and not answer.uncited

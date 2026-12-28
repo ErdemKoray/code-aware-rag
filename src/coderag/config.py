@@ -85,6 +85,19 @@ class Settings(BaseSettings):
     context_expand_per_result: int = Field(default=2, ge=0)  # chunks the graph adds per result
     context_token_budget: int = Field(default=8_000, gt=0)  # the most the pack may hold
 
+    # Answers (sprint 15): Claude writes a cited answer from the packed context. Two tiers: the
+    # small model for development (the default, cents for a whole sprint) and the model the final
+    # measurements use (`rag ask --final`). Names and prices: notes/sprint-15.md.
+    answer_model: str = "claude-haiku-5-5"
+    answer_final_model: str = "claude-sonnet-5-6"
+    answer_max_tokens: int = Field(default=2_000, gt=0)  # the most one answer may write
+    answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    answer_cache_path: Path = Path("data/index/answer_cache.sqlite")  # answers already written
+    answer_log_path: Path = Path("data/index/answer_log.jsonl")  # tokens and cost of every answer
+    # A call that would take the money spent (the sum of the log) past this is refused before it
+    # is sent. Raise it on purpose; the budget of the project is not this number.
+    answer_spend_limit_usd: float = Field(default=2.0, gt=0)
+
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
 

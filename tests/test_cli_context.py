@@ -76,7 +76,7 @@ def test_the_per_result_limit_is_applied(setup):
 
 def test_the_budget_is_never_exceeded(setup):
     for budget in (30, 60, 120, 250, 1000):
-        result = ask("--budget", str(budget))
+        result = ask("--budget", str(budget), "--no-numbered")
 
         if result.exit_code == 0:
             assert budget_tokens(result.stdout) <= budget
@@ -100,3 +100,15 @@ def test_a_missing_graph_is_reported(setup, tmp_path, monkeypatch):
 
 def test_the_same_question_gives_the_same_context(setup):
     assert ask().stdout == ask().stdout
+
+
+def test_the_context_is_printed_with_line_numbers_as_the_model_gets_it(setup):
+    numbered = ask("--seeds", "1")
+    plain = ask("--seeds", "1", "--no-numbered")
+
+    assert numbered.exit_code == 0 and plain.exit_code == 0
+    code = [line for line in numbered.stdout.splitlines() if "| " in line[:8]]
+    assert code and all(line.split("|")[0].strip().isdigit() for line in code)
+    assert "with line numbers" in numbered.stderr
+    assert "|" not in plain.stdout.split("\n")[2][:8]
+    assert budget_tokens(numbered.stdout) > budget_tokens(plain.stdout)
