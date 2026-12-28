@@ -3,7 +3,7 @@
 Branch: `sprint/s16-api` · Başlangıç: 2026-12-28
 
 ## Durum
-Tamam (3.12 sonucu ve son commit hash'i aşağıda, bölüm 9). `POST /query` (SSE), `POST /search`, `POST /context`, `GET /symbols/{name}`, `POST /index` (+ iş sorgusu), `GET /health`, `/docs`; hepsi aynı çekirdek fonksiyonları CLI ile paylaşıyor. Canlı duman testi geçti: cevap parça parça geldi, kaynaklar döndü, `/docs` 200. Harcama: Claude **0,0014 $** (bütçe 1 $), Voyage **birkaç yüz token** (bütçe 100.000).
+Tamam (3.12: 1631 geçti, bölüm 9). `POST /query` (SSE), `POST /search`, `POST /context`, `GET /symbols/{name}`, `POST /index` (+ iş sorgusu), `GET /health`, `/docs`; hepsi aynı çekirdek fonksiyonları CLI ile paylaşıyor. Canlı duman testi geçti: cevap parça parça geldi, kaynaklar döndü, `/docs` 200. Harcama: Claude **0,0014 $** (bütçe 1 $), Voyage **birkaç yüz token** (bütçe 100.000).
 
 ## Kapsam
 | Bu sprint | Dışında |
@@ -22,7 +22,8 @@ Tamam (3.12 sonucu ve son commit hash'i aşağıda, bölüm 9). `POST /query` (S
 | 3 | `service/engine.py`, `stream.py`, `jobs.py`, `errors.py` | `488c204` |
 | 4 | `api/` (şemalar, SSE, rotalar), TestClient testleri | `0e6aacd` |
 | 5 | `rag serve` | `028e326` |
-| 6 | Canlı duman testi, README, bu not | `HEAD` (bu commit) |
+| 6 | Canlı duman testi, README, bu not | `7ae2f54` |
+| 7 | 3.12 sonucu (bu not) | `HEAD` (bu commit) |
 
 ## 1. Mimari: API'de iş mantığı yok
 
@@ -146,7 +147,7 @@ Testlerin hepsi Fake ile; hiçbiri ağa çıkmadı. Günlük toplamı 0,1362 →
 - **"C stack trace" izleme:** S16'da her tam pytest çalışması (5) çıkış 0, bu çıktı görülmedi.
 
 ## 9. 3.12 ve sonuç
-(Sprint sonunda doldurulur.)
+**Python 3.12** (`uv run --python 3.12`, ayrı ortam `data/out/venv312`): **1631 geçti, 6 seçilmedi** (3.14 ile aynı). ruff check ve format temiz. Push, etiket ve birleştirme yapılmadı.
 
 ## 10. Açık işler
 - Rerank'i API'ye (seçenek) ekleme; gömmeyi kilit dışına alma.
