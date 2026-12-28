@@ -258,6 +258,39 @@ class StartEvent(BaseModel):
     context_tokens: int
 
 
+class TraceLink(Response):
+    relation: str = Field(description="class, dependency, callee or caller.")
+    of: str = Field(description="The symbol of the search result, `path::qualified.name`.")
+    result: int = Field(description="The place of that search result.")
+
+
+class TraceBlock(Response):
+    path: str
+    start_line: int
+    end_line: int
+    names: list[str]
+    origin: Literal["search", "graph", "fill"] = Field(
+        description="A first search result, added by the symbol graph, or a further result."
+    )
+    result: int | None = Field(description="Its best place in the search; null: only the graph.")
+    dense_rank: int | None
+    sparse_rank: int | None
+    links: list[TraceLink]
+    pieces: list[int] = Field(description="Its chunks, as places in the list of all chunks.")
+
+
+class TraceEvent(Response):
+    """`event: trace`: how the context was found, block by block, in the order it was sent."""
+
+    blocks: list[TraceBlock]
+    seeds: int
+    tokens: int
+    budget: int
+    left_out: int
+    pieces: int = Field(description="Chunks in the index; 0 when not known.")
+    source_pieces: int = Field(description="Those outside the tests; they come first.")
+
+
 class DeltaEvent(BaseModel):
     """`event: delta`: a piece of the answer, in order. Joined they are the answer text."""
 

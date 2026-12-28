@@ -62,10 +62,15 @@ def test_a_query_streams_start_then_deltas_then_sources_then_done(indexed):
 
     events = parse_events(body)
     names = [name for name, _ in events]
-    assert names[0] == "start" and names[-2:] == ["sources", "done"]
-    assert set(names[1:-2]) == {"delta"} and len(names) > 5  # it came in pieces
+    assert names[:2] == ["start", "trace"] and names[-2:] == ["sources", "done"]
+    assert set(names[2:-2]) == {"delta"} and len(names) > 5  # it came in pieces
     start, sources, done = events[0][1], events[-2][1], events[-1][1]
     assert start["blocks"] >= 1 and start["files"] >= 1 and start["question"]
+    trace = events[1][1]
+    assert [(b["path"], b["start_line"], b["end_line"]) for b in trace["blocks"]] == [
+        (b["path"], b["start_line"], b["end_line"]) for b in sources["blocks"]
+    ]
+    assert trace["tokens"] == start["context_tokens"] <= trace["budget"]
     text = "".join(data["text"] for name, data in events if name == "delta")
     assert text.startswith("The code is in") and "STATUS" not in text
     assert sources["invalid_citations"] == 0 and sources["uncited"] is False
@@ -104,7 +109,7 @@ def test_a_repeated_question_is_answered_from_the_cache(indexed):
 
 
 def test_nothing_found_is_404_before_any_stream(indexed, monkeypatch):
-    monkeypatch.setattr("coderag.service.engine.retrieve_pack", lambda *args, **kwargs: None)
+    monkeypatch.setattr("coderag.service.engine.retrieve_context", lambda *args, **kwargs: None)
 
     response = ask(indexed)
 

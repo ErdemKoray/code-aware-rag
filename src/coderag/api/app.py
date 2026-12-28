@@ -51,14 +51,15 @@ router = APIRouter()
 SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
         "description": (
-            "A server-sent event stream: `start`, many `delta`, `sources`, `done`; or `error` "
-            "in place of the last two when the answer fails after it started."
+            "A server-sent event stream: `start`, `trace`, many `delta`, `sources`, `done`; or "
+            "`error` in place of the last two when the answer fails after it started."
         ),
         "content": {
             "text/event-stream": {
                 "schema": {"type": "string"},
                 "example": (
                     'event: start\ndata: {"model":"claude-haiku-5-5","blocks":5,...}\n\n'
+                    'event: trace\ndata: {"blocks":[...],"seeds":10,...}\n\n'
                     'event: delta\ndata: {"text":"The route is "}\n\n'
                     'event: sources\ndata: {"blocks":[...],"citations":[...],...}\n\n'
                     'event: done\ndata: {"status":"ANSWERED","paid_usd":0.0012,...}\n\n'

@@ -7,6 +7,7 @@ functions take the open resources and do nothing else: no printing, no exit code
 
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from coderag.context.build import ContextParams, build_context
@@ -57,7 +58,15 @@ def retrieve_hits(
     )
 
 
-def retrieve_pack(
+@dataclass(frozen=True, slots=True)
+class Found:
+    """A context and the search results it was made from (best first)."""
+
+    hits: list[FusedHit]
+    pack: Pack
+
+
+def retrieve_context(
     store: ChunkStore,
     embedder: Embedder,
     graph: sqlite3.Connection,
@@ -67,8 +76,9 @@ def retrieve_pack(
     *,
     include_tests: bool = True,
     vector: list[float] | None = None,
-) -> Pack | None:
-    """The context for a question: None when nothing was found or nothing fits the budget."""
+) -> Found | None:
+    """The context for a question and its search results: None when nothing was found or
+    nothing fits the budget."""
     found = retrieve_hits(
         store,
         embedder,
@@ -80,4 +90,29 @@ def retrieve_pack(
     )
     results = [item.hit for item in found]
     pack = build_context(results, graph, store, chosen) if results else None
-    return pack if pack is not None and pack.parts else None
+    return Found(found, pack) if pack is not None and pack.parts else None
+
+
+def retrieve_pack(
+    store: ChunkStore,
+    embedder: Embedder,
+    graph: sqlite3.Connection,
+    query: str,
+    chosen: ContextParams,
+    fusion: FusionParams,
+    *,
+    include_tests: bool = True,
+    vector: list[float] | None = None,
+) -> Pack | None:
+    """The context alone, for callers that do not show how it was found."""
+    found = retrieve_context(
+        store,
+        embedder,
+        graph,
+        query,
+        chosen,
+        fusion,
+        include_tests=include_tests,
+        vector=vector,
+    )
+    return found.pack if found is not None else None

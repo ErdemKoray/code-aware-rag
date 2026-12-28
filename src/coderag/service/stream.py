@@ -4,10 +4,11 @@ The model call blocks, so it runs on a thread of its own and hands over what it 
 queue. The reader (the HTTP response) takes the events as they come; if the reader goes away it
 calls `cancel`, and the next piece the worker tries to hand over stops the work.
 
-The events are: `Started` (what the answer is made from), `Delta` (a piece of the answer),
-`Finished` (the checked answer and its sources) or `Failed`. A stream ends after `Finished` or
-`Failed`. `prime` reads up to the first thing that is not `Started`, so a failure before the first
-word (a spend limit, a refused request) can still be an HTTP error and not a broken stream.
+The events are: `Started` (what the answer is made from), `Traced` (how that was found),
+`Delta` (a piece of the answer), `Finished` (the checked answer and its sources) or `Failed`.
+A stream ends after `Finished` or `Failed`. `prime` reads up to the first thing after `Started`
+and `Traced`, so a failure before the first word (a spend limit, a refused request) can still be
+an HTTP error and not a broken stream.
 """
 
 import logging
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from coderag.generate.answer import Answer
 from coderag.generate.sources import SourceBlock, SourceCitation
 from coderag.service.errors import ServiceError
+from coderag.service.trace import Trace
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +32,11 @@ class Started:
     blocks: int
     files: int
     context_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class Traced:
+    trace: Trace
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +60,7 @@ class Failed:
     error: ServiceError
 
 
-Event = Started | Delta | Finished | Failed
+Event = Started | Traced | Delta | Finished | Failed
 
 
 class StreamCancelled(Exception):
@@ -101,14 +108,15 @@ class AnswerStream:
         return self._events.get()
 
     def prime(self) -> Event | None:
-        """Read up to the first event that is not `Started`; a `Failed` is returned to be raised.
+        """Read up to the first event after `Started` and `Traced`; a `Failed` is returned to be
+        raised.
 
         The events read stay in the stream and are given again by iterating.
         """
         while True:
             event = self._next()
             self._buffer.append(event)
-            if not isinstance(event, Started):
+            if not isinstance(event, Started | Traced):
                 return event if isinstance(event, Failed) else None
 
     def __iter__(self) -> Iterator[Event]:

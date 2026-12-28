@@ -1,7 +1,8 @@
 import threading
 
 from coderag.service.errors import ServiceError
-from coderag.service.stream import AnswerStream, Delta, Failed, Started
+from coderag.service.stream import AnswerStream, Delta, Failed, Started, Traced
+from coderag.service.trace import Trace
 
 START = Started("m", "q", 1, 1, 10)
 
@@ -30,6 +31,17 @@ def test_prime_reads_past_the_start_and_leaves_the_events_for_the_reader():
 
     assert stream.prime() is None  # the first word came
     assert [type(event) for event in stream] == [Started, Delta, Failed]
+
+
+def test_prime_reads_past_the_trace_too():
+    def work(emit):
+        emit(START)
+        emit(Traced(Trace((), 10, 1, 1, 0, 0, 0)))
+        raise ServiceError("spend_limit", "no")
+
+    failure = AnswerStream(work).prime()
+
+    assert isinstance(failure, Failed) and failure.error.code == "spend_limit"
 
 
 def test_prime_returns_a_failure_that_came_before_the_first_word():
