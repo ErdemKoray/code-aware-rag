@@ -66,6 +66,18 @@ def test_the_text_report_of_the_context_is_compared(tmp_path: Path):
     ]
 
 
+def test_the_runs_of_configurations_are_compared_one_by_one(tmp_path: Path):
+    for folder, score in (("before", 3), ("after", 4)):
+        (tmp_path / folder / "heldout").mkdir(parents=True)
+        for key, value in (("A", 3), ("B", score)):
+            (tmp_path / folder / "heldout" / f"{key}.json").write_text(
+                json.dumps({"correctness": value}), encoding="utf-8"
+            )
+    result = compare(tmp_path / "before", tmp_path / "after")
+    assert result.files == 2
+    assert result.differences == ["heldout/B.json.correctness: '3' against '4'"]
+
+
 def test_a_run_can_pay_nothing():
     assert all(value == "0" for name, value in OFFLINE.items() if name.endswith("_USD"))
     assert OFFLINE["ANTHROPIC_API_KEY"] and OFFLINE["VOYAGE_API_KEY"]
@@ -77,6 +89,8 @@ def test_the_runs_cover_both_golden_sets_and_the_held_out_set(tmp_path: Path):
     for repo in ("fastapi", "click"):
         for part in ("golden dense", "golden sparse", "golden hybrid", "context recall"):
             assert f"{repo} {part}" in names
+        assert f"{repo} default contexts" in names
+    assert "fastapi golden answers (ablation)" in names
 
 
 def test_a_run_refuses_a_folder_with_results(tmp_path: Path):

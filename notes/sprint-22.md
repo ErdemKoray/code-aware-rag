@@ -26,3 +26,10 @@ Sıra: (1) taşıma öncesi ölçüm, (2) PostgreSQL şeması ve olay/harcama ka
 **Güvence.** Ölçüm sırasında API anahtarları çalışmayan değerlerle değiştirilir ve harcama sınırları 0'dır:
 önbellekte olmayan bir cevap istenmez, koşu durur. Cevap önbelleği bağlamın tamamına göre anahtarlandığı
 için bağlamda tek bayt fark da böylece yakalanır.
+
+**Golden kısmının düzeltilmesi (tutma seti ölçülmeden).** İlk deneme golden hybrid cevaplarında durdu:
+bugünkü varsayılanın (S19'da açılan bütçe doldurma) golden cevapları hiç üretilmemişti (sprint 19 K13
+yalnız bağlamı doğrulamıştı). Harcama sınırı 0 olduğu için hiçbir istek gitmedi. Üretmek ≈ 0,25 $ olurdu
+ve denklik için bir şey eklemezdi. Yerine: (a) FastAPI golden cevapları için önbellekteki sekiz
+`rag ablation` konfigürasyonu, (b) bugünkü varsayılan için her golden sorunun bağlam metninin birebir
+karşılaştırılması. click cevapları varsayılanla zaten önbellekte.
