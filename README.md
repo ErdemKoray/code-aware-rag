@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); on the golden set it is not better on the whole, so it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Graph expansion and answering are not implemented yet.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); on the golden set it is not better on the whole, so it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Search results are expanded with the symbol graph, packed into a token budget and answered with citations (`rag ask`, `rag serve`); an [ablation](reports/ablation.md) compares this pipeline with fixed-size chunks.
 
 ## Why
 
@@ -54,7 +54,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
 | M4 | Cited answers via CLI and HTTP API | Done (`rag ask`, `rag serve`) |
-| M5 | Evaluation and ablation results | Answer quality measured (S17, [notes](notes/sprint-17.md)); ablation planned |
+| M5 | Evaluation and ablation results | Answer quality (S17, [notes](notes/sprint-17.md)) and ablation ([report](reports/ablation.md), S18) measured; the rerank configuration is not run yet |
 
 ## Getting started
 
@@ -367,8 +367,28 @@ What `rag eval --answers` found on the 50 golden questions (hybrid search, graph
 
 - **Correctness is about 3.5 out of 5, and it varies by question type:** definitions 4.40, "how it works" 3.70, dependencies 3.50, multi-file 3.20, flow questions **2.90**. Where the answer lives (`fastapi/` or `tests/`) matters little (3.50 and 3.69).
 - **The bottleneck is search, not the model.** The correctness score follows whether the code that shows each key point reached the context (Spearman 0.87), not which model wrote the answer. Of the 22 answers with correctness 3 or less, 14 are search failures (less than half of the key points had their code in the context) and 8 are generation failures; the five lowest-scored answers are all search failures, and they say so themselves ("the context does not show ..."). For flow questions only 44% of the key points' code is in the context.
-- **Haiku and Sonnet give answers of the same quality here.** With the same judge, Sonnet's answers score 3.38 and Haiku's 3.42; Sonnet costs about 20 times more per answer ($0.029 against $0.0014, measured in this sprint). A better model does not help while the context lacks the code, so the next gains are in retrieval and context building (the ablation of sprint 18), not in a larger model.
+- **Haiku and Sonnet give answers of the same quality here.** With the same judge, Sonnet's answers score 3.38 and Haiku's 3.42; Sonnet costs about 20 times more per answer ($0.029 against $0.0014, measured in this sprint). A better model does not help while the context lacks the code, so the next gains are in retrieval and context building (see the ablation below), not in a larger model.
 - **What the judge's scores can and cannot tell you.** The correctness judge is reliable: scoring the same answers twice agrees (weighted kappa 0.92-0.94), two different judges agree (0.91), and the scores follow the signals that need no model (the share of key points the answer names, expected files and key points' code in the context). The **groundedness and citations scores are saturated** (about 98% of answers get a 5), so they cannot tell a good answer from a better one; the checks that would test them have almost nothing to find either (3 invalid citations in 504, 390 of 390 named identifiers in the context). They say "no problem found", not "A is better than B". And **the judges, the answering models and the writer of the key points are all Claude models**: a judge may favour its own family, and two Claude judges agreeing does not show that either is right. The only guard is the model-free signals, which exist for correctness alone. No human scored anything. The report with all the numbers: [reports/judge-reliability.md](reports/judge-reliability.md).
+
+### Ablation
+
+`rag ablation` asks the 50 golden questions of several configurations and writes [reports/ablation.md](reports/ablation.md): retrieval measures, context measures and answers by Haiku 5.5, judged by Haiku 5.5. The baseline is fixed-size chunks of about 500 tokens cut at line ends, without a syntax tree (`coderag.chunking.fixed`), in an index of their own.
+
+| Configuration | Hit@10 | MRR | Context recall | Context tokens | Correctness (1-5) |
+|---|---:|---:|---:|---:|---:|
+| 1. fixed-size chunks, dense | 44/50 | 0.724 | 0.775 | 5,299 | 3.42 |
+| 2. AST chunks, dense | 46/50 | 0.810 | 0.780 | 2,274 | 3.22 |
+| 3. AST chunks, hybrid | 47/50 | 0.863 | 0.797 | 3,244 | 3.28 |
+| 4. AST chunks, hybrid, graph (default) | 47/50 | 0.863 | 0.898 | 4,958 | 3.42 |
+| control: fixed-size, dense, budget filled | 44/50 | 0.724 | 0.847 | 7,935 | 3.62 |
+| control: AST, dense, budget filled | 46/50 | 0.810 | 0.865 | 7,486 | 3.70 |
+| control: AST, hybrid, budget filled | 47/50 | 0.863 | 0.892 | 7,967 | 3.64 |
+
+- **The structured pipeline ranks and gathers the right files better, but its answers are not measurably better:** the default and the fixed-size baseline both score 3.42. With the same amount of context AST chunks and fixed-size chunks score 3.70 and 3.62, within the noise.
+- **The default leaves room in its budget** (about 5,000 of 8,000 tokens), and filling it with more search results scored higher than the default (3.64 against 3.42, an interval that just holds 0). The defaults were not changed on this evidence.
+- **Limits:** 50 questions about one repository; the pipeline's settings were tuned on these same questions and the baseline was not tuned at all; the judge, the answering model and the writer of the key points are all Claude models, and no human scored anything.
+
+The command builds the index of the fixed-size chunks on its first run (about 730,000 embedding tokens; `--max-embed-tokens` limits it) in `ABLATION_QDRANT_PATH` (default `data/index/qdrant_fixed`) and only reads the main index. Query vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and writes the same report. `--configs 1,2,3,4,1b,2b,3b` runs what the report holds; without `--configs` the rerank configuration (`5`) runs too, which takes about 900,000 rerank tokens when not cached. The findings in words are kept in [eval/ablation_commentary.md](eval/ablation_commentary.md). Decisions and spending: [notes/sprint-18.md](notes/sprint-18.md).
 
 ### Sparse (word) search
 
@@ -378,8 +398,6 @@ The sparse channel looks for the words of the query in the words of the chunks, 
 - **Weights:** a chunk's weight for a term is the saturated, length-normalised term frequency of BM25; Qdrant multiplies it by the inverse document frequency of the term at query time (the `IDF` modifier of the sparse vector), so the weights follow the collection as chunks come and go. The text is the embedding text of the chunk (its path, name and context included) without the line numbers. The score is the BM25 score.
 - `rag migrate-sparse [--source chunks] [--target NAME] [--no-tests] [--recreate] [--samples N] [--verify-only]` builds a dense + sparse collection from a dense-only one without embedding anything: the dense vectors are read out of the old collection and written as they are, the sparse ones are made from the chunks. It refuses a source that is not exactly the chunks of the repository, and then checks the copy: the point counts and ids, and for a random sample (all points with a large `--samples`) the payload, the dense vector (within rounding), the sparse vector, and that a dense search gives the same chunks in both collections.
 - `rag compare-queries --output reports/identifier-queries.md` shows the first results of the sparse (and, with `--with-dense`, the dense) search for the identifiers in `eval/identifier_queries.txt`, side by side ([reports/identifier-queries.md](reports/identifier-queries.md)).
-
-`rag ask` is not implemented yet.
 
 ## Target repository
 
@@ -402,6 +420,7 @@ src/coderag/
     model.py      # the Chunk record (with Route and Dependency) and its ids
     chunker.py    # splits a file along its structure
     split.py      # cuts oversized chunks into parts of similar size at syntax boundaries
+    fixed.py      # the baseline of the ablation: fixed-size pieces cut at line ends
     definition.py # signature, decorators and docstring of a definition
     imports.py    # which imports a piece of code uses
     calls.py      # the calls a piece of code makes, and how far they can be resolved
@@ -487,9 +506,11 @@ src/coderag/
     answers.py    # the questions answered and judged: records, signals, cause of a failure
     answer_report.py # the answer part of a report
     reliability.py # consistency, agreement and signal checks of the judge
-    stats.py      # kappa, Spearman, agreement
+    stats.py      # kappa, Spearman, agreement, paired differences
+    ablation.py   # the configurations of the ablation: their search and context
+    ablation_report.py # the ablation report from the runs of the configurations
 eval/             # golden set (questions with their expected files and symbols), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md); reports/eval/ holds the evaluation runs
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)
