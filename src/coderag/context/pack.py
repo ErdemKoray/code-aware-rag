@@ -51,10 +51,19 @@ class Part:
     priority: int  # that of its most important piece
     chunk_ids: tuple[str, ...]
 
-    def render(self) -> str:
+    def render(self, numbered: bool = False) -> str:
+        """The block as printed; `numbered` puts the line number of the file before every line."""
         names = ", ".join(self.names)
         why = "; ".join(self.reasons)
-        return f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n{self.text}"
+        header = f"### {self.path}:{self.start_line}-{self.end_line}\n# {names} | {why}\n"
+        if not numbered:
+            return header + self.text
+        lines = self.text.split("\n")
+        width = len(str(self.start_line + len(lines) - 1))
+        body = "\n".join(
+            f"{number:>{width}}| {line}" for number, line in enumerate(lines, self.start_line)
+        )
+        return header + body
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +78,8 @@ class Pack:
         """The files of the parts, in the order they are printed, each once."""
         return tuple(dict.fromkeys(part.path for part in self.parts))
 
-    def render(self) -> str:
-        return "\n\n".join(part.render() for part in self.parts)
+    def render(self, numbered: bool = False) -> str:
+        return "\n\n".join(part.render(numbered) for part in self.parts)
 
 
 def _name(hit: Hit) -> str:
