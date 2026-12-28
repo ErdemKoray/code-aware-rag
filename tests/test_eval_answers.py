@@ -139,6 +139,18 @@ def test_the_first_judge_scores_every_repeat_and_the_others_once(tmp_path):
     assert len(first.generator.requests) == 2 and len(second.generator.requests) == 1
 
 
+def test_the_mean_score_is_over_the_repeats_of_the_first_judge(tmp_path):
+    (record,) = run([question()], tools(tmp_path), [judge(HAIKU, repeats=2), judge(SONNET)])
+    first, second, other = record.judgements
+    changed = replace(second, scores={**second.scores, "correctness": 2})
+    unreadable = replace(second, scores=None)
+
+    assert replace(record, judgements=(first, changed, other)).mean_score("correctness") == 3.5
+    assert replace(record, judgements=(first, unreadable, other)).mean_score("correctness") == 5
+    assert replace(record, judgements=(unreadable,)).mean_score("correctness") is None
+    assert replace(record, judgements=()).mean_score("correctness") is None
+
+
 def test_a_second_run_is_free_and_sends_nothing(tmp_path):
     shared = tools(tmp_path)
     run([question()], shared, [judge()])

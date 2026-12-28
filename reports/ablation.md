@@ -84,7 +84,7 @@ A failure is an answer with correctness 3 or less: a search failure when less th
 ## Limits
 
 - **50 questions about one repository.** A difference of a few questions is within the noise; read the intervals, not the last digit.
-- **The settings were chosen on the same questions.** The fusion weights, the test weight, the number of results and of graph additions, the token budget and the reranker's candidates were all tuned on this golden set (sprints 12 to 14), so the configurations that use them are favoured over the baseline, which was not tuned at all. No held-out set exists.
+- **The settings were chosen on the same questions.** The fusion weights, the test weight, the number of results and of graph additions, the token budget and the reranker's candidates were all tuned on this golden set (sprints 12 to 14), so the configurations that use them are favoured over the baseline, which was not tuned at all. These questions are not held out; a held-out set came in sprint 19 ([heldout.md](heldout.md)).
 - **The judge is of the same family as the writer.** Answers are by `claude-haiku-5-5`, judged by `claude-haiku-5-5`, and a Claude model also wrote the key points. One scoring per answer; scoring the same answers twice agreed with a weighted kappa of about 0.92 ([judge-reliability.md](judge-reliability.md)). No human scored anything.
 - **One baseline.** Fixed-size chunks of about 500 tokens without overlap; another size, an overlap or a splitter that looks for blank lines could do better.
 
