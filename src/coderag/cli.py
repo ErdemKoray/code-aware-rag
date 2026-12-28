@@ -1,6 +1,8 @@
 import ipaddress
 import json
+import signal
 import sqlite3
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -101,6 +103,7 @@ from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.observe.events import Event, fill_answer, observed
+from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
@@ -113,6 +116,8 @@ from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
 from coderag.service.retrieval import retrieve_pack
+from coderag.service.worker import check as check_worker
+from coderag.service.worker import run as run_worker
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -1278,10 +1283,39 @@ def serve(
         )
     except ServiceError as error:
         _fail(error.detail)
+    configure_logs(settings.log_format, settings.log_level)
     try:
-        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port)
+        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port, log_config=None)
     finally:
         engine.close()
+
+
+@app.command()
+def worker(
+    once: Annotated[
+        bool,
+        typer.Option(
+            "--check", help="Say what the worker can reach and exit (1 when something is missing)."
+        ),
+    ] = False,
+) -> None:
+    """Run the worker: it waits for the job queue, which comes in a later sprint.
+
+    It logs whether it can reach the database and the Qdrant server, and stops on Ctrl+C or
+    when the container is stopped.
+    """
+    settings = Settings()
+    if once:
+        reach = check_worker(settings)
+        qdrant = {None: "local mode, not opened", True: "ok", False: "unreachable"}[reach.qdrant]
+        typer.echo(f"database: {'ok' if reach.database else 'unreachable'}")
+        typer.echo(f"qdrant: {qdrant}")
+        raise typer.Exit(code=0 if reach.ok else 1)
+    configure_logs(settings.log_format, settings.log_level)
+    stop = threading.Event()
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda *_: stop.set())
+    run_worker(settings, stop)
 
 
 @app.command("record-examples")

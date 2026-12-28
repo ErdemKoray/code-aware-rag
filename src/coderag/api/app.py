@@ -13,6 +13,7 @@ from coderag.api.examples import find_example, load_examples
 from coderag.api.page import WEB, PageFiles
 from coderag.api.page import router as page_router
 from coderag.api.sse import HEADERS, stream_events
+from coderag.observe.logs import RequestLog
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
 from coderag.service.jobs import Job
@@ -265,6 +266,7 @@ def create_app(engine: Engine) -> FastAPI:
             allow_headers=["Content-Type"],
         )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=engine.settings.api_allowed_hosts)
+    app.add_middleware(RequestLog)  # added last, so it sees every request and its final status
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, error: ServiceError) -> JSONResponse:
