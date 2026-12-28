@@ -657,10 +657,18 @@ def index(
     no_graph: Annotated[
         bool, typer.Option("--no-graph", help="Leave the symbol graph as it is.")
     ] = False,
+    allow_removal: Annotated[
+        bool,
+        typer.Option(
+            "--allow-removal",
+            help="Let the run remove most of the index (refused without it).",
+        ),
+    ] = False,
 ) -> None:
     """Bring the vector index (and the symbol graph) to the state of the repository.
 
-    Only new and changed chunks are embedded; chunks of deleted code are removed.
+    Only new and changed chunks are embedded; chunks of deleted code are removed. A run that
+    would remove more than half of the index, or all of it, is refused without --allow-removal.
     """
     settings = Settings()
     root = repo if repo is not None else settings.repo_path
@@ -692,6 +700,7 @@ def index(
             root,
             recreate=recreate,
             with_graph=not no_graph,
+            allow_removal=allow_removal,
             on_progress=progress,
         )
     except (ManifestError, IndexMismatchError, IndexRefused) as error:

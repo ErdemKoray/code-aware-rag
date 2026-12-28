@@ -103,28 +103,42 @@ def run_index(
     recreate: bool = False,
     with_graph: bool = True,
     max_tokens: int | None = None,
+    allow_removal: bool = False,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> IndexOutcome:
     """Index the chunks (only what changed is embedded) and bring the graph up to date.
 
-    Raises `IndexRefused` when the index was made from another repository (and `recreate` is not
-    asked), or when the plan needs more than `max_tokens` embedding tokens,
+    Without `recreate`, raises `IndexRefused` when the index was made from another repository, or
+    when the run would remove most of it (no chunks at all, or more than half of what is stored
+    gone for good) and `allow_removal` is not given. It is also raised when the plan needs more
+    than `max_tokens` embedding tokens. Nothing is changed by a refused run. Raises
     `ManifestError` or `IndexMismatchError` when the stored index is of another model, and
     `EmbeddingError` when the embedding service fails (what was stored stays; run again).
     """
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+    if recreate and max_tokens is not None:  # before the old manifest is replaced
+        _check_tokens(_plan_from_nothing(settings, chunks), max_tokens)
     manifest = open_manifest(settings, embedder, recreate)
     try:
         if not recreate:
             _check_repository(manifest, root)
-        if max_tokens is not None:
-            _check_tokens(settings, client, store, manifest, chunks, recreate, max_tokens)
+            exists = client.collection_exists(settings.qdrant_collection)
+            if exists:
+                plan, reconciled = plan_index(chunks, store, manifest)
+                if not allow_removal:
+                    _check_removal(plan, len(reconciled.entries), len(chunks))
+            else:
+                plan = _plan_from_nothing(settings, chunks)
+            if max_tokens is not None:
+                _check_tokens(plan, max_tokens)
         store.ensure(
             recreate=recreate,
             average_length=average_length(embedding_text(chunk) for chunk in chunks),
         )
         if recreate:
             manifest.clear()
+        # written before the first chunk, so a run that stops halfway is still known by it
+        manifest.set_meta(repository=root.resolve().name)
         result = index_chunks(chunks, embedder, store, manifest, on_progress=on_progress)
         manifest.set_meta(revision=repository_revision(root))
     finally:
@@ -137,7 +151,12 @@ def run_index(
 
 def _check_repository(manifest: Manifest, root: Path) -> None:
     """Refuse to bring an index to another repository: that would remove everything in it."""
-    made_from = (manifest.get_meta("revision") or "").partition("@")[0]
+    made_from = (
+        manifest.get_meta("repository")
+        or (
+            manifest.get_meta("revision") or ""  # manifests from before the repository was kept
+        ).partition("@")[0]
+    )
     name = root.resolve().name
     if made_from and made_from != name and manifest.count():
         raise IndexRefused(
@@ -147,20 +166,26 @@ def _check_repository(manifest: Manifest, root: Path) -> None:
         )
 
 
-def _check_tokens(
-    settings: Settings,
-    client: QdrantClient,
-    store: ChunkStore,
-    manifest: Manifest,
-    chunks: Sequence[Chunk],
-    recreate: bool,
-    max_tokens: int,
-) -> None:
-    exists = not recreate and client.collection_exists(settings.qdrant_collection)
-    planned_from = manifest if exists else Manifest.open(":memory:", settings.qdrant_collection)
-    plan, _ = plan_index(chunks, store if exists else None, planned_from)
-    if planned_from is not manifest:
-        planned_from.close()
+def _check_removal(plan: Plan, stored: int, wanted: int) -> None:
+    """Refuse a run that empties the index or takes most of it away: more often a folder that is
+    not checked out, or the wrong one, than code that was really deleted."""
+    if stored and (not wanted or plan.deleted > stored / 2):
+        raise IndexRefused(
+            f"the run would remove {plan.deleted} of the {stored} chunks in the index and the "
+            f"repository has {wanted} chunks now; check that it is the right folder and checked "
+            "out, then run `rag index --allow-removal`"
+        )
+
+
+def _plan_from_nothing(settings: Settings, chunks: Sequence[Chunk]) -> Plan:
+    manifest = Manifest.open(":memory:", settings.qdrant_collection)
+    try:
+        return plan_index(chunks, None, manifest)[0]
+    finally:
+        manifest.close()
+
+
+def _check_tokens(plan: Plan, max_tokens: int) -> None:
     if plan.estimated_tokens > max_tokens:
         raise IndexRefused(
             f"the run would embed about {plan.estimated_tokens} tokens in {len(plan.embed)} "
