@@ -31,12 +31,11 @@ def test_help_lists_all_commands():
         assert command in result.output
 
 
-def test_stub_commands_exit_with_error():
-    for command in ("ask",):
-        result = runner.invoke(app, [command])
+def test_no_command_is_a_stub_any_more_and_ask_needs_its_question():
+    result = runner.invoke(app, ["ask"])
 
-        assert result.exit_code == 1
-        assert "Not implemented yet." in result.output
+    assert result.exit_code == 2 and "Missing argument" in result.output
+    assert "Not implemented yet." not in runner.invoke(app, ["--help"]).output
 
 
 # --- scan command ----------------------------------------------------------
