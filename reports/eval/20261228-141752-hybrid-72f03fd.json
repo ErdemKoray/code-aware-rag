@@ -1,16 +1,16 @@
 {
  "schema": 1,
- "run_id": "20261228-140229-hybrid-a2acde3",
- "created_at": "2026-12-28T14:02:29+00:00",
+ "run_id": "20261228-141752-hybrid-72f03fd",
+ "created_at": "2026-12-28T14:17:52+00:00",
  "mode": "hybrid",
  "code": {
-  "commit": "a2acde33b5724c507f9fef2ff8dea91f62254158",
+  "commit": "72f03fd98e297cf21c20b410a50df342c5c92f97",
   "dirty": false
  },
  "repository": "fastapi@f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007",
  "golden": {
   "sha256": "fb94b04485b548d85a4be363d8ba1796c56c16f81985c4f33a7c0ea88aca6818",
-  "questions": 47
+  "questions": 50
  },
  "depth": 10,
  "settings": {
@@ -27,8 +27,8 @@
   "points": 5604
  },
  "query_cache": {
-  "queries": 47,
-  "cached": 94,
+  "queries": 50,
+  "cached": 100,
   "sent": 0,
   "tokens": 0
  },
@@ -4565,6 +4565,299 @@
      "qualified_name": "APIRouter.__init__",
      "kind": "method",
      "score": 0.05357142857142857
+    }
+   ]
+  },
+  {
+   "id": "g48",
+   "type": "multi_file",
+   "source": "source",
+   "question": "Which exception handlers does a FastAPI app install by default, and what responses do they produce for an HTTPException and for a failed request validation?",
+   "expected_files": [
+    "fastapi/applications.py",
+    "fastapi/exception_handlers.py"
+   ],
+   "file_ranks": [
+    6,
+    3
+   ],
+   "place_rank": 3,
+   "hits": [
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 20,
+     "end_line": 28,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.1272727272727273
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 1,
+     "end_line": 5,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.11282051282051282
+    },
+    {
+     "path": "fastapi/exception_handlers.py",
+     "start_line": 11,
+     "end_line": 17,
+     "qualified_name": "http_exception_handler",
+     "kind": "function",
+     "score": 0.10294117647058823
+    },
+    {
+     "path": "fastapi/exceptions.py",
+     "start_line": 17,
+     "end_line": 43,
+     "qualified_name": "HTTPException",
+     "kind": "class_header",
+     "score": 0.09523809523809523
+    },
+    {
+     "path": "fastapi/exception_handlers.py",
+     "start_line": 1,
+     "end_line": 8,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.09166666666666667
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 968,
+     "end_line": 1052,
+     "qualified_name": "FastAPI.__init__",
+     "kind": "method",
+     "score": 0.08575581395348837
+    },
+    {
+     "path": "tests/test_telemetry/test_exceptions.py",
+     "start_line": 85,
+     "end_line": 109,
+     "qualified_name": "test_handled_exceptions_and_validation_are_not_error_logs",
+     "kind": "function",
+     "score": 0.08444444444444445
+    },
+    {
+     "path": "fastapi/exception_handlers.py",
+     "start_line": 20,
+     "end_line": 26,
+     "qualified_name": "request_validation_exception_handler",
+     "kind": "function",
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 12,
+     "end_line": 13,
+     "qualified_name": "request_validation_exception_handler",
+     "kind": "function",
+     "score": 0.07335907335907337
+    },
+    {
+     "path": "tests/test_exception_handlers.py",
+     "start_line": 43,
+     "end_line": 45,
+     "qualified_name": "route_with_http_exception",
+     "kind": "function",
+     "score": 0.06967418546365915
+    }
+   ]
+  },
+  {
+   "id": "g49",
+   "type": "multi_file",
+   "source": "mixed",
+   "question": "What rule stops a request-scoped dependency with yield from depending on a function-scoped one, where is it enforced, and which test covers it?",
+   "expected_files": [
+    "fastapi/dependencies/utils.py",
+    "fastapi/exceptions.py",
+    "tests/test_dependency_yield_scope.py"
+   ],
+   "file_ranks": [
+    4,
+    null,
+    1
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 182,
+     "end_line": 190,
+     "qualified_name": "test_broken_scope",
+     "kind": "function",
+     "score": 0.11022727272727273
+    },
+    {
+     "path": "tests/test_dependency_yield_scope_websockets.py",
+     "start_line": 169,
+     "end_line": 179,
+     "qualified_name": "test_broken_scope",
+     "kind": "function",
+     "score": 0.0887218045112782
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 137,
+     "end_line": 149,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 869,
+     "end_line": 885,
+     "qualified_name": "is_union_of_base_models",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 222,
+     "end_line": 232,
+     "qualified_name": "test_app_level_dep_scope_function",
+     "kind": "function",
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "qualified_name": "Depends",
+     "kind": "function",
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_tutorial/test_stream_data/test_tutorial001.py",
+     "start_line": 21,
+     "end_line": 34,
+     "qualified_name": null,
+     "kind": "module",
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 159,
+     "end_line": 163,
+     "qualified_name": "test_request_scope",
+     "kind": "function",
+     "score": 0.053869969040247684
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 20,
+     "end_line": 33,
+     "qualified_name": "EventSourceResponse",
+     "kind": "class",
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 235,
+     "end_line": 245,
+     "qualified_name": "test_app_level_dep_scope_request",
+     "kind": "function",
+     "score": 0.05333333333333334
+    }
+   ]
+  },
+  {
+   "id": "g50",
+   "type": "multi_file",
+   "source": "mixed",
+   "question": "Why can the same dependency run twice in one request when it is reached with different OAuth2 scopes, and where is the cache key computed?",
+   "expected_files": [
+    "fastapi/dependencies/models.py",
+    "tests/test_security_scopes_sub_dependency.py"
+   ],
+   "file_ranks": [
+    1,
+    null
+   ],
+   "place_rank": 1,
+   "hits": [
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 82,
+     "end_line": 96,
+     "qualified_name": "_get_cache_key",
+     "kind": "function",
+     "score": 0.11975524475524477
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 653,
+     "end_line": 664,
+     "qualified_name": "SecurityScopes",
+     "kind": "class_header",
+     "score": 0.11818181818181818
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2372,
+     "end_line": 2460,
+     "qualified_name": "Security",
+     "kind": "function",
+     "score": 0.10250000000000001
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 99,
+     "end_line": 120,
+     "qualified_name": "_uses_scopes",
+     "kind": "function",
+     "score": 0.09116541353383459
+    },
+    {
+     "path": "tests/test_dependency_models.py",
+     "start_line": 141,
+     "end_line": 151,
+     "qualified_name": "test_derived_values_are_not_stored_on_dependant",
+     "kind": "function",
+     "score": 0.08762541806020069
+    },
+    {
+     "path": "fastapi/openapi/utils.py",
+     "start_line": 99,
+     "end_line": 129,
+     "qualified_name": "_get_openapi_dependency_data",
+     "kind": "function",
+     "score": 0.08234126984126984
+    },
+    {
+     "path": "tests/test_dependency_models.py",
+     "start_line": 164,
+     "end_line": 184,
+     "qualified_name": "test_derived_values_follow_dependency_state",
+     "kind": "function",
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 619,
+     "end_line": 680,
+     "qualified_name": "solve_dependencies",
+     "kind": "function",
+     "score": 0.06481481481481481
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 71,
+     "end_line": 79,
+     "qualified_name": "_get_oauth_scopes",
+     "kind": "function",
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_dependency_paramless.py",
+     "start_line": 15,
+     "end_line": 25,
+     "qualified_name": "process_auth",
+     "kind": "function",
+     "score": 0.06136363636363637
     }
    ]
   }
@@ -17504,6 +17797,882 @@
     ],
     "identifiers": 12,
     "identifiers_in_context": 12
+   },
+   {
+    "id": "g48",
+    "type": "multi_file",
+    "source": "source",
+    "status": "ANSWERED",
+    "answer": "A `FastAPI` app installs default handlers for three exception types. It uses `setdefault`, so a handler you pass in `exception_handlers` for the same key takes precedence [fastapi/applications.py:L1019-1031]:\n\n- `HTTPException` → `http_exception_handler` [fastapi/applications.py:L1022]\n- `RequestValidationError` → `request_validation_exception_handler` [fastapi/applications.py:L1023-1025]\n- `WebSocketRequestValidationError` → `websocket_request_validation_exception_handler` [fastapi/applications.py:L1028-1031]\n\n**`HTTPException`**\n- The response uses the exception's `status_code` and its `headers`, if it has any [fastapi/exception_handlers.py:L11-12]\n- Normally it is a JSON response with the body `{\"detail\": exc.detail}` [fastapi/exception_handlers.py:L15-17]\n- If the status code doesn't allow a body, it is a `Response` with only the status code and headers [fastapi/exception_handlers.py:L13-14]. This applies to codes below 200 and to 204, 205 and 304 [fastapi/utils.py:L39-40]\n\n**Failed request validation**\n- The response is a JSON response with status 422 and the body `{\"detail\": jsonable_encoder(exc.errors())}`, which is the validation errors encoded for JSON [fastapi/exception_handlers.py:L20-26]\n\nThe context doesn't include the body of `websocket_request_validation_exception_handler`, so I can't say what it does.",
+    "model": "claude-sonnet-5-6",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.0239075,
+    "paid_usd": 0.0239075,
+    "seconds": 5.410727499998757,
+    "input_tokens": 6797,
+    "output_tokens": 694,
+    "context_tokens": 3659,
+    "blocks": [
+     {
+      "path": "tests/test_exception_handlers.py",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.11282051282051282
+     },
+     {
+      "path": "tests/test_exception_handlers.py",
+      "start_line": 12,
+      "end_line": 13,
+      "names": [
+       "request_validation_exception_handler"
+      ],
+      "score": 0.07335907335907337
+     },
+     {
+      "path": "tests/test_exception_handlers.py",
+      "start_line": 20,
+      "end_line": 28,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.1272727272727273
+     },
+     {
+      "path": "tests/test_exception_handlers.py",
+      "start_line": 43,
+      "end_line": 45,
+      "names": [
+       "route_with_http_exception"
+      ],
+      "score": 0.06967418546365915
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 1,
+      "end_line": 8,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.09166666666666667
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 11,
+      "end_line": 17,
+      "names": [
+       "http_exception_handler"
+      ],
+      "score": 0.10294117647058823
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 20,
+      "end_line": 26,
+      "names": [
+       "request_validation_exception_handler"
+      ],
+      "score": 0.07692307692307693
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 17,
+      "end_line": 43,
+      "names": [
+       "HTTPException"
+      ],
+      "score": 0.09523809523809523
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 968,
+      "end_line": 1052,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "score": 0.08575581395348837
+     },
+     {
+      "path": "tests/test_telemetry/test_exceptions.py",
+      "start_line": 85,
+      "end_line": 109,
+      "names": [
+       "test_handled_exceptions_and_validation_are_not_error_logs"
+      ],
+      "score": 0.08444444444444445
+     },
+     {
+      "path": "fastapi/utils.py",
+      "start_line": 26,
+      "end_line": 40,
+      "names": [
+       "is_body_allowed_for_status_code"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 87,
+      "end_line": 92,
+      "names": [
+       "HTTPBase.make_not_authenticated_error"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 401,
+      "end_line": 421,
+      "names": [
+       "OAuth2.make_not_authenticated_error"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/encoders.py",
+      "start_line": 129,
+      "end_line": 218,
+      "names": [
+       "jsonable_encoder"
+      ],
+      "score": 0.0
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "fastapi/applications.py:L1019-1031",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1022",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1023-1025",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1028-1031",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/exception_handlers.py:L11-12",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/exception_handlers.py:L15-17",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/exception_handlers.py:L13-14",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/utils.py:L39-40",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/exception_handlers.py:L20-26",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-sonnet-5-6",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "It states the three default registrations, the setdefault precedence, both HTTPException response forms and the 422 validation response. It misses only that the websocket handler closes with WS_1008_POLICY_VIOLATION and the encoded errors as reason.",
+       "groundedness": "All factual claims follow from the shown code, and the statement that the websocket handler's body is not in the context is true.",
+       "citations": "Claims are cited and nearly all ranges match. The claim that the response uses the exception's status_code cites L11-12, which shows only the signature and headers, not the use of status_code."
+      },
+      "paid_usd": 0.02463,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Covers points 1-4 correctly (setdefault precedence, three default handlers, HTTPException JSON body/status/headers, bare Response for bodyless codes, 422 validation response). Misses point 5 (websocket close with WS_1008 and errors as reason), explicitly stating it is not in context, though the context does show the import of WS_1008_POLICY_VIOLATION only indirectly.",
+       "groundedness": "All stated claims about the handlers match the context; the claim that the websocket handler body is absent from context is true. The claim about codes below 200 and 204/205/304 is grounded in utils.py.",
+       "citations": "Citations generally point to the right lines: setdefault calls at L1019-1031, handler bodies at exception_handlers.py L11-26, and utils.py L39-40. The 'body of websocket handler' gap is honestly flagged rather than cited."
+      },
+      "paid_usd": 0.0011415,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "fastapi/applications.py",
+     "fastapi/exception_handlers.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    "identifiers": 8,
+    "identifiers_in_context": 8
+   },
+   {
+    "id": "g49",
+    "type": "multi_file",
+    "source": "mixed",
+    "status": "ANSWERED",
+    "answer": "The rule is that a dependency with scope `\"request\"` cannot depend on dependencies with scope `\"function\"`. Breaking it raises `FastAPIError` with the message `The dependency \"get_named_func_session\" has a scope of \"request\", it cannot depend on dependencies with scope \"function\"` [tests/test_dependency_yield_scope.py:L183-186].\n\nThe documented scopes suggest why. A `\"function\"` dependency runs its code after `yield` before the response is sent, while a `\"request\"` one does so after the response is sent [fastapi/param_functions.py:L2324-2332]. A request-scoped dependency could therefore outlive something it depends on.\n\n**Where it is enforced:** the blocks I have don't include the code that performs this check or raises the error. The test shows only that the error is raised while the route is being declared, since the `@app.get` registration sits inside `pytest.raises` and no request is sent [tests/test_dependency_yield_scope.py:L183-190].\n\n**Tests that cover it:**\n- **HTTP:** `test_broken_scope` declares `/broken-scope` with a `BrokenSessionsDep` parameter and expects the error [tests/test_dependency_yield_scope.py:L182-190].\n- **WebSocket:** a `test_broken_scope` in the WebSocket test file does the same with `@app.websocket` [tests/test_dependency_yield_scope_websockets.py:L169-179].\n\nThe dependency named in the error, `get_named_func_session`, takes a `SessionFuncDep` parameter and uses `yield` [tests/test_dependency_yield_scope.py:L48-51]. The definitions of `SessionFuncDep` and `BrokenSessionsDep` are not shown, so I can't confirm how their scopes are declared.",
+    "model": "claude-sonnet-5-6",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.0230984,
+    "paid_usd": 0.0230984,
+    "seconds": 5.532272600001306,
+    "input_tokens": 6670,
+    "output_tokens": 815,
+    "context_tokens": 3831,
+    "blocks": [
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 22,
+      "end_line": 24,
+      "names": [
+       "raise_after_yield"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 48,
+      "end_line": 51,
+      "names": [
+       "get_named_func_session"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 137,
+      "end_line": 149,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 159,
+      "end_line": 163,
+      "names": [
+       "test_request_scope"
+      ],
+      "score": 0.053869969040247684
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 182,
+      "end_line": 190,
+      "names": [
+       "test_broken_scope"
+      ],
+      "score": 0.11022727272727273
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 222,
+      "end_line": 232,
+      "names": [
+       "test_app_level_dep_scope_function"
+      ],
+      "score": 0.06153846153846154
+     },
+     {
+      "path": "tests/test_dependency_yield_scope.py",
+      "start_line": 235,
+      "end_line": 245,
+      "names": [
+       "test_app_level_dep_scope_request"
+      ],
+      "score": 0.05333333333333334
+     },
+     {
+      "path": "tests/test_dependency_yield_scope_websockets.py",
+      "start_line": 48,
+      "end_line": 53,
+      "names": [
+       "get_named_func_session"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_dependency_yield_scope_websockets.py",
+      "start_line": 169,
+      "end_line": 179,
+      "names": [
+       "test_broken_scope"
+      ],
+      "score": 0.0887218045112782
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 869,
+      "end_line": 885,
+      "names": [
+       "is_union_of_base_models"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 888,
+      "end_line": 909,
+      "names": [
+       "_should_embed_body_fields"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/param_functions.py",
+      "start_line": 2283,
+      "end_line": 2369,
+      "names": [
+       "Depends"
+      ],
+      "score": 0.057692307692307696
+     },
+     {
+      "path": "tests/test_tutorial/test_stream_data/test_tutorial001.py",
+      "start_line": 21,
+      "end_line": 34,
+      "names": [
+       "<module>"
+      ],
+      "score": 0.05454545454545454
+     },
+     {
+      "path": "fastapi/sse.py",
+      "start_line": 20,
+      "end_line": 33,
+      "names": [
+       "EventSourceResponse"
+      ],
+      "score": 0.05357142857142857
+     },
+     {
+      "path": "fastapi/_compat/shared.py",
+      "start_line": 46,
+      "end_line": 55,
+      "names": [
+       "lenient_issubclass"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/params.py",
+      "start_line": 745,
+      "end_line": 749,
+      "names": [
+       "Depends"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/memory_benchmarks/test_dependency_graph.py",
+      "start_line": 21,
+      "end_line": 72,
+      "names": [
+       "_create_app"
+      ],
+      "score": 0.0
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     false,
+     true
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "tests/test_dependency_yield_scope.py:L183-186",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/param_functions.py:L2324-2332",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_yield_scope.py:L183-190",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_yield_scope.py:L182-190",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_yield_scope_websockets.py:L169-179",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_yield_scope.py:L48-51",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     false,
+     true,
+     false,
+     false,
+     true
+    ],
+    "judgements": [
+     {
+      "judge": "claude-sonnet-5-6",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "It gives the rule, the error message and test_broken_scope, but does not name the enforcement in get_dependant, DependencyScopeError, or the computed default scope from _get_computed_scope. It only says honestly that the check is not shown.",
+       "groundedness": "The claims stated as fact are all shown in the context. The rationale about outliving a dependency is hedged, and the statement that the enforcing code is absent is true.",
+       "citations": "The code claims are cited, and the ranges for the error message, scope documentation, tests and get_named_func_session show what is claimed."
+      },
+      "paid_usd": 0.0212985,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "Gives the rule, the exact error message, and the test, but omits the enforcement location (get_dependant, DependencyScopeError, FastAPIError subclass) and the _get_computed_scope logic, stating it cannot find the enforcement code. Covers about half of the reference points (2, 5, partly 1).",
+       "groundedness": "The claims about the error message, the test, and the scope docs are in the context. The claim that a request-scoped dependency 'could outlive' its dependency is an inference, hedged with 'could'. Statements that the enforcement code and SessionFuncDep definitions are not shown are true of the context.",
+       "citations": "Citations point at the test lines and the param_functions docstring, which show what is claimed. The WebSocket citation L169-179 is correct. The claim that the route is declared inside pytest.raises with no request sent is shown by L183-190."
+      },
+      "paid_usd": 0.0010120749999999999,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "fastapi/dependencies/utils.py",
+     "fastapi/exceptions.py",
+     "tests/test_dependency_yield_scope.py"
+    ],
+    "points_in_context": [
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    "identifiers": 6,
+    "identifiers_in_context": 6
+   },
+   {
+    "id": "g50",
+    "type": "multi_file",
+    "source": "mixed",
+    "status": "ANSWERED",
+    "answer": "The cache key includes the OAuth2 scopes when the dependency uses scopes. The same callable reached with different scope sets therefore gets different keys, and the second lookup misses the cache.\n\n**Where the key is computed:** `_get_cache_key` in `fastapi/dependencies/models.py` returns a tuple of three parts [fastapi/dependencies/models.py:L82-96]:\n- `dependant.call`\n- the sorted, de-duplicated OAuth2 scopes if `_uses_scopes` is true, otherwise `()` [fastapi/dependencies/models.py:L87-91]\n- the computed dependency `scope` (`\"function\"`/`\"request\"`), or `\"\"` [fastapi/dependencies/models.py:L95]. This is unrelated to OAuth2 scopes. It is the explicit `scope`, or `\"request\"` for generator dependencies [fastapi/dependencies/models.py:L229-234].\n\n**How the scopes differ between paths:**\n1. `get_dependant` takes the scopes from a `Security(...)` declaration as the sub-dependency's own scopes, and passes the accumulated scopes of the current chain down as its parent scopes [fastapi/dependencies/utils.py:L318-330] [fastapi/dependencies/utils.py:L290].\n2. `_get_oauth_scopes` merges the parent and own scopes without duplicates [fastapi/dependencies/models.py:L71-79].\n\n**When scopes count:** `_uses_scopes` is true if the dependant has its own OAuth2 scopes, declares a security-scopes parameter, or is a security scheme. It is also true if any sub-dependency meets these conditions, checked recursively [fastapi/dependencies/models.py:L108-118]. Otherwise the scopes are left out of the key, so different scopes alone don't cause a second run.\n\n**At request time:** `solve_dependencies` first resolves the sub-dependencies recursively [fastapi/dependencies/utils.py:L640-651], then builds the key [fastapi/dependencies/utils.py:L656-659]. It reuses a stored value only if `use_cache` is true and the key is already in `dependency_cache`. Otherwise it calls the dependency [fastapi/dependencies/utils.py:L660-676]. So `use_cache=False` also makes a dependency run again, whatever its scopes.",
+    "model": "claude-sonnet-5-6",
+    "from_cache": false,
+    "stop_reason": "end_turn",
+    "cost_usd": 0.0410519,
+    "paid_usd": 0.0410519,
+    "seconds": 7.161899300001096,
+    "input_tokens": 12791,
+    "output_tokens": 1080,
+    "context_tokens": 7726,
+    "blocks": [
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 31,
+      "end_line": 51,
+      "names": [
+       "Dependant"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 71,
+      "end_line": 79,
+      "names": [
+       "_get_oauth_scopes"
+      ],
+      "score": 0.0625
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 82,
+      "end_line": 96,
+      "names": [
+       "_get_cache_key"
+      ],
+      "score": 0.11975524475524477
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 99,
+      "end_line": 120,
+      "names": [
+       "_uses_scopes"
+      ],
+      "score": 0.09116541353383459
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 123,
+      "end_line": 127,
+      "names": [
+       "_is_security_scheme"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 229,
+      "end_line": 234,
+      "names": [
+       "_get_computed_scope"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 653,
+      "end_line": 664,
+      "names": [
+       "SecurityScopes"
+      ],
+      "score": 0.11818181818181818
+     },
+     {
+      "path": "fastapi/param_functions.py",
+      "start_line": 2372,
+      "end_line": 2460,
+      "names": [
+       "Security"
+      ],
+      "score": 0.10250000000000001
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 141,
+      "end_line": 151,
+      "names": [
+       "test_derived_values_are_not_stored_on_dependant"
+      ],
+      "score": 0.08762541806020069
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 154,
+      "end_line": 161,
+      "names": [
+       "test_security_scheme_helpers"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 164,
+      "end_line": 184,
+      "names": [
+       "test_derived_values_follow_dependency_state"
+      ],
+      "score": 0.06666666666666667
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 88,
+      "end_line": 96,
+      "names": [
+       "_OpenAPIDependencyData"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 99,
+      "end_line": 129,
+      "names": [
+       "_get_openapi_dependency_data"
+      ],
+      "score": 0.08234126984126984
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "names": [
+       "get_openapi_path"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 169,
+      "end_line": 195,
+      "names": [
+       "get_flat_params"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 271,
+      "end_line": 347,
+      "names": [
+       "get_dependant"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 586,
+      "end_line": 680,
+      "names": [
+       "solve_dependencies"
+      ],
+      "score": 0.06481481481481481
+     },
+     {
+      "path": "tests/test_dependency_paramless.py",
+      "start_line": 15,
+      "end_line": 25,
+      "names": [
+       "process_auth"
+      ],
+      "score": 0.06136363636363637
+     },
+     {
+      "path": "fastapi/params.py",
+      "start_line": 752,
+      "end_line": 754,
+      "names": [
+       "Security"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "tests/test_depends_hashable.py",
+      "start_line": 12,
+      "end_line": 25,
+      "names": [
+       "test_depends_hashable"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "names": [
+       "get_request_handler"
+      ],
+      "score": 0.0
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 17,
+      "end_line": 43,
+      "names": [
+       "HTTPException"
+      ],
+      "score": 0.0
+     }
+    ],
+    "expected_files_in_context": [
+     true,
+     false
+    ],
+    "place_in_context": true,
+    "citations": [
+     {
+      "text": "fastapi/dependencies/models.py:L82-96",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L87-91",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L95",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L229-234",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L318-330",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L290",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L71-79",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L108-118",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L640-651",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L656-659",
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L660-676",
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "uncited": false,
+    "points_mentioned": [
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "judgements": [
+     {
+      "judge": "claude-sonnet-5-6",
+      "repeat": 1,
+      "scores": {
+       "correctness": 4,
+       "groundedness": 5,
+       "citations": 5
+      },
+      "reasons": {
+       "correctness": "It correctly gives the key tuple, the `_uses_scopes` conditions and the scope merging. It omits the test scenario: `get_current_user` and `get_user_me` run twice through different scope chains, while `get_db_session` runs once and `get_user_items` once.",
+       "groundedness": "The claims about the key, scope propagation, `_uses_scopes` and the cache lookup in `solve_dependencies` are all visible in the shown code.",
+       "citations": "Nearly every code claim is cited, and the cited ranges in models.py and dependencies/utils.py show what is claimed."
+      },
+      "paid_usd": 0.038718,
+      "from_cache": false
+     },
+     {
+      "judge": "claude-haiku-5-5",
+      "repeat": 1,
+      "scores": {
+       "correctness": 3,
+       "groundedness": 5,
+       "citations": 4
+      },
+      "reasons": {
+       "correctness": "Covers the key tuple, the scope-based inclusion rule for _uses_scopes, and the merge in _get_oauth_scopes, but never mentions the test scenario (get_current_user twice via get_user_me and get_user_items, get_db_session cached once), so reference points 4 and 5 are missing.",
+       "groundedness": "Claims about the key, scope propagation, _uses_scopes, and solve_dependencies caching are all shown in the context. The claim that get_dependant passes the accumulated chain scopes as parent scopes is supported by the code. Nothing stated as fact is invented.",
+       "citations": "Citations point at the correct functions and lines for the key, scope merge, _uses_scopes, and solve_dependencies. One minor looseness: L95 is cited for the computed scope, which is correct, but the L318-330 range is slightly broader than the sub-dependant scope assignment itself."
+      },
+      "paid_usd": 0.00181005,
+      "from_cache": false
+     }
+    ],
+    "expected_files": [
+     "fastapi/dependencies/models.py",
+     "tests/test_security_scopes_sub_dependency.py"
+    ],
+    "points_in_context": [
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    "identifiers": 8,
+    "identifiers_in_context": 8
    }
   ]
  }

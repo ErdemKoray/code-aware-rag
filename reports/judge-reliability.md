@@ -52,7 +52,7 @@ Answers by `claude-haiku-5-5`; judges: `claude-haiku-5-5`.
 | citations | valid citations (share of the answer's citations) | positive | 50 | n/a | n/a |
 | citations | answer without any citation (0 or 1) | negative | 50 | n/a | n/a |
 
-## Run 20261228-140229-hybrid-a2acde3
+## Run 20261228-141752-hybrid-72f03fd
 
 Answers by `claude-sonnet-5-6`; judges: `claude-sonnet-5-6`, `claude-haiku-5-5`.
 
@@ -60,30 +60,30 @@ Answers by `claude-sonnet-5-6`; judges: `claude-sonnet-5-6`, `claude-haiku-5-5`.
 
 | Criterion | Answers | Same score | Within 1 | Mean abs diff | Kappa (w) | Spearman |
 |---|---:|---:|---:|---:|---:|---:|
-| correctness | 47 | 77% | 100% | 0.23 | 0.92 | 0.91 |
-| groundedness | 47 | 79% | 100% | 0.21 | -0.04 | -0.07 |
-| citations | 47 | 38% | 100% | 0.62 | 0.00 | n/a |
+| correctness | 50 | 76% | 100% | 0.24 | 0.91 | 0.90 |
+| groundedness | 50 | 80% | 100% | 0.20 | -0.04 | -0.07 |
+| citations | 50 | 38% | 100% | 0.62 | -0.04 | -0.17 |
 
 ### `claude-sonnet-5-6` against signals that need no model
 
 | Criterion | Signal | Expected sign | Answers | Spearman | |rho| >= 0.3 |
 |---|---|---|---:|---:|---:|
-| correctness | key points mentioned (share) | positive | 47 | 0.44 | yes |
-| correctness | expected files in the context (share) | positive | 47 | 0.66 | yes |
-| correctness | key points whose code is in the context (share) | positive | 47 | 0.88 | yes |
-| groundedness | identifiers in backticks that are in the context (share) | positive | 47 | n/a | n/a |
-| groundedness | invalid citations (share of the answer's citations) | negative | 47 | 0.04 | no |
-| citations | valid citations (share of the answer's citations) | positive | 47 | n/a | n/a |
-| citations | answer without any citation (0 or 1) | negative | 47 | n/a | n/a |
+| correctness | key points mentioned (share) | positive | 50 | 0.41 | yes |
+| correctness | expected files in the context (share) | positive | 50 | 0.61 | yes |
+| correctness | key points whose code is in the context (share) | positive | 50 | 0.87 | yes |
+| groundedness | identifiers in backticks that are in the context (share) | positive | 50 | n/a | n/a |
+| groundedness | invalid citations (share of the answer's citations) | negative | 50 | 0.04 | no |
+| citations | valid citations (share of the answer's citations) | positive | 50 | -0.04 | no |
+| citations | answer without any citation (0 or 1) | negative | 50 | n/a | n/a |
 
 ### `claude-haiku-5-5` against signals that need no model
 
 | Criterion | Signal | Expected sign | Answers | Spearman | |rho| >= 0.3 |
 |---|---|---|---:|---:|---:|
-| correctness | key points mentioned (share) | positive | 47 | 0.48 | yes |
-| correctness | expected files in the context (share) | positive | 47 | 0.60 | yes |
-| correctness | key points whose code is in the context (share) | positive | 47 | 0.89 | yes |
-| groundedness | identifiers in backticks that are in the context (share) | positive | 47 | n/a | n/a |
-| groundedness | invalid citations (share of the answer's citations) | negative | 47 | -0.08 | no |
-| citations | valid citations (share of the answer's citations) | positive | 47 | 0.03 | no |
-| citations | answer without any citation (0 or 1) | negative | 47 | n/a | n/a |
+| correctness | key points mentioned (share) | positive | 50 | 0.48 | yes |
+| correctness | expected files in the context (share) | positive | 50 | 0.59 | yes |
+| correctness | key points whose code is in the context (share) | positive | 50 | 0.89 | yes |
+| groundedness | identifiers in backticks that are in the context (share) | positive | 50 | n/a | n/a |
+| groundedness | invalid citations (share of the answer's citations) | negative | 50 | -0.09 | no |
+| citations | valid citations (share of the answer's citations) | positive | 50 | 0.03 | no |
+| citations | answer without any citation (0 or 1) | negative | 50 | n/a | n/a |
