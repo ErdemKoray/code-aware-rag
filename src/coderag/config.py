@@ -1,8 +1,9 @@
+import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class MissingSettingError(Exception):
@@ -97,6 +98,27 @@ class Settings(BaseSettings):
     # A call that would take the money spent (the sum of the log) past this is refused before it
     # is sent. Raise it on purpose; the budget of the project is not this number.
     answer_spend_limit_usd: float = Field(default=2.0, gt=0)
+
+    # The HTTP service (sprint 16): `rag serve`. It listens on this machine only unless it is told
+    # otherwise on the command line; no origin may call it from a browser unless listed here
+    # (API_CORS_ORIGINS: comma separated, or a JSON list).
+    api_host: str = "127.0.0.1"
+    api_port: int = Field(default=8000, ge=1, le=65_535)
+    api_cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # The most embedding tokens one `POST /index` may use; a plan that needs more is refused before
+    # anything is sent (a full index of the FastAPI repository is about 900 000 tokens: build it
+    # with `rag index`, which is a decision of the owner).
+    api_index_max_tokens: int = Field(default=100_000, ge=0)
+
+    @field_validator("api_cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            text = value.strip()
+            if text.startswith("["):
+                return json.loads(text)
+            return [item.strip() for item in text.split(",") if item.strip()]
+        return value
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")

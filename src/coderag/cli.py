@@ -19,7 +19,7 @@ from coderag.chunking.model import (
     Route,
 )
 from coderag.config import MissingSettingError, Settings
-from coderag.context.build import ContextParams, build_context
+from coderag.context.build import ContextParams
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
 from coderag.embed.base import Embedder, EmbeddingError
@@ -57,14 +57,13 @@ from coderag.graph.build import SourceFile, build_graph, read_repository, reposi
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
-from coderag.graph.sync import GraphSync, graph_difference, sync_graph
+from coderag.graph.sync import GraphSync
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
-from coderag.index.manifest import Manifest, ManifestError
+from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
-from coderag.index.pipeline import index_chunks, plan_index, select_chunks
+from coderag.index.pipeline import select_chunks
 from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
-from coderag.index.sparse import average_length
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.rerank.base import Reranker, RerankError
@@ -74,6 +73,8 @@ from coderag.rerank.pipeline import RerankedHit, rerank_hits
 from coderag.rerank.summary import rerank_run_settings
 from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
+from coderag.service.indexing import plan_dry_run, run_index
+from coderag.service.retrieval import retrieve_pack
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -568,16 +569,13 @@ def _dry_run(
             client.close()
             client = None
     try:
-        manifest = _read_manifest(settings, recreate or store is None)
-        try:
-            plan, reconciled = plan_index(chunks, store, manifest)
-        finally:
-            manifest.close()
+        report = plan_dry_run(settings, files, chunks, store, recreate)
     except (ManifestError, IndexMismatchError) as error:
         _fail(str(error))
     finally:
         if client is not None:
             client.close()
+    plan, reconciled = report.plan, report.reconciled
     typer.echo(f"Dry run: {len(chunks)} chunks from {len(files)} files; nothing was changed.")
     for line in _plan_lines(plan):
         typer.echo(line)
@@ -592,36 +590,7 @@ def _dry_run(
     typer.echo(
         f"  cost at list price: about {format_cost(estimate_cost(settings.voyage_model, tokens))}"
     )
-    difference = graph_difference(files, settings.graph_db_path)
-    typer.echo(_graph_line(difference, dry=True))
-
-
-def _read_manifest(settings: Settings, empty: bool) -> Manifest:
-    """The manifest to plan from, opened for reading: a missing file is an empty manifest."""
-    if not empty and settings.manifest_path.is_file():
-        return Manifest.open(
-            settings.manifest_path,
-            settings.qdrant_collection,
-            settings.voyage_model,
-            settings.embedding_dim,
-            create=False,
-        )
-    return Manifest.open(":memory:", settings.qdrant_collection)
-
-
-def _open_manifest(settings: Settings, embedder: Embedder, recreate: bool) -> Manifest:
-    """The manifest of the collection; with `recreate` one made for another model is replaced."""
-    try:
-        return Manifest.open(
-            settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
-        )
-    except ManifestError:
-        if not recreate:
-            raise
-    settings.manifest_path.unlink()
-    return Manifest.open(
-        settings.manifest_path, settings.qdrant_collection, embedder.model, embedder.dim
-    )
+    typer.echo(_graph_line(report.graph, dry=True))
 
 
 def _graph_line(difference: GraphSync, dry: bool) -> str:
@@ -679,25 +648,23 @@ def index(
     )
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+
+    def progress(done: int, total: int) -> None:
+        typer.echo(f"  {done}/{total} chunks stored")
+
     try:
-        manifest = _open_manifest(settings, embedder, recreate)
-    except ManifestError as error:
-        client.close()
-        _fail(str(error))
-    try:
-        store.ensure(
+        outcome = run_index(
+            settings,
+            embedder,
+            client,
+            files,
+            chunks,
+            root,
             recreate=recreate,
-            average_length=average_length(embedding_text(chunk) for chunk in chunks),
+            with_graph=not no_graph,
+            on_progress=progress,
         )
-        if recreate:
-            manifest.clear()
-
-        def progress(done: int, total: int) -> None:
-            typer.echo(f"  {done}/{total} chunks stored")
-
-        result = index_chunks(chunks, embedder, store, manifest, on_progress=progress)
-        manifest.set_meta(revision=repository_revision(root))
-    except IndexMismatchError as error:
+    except (ManifestError, IndexMismatchError) as error:
         _fail(str(error))
     except EmbeddingError as error:
         _fail(
@@ -712,8 +679,8 @@ def index(
         )
         raise typer.Exit(code=130) from None
     finally:
-        manifest.close()
         client.close()
+    result = outcome.result
     typer.echo(f"Indexed {result.chunks} chunks into {settings.qdrant_collection!r}")
     typer.echo(f"  already stored: {result.already_done}")
     typer.echo(
@@ -731,9 +698,8 @@ def index(
             f"  note: the chunks now average {now_length:.1f} tokens, the sparse weights were made "
             f"for {stored_length:.1f}; `rag reencode-sparse` brings them up to date (no embedding)"
         )
-    if not no_graph:
-        sync = sync_graph(files, settings.graph_db_path, source=repository_revision(root))
-        typer.echo(_graph_line(sync, dry=False))
+    if outcome.graph is not None:
+        typer.echo(_graph_line(outcome.graph, dry=False))
 
 
 def format_hits(hits: Sequence[Hit]) -> str:
@@ -1004,16 +970,15 @@ def _search_pack(
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-        found = hybrid_search(
+        pack = retrieve_pack(
             store,
-            embedder.embed_query(query),
+            embedder,
+            graph,
             query,
-            limit=chosen.expand.seeds,
-            params=FusionParams.from_settings(settings),
+            chosen,
+            FusionParams.from_settings(settings),
             include_tests=not no_tests,
         )
-        results = [item.hit for item in found]
-        pack = build_context(results, graph, store, chosen) if results else None
     except EmbeddingError as error:
         _fail(str(error), code=1)
     except IndexMismatchError as error:
@@ -1021,7 +986,7 @@ def _search_pack(
     finally:
         graph.close()
         client.close()
-    return pack if pack is not None and pack.parts else None
+    return pack
 
 
 def _pack_summary(pack: Pack) -> str:
