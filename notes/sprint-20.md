@@ -68,3 +68,21 @@ klasör yolundan geliyordu: `src/click/core.py` → `src.click.core`. Testlerdek
 bulunuyor. Bu bir hata düzeltmesi, ayar seçimi değil: karar soru sonuçlarına bakmadan verildi ve
 ikinci ölçüm ne derse desin kalıyor. FastAPI'de `src/` yok; grafiği değişmiyor. İlk ölçüm (`28a868a`)
 eski grafla, ikincisi yeni grafla; ikisi de raporda.
+
+**K12 — Sorular.** Taze bir subagent yalnız click klonunu okudu (transkriptten tarandı: klon ve
+çıktı klasörü dışında hedef yok). "Kodu görmeyen" = bu projenin kodunu görmeyen; anahtar noktalar
+satır gösterdiği için klonu okuması gerekiyor. Aracın bağlamına `CLAUDE.md` ve sprint talimatı
+kendiliğinden girdi (S19 K4'teki sınırın aynısı).
+
+**Sonuç** ([reports/second-repo.md](../reports/second-repo.md)): hibrit Hit@10 10/10, Recall@10
+0,967, MRR 0,794; Haiku doğruluğu eski grafla 4,00, düzeltilmiş grafla 3,80 (8 soru aynı, 2 soru
+birer puan aşağı). FastAPI sayılarıyla düzey karşılaştırılamaz.
+
+**K13 — Hub callee'ler için bir şey değiştirilmedi.** Düzelen grafta `echo` gibi her yerden çağrılan
+büyük yardımcılar bağlama eklenip dolgu sonuçlarını dışarı itiyor. Çaresi (hub'ları atlamak ya da
+sona almak) bir ayar seçimi; bu 10 soruda yapılmaz, golden sette denenmeli. Açık iş.
+
+**K14 — Route/`Depends`, test ağırlığı ve budanan klasörler değiştirilmedi; raporlandı.** Click'te
+route ve dependency 0 (yanlış pozitif yok); test chunk'ı %49 (FastAPI %88), `RRF_TEST_WEIGHT=0,8`
+görünür zarar vermedi; `docs_src`/`scripts` budaması ve `examples/`'ın kaynak sayılması genel
+repo için varsayım.
