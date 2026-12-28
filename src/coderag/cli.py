@@ -2074,8 +2074,6 @@ def ablation_command(
                 golden,
                 root,
             )
-            runs.mkdir(parents=True, exist_ok=True)
-            (runs / f"{config.key}.json").write_text(to_json(run), encoding="utf-8", newline="\n")
             measured.append(Measured(config, run))
     except (IndexMismatchError, ManifestError) as error:
         _fail(str(error))
@@ -2088,6 +2086,12 @@ def ablation_command(
         cache.close()
         if rerank_cache is not None:
             rerank_cache.close()
+    # Written only when all are measured, so a run record never sees a tree the command itself
+    # has changed, and a run that stops half way leaves the records of the last one.
+    runs.mkdir(parents=True, exist_ok=True)
+    for item in measured:
+        path = runs / f"{item.config.key}.json"
+        path.write_text(to_json(item.run), encoding="utf-8", newline="\n")
     text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render_ablation(measured, text), encoding="utf-8", newline="\n")
