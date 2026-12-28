@@ -912,6 +912,16 @@ def search(
     typer.echo(output)
 
 
+FillOption = Annotated[
+    int | None,
+    typer.Option(
+        "--fill",
+        help="Further results up to this place fill the budget that is left "
+        "(CONTEXT_FILL_RESULTS; 0: none).",
+    ),
+]
+
+
 @app.command()
 def context(
     query: Annotated[str, typer.Argument(help="The question to build the context for.")],
@@ -933,6 +943,7 @@ def context(
     no_expand: Annotated[
         bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
     ] = False,
+    fill: FillOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
     ] = False,
@@ -947,14 +958,15 @@ def context(
     """Print the context a language model would be given for a question.
 
     The best hybrid search results, the chunks the symbol graph adds to them (the class of a
-    method, the dependencies of an endpoint, what it calls, who calls it) and nothing more, packed
-    into the token budget: overlapping ranges are one block, every block has a `file:lines`
-    header, and the order is fixed. The context goes to the output exactly as `rag ask` sends it
-    (every line has its line number; `--no-numbered` leaves them off, which is the text the token
-    budget counts); what was packed is written to the error output.
+    method, the dependencies of an endpoint, what it calls, who calls it) and, in the room that is
+    left, further search results (--fill), packed into the token budget: overlapping ranges are
+    one block, every block has a `file:lines` header, and the order is fixed. The context goes to
+    the output exactly as `rag ask` sends it (every line has its line number; `--no-numbered`
+    leaves them off, which is the text the token budget counts); what was packed is written to the
+    error output.
     """
     settings = Settings()
-    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     pack = _search_pack(settings, query, chosen, no_tests)
     if pack is None:
         typer.echo("No results.", err=True)
@@ -969,6 +981,7 @@ def _context_params(
     per_result: int | None,
     budget: int | None,
     no_expand: bool,
+    fill: int | None,
 ) -> ContextParams:
     """The context settings of a command: its options over the settings, checked."""
     try:
@@ -978,7 +991,7 @@ def _context_params(
                 per_result=0
                 if no_expand
                 else (per_result if per_result is not None else settings.context_expand_per_result),
-                fill_to=settings.context_fill_results,
+                fill_to=fill if fill is not None else settings.context_fill_results,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
@@ -1052,6 +1065,7 @@ def ask(
     no_expand: Annotated[
         bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
     ] = False,
+    fill: FillOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
     ] = False,
@@ -1083,7 +1097,7 @@ def ask(
     cache and costs nothing. Tokens and cost go to the error output and to the answer log.
     """
     settings = Settings()
-    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     params = AnswerParams(
         max_tokens=max_tokens if max_tokens is not None else settings.answer_max_tokens,
         effort=effort if effort is not None else settings.answer_effort,
@@ -1694,7 +1708,8 @@ def eval_context(
 
     The first hybrid search results of every golden question (the query vectors come from the
     cache) are put in a context, once alone and once with what the symbol graph adds, and the
-    share of the expected files that have a block in it is measured: context recall. The report
+    share of the expected files that have a block in it is measured: context recall. The budget is
+    not filled with further results here, so what the graph adds can be told apart. The report
     also lists the questions the graph helped, those it only added noise to, and the files that
     are still missing.
     """
@@ -1709,7 +1724,6 @@ def eval_context(
                 per_result=per_result
                 if per_result is not None
                 else settings.context_expand_per_result,
-                fill_to=settings.context_fill_results,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )

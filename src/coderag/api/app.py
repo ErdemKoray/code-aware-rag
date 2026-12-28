@@ -75,7 +75,7 @@ def query(body: schemas.QueryRequest, engine: EngineDep) -> StreamingResponse:
     Failures before the first word (nothing found, no index, spend limit, a missing key) are
     ordinary HTTP errors; one after it is an `error` event.
     """
-    chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand)
+    chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand, body.fill)
     stream = engine.ask(
         body.question,
         AskOptions(
@@ -127,7 +127,7 @@ def search(body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResp
 @router.post("/context", responses=_errors(404, 409, 422, 502, 503))
 def context(body: schemas.ContextRequest, engine: EngineDep) -> schemas.ContextResponse:
     """The context pack `rag context` prints: search results and what the graph adds."""
-    chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand)
+    chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand, body.fill)
     pack = engine.context(body.query, chosen, include_tests=body.include_tests)
     return schemas.ContextResponse(
         query=body.query,

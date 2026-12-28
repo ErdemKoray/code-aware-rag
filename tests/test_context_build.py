@@ -51,6 +51,7 @@ def test_the_expansion_limit_is_applied_through_the_settings(world, monkeypatch)
     monkeypatch.setenv("CONTEXT_EXPAND_PER_RESULT", "1")
     monkeypatch.setenv("CONTEXT_SEED_RESULTS", "1")
     monkeypatch.setenv("CONTEXT_TOKEN_BUDGET", "5000")
+    monkeypatch.setenv("CONTEXT_FILL_RESULTS", "0")
     results = [world.hit("read_items"), world.hit("Base.run")]
 
     pack = build_context(
@@ -70,6 +71,7 @@ def test_the_defaults_of_the_context_settings(monkeypatch):
     params = ContextParams.from_settings(Settings(_env_file=None))
 
     assert (params.expand.seeds, params.expand.per_result, params.budget) == (10, 2, 8000)
+    assert params.expand.fill_to == 50  # chosen on the held-out set (sprint 19)
 
 
 def test_the_fill_setting_reaches_the_expansion(monkeypatch):

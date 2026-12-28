@@ -91,8 +91,9 @@ class Settings(BaseSettings):
     context_expand_per_result: int = Field(default=2, ge=0)  # chunks the graph adds per result
     context_token_budget: int = Field(default=8_000, gt=0)  # the most the pack may hold
     # After the results and what the graph adds, search results up to this place take the room the
-    # budget has left (sprint 19); 0 or a value up to CONTEXT_SEED_RESULTS adds nothing.
-    context_fill_results: int = Field(default=0, ge=0)
+    # budget has left; 0 or a value up to CONTEXT_SEED_RESULTS adds nothing. On by the rule of the
+    # held-out evaluation of sprint 19 (reports/heldout.md).
+    context_fill_results: int = Field(default=50, ge=0)
 
     # Answers (sprint 15): Claude writes a cited answer from the packed context. Two tiers: the
     # small model for development (the default, cents for a whole sprint) and the model the final
