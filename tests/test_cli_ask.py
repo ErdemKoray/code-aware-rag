@@ -88,6 +88,7 @@ def test_the_same_question_is_answered_from_the_cache_the_second_time(setup):
     assert second.exit_code == 0 and len(setup.generator.requests) == 1
     assert second.stdout == first.stdout
     assert "from the answer cache" in second.stderr and "$0 paid" in second.stderr
+    assert "tokens of the first call" in second.stderr and "[tokens:" in first.stderr
 
 
 def test_no_cache_asks_again_and_show_context_prints_what_is_sent(setup):

@@ -1152,8 +1152,9 @@ def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
         lines.append(f"[the first call cost {price}]")
     else:
         lines.append(f"[{answer.model}: {price}, {answer.seconds:.1f} s]")
+    which = "tokens of the first call" if answer.from_cache else "tokens"
     lines.append(
-        f"[tokens: {usage.input_tokens} input, {usage.cache_write_tokens} written to and "
+        f"[{which}: {usage.input_tokens} input, {usage.cache_write_tokens} written to and "
         f"{usage.cache_read_tokens} read from the prompt cache, {usage.output_tokens} output]"
     )
     cited = len(answer.citations)
