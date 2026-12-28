@@ -1,3 +1,4 @@
+import ipaddress
 import sqlite3
 import time
 from collections.abc import Sequence
@@ -6,9 +7,11 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
+import uvicorn
 from qdrant_client import QdrantClient
 from tree_sitter import Node
 
+from coderag.api.app import create_app
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.model import (
     Chunk,
@@ -73,6 +76,8 @@ from coderag.rerank.pipeline import RerankedHit, rerank_hits
 from coderag.rerank.summary import rerank_run_settings
 from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
+from coderag.service.engine import Engine
+from coderag.service.errors import ServiceError
 from coderag.service.indexing import plan_dry_run, run_index
 from coderag.service.retrieval import retrieve_pack
 
@@ -1120,6 +1125,61 @@ def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
         lines.append("  the answer is marked ANSWERED but cites nothing")
     lines.append(f"[spent so far: ${spent:.4f} of the ${limit:.2f} limit]")
     return lines
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+@app.command()
+def serve(
+    host: Annotated[
+        str | None, typer.Option("--host", help="Address to listen on (default: API_HOST).")
+    ] = None,
+    port: Annotated[
+        int | None, typer.Option("--port", min=1, max=65535, help="Port (default: API_PORT).")
+    ] = None,
+    allow_remote: Annotated[
+        bool,
+        typer.Option(
+            "--allow-remote",
+            help="Listen on an address other than localhost. There is no authentication.",
+        ),
+    ] = False,
+) -> None:
+    """Run the HTTP API (docs at /docs). It listens on localhost only, unless told otherwise.
+
+    The service holds the local index while it runs, so `rag index` cannot run next to it: index
+    through the service (POST /index) instead, or stop the service first.
+    """
+    settings = Settings()
+    chosen_host = host if host is not None else settings.api_host
+    chosen_port = port if port is not None else settings.api_port
+    if not _is_loopback(chosen_host):
+        if not allow_remote:
+            _fail(
+                f"{chosen_host} is not a local address, and the API has no authentication (every "
+                "request can spend the Voyage and Anthropic budget); add --allow-remote to listen "
+                "there anyway"
+            )
+        typer.echo(f"Warning: listening on {chosen_host} with no authentication.", err=True)
+    try:
+        engine = Engine(
+            settings,
+            lambda chosen: make_embedder(chosen),
+            lambda chosen, model: make_generator(chosen, model),
+        )
+    except ServiceError as error:
+        _fail(error.detail)
+    try:
+        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port)
+    finally:
+        engine.close()
 
 
 @app.command("migrate-sparse")
