@@ -9,7 +9,10 @@ derived from the chunk id, so the same chunk always lands on the same point and 
 replaces it.
 
 Local mode (a folder, one process at a time) and server mode (a URL) use the same code: the
-connection is the only difference (`client_options`).
+connection is the difference (`client_options`), and that a server is asked for an exact search.
+A server would otherwise search large collections approximately, through its HNSW graph; local
+mode always compares every vector, and the two must rank alike (S22). A repository is thousands
+of chunks, where an exact search takes milliseconds.
 """
 
 import hashlib
@@ -21,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.local.qdrant_local import QdrantLocal
 
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
@@ -139,6 +143,12 @@ class ChunkStore:
 
     def close(self) -> None:
         self._client.close()
+
+    def _search_params(self) -> models.SearchParams | None:
+        """Exact search on a server; local mode is exact and warns when told so."""
+        if isinstance(getattr(self._client, "_client", None), QdrantLocal):
+            return None
+        return models.SearchParams(exact=True)
 
     @property
     def encoder(self) -> SparseEncoder:
@@ -291,6 +301,16 @@ class ChunkStore:
             )
         if points:
             self._client.upsert(self._collection, points=points)
+
+    def put_records(self, records: Sequence[models.Record]) -> None:
+        """Store points read from another collection, both vectors and payload as they are."""
+        if records:
+            self._client.upsert(
+                self._collection,
+                points=[
+                    models.PointStruct(id=r.id, vector=r.vector, payload=r.payload) for r in records
+                ],
+            )
 
     def payloads(self) -> dict[str, dict[str, Any]]:
         """The payload of every point, by point id (no vectors are read).
@@ -460,6 +480,7 @@ class ChunkStore:
                 using=using,
                 limit=count,
                 query_filter=models.Filter(must=must) if must else None,
+                search_params=self._search_params(),
                 with_payload=True,
             ).points
             return [_hit_of(point) for point in found]

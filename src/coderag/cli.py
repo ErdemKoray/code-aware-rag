@@ -95,6 +95,7 @@ from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.graph.sync import GraphSync
+from coderag.index.copy import CopyError, copy_index, open_collection, verify_index
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
@@ -1355,6 +1356,75 @@ def record_examples_command(
     text = json.dumps(recorded, ensure_ascii=False, indent=1) + "\n"
     output.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {len(recorded['examples'])} answers to {output}")
+
+
+@app.command("copy-index")
+def copy_index_command(
+    url: Annotated[
+        str | None,
+        typer.Option("--url", help="The server to copy to (default: QDRANT_URL, else localhost)."),
+    ] = None,
+    collection: Annotated[
+        str | None,
+        typer.Option("--collection", help="The local collection (QDRANT_COLLECTION)."),
+    ] = None,
+    target_name: Annotated[
+        str | None,
+        typer.Option("--as", help="Its name on the server (default: the same name)."),
+    ] = None,
+    recreate: Annotated[
+        bool, typer.Option("--recreate", help="Drop the server's collection first.")
+    ] = False,
+    samples: Annotated[
+        int, typer.Option("--samples", min=1, help="Points whose vectors are compared.")
+    ] = 500,
+    verify_only: Annotated[
+        bool, typer.Option("--verify-only", help="Only compare the two; write nothing.")
+    ] = False,
+) -> None:
+    """Copy the local index to a Qdrant server without embedding anything, and check the copy.
+
+    The source is the folder of local mode (QDRANT_PATH, so INDEX_DIR chooses the repository),
+    whatever QDRANT_URL says. Points are written as they are. Then the two are compared: the
+    number of points, every payload, the vectors of a random sample and a few searches in both
+    channels. Exit code 1 when they differ.
+    """
+    settings = Settings()
+    name = collection or settings.qdrant_collection
+    address = url or settings.qdrant_url or "http://127.0.0.1:6333"
+    if not settings.qdrant_path.is_dir():
+        _fail(f"there is no local index at {settings.qdrant_path.as_posix()}")
+    local = _open_client(settings.model_copy(update={"qdrant_url": None}))
+    server: QdrantClient | None = None
+
+    def progress(done: int, total: int) -> None:
+        typer.echo(f"  {done}/{total} points copied", err=True)
+
+    try:
+        server = _open_client(settings.model_copy(update={"qdrant_url": address}))
+        source = open_collection(local, name)
+        target = ChunkStore(server, target_name or name, source.dim, source.model)
+        if not verify_only:
+            copy_index(source, target, recreate=recreate, on_progress=progress)
+        elif not server.collection_exists(target.collection):
+            _fail(f"the server has no collection {target.collection!r}")
+        result = verify_index(source, target, samples=samples)
+    except (CopyError, IndexMismatchError) as error:
+        _fail(str(error))
+    finally:
+        local.close()
+        if server is not None:
+            server.close()
+    typer.echo(
+        f"Points: {result.source_points} local, {result.target_points} on the server "
+        f"({target.collection}). Vectors compared: {result.sampled} (largest dense difference "
+        f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
+    )
+    for problem in result.problems[:20]:
+        typer.echo(f"  {problem}")
+    if not result.ok:
+        _fail(f"the copy differs from the local index ({len(result.problems)} problems)", code=1)
+    typer.echo("The server holds the same index.")
 
 
 db_app = typer.Typer(no_args_is_help=True, help="The database of events and spending.")
