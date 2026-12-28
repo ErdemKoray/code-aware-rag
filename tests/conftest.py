@@ -1,17 +1,33 @@
 from pathlib import Path
 from typing import Any
 
+import httpx
 import httpx2
 import pytest
 
+PRIVATE_FILES = {
+    "QDRANT_PATH": "qdrant",
+    "MANIFEST_PATH": "manifest.sqlite",
+    "GRAPH_DB_PATH": "graph.sqlite",
+    "QUERY_CACHE_PATH": "query_cache.sqlite",
+    "RERANK_CACHE_PATH": "rerank_cache.sqlite",
+    "ANSWER_CACHE_PATH": "answer_cache.sqlite",
+    "ANSWER_LOG_PATH": "answer_log.jsonl",
+    "JUDGE_CACHE_PATH": "judge_cache.sqlite",
+    "JUDGE_LOG_PATH": "judge_log.jsonl",
+}
+
 
 @pytest.fixture(autouse=True)
-def _private_index_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """No test writes the real manifest, graph or caches: each test gets files of its own."""
-    monkeypatch.setenv("MANIFEST_PATH", str(tmp_path / "manifest.sqlite"))
-    monkeypatch.setenv("GRAPH_DB_PATH", str(tmp_path / "graph.sqlite"))
-    monkeypatch.setenv("QUERY_CACHE_PATH", str(tmp_path / "query_cache.sqlite"))
-    monkeypatch.setenv("RERANK_CACHE_PATH", str(tmp_path / "rerank_cache.sqlite"))
+def _private_index_files(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No test reads or writes the real index, caches or cost logs: each gets files of its own.
+    A live test is left alone: what it spends belongs in the real log."""
+    if request.node.get_closest_marker("live"):
+        return
+    for name, file in PRIVATE_FILES.items():
+        monkeypatch.setenv(name, str(tmp_path / file))
 
 
 class RealRequestRefused(AssertionError):
@@ -34,3 +50,22 @@ def _no_real_anthropic_requests(
         raise RealRequestRefused("a test sent a request to the API; use FakeGenerator")
 
     monkeypatch.setattr(httpx2.Client, "send", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_voyage_requests(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No test but a live one may reach the Voyage API: a key in `.env` must not be spent by a
+    test that forgot its fake. Only the real transport is closed; a mock transport works."""
+    if request.node.get_closest_marker("live"):
+        return
+
+    send = httpx.HTTPTransport.handle_request
+
+    def refuse(self: httpx.HTTPTransport, outgoing: httpx.Request) -> httpx.Response:
+        if outgoing.url.host.endswith("voyageai.com"):
+            raise RealRequestRefused("a test sent a request to Voyage; use FakeEmbedder")
+        return send(self, outgoing)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)

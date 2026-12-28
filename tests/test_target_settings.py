@@ -11,11 +11,12 @@ from coderag.eval.judge import RUBRIC, JudgeItem, build_request, cache_key
 from coderag.graph.build import repository_revision
 
 NAMES = ("REPO_PATH", "FASTAPI_REPO_PATH", "INDEX_DIR", "QDRANT_PATH", "MANIFEST_PATH")
+LOGS = ("ANSWER_LOG_PATH", "JUDGE_LOG_PATH")
 
 
 @pytest.fixture
 def clean(monkeypatch):
-    for name in (*NAMES, "GRAPH_DB_PATH"):
+    for name in (*NAMES, *LOGS, "GRAPH_DB_PATH"):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
 
