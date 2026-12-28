@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from coderag.api import schemas
 from coderag.api.examples import find_example, load_examples
+from coderag.api.page import WEB, PageFiles
+from coderag.api.page import router as page_router
 from coderag.api.sse import HEADERS, stream_events
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
@@ -272,4 +274,6 @@ def create_app(engine: Engine) -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(page_router)
+    app.mount("/static", PageFiles(directory=WEB), name="static")
     return app

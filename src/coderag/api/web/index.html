@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code-Aware RAG: ask how FastAPI works</title>
+<meta name="description" content="Ask how FastAPI works. Answers are written from its source code, with footnotes that open the lines they rest on.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/stix.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+<header class="top wrap">
+  <strong>Code-Aware RAG</strong>
+  <nav aria-label="Page">
+    <a href="#how">How it works</a>
+    <a href="https://github.com/ErdemKoray/code-aware-rag">GitHub</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="opening" aria-label="Ask">
+    <div>
+      <h1>Ask how FastAPI works. The answer is written from its source code, with footnotes that open the lines it rests on.</h1>
+      <form id="ask">
+        <label class="unseen" for="question">Your question about FastAPI’s code</label>
+        <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about FastAPI’s code" spellcheck="false" enterkeyhint="go"></textarea>
+        <button id="send">Ask</button>
+        <div class="rule" aria-hidden="true"></div>
+      </form>
+      <p id="notice" class="notice" hidden></p>
+      <nav id="examples" class="examples" aria-label="Questions already answered">
+        <p>Already answered:</p>
+        <ul></ul>
+      </nav>
+    </div>
+    <figure id="field" class="field" hidden>
+      <canvas role="img"></canvas>
+      <figcaption></figcaption>
+    </figure>
+  </section>
+
+  <section id="answer" class="answer" aria-label="Answer">
+    <div id="message" class="message" role="status" hidden></div>
+    <div class="paper">
+      <div id="text" class="text"></div>
+      <ol id="notes" class="notes" aria-label="Footnotes"></ol>
+    </div>
+    <noscript><p>This page needs JavaScript to show answers. The code and sample answers are on <a href="https://github.com/ErdemKoray/code-aware-rag">GitHub</a>.</p></noscript>
+  </section>
+
+  <section id="made" class="made" hidden>
+    <h2>How this answer was made</h2>
+    <div class="pair"><p id="made-search"></p><p id="made-check"></p></div>
+    <div class="key" aria-hidden="true">
+      <span><i class="meaning"></i>found by meaning</span>
+      <span><i class="words"></i>found by exact words</span>
+      <span><i class="graph"></i>added by the call graph</span>
+      <span class="wide">A thicker line is a higher place.</span>
+    </div>
+    <div id="map" class="map"></div>
+    <details id="pack" class="pack"><summary></summary><ol></ol></details>
+  </section>
+
+  <section id="how" class="how">
+    <h2>How it works</h2>
+    <div class="lines">
+      <div>
+        <h3>When the code changes</h3>
+        <ol class="line">
+          <li><b>Read</b> The repository is parsed into syntax trees.</li>
+          <li><b>Cut</b> Every function, method and class becomes one piece. None is cut in the middle unless it is too long.</li>
+          <li><b>Index</b> Each piece gets a vector for its meaning and one for its words. Only changed pieces are done again.</li>
+          <li class="graph"><b>Connect</b> Imports, calls, inheritance, routes and <code>Depends</code> go into a graph.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>For every question</h3>
+        <ol class="line">
+          <li><b>Search</b> Two rankings, by meaning and by exact words, are joined into one.</li>
+          <li class="graph"><b>Follow</b> The graph adds what the best results depend on: the class of a method, a function it calls.</li>
+          <li><b>Pack</b> Whole pieces fill a budget of 8,000 tokens, the most important first.</li>
+          <li class="cite"><b>Answer and check</b> Claude answers from that code only. Every footnote is checked to lie inside it.</li>
+        </ol>
+      </div>
+    </div>
+
+    <h2>What was measured</h2>
+    <div class="pair measured">
+      <div>
+        <p>Each part was measured on questions with known answers, and the results are published as they came out, the disappointing ones too.</p>
+        <p>What helps answers most is getting the right code to the model. Cutting along the syntax tree ranks that code higher, but did not by itself make the answers more correct.</p>
+        <p>The six questions above were chosen because they are answered well. Over 50 questions the average was 3.42 out of 5, measured before the token budget was filled and scored by a Claude model, not by people.</p>
+      </div>
+      <table>
+        <thead><tr><th scope="col">What was added</th><th scope="col">Without</th><th scope="col">With</th></tr></thead>
+        <tbody>
+          <tr><td>Exact words next to meaning<small>Right file in the first 10 results, 30 questions</small></td><td>26</td><td><strong>28</strong></td></tr>
+          <tr><td>The call graph<small>Share of the expected files that reach the model</small></td><td>0.78</td><td><strong>0.89</strong></td></tr>
+          <tr><td>Filling the token budget<small>Correctness out of 5, 25 questions kept apart for this</small></td><td>3.98</td><td><strong>4.30</strong></td></tr>
+          <tr><td>Pieces cut along the syntax tree<small>Correctness out of 5, 50 questions</small></td><td>3.42</td><td>3.42</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="more">The <a href="https://github.com/ErdemKoray/code-aware-rag/tree/main/reports">measurement reports</a>, the <a href="https://github.com/ErdemKoray/code-aware-rag#limits">known limits</a> and the <a href="https://github.com/ErdemKoray/code-aware-rag">code</a> are on GitHub. This service also has an <a href="/docs">HTTP API</a>.</p>
+  </section>
+</main>
+
+<footer class="wrap"><p>Answers are about FastAPI 0.143.0. They are written by a language model and can be wrong: open the footnotes.</p></footer>
+</body>
+</html>
