@@ -60,16 +60,25 @@ export class Notes {
   /** The element of footnote n in the text. */
   ref(n, claim) {
     return h(
-      "button",
+      "a", // and not a button, so that a line never breaks between a claim and its number
       {
-        type: "button",
+        href: `#note-${n}`,
+        role: "button",
         class: "ref",
         "data-n": n,
         "data-of": claim,
         "aria-expanded": String(this.active === n),
         "aria-controls": `note-${n}`,
         "aria-label": `Footnote ${n}`,
-        onclick: () => this.toggle(n),
+        onclick: (event) => {
+          event.preventDefault();
+          this.toggle(n);
+        },
+        onkeydown: (event) => {
+          if (event.key !== " ") return;
+          event.preventDefault();
+          this.toggle(n);
+        },
       },
       String(n),
     );

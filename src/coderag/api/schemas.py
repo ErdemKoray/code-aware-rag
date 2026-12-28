@@ -148,6 +148,9 @@ class CodeResponse(Response):
     end_line: int = Field(description="The last line given; the file may end before the request.")
     line_count: int = Field(description="Lines of the whole file.")
     lines: list[str]
+    inside: str | None = Field(
+        description="The quotes of the string (a docstring) that the first line is inside of."
+    )
 
 
 class LinkOut(Response):

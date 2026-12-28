@@ -5,7 +5,15 @@ const COLUMNS = 96;
 const PITCH = 4;
 const GAP = 7; // between the code and its tests
 
-export function drawField(figure, trace, cited) {
+/** The colour of the way a block was found; of the two rankings, the one that placed it higher. */
+function foundBy({ origin, dense_rank: dense, sparse_rank: sparse }) {
+  if (origin === "graph") return "--graph";
+  return sparse && (!dense || sparse < dense) ? "--words" : "--link";
+}
+
+/** Without `cited` the answer is still being written: what the model reads is known, not what it
+ * will cite. A trace without blocks is the repository before the search. */
+export function drawField(figure, trace, cited = new Set()) {
   figure.hidden = !trace?.pieces;
   if (figure.hidden) return;
   const canvas = figure.querySelector("canvas");
@@ -33,14 +41,14 @@ export function drawField(figure, trace, cited) {
     for (const piece of block.pieces) {
       read.add(piece);
       const [x, y] = place(piece);
-      pen.fillStyle = color(isCited ? "--ink" : block.origin === "graph" ? "--graph" : "--link");
+      pen.fillStyle = color(isCited ? "--ink" : foundBy(block));
       pen.fillRect(x - 1, y - 1, 5, 5);
       if (isCited) {
         pen.fillStyle = color("--mark");
         pen.fillRect(x, y, 3, 3);
       }
     }
-  const caption = `Every square is a piece of FastAPI, ${number(trace.pieces)} in all: its code above, its tests below. The model read ${number(read.size)}.`;
+  const caption = `Every square is a piece of FastAPI, ${number(trace.pieces)} in all: its code above, its tests below.${read.size ? ` The model read ${number(read.size)}.` : ""}`;
   canvas.setAttribute("aria-label", caption);
   figure.querySelector("figcaption").replaceChildren(
     caption,

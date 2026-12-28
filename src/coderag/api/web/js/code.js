@@ -9,9 +9,9 @@ const TOKEN = new RegExp(
 );
 const TRIPLE = /"""|'''/g;
 
-/** The lines as nodes; a string over several lines is followed from line to line. */
-function colored(lines) {
-  let quote = null;
+/** The lines as nodes; a string over several lines is followed from line to line. `quote` closes
+ * the string that the first line is inside of, if it is. */
+function colored(lines, quote) {
   return lines.map((text) => {
     if (quote !== null) {
       const end = text.indexOf(quote);
@@ -69,10 +69,13 @@ export async function fetchCode(path, start, end) {
 
 /** A listing; lines outside [from, to] are the surroundings and stay pale. */
 export function listing(code, from = code.start_line, to = code.end_line) {
-  const indents = code.lines.filter((text) => text.trim()).map((text) => text.match(/^ */)[0].length);
+  let { lines, start_line: first, inside } = code;
+  while (first < from && !lines[0].trim()) [lines, first] = [lines.slice(1), first + 1];
+  while (first + lines.length - 1 > to && !lines.at(-1).trim()) lines = lines.slice(0, -1);
+  const indents = lines.filter((text) => text.trim()).map((text) => text.match(/^ */)[0].length);
   const shared = indents.length ? Math.min(...indents) : 0;
-  const rows = colored(code.lines.map((text) => text.slice(shared))).map((nodes, i) => {
-    const n = code.start_line + i;
+  const rows = colored(lines.map((text) => text.slice(shared)), inside).map((nodes, i) => {
+    const n = first + i;
     const around = n < from || n > to;
     return h("span", { class: around ? "row around" : "row" }, h("i", { "data-n": n }), h("b", {}, nodes, "\n"));
   });

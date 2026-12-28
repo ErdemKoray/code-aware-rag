@@ -17,6 +17,7 @@ const made = $("#made");
 let examples = [];
 let revision = null; // the commit the recorded answers, and the index, were made from
 let running = null; // AbortController of the question being answered
+let size = { pieces: 0, source_pieces: 0 }; // of the repository, as the last answer told it
 let page = null; // what is shown: {recorded, trace, sources, done, body, citations}
 
 const map = new RouteMap($("#map"), (n) => {
@@ -27,10 +28,16 @@ const notes = new Notes($("#notes"), text, (n) => map.mark(n));
 
 // --- the question ---------------------------------------------------------------------------
 
-/** A long question in smaller type, so that it stays a title and leaves room for its answer. */
+/** A long question in smaller type, so that it stays a title and leaves room for its answer; the
+ * same for a long name, which would be broken in the middle on a phone. */
 function fit() {
   const { length } = field.value;
-  form.dataset.size = length > 170 ? "small" : length > 90 ? "medium" : "large";
+  const longest = Math.max(...field.value.split(/\s+/).map((word) => word.length));
+  const sizes = ["large", "medium", "small"].slice(length > 170 ? 2 : length > 90 ? 1 : 0);
+  for (const name of sizes) {
+    form.dataset.size = name;
+    if (longest * parseFloat(getComputedStyle(field).fontSize) * 0.53 <= field.clientWidth) break;
+  }
   if (!CSS.supports("field-sizing", "content")) {
     field.style.height = "auto";
     field.style.height = `${field.scrollHeight}px`;
@@ -123,6 +130,15 @@ function firstNote() {
   return found?.n ?? page.citations[0]?.n ?? null;
 }
 
+/** The field stands next to the question where there is room, and with the map where there is not. */
+const roomy = matchMedia("(min-width: 1080px)");
+function placeField() {
+  if (roomy.matches) $(".opening").append($("#field"));
+  else $("#made .key").before($("#field"));
+}
+roomy.addEventListener("change", placeField);
+placeField();
+
 // --- messages -------------------------------------------------------------------------------
 
 function say(title, body = "", { retry = false, offer = false, tone = "problem" } = {}) {
@@ -133,7 +149,7 @@ function say(title, body = "", { retry = false, offer = false, tone = "problem" 
     h("p", {}, h("strong", {}, title), body ? ` ${body}` : ""),
     ...(retry ? [h("button", { type: "button", onclick: () => form.requestSubmit() }, "Try again")] : []),
     ...(offer
-      ? [h("p", {}, "These are answered already and always work:"), h("ul", {}, examples.map((example) => h("li", {}, exampleLink(example))))]
+      ? [h("p", {}, `The ${examples.length} questions above are answered already and still work.`)]
       : []),
   );
 }
@@ -180,7 +196,7 @@ async function askQuestion(question) {
   current(null);
   if (location.search) history.pushState(null, "", "/");
   clear();
-  $("#field").hidden = true;
+  drawField($("#field"), { ...size, blocks: [] });
   busy(true);
   say("Searching FastAPI’s code and reading the best matches.", "", { tone: "wait" });
   let frame = 0;
@@ -188,7 +204,11 @@ async function askQuestion(question) {
   try {
     for await (const [name, data] of ask(question, mine.signal)) {
       if (mine !== running) return;
-      if (name === "trace") page.trace = data;
+      if (name === "trace") {
+        page.trace = data;
+        size = { pieces: data.pieces, source_pieces: data.source_pieces };
+        drawField($("#field"), data);
+      }
       else if (name === "delta") {
         page.body += data.text;
         if (!frame)
@@ -275,6 +295,7 @@ async function openExample(slug) {
   if ($(`#examples a[data-slug="${slug}"]`)?.getAttribute("aria-current") !== "true" || running) return; // another was chosen meanwhile
   clear();
   setQuestion(answer.question);
+  size = { pieces: answer.trace.pieces, source_pieces: answer.trace.source_pieces };
   Object.assign(page, { recorded: true, trace: answer.trace, sources: answer.sources, done: answer.done, body: answer.text });
   show(true);
   finish();
@@ -292,11 +313,11 @@ async function checkHealth() {
     return;
   }
   let words = "";
-  if (health.indexing) words = "The index is being updated, so new questions have to wait a few minutes. The answered ones work.";
+  if (health.indexing) words = "The index is being updated, so new questions have to wait a few minutes. The ones below are answered already and still work.";
   else if (!health.anthropic_configured || !health.voyage_configured || !health.index_exists)
-    words = "New questions are not set up on this server. The answered ones work.";
-  else if (health.spent_month_usd >= health.monthly_limit_usd) words = "This month’s budget for new questions is used up. The answered ones work.";
-  else if (health.spent_today_usd >= health.daily_limit_usd) words = `Today’s budget for new questions is used up. ${DAY_USED()} The answered ones work.`;
+    words = "New questions are not set up on this server. The ones below are answered already and still work.";
+  else if (health.spent_month_usd >= health.monthly_limit_usd) words = "This month’s budget for new questions is used up. The ones below are answered already and still work.";
+  else if (health.spent_today_usd >= health.daily_limit_usd) words = `Today’s budget for new questions is used up. ${DAY_USED()} The ones below are answered already and still work.`;
   notice.hidden = !words;
   notice.textContent = words;
 }
@@ -316,6 +337,7 @@ field.addEventListener("keydown", (event) => {
   if (!running) form.requestSubmit();
 });
 field.addEventListener("input", fit);
+addEventListener("resize", fit);
 // The title of a recorded answer is there to be replaced: the first click selects all of it.
 field.addEventListener("focus", () => page?.recorded && field.select());
 addEventListener("popstate", () => fromAddress());

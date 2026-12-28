@@ -8,7 +8,7 @@ from service_helpers import index_it, make_engine, service_env
 
 from coderag.api.app import create_app
 from coderag.service.errors import ServiceError
-from coderag.service.source import MAX_LINES
+from coderag.service.source import MAX_LINES, open_string
 
 
 @pytest.fixture
@@ -155,3 +155,29 @@ def test_without_an_index_there_is_nothing_to_read(settings):
         empty.close()
 
     assert response.status_code == 409 and response.json()["code"] == "no_graph"
+
+
+SOURCE = '''def a():
+    """One.
+
+    Two."""
+    return f"""
+    {a}
+    """
+
+
+X = 1
+'''
+
+
+@pytest.mark.parametrize(
+    ("line", "quotes"),
+    [(1, None), (2, None), (3, '"""'), (4, '"""'), (5, None), (6, '"""'), (7, '"""'), (10, None)],
+)
+def test_a_line_inside_a_long_string_is_known(line, quotes):
+    assert open_string(SOURCE, line) == quotes
+
+
+def test_a_file_that_is_not_python_has_no_strings():
+    assert open_string("a = (\n'''\n", 3) is None
+    assert open_string("  x\n y\n", 2) is None

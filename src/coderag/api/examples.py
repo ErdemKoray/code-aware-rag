@@ -35,7 +35,7 @@ class ExampleQuestion:
 
 EXAMPLES = (
     ExampleQuestion("oauth2-token", "g04", "How is an OAuth2 token read?"),
-    ExampleQuestion("no-body", "g02", "Which status codes can't have a body?"),
+    ExampleQuestion("no-body", "g02", "Which status codes can’t have a body?"),
     ExampleQuestion("docs-page", "g22", "How is the /docs page built?"),
     ExampleQuestion("websocket-order", "g26", "In what order do WebSocket dependencies run?"),
     ExampleQuestion("runs-twice", "g50", "Why can one dependency run twice?"),

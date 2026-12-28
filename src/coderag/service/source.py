@@ -8,6 +8,8 @@ line numbers no longer mean what the answer says, so that is an error and not a 
 """
 
 import hashlib
+import io
+import tokenize
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +26,29 @@ class SourceLines:
     end_line: int
     line_count: int  # of the whole file
     lines: list[str]
+    inside: str | None = None  # the quotes of the string the first line is in the middle of
+
+
+def open_string(source: str, line: int) -> str | None:
+    """The closing quotes of the string that a line begins inside of, if there is one: a docstring
+    cut in the middle cannot be told from code by looking at the piece alone."""
+    opened: list[tuple[int, str]] = []  # f-strings, whose parts are tokens of their own
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            name = tokenize.tok_name[token.type]
+            if name.endswith("STRING_START"):
+                opened.append((token.start[0], token.string.lstrip("rRbBfFtTuU")))
+            elif name.endswith("STRING_END") and opened:
+                start, quotes = opened.pop()
+                if start < line <= token.end[0]:
+                    return quotes
+            elif name == "STRING" and token.start[0] < line <= token.end[0]:
+                return token.string[-3:]
+            if token.start[0] > line and not opened:
+                return None
+    except (tokenize.TokenError, SyntaxError):
+        pass  # a file that is not valid Python is shown without this
+    return None
 
 
 def read_lines(
@@ -47,10 +72,13 @@ def read_lines(
     data = file.read_bytes()
     if hashlib.sha256(data).hexdigest() != wanted:
         raise ServiceError("index_mismatch", "the file has changed since it was indexed")
-    lines = data.decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")
+    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    lines = text.split("\n")
     if lines and lines[-1] == "":
         lines.pop()  # the newline at the end of the file is not a line
     if start > len(lines):
         raise ServiceError("invalid", f"the file has {len(lines)} lines")
     end = min(end, len(lines))
-    return SourceLines(path, start, end, len(lines), lines[start - 1 : end])
+    return SourceLines(
+        path, start, end, len(lines), lines[start - 1 : end], open_string(text, start)
+    )
