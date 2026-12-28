@@ -80,3 +80,23 @@ def test_the_service_keeps_the_index_while_it_runs(monkeypatch, tmp_path):
 
     assert runner.invoke(app, ["serve"]).exit_code == 0
     assert "in use by another process" in seen[1]
+
+
+def test_the_address_it_listens_on_is_a_host_name_it_answers_to(monkeypatch, tmp_path):
+    service_env(monkeypatch, tmp_path)
+    monkeypatch.delenv("API_ALLOWED_HOSTS", raising=False)
+    monkeypatch.setattr(cli, "make_embedder", lambda settings: FakeEmbedder(dim=8))
+    hosts: list[list[str]] = []
+    monkeypatch.setattr(
+        cli.uvicorn,
+        "run",
+        lambda application, **options: hosts.append(
+            application.state.engine.settings.api_allowed_hosts
+        ),
+    )
+
+    assert runner.invoke(app, ["serve", "--host", "192.168.1.5", "--allow-remote"]).exit_code == 0
+    everywhere = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--allow-remote"])
+
+    assert "192.168.1.5" in hosts[0] and "0.0.0.0" not in hosts[1]
+    assert everywhere.exit_code == 0 and "API_ALLOWED_HOSTS" in everywhere.output

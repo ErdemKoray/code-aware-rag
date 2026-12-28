@@ -1222,6 +1222,18 @@ def serve(
                 "there anyway"
             )
         typer.echo(f"Warning: listening on {chosen_host} with no authentication.", err=True)
+    if chosen_host in ("0.0.0.0", "::"):
+        typer.echo(
+            "Only requests for these host names are answered (API_ALLOWED_HOSTS): "
+            + ", ".join(settings.api_allowed_hosts),
+            err=True,
+        )
+    else:  # the address it was told to listen on is a name it answers to
+        name = f"[{chosen_host}]" if ":" in chosen_host else chosen_host
+        if name not in settings.api_allowed_hosts:
+            settings = settings.model_copy(
+                update={"api_allowed_hosts": [*settings.api_allowed_hosts, name]}
+            )
     try:
         engine = Engine(
             settings,

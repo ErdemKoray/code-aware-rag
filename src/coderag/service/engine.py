@@ -177,6 +177,12 @@ class Engine:
     ) -> ContextParams:
         """The context settings of a request: its options over the settings."""
         settings = self.settings
+        self._within(
+            ("seeds", seeds, settings.context_seed_results),
+            ("per_result", per_result if expand else None, settings.context_expand_per_result),
+            ("budget", budget, settings.context_token_budget),
+            ("fill", fill, settings.context_fill_results),
+        )
         try:
             return ContextParams(
                 expand=ExpandParams(
@@ -192,6 +198,27 @@ class Engine:
             )
         except ValueError as error:
             raise ServiceError("invalid", str(error)) from error
+
+    def _within(self, *options: tuple[str, int | None, int]) -> None:
+        """Refuse an option that asks for more than the settings give (`not_allowed`)."""
+        if self.settings.api_allow_costly_options:
+            return
+        for name, value, most in options:
+            if value is not None and value > most:
+                raise ServiceError(
+                    "not_allowed",
+                    f"{name} may be at most {most} here (API_ALLOW_COSTLY_OPTIONS)",
+                )
+
+    def _embed_query(self, embedder: Embedder, query: str) -> list[float]:
+        """The vector of a query, made without the lock: a slow or rate limited embedding service
+        must not stall the requests that need no embedding."""
+        with self._reading():
+            self._store(embedder)  # an index to search, before anything is sent
+        try:
+            return embedder.embed_query(query)
+        except EmbeddingError as error:
+            raise ServiceError("embedding_failed", str(error)) from error
 
     # --- reading -----------------------------------------------------------------------------
 
@@ -235,6 +262,7 @@ class Engine:
         include_tests: bool = True,
     ) -> list[FusedHit]:
         embedder = None if mode == "sparse" else self.embedder()
+        vector = None if embedder is None else self._embed_query(embedder, query)
         try:
             with self._reading():
                 return retrieve_hits(
@@ -246,15 +274,15 @@ class Engine:
                     mode=mode,
                     kinds=kinds,
                     include_tests=include_tests,
+                    vector=vector,
                 )
-        except EmbeddingError as error:
-            raise ServiceError("embedding_failed", str(error)) from error
         except IndexMismatchError as error:
             raise ServiceError("index_mismatch", str(error)) from error
 
     def context(self, query: str, chosen: ContextParams, *, include_tests: bool = True) -> Pack:
         """The pack for a question; `no_results` when nothing is found or nothing fits."""
         embedder = self.embedder()
+        vector = self._embed_query(embedder, query)
         try:
             with self._reading():
                 store = self._store(embedder)
@@ -268,11 +296,10 @@ class Engine:
                         chosen,
                         FusionParams.from_settings(self.settings),
                         include_tests=include_tests,
+                        vector=vector,
                     )
                 finally:
                     graph.close()
-        except EmbeddingError as error:
-            raise ServiceError("embedding_failed", str(error)) from error
         except IndexMismatchError as error:
             raise ServiceError("index_mismatch", str(error)) from error
         if pack is None:
@@ -297,6 +324,14 @@ class Engine:
         """Start an answer; the generator is made here, so a missing key fails before any work."""
         options = options or AskOptions()
         settings = self.settings
+        if not settings.api_allow_costly_options:
+            if options.tier == "final" or not options.use_cache:
+                raise ServiceError(
+                    "not_allowed",
+                    "the final model and a bypass of the answer cache are not offered here "
+                    "(API_ALLOW_COSTLY_OPTIONS)",
+                )
+            self._within(("max_tokens", options.max_tokens, settings.answer_max_tokens))
         model = settings.answer_final_model if options.tier == "final" else settings.answer_model
         try:
             generator = self._generator_factory(settings, model)
@@ -364,6 +399,12 @@ class Engine:
         anything is sent (a full index is run from the CLI, with the owner's approval).
         """
         settings = self.settings
+        if not settings.api_index_enabled:
+            raise ServiceError(
+                "not_allowed",
+                "indexing through the service is off; set API_INDEX_ENABLED=true, or stop the "
+                "service and run `rag index`",
+            )
         root = settings.repo_path
         if not root.is_dir():
             raise ServiceError("invalid", "the configured repository is not a directory")

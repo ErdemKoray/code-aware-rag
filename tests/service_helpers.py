@@ -34,6 +34,10 @@ def service_env(monkeypatch, tmp_path: Path) -> Settings:
         "MAX_CHUNK_BYTES": 4_000,
         "VOYAGE_MODEL": MODEL,
         "EMBEDDING_DIM": DIM,
+        # the API's guards are tested on their own (test_api_guards.py)
+        "API_INDEX_ENABLED": "true",
+        "API_ALLOW_COSTLY_OPTIONS": "true",
+        "API_ALLOWED_HOSTS": "testserver",
     }.items():
         monkeypatch.setenv(key, str(value))
     return Settings(_env_file=None)

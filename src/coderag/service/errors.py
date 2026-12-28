@@ -9,6 +9,7 @@ from dataclasses import dataclass
 # code -> what it means
 CODES = {
     "invalid": "the request cannot be served as asked",
+    "not_allowed": "the service is not set up to allow this",
     "not_found": "nothing by that name",
     "no_results": "the search found nothing to answer from",
     "no_index": "there is no index yet (run an index job first)",

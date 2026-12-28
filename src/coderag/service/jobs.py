@@ -5,6 +5,7 @@ request is refused with `index_busy`); the last few are kept in memory for statu
 restart of the service forgets them (what they did stays in the index and the manifest).
 """
 
+import logging
 import threading
 import time
 import uuid
@@ -36,6 +37,7 @@ class Job:
 
 
 JobFunction = Callable[[Job], dict[str, Any]]
+log = logging.getLogger(__name__)
 
 
 class JobRunner:
@@ -61,6 +63,7 @@ class JobRunner:
         except ServiceError as error:
             job.error, job.state = error, "failed"
         except Exception as error:
+            log.exception("the index job failed")
             job.error = ServiceError("internal", type(error).__name__)
             job.state = "failed"
         finally:
@@ -73,10 +76,6 @@ class JobRunner:
     def latest(self) -> Job | None:
         with self._lock:
             return next(reversed(self._jobs.values()), None)
-
-    def running(self) -> bool:
-        with self._lock:
-            return any(job.state == "running" for job in self._jobs.values())
 
     def wait(self, job_id: str, timeout: float = 10.0) -> Job | None:
         """Block until the job is over (for tests and scripts)."""

@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from coderag.embed.limits import RateLimiter, backoff_delay
@@ -179,3 +181,18 @@ def test_backoff_is_random_between_half_and_all_of_the_wait():
 
     assert len(delays) > 1
     assert all(4.0 <= d <= 8.0 for d in delays)
+
+
+def test_threads_sharing_a_limiter_stay_under_its_limit():
+    now = [0.0]
+    limiter = RateLimiter(1000, 1_000_000, clock=lambda: now[0], sleep=lambda _s: None)
+
+    threads = [
+        threading.Thread(target=lambda: [limiter.acquire(10) for _ in range(100)]) for _ in range(8)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(limiter._window) == 800

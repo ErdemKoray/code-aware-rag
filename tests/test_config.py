@@ -221,13 +221,23 @@ def test_an_unknown_answer_effort_is_refused(monkeypatch):
 
 
 def test_the_service_listens_on_this_machine_only_and_lets_no_origin_in_by_default(monkeypatch):
-    for name in ("API_HOST", "API_PORT", "API_CORS_ORIGINS", "API_INDEX_MAX_TOKENS"):
+    for name in (
+        "API_HOST",
+        "API_PORT",
+        "API_CORS_ORIGINS",
+        "API_INDEX_MAX_TOKENS",
+        "API_INDEX_ENABLED",
+        "API_ALLOW_COSTLY_OPTIONS",
+        "API_ALLOWED_HOSTS",
+    ):
         monkeypatch.delenv(name, raising=False)
 
     settings = Settings(_env_file=None)
 
     assert (settings.api_host, settings.api_port) == ("127.0.0.1", 8000)
     assert settings.api_cors_origins == [] and settings.api_index_max_tokens == 100_000
+    assert not settings.api_index_enabled and not settings.api_allow_costly_options
+    assert settings.api_allowed_hosts == ["127.0.0.1", "localhost", "[::1]"]
 
 
 @pytest.mark.parametrize(

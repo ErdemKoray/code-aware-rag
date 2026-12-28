@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from coderag.api import schemas
@@ -16,6 +17,7 @@ from coderag.service.stream import Failed
 
 STATUS = {
     "invalid": 422,
+    "not_allowed": 403,
     "not_found": 404,
     "no_results": 404,
     "no_index": 409,
@@ -64,7 +66,7 @@ SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
             }
         },
     },
-    **_errors(404, 409, 422, 429, 502, 503),
+    **_errors(403, 404, 409, 422, 429, 502, 503),
 }
 
 
@@ -124,7 +126,7 @@ def search(body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResp
     )
 
 
-@router.post("/context", responses=_errors(404, 409, 422, 502, 503))
+@router.post("/context", responses=_errors(403, 404, 409, 422, 502, 503))
 def context(body: schemas.ContextRequest, engine: EngineDep) -> schemas.ContextResponse:
     """The context pack `rag context` prints: search results and what the graph adds."""
     chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand, body.fill)
@@ -168,12 +170,13 @@ def _job(job: Job) -> schemas.JobResponse:
     )
 
 
-@router.post("/index", status_code=202, responses=_errors(409, 422, 503))
+@router.post("/index", status_code=202, responses=_errors(403, 409, 422, 503))
 def start_index(body: schemas.IndexRequest, engine: EngineDep) -> schemas.JobResponse:
     """Start a background job that brings the index to the state of the configured repository.
 
-    One job runs at a time. While one writes the index, the read endpoints answer 503. What a
-    job may embed is capped by `API_INDEX_MAX_TOKENS`; a larger run is done with `rag index`.
+    Off unless API_INDEX_ENABLED is set. One job runs at a time. While one writes the index, the
+    read endpoints answer 503. What a job may embed is capped by `API_INDEX_MAX_TOKENS`; a
+    larger run is done with `rag index`.
     """
     job = engine.start_index(
         include_tests=body.include_tests,
@@ -225,6 +228,7 @@ def create_app(engine: Engine) -> FastAPI:
             allow_methods=["GET", "POST"],
             allow_headers=["Content-Type"],
         )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=engine.settings.api_allowed_hosts)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, error: ServiceError) -> JSONResponse:

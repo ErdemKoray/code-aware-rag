@@ -134,6 +134,17 @@ class Settings(BaseSettings):
     # anything is sent (a full index of the FastAPI repository is about 900 000 tokens: build it
     # with `rag index`, which is a decision of the owner).
     api_index_max_tokens: int = Field(default=100_000, ge=0)
+    # The API has no authentication, so what a stranger could do with it is off unless asked for
+    # (sprint 20): `POST /index` changes the index and spends on embeddings, and a request may
+    # not ask for more than the settings give (the final model, no answer cache, a longer answer
+    # or a larger context).
+    api_index_enabled: bool = False
+    api_allow_costly_options: bool = False
+    # The host names the service answers to (without port). A page that points a name of its own
+    # at 127.0.0.1 is refused.
+    api_allowed_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["127.0.0.1", "localhost", "[::1]"]
+    )
 
     @model_validator(mode="after")
     def _paths_under_index_dir(self) -> "Settings":
@@ -152,9 +163,9 @@ class Settings(BaseSettings):
         name = self.repo_path.resolve().name
         return "FastAPI" if name == "fastapi" else name
 
-    @field_validator("api_cors_origins", mode="before")
+    @field_validator("api_cors_origins", "api_allowed_hosts", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_list(cls, value: object) -> object:
         if isinstance(value, str):
             text = value.strip()
             if text.startswith("["):
