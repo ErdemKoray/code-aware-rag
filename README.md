@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 30 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); on the golden set it is not better on the whole, so it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Graph expansion and answering are not implemented yet.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); on the golden set it is not better on the whole, so it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Graph expansion and answering are not implemented yet.
 
 ## Why
 
@@ -54,7 +54,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
 | M4 | Cited answers via CLI and HTTP API | Done (`rag ask`, `rag serve`) |
-| M5 | Evaluation and ablation results | Planned |
+| M5 | Evaluation and ablation results | Answer quality measured (S17, [notes](notes/sprint-17.md)); ablation planned |
 
 ## Getting started
 
@@ -288,7 +288,8 @@ The service counts tokens as the query's tokens times the number of candidates p
 | `ANSWER_MAX_TOKENS` | 2000 | the most an answer may write |
 | `ANSWER_EFFORT` | `low` | how hard the model thinks (`low` to `max`) |
 | `ANSWER_CACHE_PATH`, `ANSWER_LOG_PATH` | `data/index/answer_cache.sqlite`, `answer_log.jsonl` | the answer cache and the cost log |
-| `ANSWER_SPEND_LIMIT_USD` | 2.0 | the most the log may add up to |
+| `ANSWER_SPEND_LIMIT_USD` | 2.0 | the most the answer log and the judge log may add up to |
+| `JUDGE_CACHE_PATH`, `JUDGE_LOG_PATH` | `data/index/judge_cache.sqlite`, `judge_log.jsonl` | the judge's cache and cost log (`rag eval --answers`) |
 
 Tests never reach the API: they use `FakeGenerator` (same input, same answer, no network) and an automatic guard refuses any request from the SDK; the live smoke test (`uv run python -m pytest -m live`) is the only one that sends, costs about a tenth of a cent, and never runs in CI. Decisions, the checks of the sprint with sample answers and the spending: [notes/sprint-15.md](notes/sprint-15.md).
 
@@ -336,7 +337,7 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 
 ### Measuring retrieval
 
-`rag eval --mode dense|sparse|hybrid [--rerank] [--candidates N]` asks the 30 golden questions ([eval/README.md](eval/README.md)) of one way of searching the index, `10` results each, and measures where the expected files rank. Nothing is reranked or rewritten, so the numbers are what later sprints (rerank, graph expansion) have to beat. A hybrid run uses the `RRF_*` settings, which the run record keeps. With `--rerank` (mode `hybrid-rerank` in the record) the best `--candidates` fused results are reordered by the reranker; the record keeps the model, the candidates, what the reader got of a chunk, and the tokens and the latency (p50, p95) of the calls. **What the reranker said is cached** by model, query and the content hash of every candidate text in `data/index/rerank_cache.sqlite` (`RERANK_CACHE_PATH`), so a second run of the same evaluation sends nothing, needs no key and gives the same hits; the cached call keeps its original tokens and seconds, so the report still says what a call costs. Delete the file to ask the service again.
+`rag eval --mode dense|sparse|hybrid [--rerank] [--candidates N]` asks the 50 golden questions ([eval/README.md](eval/README.md)) of one way of searching the index, `10` results each, and measures where the expected files rank. Nothing is reranked or rewritten, so the numbers are what later sprints (rerank, graph expansion) have to beat. A hybrid run uses the `RRF_*` settings, which the run record keeps. With `--rerank` (mode `hybrid-rerank` in the record) the best `--candidates` fused results are reordered by the reranker; the record keeps the model, the candidates, what the reader got of a chunk, and the tokens and the latency (p50, p95) of the calls. **What the reranker said is cached** by model, query and the content hash of every candidate text in `data/index/rerank_cache.sqlite` (`RERANK_CACHE_PATH`), so a second run of the same evaluation sends nothing, needs no key and gives the same hits; the cached call keeps its original tokens and seconds, so the report still says what a call costs. Delete the file to ask the service again.
 
 - **Measures:** *Hit@k* is the share of questions with a chunk of an expected file in the top k; *Recall@k* the mean share of the expected files that have a chunk in the top k; *MRR* the mean of 1 / rank of the first such chunk (0 if none in the top 10); *Place hit* a chunk that overlaps an expected line range, or is an expected symbol. k is 5 and 10. The report breaks them down by question type and by where the answer is (`source`: only in the project code, `tests`: only in test files, `mixed`), and lists the hits of every question.
 - **Every run is kept** in `reports/eval/<time>-<mode>-<commit>.json` (everything, including the ranked hits) and `.md` (the report): the git commit of this project (and whether the tree had changes), the repository revision, the digest of the golden set, the mode and the settings of the index. `--no-save` prints the report instead; `--runs DIR` keeps them elsewhere.
@@ -345,6 +346,14 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 - **`rag eval-sweep [-o FILE]`** collects the dense and sparse candidates of every golden question once (the query vectors come from the cache) and scores a grid of fusion settings on them: no further request, whatever the grid.
 - **Another embedding model** is measured by building its index in a folder of its own, so the main index stays as it is (`voyage-4` was measured like this in sprint 13 and became the main model in sprint 14): `VOYAGE_MODEL=voyage-4 QDRANT_PATH=data/index/qdrant_voyage4 QDRANT_COLLECTION=chunks_voyage4 MANIFEST_PATH=data/index/manifest_voyage4.sqlite rag index --no-graph`, and the same variables in front of `rag eval`. Sprint 13 did this for `voyage-4`: the same 30 questions give the same results as with `voyage-code-3` (dense and hybrid, [reports/eval](reports/eval/): `dense-code3-vs-voyage4.md`, `hybrid-code3-vs-voyage4.md`), at a third of the list price and inside the free tokens of the service ([notes/sprint-13.md](notes/sprint-13.md)).
 - Runs of the current state: [reports/eval/](reports/eval/) (dense, sparse, hybrid and hybrid with rerank, with their comparisons: `dense-vs-sparse.md`, `dense-vs-hybrid.md`, `sparse-vs-hybrid.md`, `hybrid-vs-rerank50.md`, `rerank30-embedding-vs-text.md`).
+
+### Measuring answers
+
+`rag eval --mode hybrid --answers` runs the retrieval measures above and, for every golden question, also answers it the way `rag ask` does and scores the answer. The 50 questions ([eval/README.md](eval/README.md)) each have 3 to 5 **key points**, the facts a correct answer states (`eval/answer_notes.jsonl`, written by a subagent from the FastAPI clone alone and checked line by line against it).
+
+- **The judge** (`coderag.eval.judge`, rubric version `j2`) is a language model that reads the context the answer was written from, the key points and the answer, and scores 1 to 5 with a short reason: **correctness** (the key points are stated, nothing is wrong), **groundedness** (every claim stated as fact is in the context) and **citations** (claims are cited and the cited lines show them). It is not shown the citation checker's verdict, so the two stay independent. Judgements are cached (`JUDGE_CACHE_PATH`, default `data/index/judge_cache.sqlite`; the key has the rubric version, the model, the context and the answer) and every paid call is a line of `JUDGE_LOG_PATH` (`data/index/judge_log.jsonl`); `ANSWER_SPEND_LIMIT_USD` counts the answer log and the judge log together.
+- **Runs:** development uses `ANSWER_MODEL` for the answers and the judge; `--final` uses `ANSWER_FINAL_MODEL` for both. `--judge-model M` changes the judge, `--judge-repeats N` scores every answer N times independently (the consistency check), `--also-judge M` (repeatable) lets another model score the same answers once, `--only g01,g07` limits the questions. The answer part of the record (`answers` in the run's JSON, a section "Answer quality" in its report) has the scores by question type and by where the answer is (`fastapi/`, `tests/`, both), the signals that need no model (the share of key points whose terms the answer names, expected files and places in the context, citations checked), a rule that says for a wrong answer whether the search or the generation failed, and every answer with the judge's reasons.
+- **`rag eval-judge RUN... [-o FILE]`** says how far the judge can be trusted, from saved runs and without human scores: consistency (the same answers scored twice), agreement of two judges, and the scores against the signals that need no model. The judges and the answering model are Claude models, so a judge may favour its own family; the signals are the check against that. Results and decisions: [notes/sprint-17.md](notes/sprint-17.md), [reports/judge-reliability.md](reports/judge-reliability.md).
 
 ### Sparse (word) search
 
@@ -458,6 +467,12 @@ src/coderag/
     queries.py    # the identifier queries, dense and sparse side by side
     sweep.py      # the fusion settings tried on the golden set, and the choice
     context_eval.py # context recall with and without the graph, grids, noise, missing files
+    answer_notes.py # the key points of every question, checked against the clone
+    judge.py      # the LLM judge: rubric, cached and logged scoring
+    answers.py    # the questions answered and judged: records, signals, cause of a failure
+    answer_report.py # the answer part of a report
+    reliability.py # consistency, agreement and signal checks of the judge
+    stats.py      # kappa, Spearman, agreement
 eval/             # golden set (questions with their expected files and symbols), identifier queries
 reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)

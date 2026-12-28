@@ -35,6 +35,7 @@ _DISTINCT = re.compile(
 
 PackFor = Callable[[str], Pack | None]  # a question in, its context out (None: nothing found)
 LOW = 3  # a score at or under this is "went wrong" when finding the cause
+COVERED = 0.5  # a key point's code is "in the context" when this share of its lines is
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +88,7 @@ class AnswerRecord:
     points_mentioned: tuple[bool, ...]  # per key point: its terms are in the answer
     judgements: tuple[JudgementRecord, ...] = ()
     expected_files: tuple[str, ...] = ()
+    points_in_context: tuple[bool, ...] = ()  # per key point: the code that shows it is in a block
     identifiers: int = 0  # names the answer puts in backticks (`snake_case`, `CamelCase`, `a.b`)
     identifiers_in_context: int = 0  # of those, how many appear in the context text
 
@@ -101,6 +103,12 @@ class AnswerRecord:
             if self.points_mentioned
             else 0.0
         )
+
+    @property
+    def context_points(self) -> float | None:
+        """The share of the key points whose code is in the context (None: not measured)."""
+        found = self.points_in_context
+        return sum(found) / len(found) if found else None
 
     @property
     def identifier_share(self) -> float | None:
@@ -132,13 +140,17 @@ class AnswerRecord:
 def cause_of(record: AnswerRecord) -> str:
     """Why an answer went wrong, by a rule on what the context held.
 
-    `search`: the code that answers (an expected place, or every expected file) is not in the
-    context, so the model could not have answered it. `generation`: the place is in the context
-    and the answer is still wrong or incomplete. `ok` when it did not go wrong.
+    `search`: less than half of the key points have their code in the context, so the model could
+    not have stated them. `generation`: the code of most points is there and the answer is still
+    wrong or incomplete. `ok` when it did not go wrong. (A record without the key points' places,
+    from before they were measured, is judged by the expected places and files instead.)
     """
     correctness = record.score("correctness")
     if correctness is None or correctness > LOW:
         return "ok"
+    share = record.context_points
+    if share is not None:
+        return "search" if share < COVERED else "generation"
     if not record.place_in_context and record.context_recall < 1.0:
         return "search"
     return "generation"
@@ -177,6 +189,19 @@ def named_identifiers(answer: str) -> tuple[str, ...]:
     """The distinct identifiers an answer puts in backticks (not plain words or file paths)."""
     names = dict.fromkeys(match for match in _NAME.findall(answer) if _DISTINCT.search(match))
     return tuple(names)
+
+
+def _points_in_pack(pack: Pack, note: AnswerNote) -> tuple[bool, ...]:
+    found = []
+    for point in note.points:
+        covered: set[int] = set()
+        for part in pack.parts:
+            if part.path == point.file:
+                covered.update(
+                    range(max(part.start_line, point.start), min(part.end_line, point.end) + 1)
+                )
+        found.append(len(covered) / (point.end - point.start + 1) >= COVERED)
+    return tuple(found)
 
 
 def _in_context(name: str, context: str) -> bool:
@@ -290,6 +315,7 @@ def evaluate_answers(
                     citations=(),
                     uncited=False,
                     points_mentioned=tuple(False for _ in note.points),
+                    points_in_context=tuple(False for _ in note.points),
                 )
             )
         else:
@@ -344,6 +370,7 @@ def evaluate_answers(
                     uncited=answer.uncited,
                     points_mentioned=points_mentioned(answer.text, note),
                     judgements=tuple(judgements),
+                    points_in_context=_points_in_pack(pack, note),
                     identifiers=len(names),
                     identifiers_in_context=sum(_in_context(name, context) for name in names),
                 )
@@ -376,8 +403,13 @@ def _record(data: dict[str, Any]) -> AnswerRecord:
     )
     fields["citations"] = tuple(CitationRecord(**c) for c in data["citations"])
     fields["judgements"] = tuple(_judgement(j) for j in data["judgements"])
-    for name in ("expected_files_in_context", "points_mentioned", "expected_files"):
-        fields[name] = tuple(data[name])
+    for name in (
+        "expected_files_in_context",
+        "points_mentioned",
+        "expected_files",
+        "points_in_context",
+    ):
+        fields[name] = tuple(data.get(name, ()))
     return AnswerRecord(**fields)
 
 

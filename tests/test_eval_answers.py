@@ -85,6 +85,7 @@ def test_an_answer_is_recorded_with_its_signals_and_its_scores(tmp_path):
     assert record.status == "ANSWERED" and record.model == HAIKU
     assert record.expected_files_in_context == (True,) and record.place_in_context
     assert record.points_mentioned == (True, False) and record.coverage == 0.5
+    assert record.points_in_context == (False, False) and record.context_points == 0.0
     assert len(record.citations) == 1 and record.invalid_citations == 0 and not record.uncited
     assert record.score("correctness") == 5 and record.score("citations") == 3
     assert record.judged().reasons["groundedness"] == "In context."
@@ -197,7 +198,10 @@ def test_the_cause_of_a_wrong_answer(tmp_path, correctness, place, recall, cause
     scores = {**SCORES, "correctness": {"reason": "x", "score": correctness}}
     (record,) = run([question()], tools(tmp_path), [judge(reply=json.dumps(scores))])
     files = (True,) * round(recall * 2) + (False,) * (2 - round(recall * 2))
-    record = replace(record, place_in_context=place, expected_files_in_context=files)
+    # a record from before the key points' places were measured: the older rule
+    record = replace(
+        record, place_in_context=place, expected_files_in_context=files, points_in_context=()
+    )
 
     assert cause_of(record) == cause and record.cause == cause
 
@@ -261,3 +265,42 @@ def test_a_dotted_name_is_in_the_context_when_each_part_is(tmp_path):
 
     assert record.identifiers == 1 and record.identifiers_in_context == 0  # "Router" is not there
     assert record.identifier_share == 0.0
+
+
+def test_a_key_point_is_in_the_context_when_half_of_its_lines_are(tmp_path):
+    def located(start: int, end: int, file: str = "fastapi/routing.py") -> KeyPoint:
+        return KeyPoint(point="p", terms=("x",), file=file, start=start, end=end, quote="x" * 8)
+
+    points = (
+        located(100, 110),  # all of it in the block 100-150
+        located(140, 159),  # 11 of 20 lines
+        located(145, 164),  # 6 of 20 lines
+        located(100, 110, "fastapi/utils.py"),  # another file
+    )
+    note = AnswerNote(id="g01", points=points)
+
+    (record,) = evaluate_answers(
+        [question()], {"g01": note}, lambda _t: PACK, FakeGenerator(HAIKU), AnswerParams(),
+        [judge()], tools(tmp_path),
+    )  # fmt: skip
+
+    assert record.points_in_context == (True, True, False, False)
+    assert record.context_points == 0.5
+
+
+@pytest.mark.parametrize(
+    ("found", "correctness", "cause"),
+    [
+        ((True, True, False), 2, "generation"),  # most of the code was there
+        ((True, False, False), 2, "search"),  # most of it was not
+        ((True, False), 3, "generation"),  # half is enough
+        ((False, False), 5, "ok"),  # right is right
+    ],
+)
+def test_the_cause_follows_the_share_of_key_points_whose_code_was_in_the_context(
+    tmp_path, found, correctness, cause
+):
+    scores = {**SCORES, "correctness": {"reason": "x", "score": correctness}}
+    (record,) = run([question()], tools(tmp_path), [judge(reply=json.dumps(scores))])
+
+    assert replace(record, points_in_context=found).cause == cause

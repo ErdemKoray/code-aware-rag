@@ -31,6 +31,7 @@ def _row(name: str, records: Sequence[AnswerRecord]) -> list[str]:
         _fmt(mean([r.coverage for r in answered])),
         _fmt(mean([r.context_recall for r in answered])),
         f"{sum(r.place_in_context for r in answered)}/{len(answered)}",
+        _fmt(mean([r.context_points for r in answered if r.context_points is not None])),
     ]
 
 
@@ -43,6 +44,7 @@ GROUP_HEAD = [
     "Key points",
     "Files in context",
     "Place in context",
+    "Points' code in context",
 ]
 
 
@@ -161,9 +163,10 @@ def render_answers(section: AnswerSection) -> list[str]:
     lines += [
         "### When an answer goes wrong",
         "",
-        "An answer with correctness 3 or less is a **search** failure when the code that answers "
-        "is not in the context (no expected place and not every expected file), and a "
-        "**generation** failure when it was in the context and the answer is still not right.",
+        "An answer with correctness 3 or less is a **search** failure when less than half of the "
+        "key points have their code in the context (at least half of the cited lines are in a "
+        "block), and a **generation** failure when most of it was there and the answer is still "
+        "not right.",
         "",
         table(
             ["Cause", "Answers"],
@@ -179,7 +182,9 @@ def render_answers(section: AnswerSection) -> list[str]:
         item = record.judged()
         lines += [
             f"**{record.id}** ({record.type}, {record.source}): correctness / groundedness / "
-            f"citations = {scores}; cause by the rule: {record.cause}; files in context "
+            f"citations = {scores}; cause by the rule: {record.cause}; key points' code in "
+            f"context {sum(record.points_in_context)}/{len(record.points_in_context)}; "
+            f"files in context "
             f"{sum(record.expected_files_in_context)}/{len(record.expected_files_in_context)}; "
             f"place in context: {'yes' if record.place_in_context else 'no'}",
             "",

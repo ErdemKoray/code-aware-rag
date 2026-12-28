@@ -118,6 +118,12 @@ def signal_correlations(
         collect("correctness", lambda r: r.context_recall),
     )
     add(
+        "correctness",
+        "key points whose code is in the context (share)",
+        "positive",
+        collect("correctness", lambda r: r.context_points),
+    )
+    add(
         "groundedness",
         "identifiers in backticks that are in the context (share)",
         "positive",
