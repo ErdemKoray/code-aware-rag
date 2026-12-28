@@ -16,7 +16,7 @@ from coderag.scan import scan
 
 @pytest.fixture(scope="module")
 def repo_root() -> Path:
-    root = Settings().fastapi_repo_path
+    root = Settings().repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     return root

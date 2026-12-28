@@ -364,7 +364,7 @@ class Engine:
         anything is sent (a full index is run from the CLI, with the owner's approval).
         """
         settings = self.settings
-        root = settings.fastapi_repo_path
+        root = settings.repo_path
         if not root.is_dir():
             raise ServiceError("invalid", "the configured repository is not a directory")
         ceiling = settings.api_index_max_tokens

@@ -20,7 +20,7 @@ def no_embedder(settings):
 @pytest.fixture(autouse=True)
 def setup(monkeypatch, tmp_path):
     monkeypatch.delenv("QDRANT_URL", raising=False)
-    monkeypatch.delenv("FASTAPI_REPO_PATH", raising=False)
+    monkeypatch.delenv("REPO_PATH", raising=False)
     monkeypatch.setenv("QDRANT_PATH", str(tmp_path / "qdrant"))
     monkeypatch.setenv("QDRANT_COLLECTION", "hybrid")
     monkeypatch.setenv("MAX_FILE_SIZE_BYTES", "500000")

@@ -27,7 +27,7 @@ def service_env(monkeypatch, tmp_path: Path) -> Settings:
     for key, value in {
         "QDRANT_PATH": tmp_path / "qdrant",
         "QDRANT_COLLECTION": "test_chunks",
-        "FASTAPI_REPO_PATH": repo,
+        "REPO_PATH": repo,
         "ANSWER_CACHE_PATH": tmp_path / "answer_cache.sqlite",
         "ANSWER_LOG_PATH": tmp_path / "answer_log.jsonl",
         "MAX_FILE_SIZE_BYTES": 500_000,

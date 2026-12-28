@@ -21,7 +21,7 @@ from coderag.embed.voyage import VoyageEmbedder
 # A live test may wait minutes for a rate limit: it gets more time than the default.
 pytestmark = [pytest.mark.live, pytest.mark.timeout(600)]
 
-CLONE = Path(Settings(_env_file=None).fastapi_repo_path)
+CLONE = Path(Settings(_env_file=None).repo_path)
 SOURCE_FILE = "fastapi/encoders.py"
 
 

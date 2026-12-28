@@ -105,7 +105,7 @@ from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
 from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import plan_dry_run, run_index
+from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
 from coderag.service.retrieval import retrieve_pack
 
 app = typer.Typer(
@@ -143,12 +143,12 @@ def format_scan_report(result: ScanResult, max_file_size_bytes: int, elapsed_sec
 def scan_command(
     path: Annotated[
         Path | None,
-        typer.Argument(help="Directory to scan. Defaults to the configured FastAPI repo."),
+        typer.Argument(help="Directory to scan. Defaults to REPO_PATH."),
     ] = None,
 ) -> None:
     """List the .py files that would be indexed, and why the others are excluded."""
     settings = Settings()
-    root = path if path is not None else settings.fastapi_repo_path
+    root = path if path is not None else settings.repo_path
     started = time.perf_counter()
     try:
         result = scan(root, settings.max_file_size_bytes)
@@ -338,9 +338,7 @@ def phase1_report(
     ] = None,
     repo: Annotated[
         Path | None,
-        typer.Option(
-            "--repo", help="Repository to measure. Defaults to the configured FastAPI repo."
-        ),
+        typer.Option("--repo", help="Repository to measure. Defaults to REPO_PATH."),
     ] = None,
     timings: Annotated[
         bool, typer.Option("--timings/--no-timings", help="Measure times (takes longer).")
@@ -348,7 +346,7 @@ def phase1_report(
 ) -> None:
     """Measure scanning, parsing and chunking, compare with Python's ast, and write the report."""
     settings = Settings()
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -394,13 +392,13 @@ LimitOption = Annotated[
 def graph_build(
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
     ] = None,
     db: DbOption = None,
 ) -> None:
     """Build the symbol graph (files, symbols, imports, calls, inheritance, dependencies)."""
     settings = Settings()
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -419,7 +417,7 @@ def graph_build(
 def graph_report(
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
     ] = None,
     db: DbOption = None,
     output: Annotated[
@@ -434,7 +432,7 @@ def graph_report(
 ) -> None:
     """Build the symbol graph, measure it and write the report (reports/graph.md)."""
     settings = Settings()
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -459,7 +457,7 @@ def graph_report(
 def embed_estimate(
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
     ] = None,
     output: Annotated[
         Path | None,
@@ -470,7 +468,7 @@ def embed_estimate(
 ) -> None:
     """Estimate the tokens and the cost of embedding every chunk (no API call is made)."""
     settings = Settings()
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -640,7 +638,7 @@ def _graph_line(difference: GraphSync, dry: bool) -> str:
 def index(
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to the configured FastAPI repo."),
+        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
     ] = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the test files out of the index.")
@@ -665,7 +663,7 @@ def index(
     Only new and changed chunks are embedded; chunks of deleted code are removed.
     """
     settings = Settings()
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
@@ -696,7 +694,7 @@ def index(
             with_graph=not no_graph,
             on_progress=progress,
         )
-    except (ManifestError, IndexMismatchError) as error:
+    except (ManifestError, IndexMismatchError, IndexRefused) as error:
         _fail(str(error))
     except EmbeddingError as error:
         _fail(
@@ -892,7 +890,7 @@ def search(
                     output = format_fused(fused[:limit], debug=debug)
                 else:
                     document_of = document_reader(
-                        DocumentMode(settings.rerank_document), settings.fastapi_repo_path, settings
+                        DocumentMode(settings.rerank_document), settings.repo_path, settings
                     )
                     ranked, _ = rerank_hits(
                         reranker, query, [item.hit for item in fused], document_of, limit
@@ -1240,7 +1238,7 @@ def migrate_sparse(
     ] = None,
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository the source was made from. Defaults to FastAPI."),
+        typer.Option("--repo", help="Repository the source was made from. Defaults to REPO_PATH."),
     ] = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="The source was made without the test files.")
@@ -1266,7 +1264,7 @@ def migrate_sparse(
         _fail("the source and the target are the same collection")
     if samples < 0:
         _fail("--samples must not be negative")
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
@@ -1311,7 +1309,7 @@ def reencode_sparse_command(
     ] = None,
     repo: Annotated[
         Path | None,
-        typer.Option("--repo", help="Repository the index was made from. Defaults to FastAPI."),
+        typer.Option("--repo", help="Repository the index was made from. Defaults to REPO_PATH."),
     ] = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="The index was made without the test files.")
@@ -1325,7 +1323,7 @@ def reencode_sparse_command(
     """
     settings = Settings()
     name = collection if collection is not None else settings.qdrant_collection
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
@@ -1458,7 +1456,7 @@ def eval_command(
         if missing:
             _fail(f"{notes} has no key points for {', '.join(missing)}")
     answer_section: AnswerSection | None = None
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     cache: QueryCache | None = None
     embedder: CachedQueryEmbedder | None = None
     rerank_cache: RerankCache | None = None
@@ -1660,6 +1658,7 @@ def _evaluate_answers(
         judge_cache,
         AnswerLog(settings.judge_log_path, "eval"),
         guard,
+        settings.project_name,
     )
 
     pack_for = make_pack_for(graph)
@@ -2127,7 +2126,7 @@ def _measure_configs(
         _fail(f"{notes} has no key points for {', '.join(missing)}")
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
-    root = repo if repo is not None else settings.fastapi_repo_path
+    root = repo if repo is not None else settings.repo_path
     fixed = settings.model_copy(
         update={
             "qdrant_path": settings.ablation_qdrant_path,

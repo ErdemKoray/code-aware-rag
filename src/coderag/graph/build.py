@@ -64,8 +64,9 @@ class SourceFile:
 
 def repository_revision(root: Path) -> str:
     """What a graph is built from: the folder name and, for a git clone, its commit."""
+    name = root.resolve().name  # "." has no name of its own
     if not (root / ".git").exists():
-        return root.name
+        return name
     try:
         done = subprocess.run(
             ["git", "--no-optional-locks", "-C", str(root), "rev-parse", "HEAD"],
@@ -74,8 +75,8 @@ def repository_revision(root: Path) -> str:
             check=False,
         )
     except OSError:
-        return root.name
-    return f"{root.name}@{done.stdout.strip()}" if done.returncode == 0 else root.name
+        return name
+    return f"{name}@{done.stdout.strip()}" if done.returncode == 0 else name
 
 
 def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) -> list[SourceFile]:

@@ -21,7 +21,7 @@ from typing import Any
 from coderag.context.pack import Pack
 from coderag.eval.answer_notes import AnswerNote, points_mentioned
 from coderag.eval.golden import GoldenQuestion
-from coderag.eval.judge import CRITERIA, JudgeItem, Judgement, judge_answer
+from coderag.eval.judge import CRITERIA, DEFAULT_PROJECT, JudgeItem, Judgement, judge_answer
 from coderag.eval.metrics import answer_source
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
 from coderag.generate.base import Generator
@@ -252,6 +252,7 @@ class Tools:
     judge_cache: AnswerCache | None
     judge_log: AnswerLog | None
     guard: SpendGuard | None = None
+    project: str = DEFAULT_PROJECT  # the name the judge is told
 
 
 ATTEMPTS = 2  # a judge reply that cannot be read is asked for again once
@@ -342,6 +343,7 @@ def evaluate_answers(
                 context=context,
                 status=answer.status,
                 answer=answer.text,
+                project=tools.project,
             )
             judgements = []
             for position, spec in enumerate(judges):

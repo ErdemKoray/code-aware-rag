@@ -107,13 +107,16 @@ def run_index(
 ) -> IndexOutcome:
     """Index the chunks (only what changed is embedded) and bring the graph up to date.
 
-    Raises `IndexRefused` when the plan needs more than `max_tokens` embedding tokens,
+    Raises `IndexRefused` when the index was made from another repository (and `recreate` is not
+    asked), or when the plan needs more than `max_tokens` embedding tokens,
     `ManifestError` or `IndexMismatchError` when the stored index is of another model, and
     `EmbeddingError` when the embedding service fails (what was stored stays; run again).
     """
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     manifest = open_manifest(settings, embedder, recreate)
     try:
+        if not recreate:
+            _check_repository(manifest, root)
         if max_tokens is not None:
             _check_tokens(settings, client, store, manifest, chunks, recreate, max_tokens)
         store.ensure(
@@ -130,6 +133,18 @@ def run_index(
     if with_graph:
         graph = sync_graph(files, settings.graph_db_path, source=repository_revision(root))
     return IndexOutcome(len(files), len(chunks), result, graph)
+
+
+def _check_repository(manifest: Manifest, root: Path) -> None:
+    """Refuse to bring an index to another repository: that would remove everything in it."""
+    made_from = (manifest.get_meta("revision") or "").partition("@")[0]
+    name = root.resolve().name
+    if made_from and made_from != name and manifest.count():
+        raise IndexRefused(
+            f"the index holds the repository {made_from!r}, not {name!r}, and indexing would "
+            "remove all of it; give the other repository a folder of its own (INDEX_DIR), or "
+            "replace this index with --recreate"
+        )
 
 
 def _check_tokens(

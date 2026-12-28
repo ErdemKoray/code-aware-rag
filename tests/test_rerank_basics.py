@@ -122,7 +122,7 @@ def test_embedding_texts_are_found_by_chunk_id_and_fall_back_to_the_text():
 
 
 def test_the_document_reader_of_the_text_mode_is_the_chunk_text():
-    reader = document_reader(DocumentMode.TEXT, Settings().fastapi_repo_path, Settings())
+    reader = document_reader(DocumentMode.TEXT, Settings().repo_path, Settings())
 
     assert reader is chunk_text
     assert reader(hit("a", text="own")) == "own"

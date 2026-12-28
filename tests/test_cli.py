@@ -44,7 +44,7 @@ def test_no_command_is_a_stub_any_more_and_ask_needs_its_question():
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch):
     # Environment variables beat .env, so these tests do not depend on the dev's .env.
-    monkeypatch.delenv("FASTAPI_REPO_PATH", raising=False)
+    monkeypatch.delenv("REPO_PATH", raising=False)
     monkeypatch.setenv("MAX_FILE_SIZE_BYTES", "500000")
     monkeypatch.setenv("MAX_CHUNK_BYTES", "4000")
 
@@ -82,7 +82,7 @@ def test_scan_command_lists_every_reason_even_when_zero(tmp_path):
 
 def test_scan_command_defaults_to_configured_repo_path(tmp_path, monkeypatch):
     touch(tmp_path, "only.py")
-    monkeypatch.setenv("FASTAPI_REPO_PATH", str(tmp_path))
+    monkeypatch.setenv("REPO_PATH", str(tmp_path))
 
     result = runner.invoke(app, ["scan"])
 

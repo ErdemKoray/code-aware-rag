@@ -214,7 +214,7 @@ def create_app(engine: Engine) -> FastAPI:
     app = FastAPI(
         title="Code-Aware RAG",
         version=version("coderag"),
-        description="Questions about the FastAPI source code, answered with citations.",
+        description="Questions about a Python code base, answered with citations.",
     )
     app.state.engine = engine
     origins = engine.settings.api_cors_origins

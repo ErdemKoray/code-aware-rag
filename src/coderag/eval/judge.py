@@ -82,6 +82,7 @@ short sentences that name the point or the claim you are judging):
 "citations": {"reason": "...", "score": 1}}
 """
 
+DEFAULT_PROJECT = "FastAPI"  # the one `RUBRIC` is written about
 MAX_TOKENS = 1_500
 EFFORT = "low"
 
@@ -103,6 +104,7 @@ class JudgeItem:
     context: str  # as the answering model got it (numbered)
     status: str
     answer: str
+    project: str = DEFAULT_PROJECT  # the code base the question is about
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +132,8 @@ def item_message(item: JudgeItem) -> str:
 
 
 def build_request(item: JudgeItem) -> GenerationRequest:
-    return GenerationRequest(RUBRIC, item.context, item_message(item), MAX_TOKENS, EFFORT)
+    rubric = RUBRIC.replace(DEFAULT_PROJECT, item.project)
+    return GenerationRequest(rubric, item.context, item_message(item), MAX_TOKENS, EFFORT)
 
 
 def _unescaped(text: str) -> dict[str, dict[str, object]] | None:
@@ -174,7 +177,7 @@ def parse_judgement(reply: str) -> dict[str, Score]:
 def cache_key(model: str, item: JudgeItem, repeat: int) -> str:
     parts = [
         JUDGE_VERSION,
-        hashlib.sha256(RUBRIC.encode()).hexdigest(),
+        hashlib.sha256(build_request(item).system.encode()).hexdigest(),
         model,
         str(repeat),
         item.question,

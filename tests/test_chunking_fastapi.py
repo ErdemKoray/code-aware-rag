@@ -31,7 +31,7 @@ class ChunkedRepo:
 @pytest.fixture(scope="module")
 def repo() -> ChunkedRepo:
     settings = Settings()
-    root = settings.fastapi_repo_path
+    root = settings.repo_path
     if not root.is_dir():
         pytest.skip(f"FastAPI clone not found at {root}")
     included = scan(root, settings.max_file_size_bytes).included
