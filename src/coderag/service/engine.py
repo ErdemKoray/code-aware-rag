@@ -182,6 +182,7 @@ class Engine:
                     else (
                         per_result if per_result is not None else settings.context_expand_per_result
                     ),
+                    fill_to=settings.context_fill_results,
                 ),
                 budget=budget if budget is not None else settings.context_token_budget,
             )

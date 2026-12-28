@@ -69,7 +69,7 @@ def retrieve_pack(
         store,
         embedder,
         query,
-        limit=chosen.expand.seeds,
+        limit=chosen.expand.wanted_results,
         fusion=fusion,
         include_tests=include_tests,
     )

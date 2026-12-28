@@ -43,6 +43,12 @@ def test_the_control_fills_the_same_budget_with_more_results():
     assert params.budget == BASE.budget
 
 
+def test_the_measured_configurations_do_not_follow_a_fill_setting():
+    filled = ContextParams(expand=ExpandParams(seeds=10, per_result=2, fill_to=50), budget=8_000)
+
+    assert {context_params(config, filled).expand.fill_to for config in CONFIGS} == {0}
+
+
 def test_configurations_are_chosen_by_key_in_their_fixed_order():
     assert [c.key for c in chosen_configs(None)] == list(CONFIG_KEYS)
     assert [c.key for c in chosen_configs("4, 1")] == ["1", "4"]

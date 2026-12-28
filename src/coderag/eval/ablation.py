@@ -41,6 +41,7 @@ class AblationConfig:
     graph: bool = False
     rerank: bool = False
     fill: bool = False  # the context takes results until the budget is full
+    top_up: bool = False  # further results fill what the results and the graph leave (S19)
 
 
 CONFIGS = (
@@ -76,6 +77,8 @@ def context_params(config: AblationConfig, base: ContextParams) -> ContextParams
             seeds=FILL_SEEDS if config.fill else base.expand.seeds,
             per_result=base.expand.per_result if config.graph else 0,
             relations=base.expand.relations,
+            # Pinned here, so the measured configurations do not change with the settings.
+            fill_to=FILL_SEEDS if config.top_up else 0,
         ),
         budget=base.budget,
     )
@@ -130,7 +133,7 @@ def pack_maker(
     """The context of a question for a configuration (None: nothing found or nothing fits)."""
 
     def pack_for(question: str) -> Pack | None:
-        results = search(question, params.expand.seeds)
+        results = search(question, params.expand.wanted_results)
         pack = build_context(results, graph, store, params) if results else None
         return pack if pack is not None and pack.parts else None
 

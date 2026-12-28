@@ -63,12 +63,21 @@ def test_the_expansion_limit_is_applied_through_the_settings(world, monkeypatch)
 
 
 def test_the_defaults_of_the_context_settings(monkeypatch):
-    for name in ("CONTEXT_SEED_RESULTS", "CONTEXT_EXPAND_PER_RESULT", "CONTEXT_TOKEN_BUDGET"):
-        monkeypatch.delenv(name, raising=False)
+    names = ("SEED_RESULTS", "EXPAND_PER_RESULT", "TOKEN_BUDGET", "FILL_RESULTS")
+    for name in names:
+        monkeypatch.delenv(f"CONTEXT_{name}", raising=False)
 
     params = ContextParams.from_settings(Settings(_env_file=None))
 
     assert (params.expand.seeds, params.expand.per_result, params.budget) == (10, 2, 8000)
+
+
+def test_the_fill_setting_reaches_the_expansion(monkeypatch):
+    monkeypatch.setenv("CONTEXT_FILL_RESULTS", "30")
+
+    params = ContextParams.from_settings(Settings(_env_file=None))
+
+    assert params.expand.fill_to == params.expand.wanted_results == 30
 
 
 def test_a_budget_below_one_is_refused():

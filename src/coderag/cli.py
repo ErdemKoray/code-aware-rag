@@ -977,6 +977,7 @@ def _context_params(
                 per_result=0
                 if no_expand
                 else (per_result if per_result is not None else settings.context_expand_per_result),
+                fill_to=settings.context_fill_results,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
@@ -1662,6 +1663,7 @@ def _evaluate_answers(
             "context_seeds": chosen.expand.seeds,
             "context_per_result": chosen.expand.per_result,
             "context_budget": chosen.budget,
+            "context_fill": chosen.expand.fill_to,
             "answer_max_tokens": params.max_tokens,
             "answer_effort": params.effort,
             "prompt_version": PROMPT_VERSION,
@@ -1706,6 +1708,7 @@ def eval_context(
                 per_result=per_result
                 if per_result is not None
                 else settings.context_expand_per_result,
+                fill_to=settings.context_fill_results,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
