@@ -21,11 +21,13 @@ from coderag.chunking.model import (
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams, build_context
 from coderag.context.expand import ExpandParams
+from coderag.context.pack import Pack
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache
 from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
+from coderag.embed.tokens import budget_tokens
 from coderag.embed.voyage import VoyageEmbedder
 from coderag.eval.context_eval import SEEDS_GRID, context_report
 from coderag.eval.diff import compare_runs, render_comparison
@@ -46,6 +48,11 @@ from coderag.eval.run import (
     with_free_id,
 )
 from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
+from coderag.generate.answer import Answer, AnswerParams, answer_question
+from coderag.generate.base import GenerationError, Generator
+from coderag.generate.cache import AnswerCache
+from coderag.generate.claude import AnthropicGenerator
+from coderag.generate.log import AnswerLog
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -492,6 +499,11 @@ def make_embedder(settings: Settings) -> Embedder:
     return VoyageEmbedder.from_settings(settings)
 
 
+def make_generator(settings: Settings, model: str) -> Generator:
+    """The generator `rag ask` uses (tests replace it with a fake)."""
+    return AnthropicGenerator.from_settings(settings, model)
+
+
 def make_reranker(settings: Settings) -> Reranker:
     """The reranker the search and eval commands use (tests replace it with a fake)."""
     return VoyageReranker.from_settings(settings)
@@ -927,16 +939,41 @@ def context(
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
     ] = False,
+    numbered: Annotated[
+        bool,
+        typer.Option(
+            "--numbered/--no-numbered",
+            help="The line number of the file before every line, as the model gets it (default).",
+        ),
+    ] = True,
 ) -> None:
     """Print the context a language model would be given for a question.
 
     The best hybrid search results, the chunks the symbol graph adds to them (the class of a
     method, the dependencies of an endpoint, what it calls, who calls it) and nothing more, packed
     into the token budget: overlapping ranges are one block, every block has a `file:lines`
-    header, and the order is fixed. The context goes to the output exactly as it would be sent;
-    what was packed is written to the error output.
+    header, and the order is fixed. The context goes to the output exactly as `rag ask` sends it
+    (every line has its line number; `--no-numbered` leaves them off, which is the text the token
+    budget counts); what was packed is written to the error output.
     """
     settings = Settings()
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    pack = _search_pack(settings, query, chosen, no_tests)
+    if pack is None:
+        typer.echo("No results.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(pack.render(numbered=numbered))
+    typer.echo(_pack_summary(pack), err=True)
+
+
+def _context_params(
+    settings: Settings,
+    seeds: int | None,
+    per_result: int | None,
+    budget: int | None,
+    no_expand: bool,
+) -> ContextParams:
+    """The context settings of a command: its options over the settings, checked."""
     try:
         chosen = ContextParams(
             expand=ExpandParams(
@@ -951,6 +988,13 @@ def context(
         _fail(str(error))
     if chosen.expand.seeds < 1:
         _fail("--seeds must be at least 1")
+    return chosen
+
+
+def _search_pack(
+    settings: Settings, query: str, chosen: ContextParams, no_tests: bool
+) -> Pack | None:
+    """Search the index for the question and pack what it finds (None: nothing found)."""
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
     embedder = _open_embedder(settings)
@@ -977,15 +1021,147 @@ def context(
     finally:
         graph.close()
         client.close()
-    if pack is None or not pack.parts:
+    return pack if pack is not None and pack.parts else None
+
+
+def _pack_summary(pack: Pack) -> str:
+    numbered = budget_tokens(pack.render(numbered=True))
+    return (
+        f"[{len(pack.parts)} blocks from {len(pack.files)} files, {pack.tokens} of "
+        f"{pack.budget} tokens ({numbered} with line numbers), "
+        f"{len(pack.left_out)} chunks left out]"
+    )
+
+
+@app.command()
+def ask(
+    question: Annotated[str, typer.Argument(help="The question to answer.")],
+    final: Annotated[
+        bool,
+        typer.Option(
+            "--final", help="Use the model of the final measurements (ANSWER_FINAL_MODEL)."
+        ),
+    ] = False,
+    model: Annotated[
+        str | None, typer.Option("--model", help="Use this model instead (it needs a list price).")
+    ] = None,
+    budget: Annotated[
+        int | None, typer.Option("--budget", help="Token budget of the context.")
+    ] = None,
+    seeds: Annotated[int | None, typer.Option("--seeds", help="Search results used.")] = None,
+    per_result: Annotated[
+        int | None, typer.Option("--per-result", help="Chunks the graph adds per result.")
+    ] = None,
+    no_expand: Annotated[
+        bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
+    ] = False,
+    no_tests: Annotated[
+        bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
+    ] = False,
+    no_cache: Annotated[
+        bool,
+        typer.Option("--no-cache", help="Do not read the answer cache (the answer is still kept)."),
+    ] = False,
+    show_context: Annotated[
+        bool, typer.Option("--show-context", help="Print the context that is sent, first.")
+    ] = False,
+    max_tokens: Annotated[
+        int | None, typer.Option("--max-tokens", help="The most the answer may write.")
+    ] = None,
+    effort: Annotated[
+        str | None, typer.Option("--effort", help="low, medium, high, xhigh or max.")
+    ] = None,
+    strict: Annotated[
+        bool, typer.Option("--strict", help="Exit with 3 when a citation is not valid.")
+    ] = False,
+) -> None:
+    """Answer a question about the code, with a citation (file:Lx-y) for every claim.
+
+    The context is the one `rag context` prints (written with line numbers, so the model can
+    cite exact lines), the answer is streamed, every citation is checked against the blocks of the
+    context and the invalid ones are listed. An answer asked for before comes from the local
+    cache and costs nothing. Tokens and cost go to the error output and to the answer log.
+    """
+    settings = Settings()
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    params = AnswerParams(
+        max_tokens=max_tokens if max_tokens is not None else settings.answer_max_tokens,
+        effort=effort if effort is not None else settings.answer_effort,
+    )
+    if params.max_tokens < 1 or params.effort not in ("low", "medium", "high", "xhigh", "max"):
+        _fail("--max-tokens must be at least 1 and --effort one of low, medium, high, xhigh, max")
+    chosen_model = model or (settings.answer_final_model if final else settings.answer_model)
+    pack = _search_pack(settings, question, chosen, no_tests)
+    if pack is None:
         typer.echo("No results.", err=True)
         raise typer.Exit(code=1)
-    typer.echo(pack.render())
-    typer.echo(
-        f"[{len(pack.parts)} blocks from {len(pack.files)} files, {pack.tokens} of "
-        f"{pack.budget} tokens, {len(pack.left_out)} chunks left out]",
-        err=True,
+    typer.echo(_pack_summary(pack), err=True)
+    if show_context:
+        typer.echo(pack.render(numbered=True), err=True)
+    try:
+        generator = make_generator(settings, chosen_model)
+    except MissingSettingError as error:
+        _fail(str(error))
+    cache = AnswerCache.open(settings.answer_cache_path)
+    log = AnswerLog(settings.answer_log_path)
+    try:
+        answer = answer_question(
+            question,
+            pack,
+            generator,
+            params=params,
+            cache=_ReadlessCache(cache) if no_cache else cache,
+            log=log,
+            spend_limit_usd=settings.answer_spend_limit_usd,
+            on_text=lambda piece: typer.echo(piece, nl=False),
+        )
+    except GenerationError as error:
+        typer.echo("", err=False)
+        _fail(str(error), code=1)
+    finally:
+        cache.close()
+    typer.echo("")
+    for line in _answer_summary(answer, log.spent_usd(), settings.answer_spend_limit_usd):
+        typer.echo(line, err=True)
+    if strict and answer.invalid_citations:
+        raise typer.Exit(code=3)
+
+
+class _ReadlessCache:
+    """An answer cache that is written but never read: `rag ask --no-cache`."""
+
+    def __init__(self, inner: AnswerCache) -> None:
+        self._inner = inner
+
+    def get(self, key: str) -> None:
+        return None
+
+    def put(self, key: str, **fields) -> None:
+        self._inner.put(key, **fields)
+
+
+def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
+    usage = answer.usage
+    price = "no list price" if answer.cost_usd is None else f"${answer.cost_usd:.4f}"
+    lines = []
+    if answer.from_cache:
+        lines.append(f"[{answer.model}: from the answer cache, nothing was sent, $0 paid]")
+        lines.append(f"[the first call cost {price}]")
+    else:
+        lines.append(f"[{answer.model}: {price}, {answer.seconds:.1f} s]")
+    lines.append(
+        f"[tokens: {usage.input_tokens} input, {usage.cache_write_tokens} written to and "
+        f"{usage.cache_read_tokens} read from the prompt cache, {usage.output_tokens} output]"
     )
+    cited = len(answer.citations)
+    lines.append(
+        f"[status {answer.status}, stopped on {answer.stop_reason}; {cited} citations, "
+        f"{len(answer.invalid_citations)} invalid]"
+    )
+    for bad in answer.invalid_citations:
+        lines.append(f"  invalid citation {bad.citation.text}: {bad.reason}")
+    lines.append(f"[spent so far: ${spent:.4f} of the ${limit:.2f} limit]")
+    return lines
 
 
 @app.command("migrate-sparse")
@@ -1560,10 +1736,3 @@ def compare_queries(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {output.as_posix()}: {len(texts)} queries")
-
-
-@app.command()
-def ask() -> None:
-    """Ask a question and get a cited answer."""
-    typer.echo("Not implemented yet.")
-    raise typer.Exit(code=1)
