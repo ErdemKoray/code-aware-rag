@@ -137,3 +137,22 @@ def test_the_share_of_points_an_answer_mentions():
     assert points_mentioned(answer, parsed) == (True, True, False)  # "None" is not a word of it
     assert coverage(answer, parsed) == pytest.approx(2 / 3)
     assert coverage("", parsed) == 0.0
+
+
+def test_every_golden_question_has_key_points_that_are_in_the_clone():
+    from pathlib import Path
+
+    from coderag.config import Settings
+    from coderag.eval.golden import load_golden
+
+    root = Path(__file__).resolve().parents[1] / "eval"
+    questions = load_golden(root / "golden.jsonl")
+    notes = load_notes(root / "answer_notes.jsonl")
+
+    assert sorted(notes) == sorted(q.id for q in questions)  # a note for each, none extra
+    clone = Settings().fastapi_repo_path
+    if not clone.is_dir():
+        pytest.skip(f"FastAPI clone not found at {clone}")
+    problems = [problem for note in notes.values() for problem in verify_note(note, clone)]
+
+    assert problems == []

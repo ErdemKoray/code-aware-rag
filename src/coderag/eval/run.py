@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from coderag.eval.answer_report import render_answers
+from coderag.eval.answers import AnswerSection, section_from_data, section_to_data
 from coderag.eval.golden import GoldenQuestion
 from coderag.eval.markdown import table
 from coderag.eval.metrics import (
@@ -79,6 +81,7 @@ class EvalRun:
     settings: Mapping[str, str | int | float]
     query_cache: Mapping[str, int] | None  # dense only: queries, cached, sent, tokens
     questions: tuple[QuestionRecord, ...]
+    answers: AnswerSection | None = None  # `rag eval --answers`: the answers and their scores
 
     @property
     def outcomes(self) -> list[Outcome]:
@@ -216,6 +219,8 @@ def to_json(run: EvalRun) -> str:
             for q in run.questions
         ],
     }
+    if run.answers is not None:
+        data["answers"] = section_to_data(run.answers)
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 
 
@@ -250,6 +255,7 @@ def from_json(text: str, where: str = "run") -> EvalRun:
             settings=data["settings"],
             query_cache=data["query_cache"],
             questions=questions,
+            answers=section_from_data(data["answers"]) if "answers" in data else None,
         )
     except (KeyError, TypeError, ValueError) as error:
         if isinstance(error, RunError):
@@ -422,6 +428,8 @@ def render_run(run: EvalRun) -> str:
             )
         lines.append("```")
     lines += ["", "`*` marks a chunk of an expected file.", ""]
+    if run.answers is not None:
+        lines += render_answers(run.answers)
     return "\n".join(lines)
 
 

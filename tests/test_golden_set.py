@@ -18,16 +18,16 @@ def questions() -> list[GoldenQuestion]:
     return load_golden(GOLDEN)
 
 
-def test_the_set_has_thirty_questions_with_ids_g01_to_g30(questions):
-    assert [q.id for q in questions] == [f"g{n:02d}" for n in range(1, 31)]
+def test_the_set_has_fifty_questions_with_ids_g01_to_g50(questions):
+    assert [q.id for q in questions] == [f"g{n:02d}" for n in range(1, 51)]
 
 
 def test_every_type_has_the_same_number_of_questions_in_each_batch(questions):
-    # g01-g15 (sprint 05) and g16-g30 (sprint 11) have three of each type.
-    for batch in (questions[:15], questions[15:]):
+    # g01-g15 (sprint 05) and g16-g30 (sprint 11) have three of each type, g31-g50 (sprint 17) four.
+    for batch, each in ((questions[:15], 3), (questions[15:30], 3), (questions[30:], 4)):
         counts = Counter(q.type for q in batch)
         assert set(counts) == set(QuestionType)
-        assert set(counts.values()) == {3}
+        assert set(counts.values()) == {each}
 
 
 def test_the_answers_come_from_the_source_and_from_the_tests(questions):
@@ -37,6 +37,7 @@ def test_the_answers_come_from_the_source_and_from_the_tests(questions):
     # More than half of the questions are answered by fastapi/ alone, and a good part by tests/.
     assert len(only_source) > len(questions) / 2
     assert len(only_tests) >= 8
+    assert len([q for q in questions[30:] if q in only_tests]) >= 5  # g31-g50 on their own
 
 
 def test_every_expected_file_is_in_an_indexed_directory(questions):
