@@ -17,6 +17,10 @@ Current sprint: **S19 — held-out evaluation**. Sprint notes live in `notes/`.
 ## Hard rules
 - Never modify anything under `data/repos/`. It is the pinned target repository; evaluation depends on it.
 - Never read or print `.env`. Settings come from `coderag.config.Settings`.
+- The held-out set (`eval/heldout.jsonl`, `eval/heldout_notes.jsonl`) is never used to choose a
+  setting, a prompt or anything else: no sweeps, grids or debugging on it. It is used only for
+  decisions fixed beforehand: write what is compared and which result leads to which decision, commit
+  that, then measure and follow it. Tune on the golden set. Record every use in `eval/README.md`.
 - You may commit after tests and ruff pass. Never push, tag or merge unless asked.
 - Never create, edit or delete files outside the repository. The only exceptions are tool caches
   (uv, ruff, pytest) and pytest's temporary directories. Put temporary scripts and their output

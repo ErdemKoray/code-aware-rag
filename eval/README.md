@@ -21,13 +21,28 @@ retrieval (does the right file, symbol or line range come back?) and, with `--an
 `answer_notes.jsonl` holds, for every one of the 50 questions, the **key points** a correct answer
 must state (below).
 
+## The held-out set (`heldout.jsonl`, `heldout_notes.jsonl`)
+
+25 more questions, `h01`-`h25`, five of each type, with their key points (`heldout_notes.jsonl`, same
+format as `answer_notes.jsonl`). The pipeline's settings were chosen on the golden set, so what the
+golden set says about them flatters them; these questions were chosen on nothing.
+
+**The rule.** The held-out set is never used to choose anything: no sweep, grid, prompt change or
+debugging on it. It is used only for decisions fixed beforehand: what is compared and which result
+leads to which decision is written and committed first, then it is measured and the rule followed.
+A number seen once is no longer unseen, so every use is listed here:
+
+| Sprint | Decision | Result |
+|---|---|---|
+| 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
+
 ## Schema
 
 One JSON object per line. Unknown fields are rejected.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | string | yes | Unique, `g01` … `g50` |
+| `id` | string | yes | Unique, `g01` … `g50` (held-out set: `h01` … `h25`) |
 | `question` | string | yes | One line, English, how a FastAPI user would ask it. Must not name a file (no `.py`) |
 | `type` | string | yes | `definition`, `how_it_works`, `flow`, `dependencies` or `multi_file` (below) |
 | `expected_files` | list of strings | yes | Repository-relative `.py` paths with `/`, of files that are **indexed**: under `fastapi/` or `tests/`, never `docs_src/` or `scripts/`. A `multi_file` question lists at least two |
@@ -208,3 +223,36 @@ cited lines. A point that fails the check is corrected against the clone or drop
 trust. The judge reads the `point` sentences as the reference answer, and the share of points whose
 `terms` all appear in an answer (word-boundary, case-insensitive) is the "key-point coverage" signal
 the judge is compared with.
+
+## How the held-out set was written (sprint 19)
+
+**The questions.** A fresh subagent got the instruction of `g01`-`g15` above with these changes: 25
+questions `h01` ... `h25`, five of each type; at least 13 answered by `fastapi/` alone and at least 6
+by `tests/` alone; "cover many different parts of the code base, not only the best-known ones"; and
+the list of what not to open also named `data/out/`, `data/index/` and the git history. It was not
+given the project's code, any result or the golden set.
+
+**What it did see.** The tool it runs in put the project's `CLAUDE.md`, the git status with recent
+commit titles and the owner's instructions for the sprint into its context. Those name the settings
+to be compared; they hold no question, code or result. Its tool calls, and those of the key-point
+writer, were read back from their transcripts: every `Read`, `Grep` and `Glob` stayed inside the
+clone.
+
+**Overlap with the golden set.** The writer could not know what was taken, and 50 questions cover
+much of FastAPI. A question was replaced when it shared at least 75 % of its `expected_symbols` with
+a golden one (the rule of the golden set itself), or asked mostly for facts that are key points of a
+golden question. The same subagent was asked for replacements in three rounds (14, 8 and 3
+questions), each time told only which of its own topics were taken and which symbols to stay away
+from; 11 questions are from its first draft. Nothing was edited by hand. So the set is **not** what a
+user would ask at random: it leans away from the areas the golden set covers, mostly off the core
+request path. `h04`, `h12` and `h24` still share one of two symbols with golden questions, `h19`,
+`h20` and `h23` one of three. No question has its answer in both `fastapi/` and `tests/`.
+
+**Key points.** A second fresh subagent saw the clone and the questions with their expected files and
+symbols, not the line ranges or notes, nothing of the project's results, and not the golden set. All
+109 points pass `verify_note`, and each was then read beside its cited lines: one sentence (`h11`,
+point 2) claimed more than the code shows and was corrected; no term, quote or line was changed.
+
+`tests/test_heldout_set.py` checks the files against the clone and keeps every question under the
+75 % mark against both sets.
+
