@@ -86,3 +86,125 @@ sona almak) bir ayar seçimi; bu 10 soruda yapılmaz, golden sette denenmeli. A�
 route ve dependency 0 (yanlış pozitif yok); test chunk'ı %49 (FastAPI %88), `RRF_TEST_WEIGHT=0,8`
 görünür zarar vermedi; `docs_src`/`scripts` budaması ve `examples/`'ın kaynak sayılması genel
 repo için varsayım.
+
+## 3. Bağımsız kod incelemesi
+
+Kodu yazmamış bir subagent yalnız repoyu gördü ve mimariyi, hataları, güvenliği ve test boşluklarını
+inceledi (betikleri `data/out/s20_review/`, commit edilmiyor). Proje dosyalarını değiştirmedi. Kendisinin
+bildirdiği sapma: servis testlerinin gerçek `data/index/judge_log.jsonl`'yi okuduğunu testleri
+çalıştırdıktan sonra fark etti (ekrana bir şey yazılmadı); bu aşağıdaki 16. bulgu.
+
+### Yüksek
+
+| # | Bulgu | Durum |
+|---|---|---|
+| 1 | Kimliksiz `POST /index` indeksi yok edebilir ya da harcamayı tekrarlatabilir | Düzeltildi: varsayılan kapalı |
+| 2 | İstemci cevabın maliyetini seçiyor (final model, önbellek atlama, büyük bağlam) | Düzeltildi: reddediliyor. İstemci başına hız sınırı ve `/search`, `/context` gömme tavanı **açık** |
+| 3 | Sorgu genel kilidin içinde gömülüyor; yavaş servis herkesi bekletiyor | Düzeltildi. Sınırlı bekleme (429/503) **açık** |
+
+### Orta
+
+| # | Bulgu | Durum |
+|---|---|---|
+| 4 | `pack()` parça sayısında O(n²), büyük isteklerde ~9 s | API tavanlarıyla sınırlı; algoritma **açık** |
+| 5 | Yarıda kalan ilk koşudan sonra "başka repo" koruması atlanıyor | Düzeltildi |
+| 6 | Boş ya da checkout edilmemiş klasör indeksi siliyor | Düzeltildi (`--allow-removal`) |
+| 7 | Cevap günlüğü eşzamanlı yazmaya ve yarım satıra dayanıksız | Düzeltildi. Süreçler arası ekleme **açık** |
+| 8 | `Host` kontrolü yok (DNS rebinding) | Düzeltildi |
+
+### Düşük
+
+| # | Bulgu | Durum |
+|---|---|---|
+| 9 | Önbellek yazımı hata verirse harcama günlüğe düşmüyor | Düzeltildi |
+| 10 | En kötü durum maliyeti düşük hesaplanıyor | Düzeltildi. İlk metinden önce kopan akışın sayılmaması **açık** (K5) |
+| 11 | `kinds` sınırsız; istek gövdesi boyutu sınırsız | `kinds` düzeltildi; gövde sınırı **açık** |
+| 12 | Sağlayıcının hata metni istemciye gidiyor | **Açık** |
+| 13 | İndeks işinin istisnaları loglanmıyor | Düzeltildi |
+| 14 | Uzun metot zincirleri indekslemeyi doğrusal üstü yavaşlatıyor (800'lük zincir 67 s) | **Açık** |
+| 15 | `--recreate`, tavan reddinden önce eski manifest'i siliyor | Düzeltildi |
+
+### Test boşlukları ve karmaşıklık
+
+| # | Bulgu | Durum |
+|---|---|---|
+| 16 | Testler gerçek hakem günlüğünü okuyor; Voyage'a ağ engeli yok | Düzeltildi |
+| 17 | Bazı davranışların testi yok | Çoğu eklendi |
+| 18 | `cli.py` (~2350 satır) servisi tekrar ediyor (`search` ↔ `retrieve_hits`, `_context_params` ↔ `Engine.context_params`); eval akışı `eval/`'a ait | **Açık**. Kullanılmayan `JobRunner.running()` silindi; `make_batches` yalnız testlerde, kaldı |
+
+### Düzeltme kararları
+
+**K15 — Testler gerçek veriye ve ağa dokunamaz.** Bütün indeks, önbellek ve günlük yolları testte geçici
+klasöre gidiyor; gerçek Voyage taşıyıcısı engelli (`live` testler dışında). Pencereli sınırla testlerin
+sonucu bugünkü harcamaya bağlı olabilirdi.
+
+**K16 — Okunamayan günlük satırı atlanır, uyarı verilir.** Tek bozuk satır her isteği düşürmesin; yeni
+satır yarım satırın üstüne yazılmıyor. Bedeli: bozuk satırdaki tutar sayılmaz.
+
+**K17 — Silme eşiği yarı.** Sıfır chunk'a ya da saklananın yarısından fazlasını kalıcı silmeye giden
+koşu reddediliyor. Normal bir güncelleme buna yaklaşmaz; yanlış ya da boş klasör hepsini siler. Reddedilen
+koşu hiçbir şeyi değiştirmiyor.
+
+**K18 — Kimlik doğrulaması olmayan API'de pahalı ve yazan her şey kapalı başlar.**
+`API_INDEX_ENABLED=false`, `API_ALLOW_COSTLY_OPTIONS=false` (ayarlardan **az** istemek serbest),
+`API_ALLOWED_HOSTS=127.0.0.1,localhost,[::1]`. `rag serve --host X` verilen adresi listeye ekliyor.
+Davranış değişikliği: yerelde servis üzerinden indeksleyen biri artık ayarı açmalı.
+
+**K19 — Açık bırakılanlar.** İstemci başına hız sınırı, gövde sınırı ve hata metni, demo tasarımıyla
+birlikte karar verilecek işler (kimlik doğrulama yokken tek başlarına yeterli değil). `cli.py`
+ayrıştırması davranış değiştirmeyen büyük bir iş; hardening'in sonunda riskine değmezdi.
+
+Gerçek sunucuda denendi (`rag serve`, localhost): `/health` 200, yanlış `Host` 400, `POST /index` 403,
+final model 403, önbellekteki soru $0 ile cevaplandı.
+
+## 4. README
+
+**K20 — README tek sayfa, komut başvurusu `docs/reference.md`'ye.** Eski README 549 satırdı ve bir
+başvuru kitabıydı; yenisi 126 satır: örnek, mimari diyagramı, sonuçlar, sınırlar, kurulum. Ayrıntı
+silinmedi, taşındı ve güncellendi; bağlantılar bir betikle kontrol edildi (kırık yok).
+
+**K21 — Sonuçlar, zayıf yanlarıyla.** S18'de sözdizimi ağacı + hibrit sıralamayı iyileştirdi ama sabit
+boyutlu parçalara göre cevap doğruluğunu değiştirmedi (3,42 ↔ 3,42); S17'de Sonnet'in 3,54'ü kendi
+hakemiyle, aynı hakemle Haiku'dan iyi değil. İkisi de README'de yazıyor. Örnek çıktı gerçek bir
+koşudan, ilk dört madde alındı ve kısaltıldığı belirtildi.
+
+## 5. Adımlar
+
+| Adım | Commit |
+|---|---|
+| Sprint satırı | `4c522cd` |
+| Günlük ve aylık harcama sınırı, eval ayrı | `dd5b0ca` |
+| Repo ve indeks dizini ayardan | `59a944a` |
+| Click soruları | `01fc790` |
+| Not: harcama sınırı ve repo seçimi | `28a868a` |
+| `src/` düzeni düzeltmesi | `a633fe6` |
+| Click'te ilk ölçüm (eski graf) | `35b7ff2` |
+| İkinci repo raporu | `db12099` |
+| Testlerin gerçek veriden ayrılması | `474e7f3` |
+| Maliyet günlüğü düzeltmesi | `bac95e4` |
+| İndeks korumaları | `108a783` |
+| API sertleştirme | `3858685` |
+| README ve referans | `4990ced` |
+
+## 6. Testler ve harcama
+
+- 1836 test geçti, 6 `live` seçilmedi (Python 3.14 ve **3.12.15**, `data/out/venv312`); ruff check ve
+  format temiz.
+- FastAPI indeksi bozulmadı: `rag index --dry-run` 5604 chunk, 0 ekleme/güncelleme/silme, graf güncel.
+  İki klon da değişmedi.
+- Gerçek günlük kontrolü: S20 öncesi satırlar hiçbir pencereye girmiyor (K3).
+
+| | Harcanan | %25 payla | Sınır |
+|---|---:|---:|---:|
+| Claude API (click: 0,085 $; örnek soru: 0,002 $) | 0,087 $ | 0,109 $ | 0,75 $ |
+| Voyage (click indeksi 290.876; sorgular birkaç yüz) | ≈ 291.100 token | ≈ 363.900 token | 1.000.000 |
+
+## Açık işler
+
+- İnceleme: istemci başına hız sınırı, `/search` ve `/context` gömme tavanı, sınırlı bekleme, gövde
+  sınırı, sağlayıcı hata metni, süreçler arası günlük, `pack()` ve uzun zincir performansı, `cli.py`
+  ayrıştırması.
+- Hub callee'ler bağlamı dolduruyor (K13): golden sette denenmeli.
+- Route/`Depends` FastAPI dışında işlevsiz; `docs_src`/`scripts` budaması ve `examples/` varsayımları (K14).
+- İki ayrı süreç süren harcamayı paylaşmıyor (K4).
+- Demo'dan önce Anthropic konsolunda da aylık sınır koyulmalı.
