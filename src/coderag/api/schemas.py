@@ -142,6 +142,17 @@ class Citation(Response):
     reason: str = Field(description="Why it is not valid; empty when it is.")
 
 
+class CodeResponse(Response):
+    path: str
+    start_line: int
+    end_line: int = Field(description="The last line given; the file may end before the request.")
+    line_count: int = Field(description="Lines of the whole file.")
+    lines: list[str]
+    inside: str | None = Field(
+        description="The quotes of the string (a docstring) that the first line is inside of."
+    )
+
+
 class LinkOut(Response):
     resolution: str
     target: str | None
@@ -258,6 +269,39 @@ class StartEvent(BaseModel):
     context_tokens: int
 
 
+class TraceLink(Response):
+    relation: str = Field(description="class, dependency, callee or caller.")
+    of: str = Field(description="The symbol of the search result, `path::qualified.name`.")
+    result: int = Field(description="The place of that search result.")
+
+
+class TraceBlock(Response):
+    path: str
+    start_line: int
+    end_line: int
+    names: list[str]
+    origin: Literal["search", "graph", "fill"] = Field(
+        description="A first search result, added by the symbol graph, or a further result."
+    )
+    result: int | None = Field(description="Its best place in the search; null: only the graph.")
+    dense_rank: int | None
+    sparse_rank: int | None
+    links: list[TraceLink]
+    pieces: list[int] = Field(description="Its chunks, as places in the list of all chunks.")
+
+
+class TraceEvent(Response):
+    """`event: trace`: how the context was found, block by block, in the order it was sent."""
+
+    blocks: list[TraceBlock]
+    seeds: int
+    tokens: int
+    budget: int
+    left_out: int
+    pieces: int = Field(description="Chunks in the index; 0 when not known.")
+    source_pieces: int = Field(description="Those outside the tests; they come first.")
+
+
 class DeltaEvent(BaseModel):
     """`event: delta`: a piece of the answer, in order. Joined they are the answer text."""
 
@@ -288,6 +332,39 @@ class DoneEvent(BaseModel):
     daily_limit_usd: float
     spent_month_usd: float
     monthly_limit_usd: float
+
+
+class RecordedDone(BaseModel):
+    """`done` of a recorded answer: without what it said about the service at that time."""
+
+    status: str
+    model: str
+    stop_reason: str
+    usage: Usage
+    cost_usd: float | None
+    seconds: float
+
+
+class ExampleLink(BaseModel):
+    slug: str
+    label: str
+    type: str = Field(description="Its kind in the golden set.")
+    question: str
+
+
+class ExampleList(BaseModel):
+    source: dict[str, str] = Field(description="What the recorded answers were made from.")
+    examples: list[ExampleLink]
+
+
+class ExampleAnswer(ExampleLink):
+    """A recorded answer: the events of `/query`, by name, with the text in one piece."""
+
+    start: StartEvent
+    trace: TraceEvent
+    text: str
+    sources: SourcesEvent
+    done: RecordedDone
 
 
 class ErrorEvent(ErrorBody):

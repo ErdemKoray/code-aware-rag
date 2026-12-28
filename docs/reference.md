@@ -244,7 +244,7 @@ Tests never reach the API: they use `FakeGenerator` (same input, same answer, no
 
 ### HTTP API
 
-`rag serve [--host H] [--port P]` runs the API (uvicorn). It listens on **127.0.0.1:8000** only; any other address needs `--allow-remote` (there is no authentication, and every question can spend the Voyage and Anthropic budget). Interactive docs are at `/docs`. Every route calls the same functions as the CLI (`coderag.service`); the API layer only turns requests into calls and results into JSON.
+`rag serve [--host H] [--port P]` runs the API and the [web page](#web-page) (uvicorn). It listens on **127.0.0.1:8000** only; any other address needs `--allow-remote` (there is no authentication, and every question can spend the Voyage and Anthropic budget). Interactive docs are at `/docs`. Every route calls the same functions as the CLI (`coderag.service`); the API layer only turns requests into calls and results into JSON.
 
 | Route | What it does |
 |---|---|
@@ -253,14 +253,18 @@ Tests never reach the API: they use `FakeGenerator` (same input, same answer, no
 | `POST /context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
 | `GET /symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
 | `POST /index` | Start a background index job (`202`), off unless `API_INDEX_ENABLED` is set; `GET /index` and `GET /index/{id}` give its state and progress |
+| `GET /code?path=&start=&end=` | Lines of an indexed file, at most 400 at once, to show what a citation points at |
+| `GET /examples`, `GET /examples/{slug}` | The example questions of the page and their recorded answers; they need no key, index or budget (the code of their footnotes comes from `/code`) |
 | `GET /health` | Whether there is an index and a graph, how many points, which keys are set (never the keys), what asking has spent today and this month |
 
-**The stream of `/query`** is `start` (model, blocks, tokens of the context), many `delta` (a piece of the answer, in order), `sources` (every block of the context with file, lines, names, score and whether a valid citation falls in it, and every citation with its check) and `done` (status, model, tokens, cost, what was paid, spent today and this month with their limits). A failure after the first word ends the stream with an `error` event; one before it is an ordinary HTTP error with `{"code", "detail"}` (403 `not_allowed`, 404 nothing found, 409 no index, 429 spend limit, 502 upstream failure, 503 key not set or an index job running).
+**The stream of `/query`** is `start` (model, blocks, tokens of the context), `trace` (how each block of the context was found: its place in the two searches, or the result the graph reached it from), many `delta` (a piece of the answer, in order), `sources` (every block of the context with file, lines, names, score and whether a valid citation falls in it, and every citation with its check) and `done` (status, model, tokens, cost, what was paid, spent today and this month with their limits). A failure after the first word ends the stream with an `error` event; one before it is an ordinary HTTP error with `{"code", "detail"}` (403 `not_allowed`, 404 nothing found, 409 no index, 429 spend limit, 502 upstream failure, 503 key not set or an index job running).
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/query -H "Content-Type: application/json" \
      -d '{"question": "How does OAuth2PasswordBearer read the token?"}'
 ```
+
+**`/code` reads nothing but the index's own files.** A path is served only if it is exactly the path of a file in the symbol graph; it must still lie in the repository after links are resolved, and still have the content that was indexed (`409 index_mismatch` otherwise, because its line numbers have moved). `inside` in the reply gives the closing quotes when the first line is in the middle of a string.
 
 **What is off by default.** The service has no authentication, so what a stranger could do with it has to be asked for:
 
@@ -283,6 +287,17 @@ There is no rate limit per client; the [spend limits](#spend-limits) bound what 
 | `ANSWER_DAILY_LIMIT_USD`, `ANSWER_MONTHLY_LIMIT_USD` | 0.50, 5.00 | [Spend limits](#spend-limits); the API answers under them |
 
 Tests use `TestClient` with the fake embedder and generator; no request leaves the machine. Decisions, the live check and the spending: [notes/sprint-16.md](../notes/sprint-16.md).
+
+### Web page
+
+`rag serve` answers `/` with a page to ask from. It is plain HTML, CSS and JavaScript modules in `src/coderag/api/web/`: there is no build step, the fonts are in the package, and the page loads nothing from another host (a content security policy enforces it). It uses the routes above and nothing else.
+
+- It opens on a recorded answer; `/?example=<slug>` opens a given one. The recorded answers keep working when the budget is used up, while the index is updated, and without any keys. Opening the code of a footnote reads the clone and the symbol graph; without them the note only links to GitHub.
+- A footnote opens the lines it cites. One that failed the citation check is red and says why.
+- "How this answer was made" draws the way from the question to the footnotes: which search found each block, what the call graph added, and what was cited. On a narrow screen it is a list.
+- The texts of the page are about FastAPI, the repository the recorded answers were made from.
+
+`rag record-examples [-o FILE] [--golden FILE]` answers the example questions again and writes `src/coderag/api/examples.json`. Run it after a change of the pinned repository, the prompt or the retrieval settings. Answers in the cache are free; the others cost about $0.002 each and count towards the spend limits. The questions are listed in `src/coderag/api/examples.py`.
 
 ### Incremental indexing
 
@@ -416,6 +431,8 @@ src/coderag/
     retrieval.py  # search and context, the steps the CLI and the API share
     indexing.py   # bring the index and the graph up to date (the steps of `rag index`)
     engine.py     # what a running service holds: the index, the models, the lock, the jobs
+    trace.py      # how every block of a context was found
+    source.py     # lines of indexed files, and no others
     stream.py     # an answer produced on a thread and read as events
     jobs.py       # background index jobs, one at a time
     errors.py     # the error codes a client can act on
@@ -423,6 +440,9 @@ src/coderag/
     schemas.py    # request and response models
     sse.py        # the events of /query as server-sent events
     app.py        # the routes and the app (no logic of its own)
+    page.py       # serves the web page: headers, media types
+    examples.py   # the example questions of the page; examples.json holds their answers
+    web/          # the page: HTML, CSS, JavaScript modules, fonts
   eval/
     ast_check.py  # compares the chunks with Python's own parser
     markdown.py   # number, table and timing-block helpers for the reports

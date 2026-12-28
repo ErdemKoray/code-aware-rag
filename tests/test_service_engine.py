@@ -6,7 +6,7 @@ from coderag.generate.fake import FakeGenerator
 from coderag.generate.log import AnswerLog, LogRecord
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
-from coderag.service.stream import Delta, Failed, Finished, Started
+from coderag.service.stream import Delta, Failed, Finished, Started, Traced
 
 
 @pytest.fixture
@@ -127,9 +127,10 @@ def test_an_answer_streams_pieces_then_the_sources(indexed):
     events = events_of(stream)
     kinds = [type(event) for event in events]
     assert kinds[0] is Started and kinds[-1] is Finished
-    assert all(kind is Delta for kind in kinds[1:-1]) and len(kinds) > 3
+    assert kinds[1] is Traced
+    assert all(kind is Delta for kind in kinds[2:-1]) and len(kinds) > 3
     finished = events[-1]
-    assert "".join(event.text for event in events[1:-1]) == finished.answer.text
+    assert "".join(event.text for event in events[2:-1]) == finished.answer.text
     assert finished.answer.status == "ANSWERED" and not finished.answer.invalid_citations
     assert any(block.cited for block in finished.blocks)
     assert all(item.valid for item in finished.citations) and finished.citations

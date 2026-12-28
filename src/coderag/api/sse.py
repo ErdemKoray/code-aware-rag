@@ -1,7 +1,7 @@
 """The events of `POST /query` written as server-sent events (S16).
 
-Order of a stream: `start`, then `delta` for every piece of the answer, then `sources` and `done`;
-a stream that fails after it started ends with `error` instead. Each event is
+Order of a stream: `start` and `trace`, then `delta` for every piece of the answer, then
+`sources` and `done`; a stream that fails after it started ends with `error` instead. Each event is
 `event: <name>\\ndata: <one line of JSON>\\n\\n`.
 """
 
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool
 
 from coderag.api import schemas
-from coderag.service.stream import AnswerStream, Delta, Event, Failed, Finished, Started
+from coderag.service.stream import AnswerStream, Delta, Event, Failed, Finished, Started, Traced
 
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
@@ -33,6 +33,8 @@ def encode(event: Event) -> Iterator[str]:
                 context_tokens=event.context_tokens,
             ),
         )
+    elif isinstance(event, Traced):
+        yield format_event("trace", schemas.TraceEvent.model_validate(event.trace))
     elif isinstance(event, Delta):
         yield format_event("delta", schemas.DeltaEvent(text=event.text))
     elif isinstance(event, Finished):

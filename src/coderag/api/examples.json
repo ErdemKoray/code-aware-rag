@@ -1,0 +1,5448 @@
+{
+ "source": {
+  "repository": "fastapi",
+  "revision": "fastapi@f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007",
+  "prompt_version": "v2",
+  "embedding_model": "voyage-4"
+ },
+ "examples": [
+  {
+   "slug": "oauth2-token",
+   "golden_id": "g04",
+   "label": "How is an OAuth2 token read?",
+   "type": "how_it_works",
+   "question": "How does OAuth2PasswordBearer pull the token out of a request, and what does it do when the Authorization header is missing or is not a bearer one?",
+   "text": "`OAuth2PasswordBearer` gets the token in its `__call__` method. It reads the `Authorization` header, splits it into scheme and parameter with `get_authorization_scheme_param`, and returns the parameter if the scheme is `bearer` (case-insensitive) [fastapi/security/oauth2.py:L536-544] [fastapi/security/utils.py:L1-7]. The helper returns `(\"\", \"\")` for a missing header; otherwise it splits on the first space and strips the rest [fastapi/security/utils.py:L4-7].\n\nWhen the header is missing, or the scheme is not `bearer`, the behavior depends on `auto_error`, which defaults to `True`:\n- If `auto_error` is true, it raises the error from `make_not_authenticated_error()`: HTTP 401 with detail \"Not authenticated\" and a `WWW-Authenticate: Bearer` header [fastapi/security/oauth2.py:L539-541] [fastapi/security/oauth2.py:L417-421].\n- If `auto_error` is false, it returns `None` instead [fastapi/security/oauth2.py:L542-543].\n\nThe tests match this. A request with no header gets 401 with that detail and challenge [tests/test_security_oauth2.py:L57-61]. With `auto_error=False`, the endpoint receives `None` when no token is sent and the token string when a bearer token is sent [tests/test_security_oauth2_password_bearer_optional.py:L11-15] [tests/test_security_oauth2_password_bearer_optional.py:L27-30]. A header such as `Bearer  testtoken ` yields `testtoken` after stripping [tests/test_security_oauth2_authorization_code_bearer.py:L39-42], though that test targets `OAuth2AuthorizationCodeBearer`, which uses the same parsing logic [fastapi/security/oauth2.py:L642-650].",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "How does OAuth2PasswordBearer pull the token out of a request, and what does it do when the Authorization header is missing or is not a bearer one?",
+    "blocks": 33,
+    "files": 12,
+    "context_tokens": 7940
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 14,
+      "end_line": 57,
+      "names": [
+       "OAuth2PasswordRequestForm"
+      ],
+      "origin": "fill",
+      "result": 14,
+      "dense_rank": null,
+      "sparse_rank": 5,
+      "links": [],
+      "pieces": [
+       587
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 59,
+      "end_line": 159,
+      "names": [
+       "OAuth2PasswordRequestForm.__init__"
+      ],
+      "origin": "fill",
+      "result": 24,
+      "dense_rank": null,
+      "sparse_rank": 11,
+      "links": [],
+      "pieces": [
+       588
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 162,
+      "end_line": 224,
+      "names": [
+       "OAuth2PasswordRequestFormStrict"
+      ],
+      "origin": "fill",
+      "result": 18,
+      "dense_rank": null,
+      "sparse_rank": 7,
+      "links": [],
+      "pieces": [
+       589
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 330,
+      "end_line": 341,
+      "names": [
+       "OAuth2"
+      ],
+      "origin": "graph",
+      "result": 39,
+      "dense_rank": null,
+      "sparse_rank": 21,
+      "links": [
+       {
+        "relation": "class",
+        "of": "fastapi/security/oauth2.py::OAuth2.__call__",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       591
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 343,
+      "end_line": 399,
+      "names": [
+       "OAuth2.__init__"
+      ],
+      "origin": "graph",
+      "result": 16,
+      "dense_rank": null,
+      "sparse_rank": 6,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2PasswordBearer.__init__",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       592
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 401,
+      "end_line": 421,
+      "names": [
+       "OAuth2.make_not_authenticated_error"
+      ],
+      "origin": "graph",
+      "result": 48,
+      "dense_rank": null,
+      "sparse_rank": 27,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2PasswordBearer.__call__",
+        "result": 1
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2.__call__",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       593
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 423,
+      "end_line": 430,
+      "names": [
+       "OAuth2.__call__"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": 6,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       594
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 433,
+      "end_line": 440,
+      "names": [
+       "OAuth2PasswordBearer"
+      ],
+      "origin": "search",
+      "result": 2,
+      "dense_rank": 5,
+      "sparse_rank": 3,
+      "links": [],
+      "pieces": [
+       595
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 442,
+      "end_line": 534,
+      "names": [
+       "OAuth2PasswordBearer.__init__"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 22,
+      "sparse_rank": 1,
+      "links": [],
+      "pieces": [
+       596
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 536,
+      "end_line": 544,
+      "names": [
+       "OAuth2PasswordBearer.__call__"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 1,
+      "sparse_rank": 8,
+      "links": [],
+      "pieces": [
+       597
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 547,
+      "end_line": 551,
+      "names": [
+       "OAuth2AuthorizationCodeBearer"
+      ],
+      "origin": "graph",
+      "result": 13,
+      "dense_rank": 31,
+      "sparse_rank": 19,
+      "links": [
+       {
+        "relation": "class",
+        "of": "fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__call__",
+        "result": 3
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__init__",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       598
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 553,
+      "end_line": 640,
+      "names": [
+       "OAuth2AuthorizationCodeBearer.__init__"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": null,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       599
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 642,
+      "end_line": 650,
+      "names": [
+       "OAuth2AuthorizationCodeBearer.__call__"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": 2,
+      "sparse_rank": 31,
+      "links": [],
+      "pieces": [
+       600
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 1,
+      "end_line": 8,
+      "names": [
+       "<module>"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": 7,
+      "sparse_rank": 23,
+      "links": [],
+      "pieces": [
+       3651
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 11,
+      "end_line": 15,
+      "names": [
+       "read_items"
+      ],
+      "origin": "fill",
+      "result": 20,
+      "dense_rank": 10,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3652
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 27,
+      "end_line": 30,
+      "names": [
+       "test_token"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": 3,
+      "sparse_rank": 40,
+      "links": [],
+      "pieces": [
+       3655
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2.py",
+      "start_line": 57,
+      "end_line": 61,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": 4,
+      "sparse_rank": 44,
+      "links": [],
+      "pieces": [
+       3575
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 1,
+      "end_line": 12,
+      "names": [
+       "<module>"
+      ],
+      "origin": "fill",
+      "result": 15,
+      "dense_rank": 21,
+      "sparse_rank": 17,
+      "links": [],
+      "pieces": [
+       3658
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 15,
+      "end_line": 19,
+      "names": [
+       "read_items"
+      ],
+      "origin": "fill",
+      "result": 26,
+      "dense_rank": 14,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3659
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 31,
+      "end_line": 34,
+      "names": [
+       "test_token"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 8,
+      "sparse_rank": 41,
+      "links": [],
+      "pieces": [
+       3662
+      ]
+     },
+     {
+      "path": "fastapi/security/utils.py",
+      "start_line": 1,
+      "end_line": 7,
+      "names": [
+       "get_authorization_scheme_param"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2PasswordBearer.__call__",
+        "result": 1
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__call__",
+        "result": 3
+       }
+      ],
+      "pieces": [
+       608
+      ]
+     },
+     {
+      "path": "fastapi/openapi/models.py",
+      "start_line": 377,
+      "end_line": 381,
+      "names": [
+       "OAuthFlows"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2PasswordBearer.__init__",
+        "result": 4
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__init__",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       287
+      ]
+     },
+     {
+      "path": "tests/test_dependency_paramless.py",
+      "start_line": 1,
+      "end_line": 12,
+      "names": [
+       "<module>"
+      ],
+      "origin": "fill",
+      "result": 11,
+      "dense_rank": 13,
+      "sparse_rank": 20,
+      "links": [],
+      "pieces": [
+       1257
+      ]
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 140,
+      "end_line": 195,
+      "names": [
+       "HTTPBasic.__init__"
+      ],
+      "origin": "fill",
+      "result": 23,
+      "dense_rank": null,
+      "sparse_rank": 10,
+      "links": [],
+      "pieces": [
+       577
+      ]
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 254,
+      "end_line": 301,
+      "names": [
+       "HTTPBearer.__init__"
+      ],
+      "origin": "fill",
+      "result": 12,
+      "dense_rank": null,
+      "sparse_rank": 4,
+      "links": [],
+      "pieces": [
+       581
+      ]
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 303,
+      "end_line": 316,
+      "names": [
+       "HTTPBearer.__call__"
+      ],
+      "origin": "fill",
+      "result": 17,
+      "dense_rank": 12,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       582
+      ]
+     },
+     {
+      "path": "tests/test_security_openid_connect.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "origin": "fill",
+      "result": 19,
+      "dense_rank": 9,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3672
+      ]
+     },
+     {
+      "path": "fastapi/security/api_key.py",
+      "start_line": 179,
+      "end_line": 228,
+      "names": [
+       "APIKeyHeader.__init__"
+      ],
+      "origin": "fill",
+      "result": 21,
+      "dense_rank": null,
+      "sparse_rank": 9,
+      "links": [],
+      "pieces": [
+       561
+      ]
+     },
+     {
+      "path": "fastapi/security/api_key.py",
+      "start_line": 267,
+      "end_line": 316,
+      "names": [
+       "APIKeyCookie.__init__"
+      ],
+      "origin": "fill",
+      "result": 25,
+      "dense_rank": null,
+      "sparse_rank": 12,
+      "links": [],
+      "pieces": [
+       564
+      ]
+     },
+     {
+      "path": "tests/test_security_openid_connect_description.py",
+      "start_line": 43,
+      "end_line": 47,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "origin": "fill",
+      "result": 22,
+      "dense_rank": 11,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3681
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 13,
+      "end_line": 15,
+      "names": [
+       "read_items"
+      ],
+      "origin": "fill",
+      "result": 32,
+      "dense_rank": 17,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3583
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 33,
+      "end_line": 36,
+      "names": [
+       "test_token"
+      ],
+      "origin": "fill",
+      "result": 28,
+      "dense_rank": 15,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3587
+      ]
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 39,
+      "end_line": 42,
+      "names": [
+       "test_token_with_whitespaces"
+      ],
+      "origin": "fill",
+      "result": 30,
+      "dense_rank": 16,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3588
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7940,
+    "budget": 8000,
+    "left_out": 19,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 14,
+      "end_line": 57,
+      "names": [
+       "OAuth2PasswordRequestForm"
+      ],
+      "reasons": [
+       "search result 14"
+      ],
+      "score": 0.05,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 59,
+      "end_line": 159,
+      "names": [
+       "OAuth2PasswordRequestForm.__init__"
+      ],
+      "reasons": [
+       "search result 24"
+      ],
+      "score": 0.03571428571428571,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 162,
+      "end_line": 224,
+      "names": [
+       "OAuth2PasswordRequestFormStrict"
+      ],
+      "reasons": [
+       "search result 18"
+      ],
+      "score": 0.04411764705882353,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 330,
+      "end_line": 341,
+      "names": [
+       "OAuth2"
+      ],
+      "reasons": [
+       "class of fastapi/security/oauth2.py::OAuth2.__call__ (result 8); search result 39"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 343,
+      "end_line": 399,
+      "names": [
+       "OAuth2.__init__"
+      ],
+      "reasons": [
+       "callee of fastapi/security/oauth2.py::OAuth2PasswordBearer.__init__ (result 4); search result 16"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 401,
+      "end_line": 421,
+      "names": [
+       "OAuth2.make_not_authenticated_error"
+      ],
+      "reasons": [
+       "callee of fastapi/security/oauth2.py::OAuth2PasswordBearer.__call__ (result 1); callee of fastapi/security/oauth2.py::OAuth2.__call__ (result 8); search result 48"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 423,
+      "end_line": 430,
+      "names": [
+       "OAuth2.__call__"
+      ],
+      "reasons": [
+       "search result 8"
+      ],
+      "score": 0.0625,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 433,
+      "end_line": 440,
+      "names": [
+       "OAuth2PasswordBearer"
+      ],
+      "reasons": [
+       "search result 2"
+      ],
+      "score": 0.12435897435897436,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 442,
+      "end_line": 534,
+      "names": [
+       "OAuth2PasswordBearer.__init__"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.09943181818181818,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 536,
+      "end_line": 544,
+      "names": [
+       "OAuth2PasswordBearer.__call__"
+      ],
+      "reasons": [
+       "search result 1"
+      ],
+      "score": 0.13257575757575757,
+      "cited": true
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 547,
+      "end_line": 551,
+      "names": [
+       "OAuth2AuthorizationCodeBearer"
+      ],
+      "reasons": [
+       "class of fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__call__ (result 3); class of fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__init__ (result 9); search result 13"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 553,
+      "end_line": 640,
+      "names": [
+       "OAuth2AuthorizationCodeBearer.__init__"
+      ],
+      "reasons": [
+       "search result 9"
+      ],
+      "score": 0.0625,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 642,
+      "end_line": 650,
+      "names": [
+       "OAuth2AuthorizationCodeBearer.__call__"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.1016260162601626,
+      "cited": true
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 1,
+      "end_line": 8,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.06524064171122994,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 11,
+      "end_line": 15,
+      "names": [
+       "read_items"
+      ],
+      "reasons": [
+       "search result 20"
+      ],
+      "score": 0.04000000000000001,
+      "cited": true
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 27,
+      "end_line": 30,
+      "names": [
+       "test_token"
+      ],
+      "reasons": [
+       "search result 5"
+      ],
+      "score": 0.07353846153846154,
+      "cited": true
+     },
+     {
+      "path": "tests/test_security_oauth2.py",
+      "start_line": 57,
+      "end_line": 61,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "reasons": [
+       "search result 6"
+      ],
+      "score": 0.06825396825396826,
+      "cited": true
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 1,
+      "end_line": 12,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 15"
+      ],
+      "score": 0.04802867383512545,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 15,
+      "end_line": 19,
+      "names": [
+       "read_items"
+      ],
+      "reasons": [
+       "search result 26"
+      ],
+      "score": 0.03333333333333333,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_password_bearer_optional_description.py",
+      "start_line": 31,
+      "end_line": 34,
+      "names": [
+       "test_token"
+      ],
+      "reasons": [
+       "search result 10"
+      ],
+      "score": 0.05620915032679739,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/utils.py",
+      "start_line": 1,
+      "end_line": 7,
+      "names": [
+       "get_authorization_scheme_param"
+      ],
+      "reasons": [
+       "callee of fastapi/security/oauth2.py::OAuth2PasswordBearer.__call__ (result 1); callee of fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__call__ (result 3)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/openapi/models.py",
+      "start_line": 377,
+      "end_line": 381,
+      "names": [
+       "OAuthFlows"
+      ],
+      "reasons": [
+       "callee of fastapi/security/oauth2.py::OAuth2PasswordBearer.__init__ (result 4); callee of fastapi/security/oauth2.py::OAuth2AuthorizationCodeBearer.__init__ (result 9)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_dependency_paramless.py",
+      "start_line": 1,
+      "end_line": 12,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 11"
+      ],
+      "score": 0.05478260869565217,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 140,
+      "end_line": 195,
+      "names": [
+       "HTTPBasic.__init__"
+      ],
+      "reasons": [
+       "search result 23"
+      ],
+      "score": 0.0375,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 254,
+      "end_line": 301,
+      "names": [
+       "HTTPBearer.__init__"
+      ],
+      "reasons": [
+       "search result 12"
+      ],
+      "score": 0.05357142857142857,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/http.py",
+      "start_line": 303,
+      "end_line": 316,
+      "names": [
+       "HTTPBearer.__call__"
+      ],
+      "reasons": [
+       "search result 17"
+      ],
+      "score": 0.045454545454545456,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_openid_connect.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "reasons": [
+       "search result 19"
+      ],
+      "score": 0.042105263157894736,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/api_key.py",
+      "start_line": 179,
+      "end_line": 228,
+      "names": [
+       "APIKeyHeader.__init__"
+      ],
+      "reasons": [
+       "search result 21"
+      ],
+      "score": 0.039473684210526314,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/api_key.py",
+      "start_line": 267,
+      "end_line": 316,
+      "names": [
+       "APIKeyCookie.__init__"
+      ],
+      "reasons": [
+       "search result 25"
+      ],
+      "score": 0.03409090909090909,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_openid_connect_description.py",
+      "start_line": 43,
+      "end_line": 47,
+      "names": [
+       "test_security_oauth2_password_bearer_no_header"
+      ],
+      "reasons": [
+       "search result 22"
+      ],
+      "score": 0.0380952380952381,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 13,
+      "end_line": 15,
+      "names": [
+       "read_items"
+      ],
+      "reasons": [
+       "search result 32"
+      ],
+      "score": 0.02962962962962963,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 33,
+      "end_line": 36,
+      "names": [
+       "test_token"
+      ],
+      "reasons": [
+       "search result 28"
+      ],
+      "score": 0.032,
+      "cited": false
+     },
+     {
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 39,
+      "end_line": 42,
+      "names": [
+       "test_token_with_whitespaces"
+      ],
+      "reasons": [
+       "search result 30"
+      ],
+      "score": 0.03076923076923077,
+      "cited": true
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/security/oauth2.py:L536-544",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 536,
+      "end_line": 544,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/utils.py:L1-7",
+      "path": "fastapi/security/utils.py",
+      "start_line": 1,
+      "end_line": 7,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/utils.py:L4-7",
+      "path": "fastapi/security/utils.py",
+      "start_line": 4,
+      "end_line": 7,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/oauth2.py:L539-541",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 539,
+      "end_line": 541,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/oauth2.py:L417-421",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 417,
+      "end_line": 421,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/oauth2.py:L542-543",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 542,
+      "end_line": 543,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_security_oauth2.py:L57-61",
+      "path": "tests/test_security_oauth2.py",
+      "start_line": 57,
+      "end_line": 61,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_security_oauth2_password_bearer_optional.py:L11-15",
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 11,
+      "end_line": 15,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_security_oauth2_password_bearer_optional.py:L27-30",
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 27,
+      "end_line": 30,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_security_oauth2_authorization_code_bearer.py:L39-42",
+      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
+      "start_line": 39,
+      "end_line": 42,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/oauth2.py:L642-650",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 642,
+      "end_line": 650,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 0,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 54,
+     "output_tokens": 646,
+     "cache_write_tokens": 13350,
+     "cache_read_tokens": 709
+    },
+    "cost_usd": 0.00200424,
+    "seconds": 3.3187416000000667
+   }
+  },
+  {
+   "slug": "no-body",
+   "golden_id": "g02",
+   "label": "Which status codes can’t have a body?",
+   "type": "definition",
+   "question": "Which helper decides whether a response with a given status code is allowed to carry a body, and which codes does it rule out?",
+   "text": "The helper is `is_body_allowed_for_status_code` in `fastapi/utils.py`. It returns `True` when the status code is `None`, or one of the OpenAPI patterned values `\"default\"`, `\"1XX\"`, `\"2XX\"`, `\"3XX\"`, `\"4XX\"`, `\"5XX\"` [fastapi/utils.py:L26-38]. For any other code it converts the value to `int` and returns `False` when the code is below 200 or is one of 204, 205, or 304 [fastapi/utils.py:L39-40].\n\nSo the codes it rules out are all codes under 200 (the 1xx informational range), plus 204 (No Content), 205 (Reset Content), and 304 (Not Modified) [fastapi/utils.py:L39-40].\n\nIt is used in these places:\n- `http_exception_handler` skips the JSON body and returns an empty `Response` when the check fails [fastapi/exception_handlers.py:L13-14]. The tests `test_no_body_status_code_exception_handlers` and `test_no_body_status_code_with_detail_exception_handlers` check that a 204 `HTTPException` returns an empty body [tests/test_starlette_exception.py:L68-77].\n- `get_request_handler` calls it in routing [fastapi/routing.py:L385-436], though the shown lines do not include the call itself.\n- `_populate_api_route_state` asserts the check for `additional_status_code` when a response has a `model`, and for the route's `status_code` when there is a `response_model` [fastapi/routing.py:L1072-1078, L1136-1139].\n- `get_openapi_path` calls it in the OpenAPI generation path [fastapi/openapi/utils.py:L311-376], again without the call line itself shown in the excerpt.",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "Which helper decides whether a response with a given status code is allowed to carry a body, and which codes does it rule out?",
+    "blocks": 25,
+    "files": 8,
+    "context_tokens": 7997
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "fastapi/utils.py",
+      "start_line": 26,
+      "end_line": 40,
+      "names": [
+       "is_body_allowed_for_status_code"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 1,
+      "sparse_rank": 30,
+      "links": [],
+      "pieces": [
+       669
+      ]
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 1,
+      "end_line": 8,
+      "names": [
+       "<module>"
+      ],
+      "origin": "fill",
+      "result": 16,
+      "dense_rank": 12,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       204
+      ]
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 11,
+      "end_line": 17,
+      "names": [
+       "http_exception_handler"
+      ],
+      "origin": "search",
+      "result": 2,
+      "dense_rank": 11,
+      "sparse_rank": 26,
+      "links": [],
+      "pieces": [
+       205
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 3
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.post",
+        "result": 5
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.patch",
+        "result": 7
+       }
+      ],
+      "pieces": [
+       55
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 881,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": null,
+      "sparse_rank": 1,
+      "links": [],
+      "pieces": [
+       64
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 2461,
+      "end_line": 2520,
+      "names": [
+       "FastAPI.post"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": null,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       87
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 3958,
+      "end_line": 4017,
+      "names": [
+       "FastAPI.patch"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": null,
+      "sparse_rank": 3,
+      "links": [],
+      "pieces": [
+       104
+      ]
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 22,
+      "end_line": 24,
+      "names": [
+       "no_body_status_code_exception"
+      ],
+      "origin": "fill",
+      "result": 17,
+      "dense_rank": 8,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3833
+      ]
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 27,
+      "end_line": 29,
+      "names": [
+       "no_body_status_code_with_detail_exception"
+      ],
+      "origin": "fill",
+      "result": 19,
+      "dense_rank": 9,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3834
+      ]
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 68,
+      "end_line": 71,
+      "names": [
+       "test_no_body_status_code_exception_handlers"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 2,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3841
+      ]
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 74,
+      "end_line": 77,
+      "names": [
+       "test_no_body_status_code_with_detail_exception_handlers"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": 4,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3842
+      ]
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 10,
+      "end_line": 11,
+      "names": [
+       "JsonApiResponse"
+      ],
+      "origin": "fill",
+      "result": 26,
+      "dense_rank": 13,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3128
+      ]
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 23,
+      "end_line": 30,
+      "names": [
+       "a"
+      ],
+      "origin": "fill",
+      "result": 14,
+      "dense_rank": 7,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3131
+      ]
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 33,
+      "end_line": 35,
+      "names": [
+       "b"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": 3,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3132
+      ]
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "test_get_response"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 5,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3134
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "names": [
+       "get_request_handler"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/utils.py::is_body_allowed_for_status_code",
+        "result": 1
+       }
+      ],
+      "pieces": [
+       389
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1072,
+      "end_line": 1156,
+      "names": [
+       "_populate_api_route_state"
+      ],
+      "origin": "fill",
+      "result": 13,
+      "dense_rank": 32,
+      "sparse_rank": 22,
+      "links": [],
+      "pieces": [
+       411
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 3
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/routing.py::APIRouter.get",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       482
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3053,
+      "end_line": 3113,
+      "names": [
+       "APIRouter.api_route"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIRouter.get",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       501
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3402,
+      "end_line": 3461,
+      "names": [
+       "APIRouter.get"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": null,
+      "sparse_rank": 4,
+      "links": [],
+      "pieces": [
+       507
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 4543,
+      "end_line": 4602,
+      "names": [
+       "APIRouter.delete"
+      ],
+      "origin": "fill",
+      "result": 11,
+      "dense_rank": null,
+      "sparse_rank": 5,
+      "links": [],
+      "pieces": [
+       522
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 4920,
+      "end_line": 4979,
+      "names": [
+       "APIRouter.options"
+      ],
+      "origin": "fill",
+      "result": 15,
+      "dense_rank": null,
+      "sparse_rank": 6,
+      "links": [],
+      "pieces": [
+       527
+      ]
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "names": [
+       "get_openapi_path"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/utils.py::is_body_allowed_for_status_code",
+        "result": 1
+       }
+      ],
+      "pieces": [
+       304
+      ]
+     },
+     {
+      "path": "tests/test_response_set_response_code_empty.py",
+      "start_line": 10,
+      "end_line": 20,
+      "names": [
+       "delete_deployment"
+      ],
+      "origin": "fill",
+      "result": 21,
+      "dense_rank": 10,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3302
+      ]
+     },
+     {
+      "path": "tests/test_response_set_response_code_empty.py",
+      "start_line": 26,
+      "end_line": 29,
+      "names": [
+       "test_dependency_set_status_code"
+      ],
+      "origin": "fill",
+      "result": 12,
+      "dense_rank": 6,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3304
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7997,
+    "budget": 8000,
+    "left_out": 30,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "fastapi/utils.py",
+      "start_line": 26,
+      "end_line": 40,
+      "names": [
+       "is_body_allowed_for_status_code"
+      ],
+      "reasons": [
+       "search result 1"
+      ],
+      "score": 0.10965909090909091,
+      "cited": true
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 1,
+      "end_line": 8,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 16"
+      ],
+      "score": 0.045454545454545456,
+      "cited": false
+     },
+     {
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 11,
+      "end_line": 17,
+      "names": [
+       "http_exception_handler"
+      ],
+      "reasons": [
+       "search result 2"
+      ],
+      "score": 0.06845238095238095,
+      "cited": true
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "reasons": [
+       "class of fastapi/applications.py::FastAPI.__init__ (result 3); class of fastapi/applications.py::FastAPI.post (result 5); class of fastapi/applications.py::FastAPI.patch (result 7)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 881,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.06818181818181818,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 2461,
+      "end_line": 2520,
+      "names": [
+       "FastAPI.post"
+      ],
+      "reasons": [
+       "search result 5"
+      ],
+      "score": 0.0625,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 3958,
+      "end_line": 4017,
+      "names": [
+       "FastAPI.patch"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.057692307692307696,
+      "cited": false
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 22,
+      "end_line": 24,
+      "names": [
+       "no_body_status_code_exception"
+      ],
+      "reasons": [
+       "search result 17"
+      ],
+      "score": 0.044444444444444446,
+      "cited": false
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 27,
+      "end_line": 29,
+      "names": [
+       "no_body_status_code_with_detail_exception"
+      ],
+      "reasons": [
+       "search result 19"
+      ],
+      "score": 0.042105263157894736,
+      "cited": false
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 68,
+      "end_line": 71,
+      "names": [
+       "test_no_body_status_code_exception_handlers"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.06666666666666667,
+      "cited": false
+     },
+     {
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 74,
+      "end_line": 77,
+      "names": [
+       "test_no_body_status_code_with_detail_exception_handlers"
+      ],
+      "reasons": [
+       "search result 8"
+      ],
+      "score": 0.05714285714285714,
+      "cited": false
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 10,
+      "end_line": 11,
+      "names": [
+       "JsonApiResponse"
+      ],
+      "reasons": [
+       "search result 26"
+      ],
+      "score": 0.034782608695652174,
+      "cited": false
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 23,
+      "end_line": 30,
+      "names": [
+       "a"
+      ],
+      "reasons": [
+       "search result 14"
+      ],
+      "score": 0.047058823529411764,
+      "cited": false
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 33,
+      "end_line": 35,
+      "names": [
+       "b"
+      ],
+      "reasons": [
+       "search result 6"
+      ],
+      "score": 0.06153846153846154,
+      "cited": false
+     },
+     {
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "test_get_response"
+      ],
+      "reasons": [
+       "search result 10"
+      ],
+      "score": 0.05333333333333334,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "names": [
+       "get_request_handler"
+      ],
+      "reasons": [
+       "caller of fastapi/utils.py::is_body_allowed_for_status_code (result 1)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1072,
+      "end_line": 1156,
+      "names": [
+       "_populate_api_route_state"
+      ],
+      "reasons": [
+       "search result 13"
+      ],
+      "score": 0.04724702380952381,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "reasons": [
+       "callee of fastapi/applications.py::FastAPI.__init__ (result 3); class of fastapi/routing.py::APIRouter.get (result 9)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3053,
+      "end_line": 3113,
+      "names": [
+       "APIRouter.api_route"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::APIRouter.get (result 9)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3402,
+      "end_line": 3461,
+      "names": [
+       "APIRouter.get"
+      ],
+      "reasons": [
+       "search result 9"
+      ],
+      "score": 0.05357142857142857,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 4543,
+      "end_line": 4602,
+      "names": [
+       "APIRouter.delete"
+      ],
+      "reasons": [
+       "search result 11"
+      ],
+      "score": 0.05,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 4920,
+      "end_line": 4979,
+      "names": [
+       "APIRouter.options"
+      ],
+      "reasons": [
+       "search result 15"
+      ],
+      "score": 0.046875,
+      "cited": false
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "names": [
+       "get_openapi_path"
+      ],
+      "reasons": [
+       "caller of fastapi/utils.py::is_body_allowed_for_status_code (result 1)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "tests/test_response_set_response_code_empty.py",
+      "start_line": 10,
+      "end_line": 20,
+      "names": [
+       "delete_deployment"
+      ],
+      "reasons": [
+       "search result 21"
+      ],
+      "score": 0.04000000000000001,
+      "cited": false
+     },
+     {
+      "path": "tests/test_response_set_response_code_empty.py",
+      "start_line": 26,
+      "end_line": 29,
+      "names": [
+       "test_dependency_set_status_code"
+      ],
+      "reasons": [
+       "search result 12"
+      ],
+      "score": 0.05,
+      "cited": false
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/utils.py:L26-38",
+      "path": "fastapi/utils.py",
+      "start_line": 26,
+      "end_line": 38,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/utils.py:L39-40",
+      "path": "fastapi/utils.py",
+      "start_line": 39,
+      "end_line": 40,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/utils.py:L39-40",
+      "path": "fastapi/utils.py",
+      "start_line": 39,
+      "end_line": 40,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/exception_handlers.py:L13-14",
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 13,
+      "end_line": 14,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_starlette_exception.py:L68-77",
+      "path": "tests/test_starlette_exception.py",
+      "start_line": 68,
+      "end_line": 77,
+      "valid": false,
+      "reason": "the lines are not inside one block of the file (22-24, 27-29, 68-71, 74-77)"
+     },
+     {
+      "text": "fastapi/routing.py:L385-436",
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L1072-1078",
+      "path": "fastapi/routing.py",
+      "start_line": 1072,
+      "end_line": 1078,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L1136-1139",
+      "path": "fastapi/routing.py",
+      "start_line": 1136,
+      "end_line": 1139,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/utils.py:L311-376",
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 1,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 42,
+     "output_tokens": 601,
+     "cache_write_tokens": 13857,
+     "cache_read_tokens": 0
+    },
+    "cost_usd": 0.002036825,
+    "seconds": 3.4613985999999386
+   }
+  },
+  {
+   "slug": "docs-page",
+   "golden_id": "g22",
+   "label": "How is the /docs page built?",
+   "type": "flow",
+   "question": "When a browser requests the interactive API docs page, how is the HTML for it built from the app's OpenAPI URL and Swagger settings, and how is the schema that page loads produced and cached on first access?",
+   "text": "The `/docs` page is built per request by a route handler, and the schema it points to is generated lazily and cached on the app.\n\n**Docs page (per request):**\n1. `FastAPI.setup` registers the docs route only if both `openapi_url` and `docs_url` are set. The handler reads the request's `root_path`, prefixes `openapi_url` and the OAuth2 redirect URL with it, and calls `get_swagger_ui_html` with the app's `swagger_ui_init_oauth` and `swagger_ui_parameters` [fastapi/applications.py:L1158-1172].\n2. `get_swagger_ui_html` starts from `swagger_ui_default_parameters` and merges in any user parameters [fastapi/openapi/docs.py:L148-150].\n3. It fills an f-string template with the CSS, favicon, title and `openapi_url` [fastapi/openapi/docs.py:L152-168].\n4. Each merged Swagger parameter is appended as a JS key/value, with the value passed through `jsonable_encoder` and then `_html_safe_json` [fastapi/openapi/docs.py:L171-172].\n5. If an OAuth2 redirect URL is set, an `oauth2RedirectUrl` line is added [fastapi/openapi/docs.py:L174-175]. The presets are appended [fastapi/openapi/docs.py:L177-182], and `init_oauth` is added through `ui.initOAuth` when given [fastapi/openapi/docs.py:L184-187].\n6. The result is returned as an `HTMLResponse` [fastapi/openapi/docs.py:L194].\n\n`_html_safe_json` serializes with `json.dumps` and then replaces `<`, `>` and `&` with `\\u003c`, `\\u003e` and `\\u0026`, so embedded values cannot close the `<script>` tag [fastapi/openapi/docs.py:L14-19]. The test confirms that an `init_oauth` payload containing `</script>` comes out escaped [tests/test_swagger_ui_escape.py:L11-14].\n\n**Schema (built on first access, then cached):**\n1. The OpenAPI route is registered at `openapi_url` only if that URL is set. Its handler calls `self.openapi()` [fastapi/applications.py:L1143-1157].\n2. `FastAPI.openapi` compares the cached `openapi_schema` with the router's current routes version. It regenerates the schema only when there is no cache or the version has changed, by calling `get_openapi` with the app's title, version, routes, webhooks, tags, servers and related settings [fastapi/applications.py:L1121-1139]. It then stores the result in `self.openapi_schema` and records the routes version [fastapi/applications.py:L1139-1140].\n3. Back in the route handler, if the request has a `root_path`, `root_path_in_servers` is set and that path is not already a server URL, a copy of the schema is returned with `{\"url\": root_path}` prepended to `servers` [fastapi/applications.py:L1146-1155].\n\nThe context does not include the body of `get_openapi` (only its signature, in `fastapi/openapi/utils.py:L585-601`), so how the schema itself is assembled from the routes is not shown.",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "When a browser requests the interactive API docs page, how is the HTML for it built from the app's OpenAPI URL and Swagger settings, and how is the schema that page loads produced and cached on first access?",
+    "blocks": 19,
+    "files": 9,
+    "context_tokens": 7979
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 9,
+      "end_line": 19,
+      "names": [
+       "_html_safe_json"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/openapi/docs.py::get_swagger_ui_html",
+        "result": 1
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/openapi/docs.py::get_swagger_ui_html",
+        "result": 2
+       }
+      ],
+      "pieces": [
+       243
+      ]
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 40,
+      "end_line": 194,
+      "names": [
+       "get_swagger_ui_html"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 1,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       245,
+       246
+      ]
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 197,
+      "end_line": 298,
+      "names": [
+       "get_redoc_html"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": 3,
+      "sparse_rank": 3,
+      "links": [],
+      "pieces": [
+       247
+      ]
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 301,
+      "end_line": 389,
+      "names": [
+       "get_swagger_ui_oauth2_redirect_html"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": 6,
+      "sparse_rank": 41,
+      "links": [],
+      "pieces": [
+       248
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.setup",
+        "result": 4
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.openapi",
+        "result": 6
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 8
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       55
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 64,
+      "end_line": 240,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": 35,
+      "sparse_rank": 14,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/applications.py::FastAPI.setup",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       56,
+       57
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 881,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": null,
+      "sparse_rank": 4,
+      "links": [],
+      "pieces": [
+       64
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1107,
+      "end_line": 1140,
+      "names": [
+       "FastAPI.openapi"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": 17,
+      "sparse_rank": 11,
+      "links": [],
+      "pieces": [
+       68
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1142,
+      "end_line": 1195,
+      "names": [
+       "FastAPI.setup"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 7,
+      "sparse_rank": 24,
+      "links": [],
+      "pieces": [
+       69
+      ]
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 6,
+      "end_line": 15,
+      "names": [
+       "test_strings_in_generated_swagger"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": 4,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1961
+      ]
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 18,
+      "end_line": 32,
+      "names": [
+       "test_strings_in_custom_swagger"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 5,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1962
+      ]
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 35,
+      "end_line": 42,
+      "names": [
+       "test_strings_in_generated_redoc"
+      ],
+      "origin": "graph",
+      "result": 24,
+      "dense_rank": 14,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/openapi/docs.py::get_redoc_html",
+        "result": 3
+       }
+      ],
+      "pieces": [
+       1963
+      ]
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 45,
+      "end_line": 56,
+      "names": [
+       "test_strings_in_custom_redoc"
+      ],
+      "origin": "graph",
+      "result": 34,
+      "dense_rank": 20,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/openapi/docs.py::get_redoc_html",
+        "result": 3
+       }
+      ],
+      "pieces": [
+       1964
+      ]
+     },
+     {
+      "path": "tests/test_swagger_ui_escape.py",
+      "start_line": 4,
+      "end_line": 14,
+      "names": [
+       "test_init_oauth_html_chars_are_escaped"
+      ],
+      "origin": "graph",
+      "result": 37,
+      "dense_rank": 21,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/openapi/docs.py::get_swagger_ui_html",
+        "result": 1
+       },
+       {
+        "relation": "caller",
+        "of": "fastapi/openapi/docs.py::get_swagger_ui_html",
+        "result": 2
+       }
+      ],
+      "pieces": [
+       3968
+      ]
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 585,
+      "end_line": 601,
+      "names": [
+       "get_openapi"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.openapi",
+        "result": 6
+       }
+      ],
+      "pieces": [
+       310
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 8
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       482
+      ]
+     },
+     {
+      "path": "tests/test_tutorial/test_custom_docs_ui/test_tutorial001.py",
+      "start_line": 22,
+      "end_line": 27,
+      "names": [
+       "test_swagger_ui_html"
+      ],
+      "origin": "fill",
+      "result": 13,
+      "dense_rank": 8,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       4412
+      ]
+     },
+     {
+      "path": "tests/test_tutorial/test_custom_docs_ui/test_tutorial002.py",
+      "start_line": 22,
+      "end_line": 27,
+      "names": [
+       "test_swagger_ui_html"
+      ],
+      "origin": "fill",
+      "result": 17,
+      "dense_rank": 10,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       4418
+      ]
+     },
+     {
+      "path": "tests/test_application.py",
+      "start_line": 24,
+      "end_line": 32,
+      "names": [
+       "test_swagger_ui"
+      ],
+      "origin": "fill",
+      "result": 22,
+      "dense_rank": 13,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       882
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7979,
+    "budget": 8000,
+    "left_out": 34,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 9,
+      "end_line": 19,
+      "names": [
+       "_html_safe_json"
+      ],
+      "reasons": [
+       "callee of fastapi/openapi/docs.py::get_swagger_ui_html (result 1); callee of fastapi/openapi/docs.py::get_swagger_ui_html (result 2)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 40,
+      "end_line": 194,
+      "names": [
+       "get_swagger_ui_html"
+      ],
+      "reasons": [
+       "search result 1",
+       "search result 2"
+      ],
+      "score": 0.1534090909090909,
+      "cited": true
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 197,
+      "end_line": 298,
+      "names": [
+       "get_redoc_html"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.13461538461538464,
+      "cited": false
+     },
+     {
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 301,
+      "end_line": 389,
+      "names": [
+       "get_swagger_ui_oauth2_redirect_html"
+      ],
+      "reasons": [
+       "search result 5"
+      ],
+      "score": 0.07720588235294118,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "reasons": [
+       "class of fastapi/applications.py::FastAPI.setup (result 4); class of fastapi/applications.py::FastAPI.openapi (result 6); class of fastapi/applications.py::FastAPI.__init__ (result 8); class of fastapi/applications.py::FastAPI.__init__ (result 9)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 64,
+      "end_line": 240,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 9",
+       "caller of fastapi/applications.py::FastAPI.setup (result 4)"
+      ],
+      "score": 0.05347222222222223,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 881,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 8"
+      ],
+      "score": 0.05357142857142857,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1107,
+      "end_line": 1140,
+      "names": [
+       "FastAPI.openapi"
+      ],
+      "reasons": [
+       "search result 6"
+      ],
+      "score": 0.07275132275132275,
+      "cited": true
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1142,
+      "end_line": 1195,
+      "names": [
+       "FastAPI.setup"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.08088235294117647,
+      "cited": true
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 6,
+      "end_line": 15,
+      "names": [
+       "test_strings_in_generated_swagger"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.05714285714285714,
+      "cited": false
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 18,
+      "end_line": 32,
+      "names": [
+       "test_strings_in_custom_swagger"
+      ],
+      "reasons": [
+       "search result 10"
+      ],
+      "score": 0.05333333333333334,
+      "cited": false
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 35,
+      "end_line": 42,
+      "names": [
+       "test_strings_in_generated_redoc"
+      ],
+      "reasons": [
+       "caller of fastapi/openapi/docs.py::get_redoc_html (result 3); search result 24"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_local_docs.py",
+      "start_line": 45,
+      "end_line": 56,
+      "names": [
+       "test_strings_in_custom_redoc"
+      ],
+      "reasons": [
+       "caller of fastapi/openapi/docs.py::get_redoc_html (result 3); search result 34"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_swagger_ui_escape.py",
+      "start_line": 4,
+      "end_line": 14,
+      "names": [
+       "test_init_oauth_html_chars_are_escaped"
+      ],
+      "reasons": [
+       "caller of fastapi/openapi/docs.py::get_swagger_ui_html (result 1); caller of fastapi/openapi/docs.py::get_swagger_ui_html (result 2); search result 37"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 585,
+      "end_line": 601,
+      "names": [
+       "get_openapi"
+      ],
+      "reasons": [
+       "callee of fastapi/applications.py::FastAPI.openapi (result 6)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "reasons": [
+       "callee of fastapi/applications.py::FastAPI.__init__ (result 8); callee of fastapi/applications.py::FastAPI.__init__ (result 9)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_tutorial/test_custom_docs_ui/test_tutorial001.py",
+      "start_line": 22,
+      "end_line": 27,
+      "names": [
+       "test_swagger_ui_html"
+      ],
+      "reasons": [
+       "search result 13"
+      ],
+      "score": 0.044444444444444446,
+      "cited": false
+     },
+     {
+      "path": "tests/test_tutorial/test_custom_docs_ui/test_tutorial002.py",
+      "start_line": 22,
+      "end_line": 27,
+      "names": [
+       "test_swagger_ui_html"
+      ],
+      "reasons": [
+       "search result 17"
+      ],
+      "score": 0.04000000000000001,
+      "cited": false
+     },
+     {
+      "path": "tests/test_application.py",
+      "start_line": 24,
+      "end_line": 32,
+      "names": [
+       "test_swagger_ui"
+      ],
+      "reasons": [
+       "search result 22"
+      ],
+      "score": 0.034782608695652174,
+      "cited": false
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/applications.py:L1158-1172",
+      "path": "fastapi/applications.py",
+      "start_line": 1158,
+      "end_line": 1172,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L148-150",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 148,
+      "end_line": 150,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L152-168",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 152,
+      "end_line": 168,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L171-172",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 171,
+      "end_line": 172,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L174-175",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 174,
+      "end_line": 175,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L177-182",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 177,
+      "end_line": 182,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L184-187",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 184,
+      "end_line": 187,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L194",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 194,
+      "end_line": 194,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/docs.py:L14-19",
+      "path": "fastapi/openapi/docs.py",
+      "start_line": 14,
+      "end_line": 19,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_swagger_ui_escape.py:L11-14",
+      "path": "tests/test_swagger_ui_escape.py",
+      "start_line": 11,
+      "end_line": 14,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1143-1157",
+      "path": "fastapi/applications.py",
+      "start_line": 1143,
+      "end_line": 1157,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1121-1139",
+      "path": "fastapi/applications.py",
+      "start_line": 1121,
+      "end_line": 1139,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1139-1140",
+      "path": "fastapi/applications.py",
+      "start_line": 1139,
+      "end_line": 1140,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1146-1155",
+      "path": "fastapi/applications.py",
+      "start_line": 1146,
+      "end_line": 1155,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/utils.py:L585-601",
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 585,
+      "end_line": 601,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 0,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 70,
+     "output_tokens": 1692,
+     "cache_write_tokens": 13964,
+     "cache_read_tokens": 709
+    },
+    "cost_usd": 0.00260559,
+    "seconds": 7.576507200000037
+   }
+  },
+  {
+   "slug": "websocket-order",
+   "golden_id": "g26",
+   "label": "In what order do WebSocket dependencies run?",
+   "type": "dependencies",
+   "question": "For a WebSocket route on an APIRouter that is included in the app with its own dependencies, in which order do the app-level, include-level, router-level and route-level dependencies run?",
+   "text": "The order is app, then include, then router, then route. The app-level position comes from the test's expected output, because the blocks do not show where the app's dependencies are merged into the router.\n\n1. **Dependency list assembly.** The `APIRouter` copies its own dependencies and appends the route's dependencies in `add_api_websocket_route` [fastapi/routing.py:L3123-3131]. When the route is re-created under an include, `_build_effective_context` puts the include's dependencies before the route's own [fastapi/routing.py:L1715-1724]. The include-level dependencies therefore come before the route-level ones, and the router-level ones are already in the route's list.\n\n2. **Ordering into the dependant.** `_build_dependant_with_parameterless_dependencies` walks the list in reverse and inserts each item at index 0, which keeps the original order: the first item in the list is the first to run [fastapi/routing.py:L895-899].\n\n3. **Execution.** `get_websocket_app` resolves that dependant with `solve_dependencies` before calling the endpoint [fastapi/routing.py:L809-829].\n\n4. **Observed result.** The test for `/router` expects `[\"app\", \"router2\", \"router\", \"routerindex\"]` [tests/test_ws_dependencies.py:L61-65]. Here `router2` is the `include_router` dependency, `router` is the router's own dependency, and `routerindex` is the route's dependency. The `/prefix/` test follows the same pattern with `prefix_router2` before `prefix_router` [tests/test_ws_dependencies.py:L68-72].\n\nMissing from the context: the code that prepends the app-level `FastAPI(dependencies=...)` list. The `FastAPI.__init__` block shown does not include that logic, so the app-first position rests only on the test's expected output.",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "For a WebSocket route on an APIRouter that is included in the app with its own dependencies, in which order do the app-level, include-level, router-level and route-level dependencies run?",
+    "blocks": 25,
+    "files": 6,
+    "context_tokens": 7991
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 787,
+      "end_line": 831,
+      "names": [
+       "get_websocket_app"
+      ],
+      "origin": "fill",
+      "result": 14,
+      "dense_rank": 9,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       395
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 834,
+      "end_line": 864,
+      "names": [
+       "APIWebSocketRoute",
+       "APIWebSocketRoute.__init__"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 8,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIRouter.add_api_websocket_route",
+        "result": 2
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/routing.py::APIWebSocketRoute.__init__",
+        "result": 10
+       }
+      ],
+      "pieces": [
+       396,
+       397
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 888,
+      "end_line": 902,
+      "names": [
+       "_build_dependant_with_parameterless_dependencies"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIWebSocketRoute.__init__",
+        "result": 10
+       }
+      ],
+      "pieces": [
+       401
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1455,
+      "end_line": 1515,
+      "names": [
+       "_EffectiveRouteContext.from_api_route"
+      ],
+      "origin": "graph",
+      "result": 46,
+      "dense_rank": 34,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::_IncludedRouter._build_effective_context",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       422
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1622,
+      "end_line": 1636,
+      "names": [
+       "_IncludedRouter"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "class",
+        "of": "fastapi/routing.py::_IncludedRouter._build_effective_context",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       435
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1690,
+      "end_line": 1763,
+      "names": [
+       "_IncludedRouter._build_effective_context"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 12,
+      "sparse_rank": 22,
+      "links": [],
+      "pieces": [
+       438
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1885,
+      "end_line": 1893,
+      "names": [
+       "_iter_routes_with_context"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIRouter.include_router",
+        "result": 6
+       }
+      ],
+      "pieces": [
+       447
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": null,
+      "sparse_rank": 3,
+      "links": [],
+      "pieces": [
+       482
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2329,
+      "end_line": 2421,
+      "names": [
+       "APIRouter.__init__"
+      ],
+      "origin": "fill",
+      "result": 11,
+      "dense_rank": null,
+      "sparse_rank": 4,
+      "links": [],
+      "pieces": [
+       483
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2617,
+      "end_line": 2618,
+      "names": [
+       "APIRouter._mark_routes_changed"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIRouter.add_api_websocket_route",
+        "result": 2
+       }
+      ],
+      "pieces": [
+       486
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2668,
+      "end_line": 2675,
+      "names": [
+       "APIRouter.add_websocket_route"
+      ],
+      "origin": "fill",
+      "result": 26,
+      "dense_rank": null,
+      "sparse_rank": 10,
+      "links": [],
+      "pieces": [
+       490
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3115,
+      "end_line": 3135,
+      "names": [
+       "APIRouter.add_api_websocket_route"
+      ],
+      "origin": "search",
+      "result": 2,
+      "dense_rank": 10,
+      "sparse_rank": 14,
+      "links": [],
+      "pieces": [
+       502
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3137,
+      "end_line": 3202,
+      "names": [
+       "APIRouter.websocket"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 27,
+      "sparse_rank": 1,
+      "links": [],
+      "pieces": [
+       503
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3213,
+      "end_line": 3400,
+      "names": [
+       "APIRouter.include_router"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": null,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       505,
+       506
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 8,
+      "end_line": 9,
+      "names": [
+       "dependency_list"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "dependency",
+        "of": "tests/test_ws_dependencies.py::routerindex",
+        "result": 7
+       }
+      ],
+      "pieces": [
+       5561
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 22,
+      "end_line": 24,
+      "names": [
+       "<module>"
+      ],
+      "origin": "fill",
+      "result": 13,
+      "dense_rank": 5,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5564
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 34,
+      "end_line": 38,
+      "names": [
+       "routerindex"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": 3,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5566
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "routerprefixindex"
+      ],
+      "origin": "fill",
+      "result": 17,
+      "dense_rank": 6,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5567
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 48,
+      "end_line": 51,
+      "names": [
+       "<module>"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": 1,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5568
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 61,
+      "end_line": 65,
+      "names": [
+       "test_routerindex"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": 2,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5570
+      ]
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 68,
+      "end_line": 72,
+      "names": [
+       "test_routerprefixindex"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": 4,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5571
+      ]
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 161,
+      "end_line": 164,
+      "names": [
+       "FastAPIError"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/routing.py::APIRouter.include_router",
+        "result": 6
+       }
+      ],
+      "pieces": [
+       215
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 64,
+      "end_line": 155,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/routing.py::APIRouter",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       56
+      ]
+     },
+     {
+      "path": "tests/test_annotated.py",
+      "start_line": 103,
+      "end_line": 118,
+      "names": [
+       "test_nested_router"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/routing.py::APIRouter",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       877
+      ]
+     },
+     {
+      "path": "tests/test_ws_router.py",
+      "start_line": 153,
+      "end_line": 156,
+      "names": [
+       "test_router_ws_depends"
+      ],
+      "origin": "fill",
+      "result": 18,
+      "dense_rank": 7,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       5594
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7991,
+    "budget": 8000,
+    "left_out": 32,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 787,
+      "end_line": 831,
+      "names": [
+       "get_websocket_app"
+      ],
+      "reasons": [
+       "search result 14"
+      ],
+      "score": 0.05263157894736842,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 834,
+      "end_line": 864,
+      "names": [
+       "APIWebSocketRoute",
+       "APIWebSocketRoute.__init__"
+      ],
+      "reasons": [
+       "search result 10",
+       "callee of fastapi/routing.py::APIRouter.add_api_websocket_route (result 2); class of fastapi/routing.py::APIWebSocketRoute.__init__ (result 10)"
+      ],
+      "score": 0.05555555555555555,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 888,
+      "end_line": 902,
+      "names": [
+       "_build_dependant_with_parameterless_dependencies"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::APIWebSocketRoute.__init__ (result 10)"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1455,
+      "end_line": 1515,
+      "names": [
+       "_EffectiveRouteContext.from_api_route"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::_IncludedRouter._build_effective_context (result 4); search result 46"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1622,
+      "end_line": 1636,
+      "names": [
+       "_IncludedRouter"
+      ],
+      "reasons": [
+       "class of fastapi/routing.py::_IncludedRouter._build_effective_context (result 4)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1690,
+      "end_line": 1763,
+      "names": [
+       "_IncludedRouter._build_effective_context"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.06889204545454546,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 1885,
+      "end_line": 1893,
+      "names": [
+       "_iter_routes_with_context"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::APIRouter.include_router (result 6)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "reasons": [
+       "search result 8"
+      ],
+      "score": 0.057692307692307696,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2329,
+      "end_line": 2421,
+      "names": [
+       "APIRouter.__init__"
+      ],
+      "reasons": [
+       "search result 11"
+      ],
+      "score": 0.05357142857142857,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2617,
+      "end_line": 2618,
+      "names": [
+       "APIRouter._mark_routes_changed"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::APIRouter.add_api_websocket_route (result 2)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2668,
+      "end_line": 2675,
+      "names": [
+       "APIRouter.add_websocket_route"
+      ],
+      "reasons": [
+       "search result 26"
+      ],
+      "score": 0.0375,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3115,
+      "end_line": 3135,
+      "names": [
+       "APIRouter.add_api_websocket_route"
+      ],
+      "reasons": [
+       "search result 2"
+      ],
+      "score": 0.08125,
+      "cited": true
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3137,
+      "end_line": 3202,
+      "names": [
+       "APIRouter.websocket"
+      ],
+      "reasons": [
+       "search result 1"
+      ],
+      "score": 0.0952088452088452,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 3213,
+      "end_line": 3400,
+      "names": [
+       "APIRouter.include_router"
+      ],
+      "reasons": [
+       "search result 6",
+       "search result 12"
+      ],
+      "score": 0.0625,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 8,
+      "end_line": 9,
+      "names": [
+       "dependency_list"
+      ],
+      "reasons": [
+       "dependency of tests/test_ws_dependencies.py::routerindex (result 7)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 22,
+      "end_line": 24,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 13"
+      ],
+      "score": 0.05333333333333334,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 34,
+      "end_line": 38,
+      "names": [
+       "routerindex"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.06153846153846154,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 41,
+      "end_line": 45,
+      "names": [
+       "routerprefixindex"
+      ],
+      "reasons": [
+       "search result 17"
+      ],
+      "score": 0.05,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 48,
+      "end_line": 51,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.07272727272727274,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 61,
+      "end_line": 65,
+      "names": [
+       "test_routerindex"
+      ],
+      "reasons": [
+       "search result 5"
+      ],
+      "score": 0.06666666666666667,
+      "cited": true
+     },
+     {
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 68,
+      "end_line": 72,
+      "names": [
+       "test_routerprefixindex"
+      ],
+      "reasons": [
+       "search result 9"
+      ],
+      "score": 0.05714285714285714,
+      "cited": true
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 161,
+      "end_line": 164,
+      "names": [
+       "FastAPIError"
+      ],
+      "reasons": [
+       "callee of fastapi/routing.py::APIRouter.include_router (result 6)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 64,
+      "end_line": 155,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "caller of fastapi/routing.py::APIRouter (result 8)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_annotated.py",
+      "start_line": 103,
+      "end_line": 118,
+      "names": [
+       "test_nested_router"
+      ],
+      "reasons": [
+       "caller of fastapi/routing.py::APIRouter (result 8)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_ws_router.py",
+      "start_line": 153,
+      "end_line": 156,
+      "names": [
+       "test_router_ws_depends"
+      ],
+      "reasons": [
+       "search result 18"
+      ],
+      "score": 0.047058823529411764,
+      "cited": false
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/routing.py:L3123-3131",
+      "path": "fastapi/routing.py",
+      "start_line": 3123,
+      "end_line": 3131,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L1715-1724",
+      "path": "fastapi/routing.py",
+      "start_line": 1715,
+      "end_line": 1724,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L895-899",
+      "path": "fastapi/routing.py",
+      "start_line": 895,
+      "end_line": 899,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L809-829",
+      "path": "fastapi/routing.py",
+      "start_line": 809,
+      "end_line": 829,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_ws_dependencies.py:L61-65",
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 61,
+      "end_line": 65,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_ws_dependencies.py:L68-72",
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 68,
+      "end_line": 72,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 0,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 62,
+     "output_tokens": 1154,
+     "cache_write_tokens": 13749,
+     "cache_read_tokens": 709
+    },
+    "cost_usd": 0.002308915,
+    "seconds": 5.863079800000037
+   }
+  },
+  {
+   "slug": "runs-twice",
+   "golden_id": "g50",
+   "label": "Why can one dependency run twice?",
+   "type": "multi_file",
+   "question": "Why can the same dependency run twice in one request when it is reached with different OAuth2 scopes, and where is the cache key computed?",
+   "text": "The same dependency can run more than once because its cache key includes the OAuth2 scopes it was reached with. A different scope set gives a different key, so the cache lookup misses and the dependency is called again.\n\n**Where the key is computed:** `_get_cache_key` in `fastapi/dependencies/models.py` returns a tuple of `(dependant.call, scopes_for_cache, computed_scope)` [fastapi/dependencies/models.py:L82-96]. The scopes part is the sorted, de-duplicated set of `_get_oauth_scopes(...)`, but only when `_uses_scopes(...)` is true; otherwise it is `()` [fastapi/dependencies/models.py:L87-91].\n\n**Scopes come from two places:** `_get_oauth_scopes` combines the parent's scopes with the dependant's own scopes [fastapi/dependencies/models.py:L71-79]. `get_dependant` sets these up: for a `Security(...)` sub-dependency, `sub_own_oauth_scopes` is taken from `scopes`, and the parent's scopes are passed down as `parent_oauth_scopes` [fastapi/dependencies/utils.py:L318-330].\n\n**Why scopes sometimes don't matter:** `_uses_scopes` is true only if the dependant has own scopes, a `SecurityScopes` parameter, is a security scheme, or a sub-dependency uses scopes [fastapi/dependencies/models.py:L108-118]. If none of these hold, the scopes are left out of the key.\n\n**Where the cache is checked:** In `solve_dependencies`, each sub-dependant's key is computed with `_get_cache_key` [fastapi/dependencies/utils.py:L656-659]. The cached value is reused only if `use_cache` is set and the key is already present [fastapi/dependencies/utils.py:L660-661]. Otherwise the dependency is run, and the result is stored under that key [fastapi/dependencies/utils.py:L679-680]. Two uses with different scope sets therefore produce different keys, and the dependency runs twice.\n\n**Example:** `get_scope_counter` declares `Security(dep_counter)` and also `Security(dep_counter, scopes=[\"scope\"])` twice [tests/test_dependency_cache.py:L38-48]. The scoped uses have a different key from the unscoped one. The context does not show the test's assertions, so I cannot confirm the exact call counts it expects.",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "Why can the same dependency run twice in one request when it is reached with different OAuth2 scopes, and where is the cache key computed?",
+    "blocks": 24,
+    "files": 12,
+    "context_tokens": 7941
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 31,
+      "end_line": 51,
+      "names": [
+       "Dependant"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "tests/test_dependency_models.py::test_derived_values_are_not_stored_on_dependant",
+        "result": 5
+       },
+       {
+        "relation": "callee",
+        "of": "tests/test_dependency_models.py::test_derived_values_follow_dependency_state",
+        "result": 7
+       }
+      ],
+      "pieces": [
+       144
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 54,
+      "end_line": 55,
+      "names": [
+       "<module>"
+      ],
+      "origin": "fill",
+      "result": 24,
+      "dense_rank": 18,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       145
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 71,
+      "end_line": 79,
+      "names": [
+       "_get_oauth_scopes"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": 6,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       150
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 82,
+      "end_line": 96,
+      "names": [
+       "_get_cache_key"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 1,
+      "sparse_rank": 16,
+      "links": [],
+      "pieces": [
+       151
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 99,
+      "end_line": 120,
+      "names": [
+       "_uses_scopes"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 4,
+      "sparse_rank": 28,
+      "links": [],
+      "pieces": [
+       152
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 123,
+      "end_line": 127,
+      "names": [
+       "_is_security_scheme"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/dependencies/models.py::_uses_scopes",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       153
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 229,
+      "end_line": 234,
+      "names": [
+       "_get_computed_scope"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/dependencies/models.py::_get_cache_key",
+        "result": 1
+       },
+       {
+        "relation": "callee",
+        "of": "tests/test_dependency_models.py::test_derived_values_are_not_stored_on_dependant",
+        "result": 5
+       }
+      ],
+      "pieces": [
+       161
+      ]
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 653,
+      "end_line": 664,
+      "names": [
+       "SecurityScopes"
+      ],
+      "origin": "search",
+      "result": 2,
+      "dense_rank": 10,
+      "sparse_rank": 1,
+      "links": [],
+      "pieces": [
+       601
+      ]
+     },
+     {
+      "path": "fastapi/param_functions.py",
+      "start_line": 2372,
+      "end_line": 2460,
+      "names": [
+       "Security"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": 15,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       335
+      ]
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 141,
+      "end_line": 151,
+      "names": [
+       "test_derived_values_are_not_stored_on_dependant"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": 3,
+      "sparse_rank": 13,
+      "links": [],
+      "pieces": [
+       1217
+      ]
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 154,
+      "end_line": 161,
+      "names": [
+       "test_security_scheme_helpers"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/dependencies/models.py::_uses_scopes",
+        "result": 4
+       }
+      ],
+      "pieces": [
+       1218
+      ]
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 164,
+      "end_line": 184,
+      "names": [
+       "test_derived_values_follow_dependency_state"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": 2,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1219
+      ]
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 88,
+      "end_line": 96,
+      "names": [
+       "_OpenAPIDependencyData"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/openapi/utils.py::_get_openapi_dependency_data",
+        "result": 6
+       }
+      ],
+      "pieces": [
+       296
+      ]
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 99,
+      "end_line": 129,
+      "names": [
+       "_get_openapi_dependency_data"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": 8,
+      "sparse_rank": 18,
+      "links": [],
+      "pieces": [
+       297
+      ]
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "names": [
+       "get_openapi_path"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/openapi/utils.py::_get_openapi_dependency_data",
+        "result": 6
+       }
+      ],
+      "pieces": [
+       304
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 169,
+      "end_line": 195,
+      "names": [
+       "get_flat_params"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/dependencies/models.py::_get_cache_key",
+        "result": 1
+       }
+      ],
+      "pieces": [
+       167
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 271,
+      "end_line": 347,
+      "names": [
+       "get_dependant"
+      ],
+      "origin": "graph",
+      "result": 11,
+      "dense_rank": 14,
+      "sparse_rank": 33,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/dependencies/utils.py::solve_dependencies",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       174
+      ]
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 586,
+      "end_line": 680,
+      "names": [
+       "solve_dependencies"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": 17,
+      "sparse_rank": 17,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/security/oauth2.py::SecurityScopes",
+        "result": 2
+       },
+       {
+        "relation": "caller",
+        "of": "fastapi/dependencies/models.py::_get_oauth_scopes",
+        "result": 9
+       }
+      ],
+      "pieces": [
+       182,
+       183
+      ]
+     },
+     {
+      "path": "tests/test_dependency_paramless.py",
+      "start_line": 15,
+      "end_line": 25,
+      "names": [
+       "process_auth"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 12,
+      "sparse_rank": 14,
+      "links": [],
+      "pieces": [
+       1258
+      ]
+     },
+     {
+      "path": "fastapi/params.py",
+      "start_line": 752,
+      "end_line": 754,
+      "names": [
+       "Security"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/param_functions.py::Security",
+        "result": 3
+       }
+      ],
+      "pieces": [
+       357
+      ]
+     },
+     {
+      "path": "tests/test_depends_hashable.py",
+      "start_line": 12,
+      "end_line": 25,
+      "names": [
+       "test_depends_hashable"
+      ],
+      "origin": "graph",
+      "result": 32,
+      "dense_rank": 21,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/param_functions.py::Security",
+        "result": 3
+       }
+      ],
+      "pieces": [
+       1463
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "names": [
+       "get_request_handler"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "caller",
+        "of": "fastapi/dependencies/utils.py::solve_dependencies",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       389
+      ]
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 17,
+      "end_line": 43,
+      "names": [
+       "HTTPException"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "tests/test_dependency_paramless.py::process_auth",
+        "result": 10
+       }
+      ],
+      "pieces": [
+       210
+      ]
+     },
+     {
+      "path": "tests/test_dependency_cache.py",
+      "start_line": 38,
+      "end_line": 48,
+      "names": [
+       "get_scope_counter"
+      ],
+      "origin": "fill",
+      "result": 14,
+      "dense_rank": 5,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1085
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7941,
+    "budget": 8000,
+    "left_out": 36,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 31,
+      "end_line": 51,
+      "names": [
+       "Dependant"
+      ],
+      "reasons": [
+       "callee of tests/test_dependency_models.py::test_derived_values_are_not_stored_on_dependant (result 5); callee of tests/test_dependency_models.py::test_derived_values_follow_dependency_state (result 7)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 54,
+      "end_line": 55,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 24"
+      ],
+      "score": 0.03571428571428571,
+      "cited": false
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 71,
+      "end_line": 79,
+      "names": [
+       "_get_oauth_scopes"
+      ],
+      "reasons": [
+       "search result 9"
+      ],
+      "score": 0.0625,
+      "cited": true
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 82,
+      "end_line": 96,
+      "names": [
+       "_get_cache_key"
+      ],
+      "reasons": [
+       "search result 1"
+      ],
+      "score": 0.11975524475524477,
+      "cited": true
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 99,
+      "end_line": 120,
+      "names": [
+       "_uses_scopes"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.09116541353383459,
+      "cited": true
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 123,
+      "end_line": 127,
+      "names": [
+       "_is_security_scheme"
+      ],
+      "reasons": [
+       "callee of fastapi/dependencies/models.py::_uses_scopes (result 4)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 229,
+      "end_line": 234,
+      "names": [
+       "_get_computed_scope"
+      ],
+      "reasons": [
+       "callee of fastapi/dependencies/models.py::_get_cache_key (result 1); callee of tests/test_dependency_models.py::test_derived_values_are_not_stored_on_dependant (result 5)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 653,
+      "end_line": 664,
+      "names": [
+       "SecurityScopes"
+      ],
+      "reasons": [
+       "search result 2"
+      ],
+      "score": 0.11818181818181818,
+      "cited": false
+     },
+     {
+      "path": "fastapi/param_functions.py",
+      "start_line": 2372,
+      "end_line": 2460,
+      "names": [
+       "Security"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.10250000000000001,
+      "cited": false
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 141,
+      "end_line": 151,
+      "names": [
+       "test_derived_values_are_not_stored_on_dependant"
+      ],
+      "reasons": [
+       "search result 5"
+      ],
+      "score": 0.08762541806020069,
+      "cited": false
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 154,
+      "end_line": 161,
+      "names": [
+       "test_security_scheme_helpers"
+      ],
+      "reasons": [
+       "caller of fastapi/dependencies/models.py::_uses_scopes (result 4)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_dependency_models.py",
+      "start_line": 164,
+      "end_line": 184,
+      "names": [
+       "test_derived_values_follow_dependency_state"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.06666666666666667,
+      "cited": false
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 88,
+      "end_line": 96,
+      "names": [
+       "_OpenAPIDependencyData"
+      ],
+      "reasons": [
+       "callee of fastapi/openapi/utils.py::_get_openapi_dependency_data (result 6)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 99,
+      "end_line": 129,
+      "names": [
+       "_get_openapi_dependency_data"
+      ],
+      "reasons": [
+       "search result 6"
+      ],
+      "score": 0.08234126984126984,
+      "cited": false
+     },
+     {
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
+      "names": [
+       "get_openapi_path"
+      ],
+      "reasons": [
+       "caller of fastapi/openapi/utils.py::_get_openapi_dependency_data (result 6)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 169,
+      "end_line": 195,
+      "names": [
+       "get_flat_params"
+      ],
+      "reasons": [
+       "caller of fastapi/dependencies/models.py::_get_cache_key (result 1)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 271,
+      "end_line": 347,
+      "names": [
+       "get_dependant"
+      ],
+      "reasons": [
+       "callee of fastapi/dependencies/utils.py::solve_dependencies (result 8); search result 11"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 586,
+      "end_line": 680,
+      "names": [
+       "solve_dependencies"
+      ],
+      "reasons": [
+       "search result 8",
+       "caller of fastapi/security/oauth2.py::SecurityScopes (result 2); caller of fastapi/dependencies/models.py::_get_oauth_scopes (result 9)"
+      ],
+      "score": 0.06481481481481481,
+      "cited": true
+     },
+     {
+      "path": "tests/test_dependency_paramless.py",
+      "start_line": 15,
+      "end_line": 25,
+      "names": [
+       "process_auth"
+      ],
+      "reasons": [
+       "search result 10"
+      ],
+      "score": 0.06136363636363637,
+      "cited": false
+     },
+     {
+      "path": "fastapi/params.py",
+      "start_line": 752,
+      "end_line": 754,
+      "names": [
+       "Security"
+      ],
+      "reasons": [
+       "callee of fastapi/param_functions.py::Security (result 3)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_depends_hashable.py",
+      "start_line": 12,
+      "end_line": 25,
+      "names": [
+       "test_depends_hashable"
+      ],
+      "reasons": [
+       "caller of fastapi/param_functions.py::Security (result 3); search result 32"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 385,
+      "end_line": 436,
+      "names": [
+       "get_request_handler"
+      ],
+      "reasons": [
+       "caller of fastapi/dependencies/utils.py::solve_dependencies (result 8)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/exceptions.py",
+      "start_line": 17,
+      "end_line": 43,
+      "names": [
+       "HTTPException"
+      ],
+      "reasons": [
+       "callee of tests/test_dependency_paramless.py::process_auth (result 10)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_dependency_cache.py",
+      "start_line": 38,
+      "end_line": 48,
+      "names": [
+       "get_scope_counter"
+      ],
+      "reasons": [
+       "search result 14"
+      ],
+      "score": 0.05333333333333334,
+      "cited": true
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/dependencies/models.py:L82-96",
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 82,
+      "end_line": 96,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L87-91",
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 87,
+      "end_line": 91,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L71-79",
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 71,
+      "end_line": 79,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L318-330",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 318,
+      "end_line": 330,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L108-118",
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 108,
+      "end_line": 118,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L656-659",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 656,
+      "end_line": 659,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L660-661",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 660,
+      "end_line": 661,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L679-680",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 679,
+      "end_line": 680,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_cache.py:L38-48",
+      "path": "tests/test_dependency_cache.py",
+      "start_line": 38,
+      "end_line": 48,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 0,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 48,
+     "output_tokens": 1251,
+     "cache_write_tokens": 12346,
+     "cache_read_tokens": 709
+    },
+    "cost_usd": 0.00218064,
+    "seconds": 5.886431299994001
+   }
+  },
+  {
+   "slug": "root-path",
+   "golden_id": "g15",
+   "label": "How does root_path reach openapi.json?",
+   "type": "multi_file",
+   "question": "How is /openapi.json served so that a per-request root_path shows up in servers without being stored in the cached schema, and which tests check this?",
+   "text": "The cache holds the schema without any request's `root_path`. The per-request value is added in the `/openapi.json` handler, on a copy.\n\n1. The handler `openapi` is registered in `FastAPI.setup` and reads `root_path` from the request scope, stripped of trailing slashes [fastapi/applications.py:L1145-1146]. It calls `self.openapi()` to get the schema [fastapi/applications.py:L1147].\n2. `FastAPI.openapi` reuses `self.openapi_schema` and regenerates it only if `self.openapi_schema` is empty or the router's routes version changed [fastapi/applications.py:L1121-1124]. Generation passes `servers=self.servers`, the configured list [fastapi/applications.py:L1135], and the result is stored in `self.openapi_schema` [fastapi/applications.py:L1123-1140].\n3. Back in the handler, if `root_path` is set and `root_path_in_servers` is enabled, it checks whether that URL is already in the servers. If not, it does `schema = dict(schema)` and assigns a new `servers` list with `{\"url\": root_path}` prepended [fastapi/applications.py:L1148-1154]. The cached dict is never written to, and the configured list is not modified, because the new list is built by concatenation.\n4. The response is `JSONResponse(schema)` [fastapi/applications.py:L1155].\n\nTests that check this:\n\n- `tests/test_openapi_cache_root_path.py`:\n  - `test_root_path_does_not_persist_across_requests` (L5-23): a request with `root_path=\"/evil-api\"` shows it in servers, and a following clean request does not.\n  - `test_multiple_different_root_paths_do_not_accumulate` (L26-45): several prefixes are used, and a clean request contains none of them.\n  - `test_legitimate_root_path_still_appears` (L48-59): `root_path=\"/api/v1\"` appears in servers.\n  - `test_configured_servers_not_mutated` (L62-75): the list passed as `servers=` is unchanged after a request with a rogue `root_path`.\n- `tests/test_openapi_cache_updates_after_live_route_addition` in `tests/test_router_include_context.py` (L249-263) covers the cache's invalidation: a route added later appears in the schema.\n- `tests/test_deprecated_openapi_prefix.py::test_openapi` (L22-45) expects `servers: [{\"url\": \"/api/v1\"}]` from `root_path`, and `tests/test_tutorial/test_behind_a_proxy/test_tutorial003.py` (L15-48) expects the root path first in a list of configured servers.",
+   "start": {
+    "model": "claude-haiku-5-5",
+    "question": "How is /openapi.json served so that a per-request root_path shows up in servers without being stored in the cached schema, and which tests check this?",
+    "blocks": 22,
+    "files": 10,
+    "context_tokens": 7930
+   },
+   "trace": {
+    "blocks": [
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 1,
+      "end_line": 2,
+      "names": [
+       "<module>"
+      ],
+      "origin": "search",
+      "result": 10,
+      "dense_rank": 6,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       2027
+      ]
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 5,
+      "end_line": 23,
+      "names": [
+       "test_root_path_does_not_persist_across_requests"
+      ],
+      "origin": "search",
+      "result": 1,
+      "dense_rank": 1,
+      "sparse_rank": 5,
+      "links": [],
+      "pieces": [
+       2028
+      ]
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 26,
+      "end_line": 45,
+      "names": [
+       "test_multiple_different_root_paths_do_not_accumulate"
+      ],
+      "origin": "search",
+      "result": 3,
+      "dense_rank": 3,
+      "sparse_rank": 7,
+      "links": [],
+      "pieces": [
+       2029
+      ]
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 48,
+      "end_line": 59,
+      "names": [
+       "test_legitimate_root_path_still_appears"
+      ],
+      "origin": "search",
+      "result": 4,
+      "dense_rank": 4,
+      "sparse_rank": 10,
+      "links": [],
+      "pieces": [
+       2030
+      ]
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 62,
+      "end_line": 75,
+      "names": [
+       "test_configured_servers_not_mutated"
+      ],
+      "origin": "search",
+      "result": 2,
+      "dense_rank": 2,
+      "sparse_rank": 6,
+      "links": [],
+      "pieces": [
+       2031
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "tests/test_openapi_cache_root_path.py::test_root_path_does_not_persist_across_requests",
+        "result": 1
+       },
+       {
+        "relation": "callee",
+        "of": "tests/test_openapi_cache_root_path.py::test_configured_servers_not_mutated",
+        "result": 2
+       },
+       {
+        "relation": "callee",
+        "of": "tests/test_openapi_cache_root_path.py::test_multiple_different_root_paths_do_not_accumulate",
+        "result": 3
+       },
+       {
+        "relation": "callee",
+        "of": "tests/test_openapi_cache_root_path.py::test_legitimate_root_path_still_appears",
+        "result": 4
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 5
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 6
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.setup",
+        "result": 7
+       },
+       {
+        "relation": "class",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       55
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 301,
+      "end_line": 391,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 8,
+      "dense_rank": null,
+      "sparse_rank": 4,
+      "links": [],
+      "pieces": [
+       59
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 610,
+      "end_line": 714,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 6,
+      "dense_rank": null,
+      "sparse_rank": 2,
+      "links": [],
+      "pieces": [
+       62
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 967,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "origin": "search",
+      "result": 5,
+      "dense_rank": null,
+      "sparse_rank": 1,
+      "links": [],
+      "pieces": [
+       64,
+       65
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1107,
+      "end_line": 1140,
+      "names": [
+       "FastAPI.openapi"
+      ],
+      "origin": "graph",
+      "result": 19,
+      "dense_rank": null,
+      "sparse_rank": 11,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.setup",
+        "result": 7
+       }
+      ],
+      "pieces": [
+       68
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1142,
+      "end_line": 1195,
+      "names": [
+       "FastAPI.setup"
+      ],
+      "origin": "search",
+      "result": 7,
+      "dense_rank": null,
+      "sparse_rank": 3,
+      "links": [],
+      "pieces": [
+       69
+      ]
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1286,
+      "end_line": 1363,
+      "names": [
+       "FastAPI.frontend"
+      ],
+      "origin": "fill",
+      "result": 17,
+      "dense_rank": null,
+      "sparse_rank": 9,
+      "links": [],
+      "pieces": [
+       72
+      ]
+     },
+     {
+      "path": "tests/test_openapi_servers.py",
+      "start_line": 30,
+      "end_line": 60,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "origin": "search",
+      "result": 9,
+      "dense_rank": 5,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       2086
+      ]
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "origin": "graph",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 5
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 6
+       },
+       {
+        "relation": "callee",
+        "of": "fastapi/applications.py::FastAPI.__init__",
+        "result": 8
+       }
+      ],
+      "pieces": [
+       482
+      ]
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 8,
+      "end_line": 10,
+      "names": [
+       "read_main"
+      ],
+      "origin": "fill",
+      "result": 11,
+      "dense_rank": 12,
+      "sparse_rank": 42,
+      "links": [],
+      "pieces": [
+       1465
+      ]
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 16,
+      "end_line": 19,
+      "names": [
+       "test_main"
+      ],
+      "origin": "fill",
+      "result": 12,
+      "dense_rank": 7,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1467
+      ]
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 22,
+      "end_line": 45,
+      "names": [
+       "test_openapi"
+      ],
+      "origin": "fill",
+      "result": 22,
+      "dense_rank": 14,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1468
+      ]
+     },
+     {
+      "path": "tests/test_router_include_context.py",
+      "start_line": 249,
+      "end_line": 263,
+      "names": [
+       "test_openapi_cache_updates_after_live_route_addition"
+      ],
+      "origin": "fill",
+      "result": 13,
+      "dense_rank": 8,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       3348
+      ]
+     },
+     {
+      "path": "tests/test_top_level_security_scheme_in_openapi.py",
+      "start_line": 34,
+      "end_line": 60,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "origin": "fill",
+      "result": 14,
+      "dense_rank": 9,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       4101
+      ]
+     },
+     {
+      "path": "tests/test_tutorial/test_behind_a_proxy/test_tutorial004.py",
+      "start_line": 15,
+      "end_line": 47,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "origin": "fill",
+      "result": 16,
+      "dense_rank": 10,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       4181
+      ]
+     },
+     {
+      "path": "tests/test_tutorial/test_behind_a_proxy/test_tutorial003.py",
+      "start_line": 15,
+      "end_line": 48,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "origin": "fill",
+      "result": 18,
+      "dense_rank": 11,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       4178
+      ]
+     },
+     {
+      "path": "tests/test_frontend.py",
+      "start_line": 1284,
+      "end_line": 1301,
+      "names": [
+       "test_frontend_routes_are_not_in_openapi"
+      ],
+      "origin": "fill",
+      "result": 25,
+      "dense_rank": 16,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": [
+       1666
+      ]
+     }
+    ],
+    "seeds": 10,
+    "tokens": 7930,
+    "budget": 8000,
+    "left_out": 29,
+    "pieces": 5604,
+    "source_pieces": 678
+   },
+   "sources": {
+    "blocks": [
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 1,
+      "end_line": 2,
+      "names": [
+       "<module>"
+      ],
+      "reasons": [
+       "search result 10"
+      ],
+      "score": 0.05,
+      "cited": false
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 5,
+      "end_line": 23,
+      "names": [
+       "test_root_path_does_not_persist_across_requests"
+      ],
+      "reasons": [
+       "search result 1"
+      ],
+      "score": 0.11272727272727275,
+      "cited": false
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 26,
+      "end_line": 45,
+      "names": [
+       "test_multiple_different_root_paths_do_not_accumulate"
+      ],
+      "reasons": [
+       "search result 3"
+      ],
+      "score": 0.09683257918552038,
+      "cited": false
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 48,
+      "end_line": 59,
+      "names": [
+       "test_legitimate_root_path_still_appears"
+      ],
+      "reasons": [
+       "search result 4"
+      ],
+      "score": 0.08714285714285715,
+      "cited": false
+     },
+     {
+      "path": "tests/test_openapi_cache_root_path.py",
+      "start_line": 62,
+      "end_line": 75,
+      "names": [
+       "test_configured_servers_not_mutated"
+      ],
+      "reasons": [
+       "search result 2"
+      ],
+      "score": 0.10416666666666666,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 48,
+      "end_line": 62,
+      "names": [
+       "FastAPI"
+      ],
+      "reasons": [
+       "callee of tests/test_openapi_cache_root_path.py::test_root_path_does_not_persist_across_requests (result 1); callee of tests/test_openapi_cache_root_path.py::test_configured_servers_not_mutated (result 2); callee of tests/test_openapi_cache_root_path.py::test_multiple_different_root_paths_do_not_accumulate (result 3); callee of tests/test_openapi_cache_root_path.py::test_legitimate_root_path_still_appears (result 4); class of fastapi/applications.py::FastAPI.__init__ (result 5); class of fastapi/applications.py::FastAPI.__init__ (result 6); class of fastapi/applications.py::FastAPI.setup (result 7); class of fastapi/applications.py::FastAPI.__init__ (result 8)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 301,
+      "end_line": 391,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 8"
+      ],
+      "score": 0.05357142857142857,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 610,
+      "end_line": 714,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 6"
+      ],
+      "score": 0.0625,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 799,
+      "end_line": 967,
+      "names": [
+       "FastAPI.__init__"
+      ],
+      "reasons": [
+       "search result 5",
+       "search result 15"
+      ],
+      "score": 0.06818181818181818,
+      "cited": false
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1107,
+      "end_line": 1140,
+      "names": [
+       "FastAPI.openapi"
+      ],
+      "reasons": [
+       "callee of fastapi/applications.py::FastAPI.setup (result 7); search result 19"
+      ],
+      "score": 0.0,
+      "cited": true
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1142,
+      "end_line": 1195,
+      "names": [
+       "FastAPI.setup"
+      ],
+      "reasons": [
+       "search result 7"
+      ],
+      "score": 0.057692307692307696,
+      "cited": true
+     },
+     {
+      "path": "fastapi/applications.py",
+      "start_line": 1286,
+      "end_line": 1363,
+      "names": [
+       "FastAPI.frontend"
+      ],
+      "reasons": [
+       "search result 17"
+      ],
+      "score": 0.039473684210526314,
+      "cited": false
+     },
+     {
+      "path": "tests/test_openapi_servers.py",
+      "start_line": 30,
+      "end_line": 60,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "reasons": [
+       "search result 9"
+      ],
+      "score": 0.05333333333333334,
+      "cited": false
+     },
+     {
+      "path": "fastapi/routing.py",
+      "start_line": 2302,
+      "end_line": 2327,
+      "names": [
+       "APIRouter"
+      ],
+      "reasons": [
+       "callee of fastapi/applications.py::FastAPI.__init__ (result 5); callee of fastapi/applications.py::FastAPI.__init__ (result 6); callee of fastapi/applications.py::FastAPI.__init__ (result 8)"
+      ],
+      "score": 0.0,
+      "cited": false
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 8,
+      "end_line": 10,
+      "names": [
+       "read_main"
+      ],
+      "reasons": [
+       "search result 11"
+      ],
+      "score": 0.04790209790209791,
+      "cited": false
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 16,
+      "end_line": 19,
+      "names": [
+       "test_main"
+      ],
+      "reasons": [
+       "search result 12"
+      ],
+      "score": 0.047058823529411764,
+      "cited": false
+     },
+     {
+      "path": "tests/test_deprecated_openapi_prefix.py",
+      "start_line": 22,
+      "end_line": 45,
+      "names": [
+       "test_openapi"
+      ],
+      "reasons": [
+       "search result 22"
+      ],
+      "score": 0.03333333333333333,
+      "cited": false
+     },
+     {
+      "path": "tests/test_router_include_context.py",
+      "start_line": 249,
+      "end_line": 263,
+      "names": [
+       "test_openapi_cache_updates_after_live_route_addition"
+      ],
+      "reasons": [
+       "search result 13"
+      ],
+      "score": 0.044444444444444446,
+      "cited": false
+     },
+     {
+      "path": "tests/test_top_level_security_scheme_in_openapi.py",
+      "start_line": 34,
+      "end_line": 60,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "reasons": [
+       "search result 14"
+      ],
+      "score": 0.042105263157894736,
+      "cited": false
+     },
+     {
+      "path": "tests/test_tutorial/test_behind_a_proxy/test_tutorial004.py",
+      "start_line": 15,
+      "end_line": 47,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "reasons": [
+       "search result 16"
+      ],
+      "score": 0.04000000000000001,
+      "cited": false
+     },
+     {
+      "path": "tests/test_tutorial/test_behind_a_proxy/test_tutorial003.py",
+      "start_line": 15,
+      "end_line": 48,
+      "names": [
+       "test_openapi_schema"
+      ],
+      "reasons": [
+       "search result 18"
+      ],
+      "score": 0.0380952380952381,
+      "cited": false
+     },
+     {
+      "path": "tests/test_frontend.py",
+      "start_line": 1284,
+      "end_line": 1301,
+      "names": [
+       "test_frontend_routes_are_not_in_openapi"
+      ],
+      "reasons": [
+       "search result 25"
+      ],
+      "score": 0.03076923076923077,
+      "cited": false
+     }
+    ],
+    "citations": [
+     {
+      "text": "fastapi/applications.py:L1145-1146",
+      "path": "fastapi/applications.py",
+      "start_line": 1145,
+      "end_line": 1146,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1147",
+      "path": "fastapi/applications.py",
+      "start_line": 1147,
+      "end_line": 1147,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1121-1124",
+      "path": "fastapi/applications.py",
+      "start_line": 1121,
+      "end_line": 1124,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1135",
+      "path": "fastapi/applications.py",
+      "start_line": 1135,
+      "end_line": 1135,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1123-1140",
+      "path": "fastapi/applications.py",
+      "start_line": 1123,
+      "end_line": 1140,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1148-1154",
+      "path": "fastapi/applications.py",
+      "start_line": 1148,
+      "end_line": 1154,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1155",
+      "path": "fastapi/applications.py",
+      "start_line": 1155,
+      "end_line": 1155,
+      "valid": true,
+      "reason": ""
+     }
+    ],
+    "invalid_citations": 0,
+    "uncited": false
+   },
+   "done": {
+    "status": "ANSWERED",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "usage": {
+     "input_tokens": 49,
+     "output_tokens": 1539,
+     "cache_write_tokens": 13311,
+     "cache_read_tokens": 709
+    },
+    "cost_usd": 0.002445365,
+    "seconds": 7.1012316000000055
+   }
+  }
+ ]
+}

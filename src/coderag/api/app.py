@@ -9,6 +9,9 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from coderag.api import schemas
+from coderag.api.examples import find_example, load_examples
+from coderag.api.page import WEB, PageFiles
+from coderag.api.page import router as page_router
 from coderag.api.sse import HEADERS, stream_events
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
@@ -51,14 +54,15 @@ router = APIRouter()
 SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
         "description": (
-            "A server-sent event stream: `start`, many `delta`, `sources`, `done`; or `error` "
-            "in place of the last two when the answer fails after it started."
+            "A server-sent event stream: `start`, `trace`, many `delta`, `sources`, `done`; or "
+            "`error` in place of the last two when the answer fails after it started."
         ),
         "content": {
             "text/event-stream": {
                 "schema": {"type": "string"},
                 "example": (
                     'event: start\ndata: {"model":"claude-haiku-5-5","blocks":5,...}\n\n'
+                    'event: trace\ndata: {"blocks":[...],"seeds":10,...}\n\n'
                     'event: delta\ndata: {"text":"The route is "}\n\n'
                     'event: sources\ndata: {"blocks":[...],"citations":[...],...}\n\n'
                     'event: done\ndata: {"status":"ANSWERED","paid_usd":0.0012,...}\n\n'
@@ -154,6 +158,36 @@ def symbols(
     )
 
 
+@router.get("/code", responses=_errors(404, 409, 422, 503))
+def code(
+    engine: EngineDep,
+    path: Annotated[str, Query(min_length=1, max_length=500, description="As in a citation.")],
+    start: Annotated[int, Query(ge=1)],
+    end: Annotated[int, Query(ge=1)],
+) -> schemas.CodeResponse:
+    """Lines of an indexed file, to show what a citation points at.
+
+    Only files of the index are read, by their exact path; anything else is `not_found`. A file
+    that changed since it was indexed is refused (`index_mismatch`): its lines have moved.
+    """
+    return schemas.CodeResponse.model_validate(engine.code(path, start, end))
+
+
+@router.get("/examples")
+def examples() -> schemas.ExampleList:
+    """The example questions, whose answers are recorded: they need no key, index or budget."""
+    return schemas.ExampleList.model_validate(load_examples())
+
+
+@router.get("/examples/{slug}", responses=_errors(404))
+def example(slug: str) -> schemas.ExampleAnswer:
+    """One recorded answer, with everything `/query` streamed when it was made."""
+    found = find_example(slug)
+    if found is None:
+        raise ServiceError("not_found", "no example by that name")
+    return schemas.ExampleAnswer.model_validate(found)
+
+
 def _job(job: Job) -> schemas.JobResponse:
     return schemas.JobResponse(
         id=job.id,
@@ -240,4 +274,6 @@ def create_app(engine: Engine) -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(page_router)
+    app.mount("/static", PageFiles(directory=WEB), name="static")
     return app

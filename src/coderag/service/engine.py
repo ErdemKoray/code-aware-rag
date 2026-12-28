@@ -41,14 +41,16 @@ from coderag.graph.build import read_repository
 from coderag.graph.query import SymbolDetails, describe, find_symbols, format_symbol
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.fusion import FusedHit, FusionParams
-from coderag.index.manifest import ManifestError
+from coderag.index.manifest import Manifest, ManifestError
 from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore, IndexMismatchError, connect
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexOutcome, IndexRefused, plan_dry_run, run_index
 from coderag.service.jobs import Job, JobRunner
-from coderag.service.retrieval import Mode, retrieve_hits, retrieve_pack
-from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started
+from coderag.service.retrieval import Found, Mode, retrieve_context, retrieve_hits
+from coderag.service.source import SourceLines, read_lines
+from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
+from coderag.service.trace import NO_PIECES, PieceMap, piece_map, trace_of
 
 Tier = Literal["dev", "final"]
 EmbedderFactory = Callable[[Settings], Embedder]
@@ -118,6 +120,7 @@ class Engine:
         self._embedder_lock = threading.Lock()
         self._lock = threading.Lock()  # one thread at a time on the Qdrant client
         self._indexing = False
+        self._files: tuple[tuple[int, int], dict[str, str]] | None = None  # see `_indexed_files`
         self.jobs = JobRunner()
 
     def close(self) -> None:
@@ -281,6 +284,12 @@ class Engine:
 
     def context(self, query: str, chosen: ContextParams, *, include_tests: bool = True) -> Pack:
         """The pack for a question; `no_results` when nothing is found or nothing fits."""
+        return self.found_context(query, chosen, include_tests=include_tests)[0].pack
+
+    def found_context(
+        self, query: str, chosen: ContextParams, *, include_tests: bool = True
+    ) -> tuple[Found, PieceMap]:
+        """The pack with the results it was made from, and the list of the index's chunks."""
         embedder = self.embedder()
         vector = self._embed_query(embedder, query)
         try:
@@ -288,7 +297,7 @@ class Engine:
                 store = self._store(embedder)
                 graph = self._graph()
                 try:
-                    pack = retrieve_pack(
+                    found = retrieve_context(
                         store,
                         embedder,
                         graph,
@@ -300,11 +309,27 @@ class Engine:
                     )
                 finally:
                     graph.close()
+                pieces = self._pieces()
         except IndexMismatchError as error:
             raise ServiceError("index_mismatch", str(error)) from error
-        if pack is None:
+        if found is None:
             raise ServiceError("no_results", "nothing was found for the question")
-        return pack
+        return found, pieces
+
+    def _pieces(self) -> PieceMap:
+        """Where every chunk of the index stands in the list of them. Only the trace shows it, so
+        an index without a usable manifest gives an empty list and not an error."""
+        settings = self.settings
+        try:
+            manifest = Manifest.open(
+                settings.manifest_path, settings.qdrant_collection, create=False
+            )
+        except (FileNotFoundError, ManifestError):
+            return NO_PIECES
+        try:
+            return piece_map(list(manifest.entries().values()))
+        finally:
+            manifest.close()
 
     def symbol(self, name: str, limit: int = 50) -> SymbolLookup:
         with self._reading():
@@ -317,6 +342,33 @@ class Engine:
                 return SymbolLookup([describe(connection, symbol) for symbol in found], text)
             finally:
                 connection.close()
+
+    def code(self, path: str, start: int, end: int) -> SourceLines:
+        """Lines of a file of the index (see `service.source` for what is refused)."""
+        return read_lines(self.settings.repo_path, self._indexed_files(), path, start, end)
+
+    def _indexed_files(self) -> dict[str, str]:
+        """{path: sha256} of the graph's files, read again only when the graph was replaced. While
+        an index job runs the last list serves, so the notes of an answer can still be opened."""
+        kept = self._files
+        if kept is not None and self._indexing:
+            return kept[1]
+        try:
+            stat = self.settings.graph_db_path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+        except FileNotFoundError:
+            stamp = None
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
+        with self._reading():
+            graph = self._graph()
+            try:
+                files = dict(graph.execute("SELECT path, sha256 FROM files").fetchall())
+            finally:
+                graph.close()
+        if stamp is not None:
+            self._files = (stamp, files)
+        return files
 
     # --- answering ---------------------------------------------------------------------------
 
@@ -346,8 +398,12 @@ class Engine:
         chosen = options.context or self.context_params()
 
         def work(emit: Callable[[Event], None]) -> Finished:
-            pack = self.context(question, chosen, include_tests=options.include_tests)
+            found, pieces = self.found_context(
+                question, chosen, include_tests=options.include_tests
+            )
+            pack = found.pack
             emit(Started(generator.model, question, len(pack.parts), len(pack.files), pack.tokens))
+            emit(Traced(trace_of(pack, found.hits, chosen.expand.seeds, pieces)))
             # sqlite connections belong to the thread that made them: open them here
             cache = AnswerCache.open(settings.answer_cache_path)
             log = AnswerLog(settings.answer_log_path)

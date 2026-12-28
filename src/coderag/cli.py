@@ -1,4 +1,5 @@
 import ipaddress
+import json
 import sqlite3
 import time
 from collections.abc import Callable, Sequence
@@ -13,6 +14,7 @@ from qdrant_client import QdrantClient
 from tree_sitter import Node
 
 from coderag.api.app import create_app
+from coderag.api.examples import EXAMPLES_PATH, record_examples
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.fixed import FIXED_CHUNK_TOKENS, fixed_chunks
 from coderag.chunking.model import (
@@ -1206,7 +1208,7 @@ def serve(
         ),
     ] = False,
 ) -> None:
-    """Run the HTTP API (docs at /docs). It listens on localhost only, unless told otherwise.
+    """Run the web page (at /) and the HTTP API (docs at /docs), on localhost unless told otherwise.
 
     The service holds the local index while it runs, so `rag index` cannot run next to it: index
     through the service (POST /index) instead, or stop the service first.
@@ -1246,6 +1248,45 @@ def serve(
         uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port)
     finally:
         engine.close()
+
+
+@app.command("record-examples")
+def record_examples_command(
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="The file to write.")
+    ] = EXAMPLES_PATH,
+    golden: Annotated[
+        Path, typer.Option("--golden", help="The golden questions (JSON lines).")
+    ] = Path("eval/golden.jsonl"),
+) -> None:
+    """Answer the example questions of the web page again and keep the answers for it.
+
+    An answer in the cache costs nothing; the others are asked, under the spend limits.
+    """
+    settings = Settings()
+    questions = {q.id: (q.type, q.question) for q in load_golden(golden)}
+    try:
+        engine = Engine(settings, make_embedder, make_generator)
+    except ServiceError as error:
+        _fail(error.detail)
+    try:
+        recorded = record_examples(
+            engine.ask,
+            questions,
+            {
+                "repository": settings.repo_path.name,
+                "revision": repository_revision(settings.repo_path),
+                "prompt_version": PROMPT_VERSION,
+                "embedding_model": settings.voyage_model,
+            },
+        )
+    except ServiceError as error:
+        _fail(error.detail, code=1)
+    finally:
+        engine.close()
+    text = json.dumps(recorded, ensure_ascii=False, indent=1) + "\n"
+    output.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {len(recorded['examples'])} answers to {output}")
 
 
 @app.command("migrate-sparse")
