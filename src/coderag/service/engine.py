@@ -1,0 +1,454 @@
+"""The service's one object: what the HTTP API calls, and nothing of HTTP in it (S16).
+
+The Engine holds what a running service holds: the Qdrant client (local mode allows one process,
+so the service opens it at startup and keeps it, see below), the embedder and generator (made
+the first time a request needs them, so `/health` and `/symbols` work without keys), and the
+index jobs. Every operation calls the same core functions the CLI calls.
+
+Qdrant local mode and the index
+-------------------------------
+Only one process can open a local Qdrant folder. While the service runs it owns the folder, so
+`rag index` in another terminal is refused ("in use by another process"); indexing is done
+through the service (`POST /index`), with the client it already holds. The client is used by one
+thread at a time (`_lock`). An index job sets `_indexing` first and then takes the lock, so the
+reads that are running finish, the ones that arrive meanwhile are answered `indexing` (503), and
+nothing reads a half-written index. A dry run changes nothing, so it only takes the lock.
+Generation runs outside the lock; only the search and the context building are inside it.
+"""
+
+import sqlite3
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from qdrant_client import QdrantClient
+
+from coderag.chunking.model import Chunk
+from coderag.config import MissingSettingError, Settings
+from coderag.context.build import ContextParams
+from coderag.context.expand import ExpandParams
+from coderag.context.pack import Pack
+from coderag.embed.base import Embedder, EmbeddingError
+from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
+from coderag.generate.base import GenerationError, Generator
+from coderag.generate.cache import AnswerCache, WriteOnlyCache
+from coderag.generate.log import AnswerLog
+from coderag.generate.sources import source_blocks, source_citations
+from coderag.graph.build import read_repository
+from coderag.graph.query import SymbolDetails, describe, find_symbols, format_symbol
+from coderag.graph.schema import SchemaVersionError, open_graph
+from coderag.index.fusion import FusedHit, FusionParams
+from coderag.index.manifest import ManifestError
+from coderag.index.pipeline import select_chunks
+from coderag.index.store import ChunkStore, IndexMismatchError, connect
+from coderag.service.errors import ServiceError
+from coderag.service.indexing import IndexOutcome, IndexRefused, plan_dry_run, run_index
+from coderag.service.jobs import Job, JobRunner
+from coderag.service.retrieval import Mode, retrieve_hits, retrieve_pack
+from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started
+
+Tier = Literal["dev", "final"]
+EmbedderFactory = Callable[[Settings], Embedder]
+GeneratorFactory = Callable[[Settings, str], Generator]
+
+
+@dataclass(frozen=True, slots=True)
+class Health:
+    status: str  # "ok" or "indexing"
+    indexing: bool
+    index_exists: bool
+    points: int | None  # None while an index job holds the index
+    graph_exists: bool
+    voyage_configured: bool  # whether a key is set, never the key
+    anthropic_configured: bool
+    embedding_model: str
+    answer_model: str
+    answer_final_model: str
+    spent_usd: float
+    spend_limit_usd: float
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolLookup:
+    matches: list[SymbolDetails]
+    text: str  # what `rag symbol` prints
+
+
+@dataclass(frozen=True, slots=True)
+class AskOptions:
+    tier: Tier = "dev"
+    context: ContextParams | None = None
+    include_tests: bool = True
+    use_cache: bool = True
+    max_tokens: int | None = None
+
+
+def open_client(settings: Settings) -> QdrantClient:
+    try:
+        return connect(settings)
+    except RuntimeError as error:
+        if "already accessed" in str(error):
+            raise ServiceError(
+                "index_locked",
+                f"the index at {settings.qdrant_path.as_posix()} is in use by another process "
+                "(local Qdrant allows one at a time); stop it, or set QDRANT_URL for a server",
+            ) from error
+        raise
+
+
+class Engine:
+    def __init__(
+        self,
+        settings: Settings,
+        embedder_factory: EmbedderFactory,
+        generator_factory: GeneratorFactory,
+        client: QdrantClient | None = None,
+    ) -> None:
+        self.settings = settings
+        self._embedder_factory = embedder_factory
+        self._generator_factory = generator_factory
+        self._client = client if client is not None else open_client(settings)
+        self._owns_client = client is None
+        self._embedder: Embedder | None = None
+        self._embedder_lock = threading.Lock()
+        self._lock = threading.Lock()  # one thread at a time on the Qdrant client
+        self._indexing = False
+        self.jobs = JobRunner()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    # --- what the requests share -------------------------------------------------------------
+
+    @property
+    def indexing(self) -> bool:
+        return self._indexing
+
+    def embedder(self) -> Embedder:
+        with self._embedder_lock:
+            if self._embedder is None:
+                try:
+                    self._embedder = self._embedder_factory(self.settings)
+                except MissingSettingError as error:
+                    raise ServiceError("not_configured", str(error)) from error
+            return self._embedder
+
+    @contextmanager
+    def _reading(self) -> Iterator[None]:
+        """The Qdrant client for one read; refused while an index job writes."""
+        refusal = ServiceError("indexing", "an index job is running; try again when it is done")
+        if self._indexing:
+            raise refusal
+        with self._lock:
+            if self._indexing:  # the job set the flag while this read waited
+                raise refusal
+            yield
+
+    def _store(self, embedder: Embedder | None) -> ChunkStore:
+        collection = self.settings.qdrant_collection
+        if not self._client.collection_exists(collection):
+            raise ServiceError("no_index", "there is no index yet; start an index job")
+        if embedder is None:
+            return ChunkStore.reader(self._client, collection)
+        return ChunkStore(self._client, collection, embedder.dim, embedder.model)
+
+    def _graph(self) -> sqlite3.Connection:
+        path = self.settings.graph_db_path
+        if not path.is_file():
+            raise ServiceError("no_graph", "there is no symbol graph yet; start an index job")
+        try:
+            return open_graph(path)
+        except SchemaVersionError as error:
+            raise ServiceError("no_graph", str(error)) from error
+
+    def context_params(
+        self,
+        seeds: int | None = None,
+        per_result: int | None = None,
+        budget: int | None = None,
+        expand: bool = True,
+    ) -> ContextParams:
+        """The context settings of a request: its options over the settings."""
+        settings = self.settings
+        try:
+            return ContextParams(
+                expand=ExpandParams(
+                    seeds=seeds if seeds is not None else settings.context_seed_results,
+                    per_result=0
+                    if not expand
+                    else (
+                        per_result if per_result is not None else settings.context_expand_per_result
+                    ),
+                ),
+                budget=budget if budget is not None else settings.context_token_budget,
+            )
+        except ValueError as error:
+            raise ServiceError("invalid", str(error)) from error
+
+    # --- reading -----------------------------------------------------------------------------
+
+    def health(self) -> Health:
+        settings = self.settings
+        indexing = self._indexing
+        exists, points = False, None
+        if not indexing:
+            try:
+                with self._reading():
+                    exists = self._client.collection_exists(settings.qdrant_collection)
+                    points = self._store(None).count() if exists else 0
+            except ServiceError:
+                indexing = True  # a job started while this waited
+        return Health(
+            status="indexing" if indexing else "ok",
+            indexing=indexing,
+            index_exists=exists,
+            points=points,
+            graph_exists=settings.graph_db_path.is_file(),
+            voyage_configured=settings.voyage_api_key is not None,
+            anthropic_configured=settings.anthropic_api_key is not None,
+            embedding_model=settings.voyage_model,
+            answer_model=settings.answer_model,
+            answer_final_model=settings.answer_final_model,
+            spent_usd=AnswerLog(settings.answer_log_path).spent_usd(),
+            spend_limit_usd=settings.answer_spend_limit_usd,
+        )
+
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int,
+        mode: Mode = "hybrid",
+        kinds: Sequence[str] | None = None,
+        include_tests: bool = True,
+    ) -> list[FusedHit]:
+        embedder = None if mode == "sparse" else self.embedder()
+        try:
+            with self._reading():
+                return retrieve_hits(
+                    self._store(embedder),
+                    embedder,
+                    query,
+                    limit=limit,
+                    fusion=FusionParams.from_settings(self.settings),
+                    mode=mode,
+                    kinds=kinds,
+                    include_tests=include_tests,
+                )
+        except EmbeddingError as error:
+            raise ServiceError("embedding_failed", str(error)) from error
+        except IndexMismatchError as error:
+            raise ServiceError("index_mismatch", str(error)) from error
+
+    def context(self, query: str, chosen: ContextParams, *, include_tests: bool = True) -> Pack:
+        """The pack for a question; `no_results` when nothing is found or nothing fits."""
+        embedder = self.embedder()
+        try:
+            with self._reading():
+                store = self._store(embedder)
+                graph = self._graph()
+                try:
+                    pack = retrieve_pack(
+                        store,
+                        embedder,
+                        graph,
+                        query,
+                        chosen,
+                        FusionParams.from_settings(self.settings),
+                        include_tests=include_tests,
+                    )
+                finally:
+                    graph.close()
+        except EmbeddingError as error:
+            raise ServiceError("embedding_failed", str(error)) from error
+        except IndexMismatchError as error:
+            raise ServiceError("index_mismatch", str(error)) from error
+        if pack is None:
+            raise ServiceError("no_results", "nothing was found for the question")
+        return pack
+
+    def symbol(self, name: str, limit: int = 50) -> SymbolLookup:
+        with self._reading():
+            connection = self._graph()
+            try:
+                found = find_symbols(connection, name)
+                text = format_symbol(connection, name, limit)
+                if not found or text is None:
+                    raise ServiceError("not_found", f"no symbol matches {name!r}")
+                return SymbolLookup([describe(connection, symbol) for symbol in found], text)
+            finally:
+                connection.close()
+
+    # --- answering ---------------------------------------------------------------------------
+
+    def ask(self, question: str, options: AskOptions | None = None) -> AnswerStream:
+        """Start an answer; the generator is made here, so a missing key fails before any work."""
+        options = options or AskOptions()
+        settings = self.settings
+        model = settings.answer_final_model if options.tier == "final" else settings.answer_model
+        try:
+            generator = self._generator_factory(settings, model)
+        except MissingSettingError as error:
+            raise ServiceError("not_configured", str(error)) from error
+        params = AnswerParams(
+            max_tokens=options.max_tokens
+            if options.max_tokens is not None
+            else settings.answer_max_tokens,
+            effort=settings.answer_effort,
+        )
+        chosen = options.context or self.context_params()
+
+        def work(emit: Callable[[Event], None]) -> Finished:
+            pack = self.context(question, chosen, include_tests=options.include_tests)
+            emit(Started(generator.model, question, len(pack.parts), len(pack.files), pack.tokens))
+            # sqlite connections belong to the thread that made them: open them here
+            cache = AnswerCache.open(settings.answer_cache_path)
+            log = AnswerLog(settings.answer_log_path)
+            try:
+                answer = answer_question(
+                    question,
+                    pack,
+                    generator,
+                    params=params,
+                    cache=cache if options.use_cache else WriteOnlyCache(cache),
+                    log=log,
+                    spend_limit_usd=settings.answer_spend_limit_usd,
+                    on_text=lambda piece: emit(Delta(piece)) if piece else None,
+                )
+            except SpendLimitError as error:
+                raise ServiceError("spend_limit", str(error)) from error
+            except GenerationError as error:
+                raise ServiceError("generation_failed", str(error)) from error
+            finally:
+                cache.close()
+            return Finished(
+                answer,
+                source_blocks(pack, answer.citations),
+                source_citations(answer.citations),
+                log.spent_usd(),
+                settings.answer_spend_limit_usd,
+            )
+
+        return AnswerStream(work)
+
+    # --- indexing ----------------------------------------------------------------------------
+
+    def start_index(
+        self,
+        *,
+        include_tests: bool = True,
+        recreate: bool = False,
+        dry_run: bool = False,
+        with_graph: bool = True,
+        max_tokens: int | None = None,
+    ) -> Job:
+        """Start a job that brings the index to the state of the configured repository.
+
+        What it may embed is capped by `API_INDEX_MAX_TOKENS`: a larger run is refused before
+        anything is sent (a full index is run from the CLI, with the owner's approval).
+        """
+        settings = self.settings
+        root = settings.fastapi_repo_path
+        if not root.is_dir():
+            raise ServiceError("invalid", "the configured repository is not a directory")
+        ceiling = settings.api_index_max_tokens
+        allowed = ceiling if max_tokens is None else min(max_tokens, ceiling)
+        embedder = None if dry_run else self.embedder()
+        options: dict[str, Any] = {
+            "include_tests": include_tests,
+            "recreate": recreate,
+            "dry_run": dry_run,
+            "graph": with_graph,
+            "max_tokens": allowed,
+        }
+
+        def function(job: Job) -> dict[str, Any]:
+            files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+            chunks = select_chunks(files, include_tests=include_tests)
+            if dry_run:
+                return self._dry_run(files, chunks, recreate)
+            assert embedder is not None
+            self._indexing = True
+            try:
+                with self._lock:
+                    outcome = run_index(
+                        settings,
+                        embedder,
+                        self._client,
+                        files,
+                        chunks,
+                        root,
+                        recreate=recreate,
+                        with_graph=with_graph,
+                        max_tokens=allowed,
+                        on_progress=job.progress,
+                    )
+            except IndexRefused as error:
+                raise ServiceError("index_refused", str(error)) from error
+            except (ManifestError, IndexMismatchError) as error:
+                raise ServiceError("index_mismatch", str(error)) from error
+            except EmbeddingError as error:
+                raise ServiceError(
+                    "embedding_failed", f"{error}; what was embedded is stored, run the job again"
+                ) from error
+            finally:
+                self._indexing = False
+            return _summary(outcome)
+
+        return self.jobs.start(options, function)
+
+    def _dry_run(self, files: Sequence[Any], chunks: Sequence[Chunk], recreate: bool) -> dict:
+        settings = self.settings
+        with self._lock:
+            store = None
+            if not recreate and self._client.collection_exists(settings.qdrant_collection):
+                store = ChunkStore(
+                    self._client,
+                    settings.qdrant_collection,
+                    settings.embedding_dim,
+                    settings.voyage_model,
+                )
+            try:
+                report = plan_dry_run(settings, files, chunks, store, recreate)
+            except (ManifestError, IndexMismatchError) as error:
+                raise ServiceError("index_mismatch", str(error)) from error
+        plan = report.plan
+        return {
+            "dry_run": True,
+            "files": report.files,
+            "chunks": report.chunks,
+            "files_added": plan.files_added,
+            "files_changed": plan.files_changed,
+            "files_deleted": plan.files_deleted,
+            "to_add": plan.added,
+            "to_update": plan.updated,
+            "to_move": len(plan.moved),
+            "to_delete": plan.deleted,
+            "unchanged": plan.unchanged,
+            "to_embed": len(plan.embed),
+            "estimated_tokens": plan.estimated_tokens,
+            "graph": report.graph.status,
+        }
+
+
+def _summary(outcome: IndexOutcome) -> dict[str, Any]:
+    result = outcome.result
+    return {
+        "dry_run": False,
+        "files": outcome.files,
+        "chunks": outcome.chunks,
+        "already_stored": result.already_done,
+        "embedded": result.embedded,
+        "added": result.added,
+        "updated": result.updated,
+        "moved": result.moved,
+        "removed": result.deleted,
+        "points_stored": result.stored,
+        "tokens": result.tokens,
+        "requests": result.requests,
+        "seconds": round(result.elapsed_seconds, 2),
+        "graph": outcome.graph.status if outcome.graph is not None else None,
+    }

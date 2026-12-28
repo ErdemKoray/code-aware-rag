@@ -50,7 +50,7 @@ from coderag.eval.run import (
 from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
 from coderag.generate.answer import Answer, AnswerParams, answer_question
 from coderag.generate.base import GenerationError, Generator
-from coderag.generate.cache import AnswerCache
+from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.log import AnswerLog
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
@@ -1078,7 +1078,7 @@ def ask(
             pack,
             generator,
             params=params,
-            cache=_ReadlessCache(cache) if no_cache else cache,
+            cache=WriteOnlyCache(cache) if no_cache else cache,
             log=log,
             spend_limit_usd=settings.answer_spend_limit_usd,
             on_text=lambda piece: typer.echo(piece, nl=False),
@@ -1093,19 +1093,6 @@ def ask(
         typer.echo(line, err=True)
     if strict and (answer.invalid_citations or answer.uncited):
         raise typer.Exit(code=3)
-
-
-class _ReadlessCache:
-    """An answer cache that is written but never read: `rag ask --no-cache`."""
-
-    def __init__(self, inner: AnswerCache) -> None:
-        self._inner = inner
-
-    def get(self, key: str) -> None:
-        return None
-
-    def put(self, key: str, **fields) -> None:
-        self._inner.put(key, **fields)
 
 
 def _answer_summary(answer: Answer, spent: float, limit: float) -> list[str]:
