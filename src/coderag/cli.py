@@ -27,6 +27,7 @@ from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.context_eval import SEEDS_GRID, context_report
 from coderag.eval.diff import compare_runs, render_comparison
 from coderag.eval.golden import GoldenQuestion, load_golden
 from coderag.eval.metrics import DEPTH
@@ -1299,6 +1300,90 @@ def eval_command(
             f"sent ({cached_reranker.stats.tokens} tokens)"
         )
     typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
+
+
+@app.command("eval-context")
+def eval_context(
+    golden: GoldenOption = Path("eval/golden.jsonl"),
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the report to this file instead of printing."),
+    ] = None,
+    seeds: Annotated[int | None, typer.Option("--seeds", help="Results per context.")] = None,
+    per_result: Annotated[
+        int | None, typer.Option("--per-result", help="Chunks the graph adds per result.")
+    ] = None,
+    budget: Annotated[int | None, typer.Option("--budget", help="Token budget.")] = None,
+    no_grids: Annotated[
+        bool, typer.Option("--no-grids", help="Leave out the tables of other settings.")
+    ] = False,
+) -> None:
+    """Measure how much of the answer the context holds, with and without the graph.
+
+    The first hybrid search results of every golden question (the query vectors come from the
+    cache) are put in a context, once alone and once with what the symbol graph adds, and the
+    share of the expected files that have a block in it is measured: context recall. The report
+    also lists the questions the graph helped, those it only added noise to, and the files that
+    are still missing.
+    """
+    settings = Settings()
+    if not golden.is_file():
+        _fail(f"{golden} is not a file")
+    try:
+        questions = load_golden(golden)
+        chosen = ContextParams(
+            expand=ExpandParams(
+                seeds=seeds if seeds is not None else settings.context_seed_results,
+                per_result=per_result
+                if per_result is not None
+                else settings.context_expand_per_result,
+            ),
+            budget=budget if budget is not None else settings.context_token_budget,
+        )
+    except ValueError as error:
+        _fail(str(error))
+    if chosen.expand.seeds < 1:
+        _fail("--seeds must be at least 1")
+    if not settings.graph_db_path.is_file():
+        _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
+    cache = QueryCache.open(settings.query_cache_path)
+    embedder = CachedQueryEmbedder(
+        cache, settings.voyage_model, settings.embedding_dim, lambda: _open_embedder(settings)
+    )
+    client = _open_client(settings)
+    graph = open_graph(settings.graph_db_path)
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        params = FusionParams.from_settings(settings)
+        depth = max(50, chosen.expand.seeds, *SEEDS_GRID)
+        results = {}
+        for number, question in enumerate(questions, start=1):
+            found = hybrid_search(
+                store,
+                embedder.embed_query(question.question),
+                question.question,
+                limit=depth,
+                params=params,
+            )
+            results[question.id] = [item.hit for item in found]
+            typer.echo(f"  question {number}/{len(questions)}", err=True)
+        report = context_report(questions, results, graph, store, chosen, with_grids=not no_grids)
+    except EmbeddingError as error:
+        _fail(str(error), code=1)
+    except IndexMismatchError as error:
+        _fail(str(error))
+    finally:
+        graph.close()
+        client.close()
+        cache.close()
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
 
 
 @app.command("eval-sweep")
