@@ -149,7 +149,115 @@ def _first_line(text: str | None) -> str:
     return text.strip().split("\n")[0] if text else ""
 
 
+@dataclass(frozen=True, slots=True)
+class Link:
+    """Where an edge (a base, a dependency) ended: a symbol, an outside name or nowhere."""
+
+    resolution: str
+    target: str | None  # `path::qualname` of the symbol it leads to
+    location: str | None  # `path:start-end` of that symbol
+    external: str | None  # the name outside the repository
+
+    @property
+    def text(self) -> str:
+        if self.target is not None:
+            return f"-> {self.target}  {self.location}"
+        if self.external is not None:
+            return f"-> {self.external}  ({self.resolution})"
+        if self.resolution != "builtin":
+            return f"-> not resolved ({self.resolution})"
+        return "-> builtin"
+
+
+@dataclass(frozen=True, slots=True)
+class BaseInfo:
+    base: str
+    link: Link
+
+
+@dataclass(frozen=True, slots=True)
+class RouteInfo:
+    method: str
+    path: str
+    handler: str | None
+    line: int
+    own: bool  # the symbol is the endpoint itself, not a function that declares it
+
+
+@dataclass(frozen=True, slots=True)
+class DependencyInfo:
+    kind: str
+    via: str
+    target: str | None
+    line: int
+    link: Link
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolDetails:
+    """Everything the graph says about one symbol (what `rag symbol` writes, as data)."""
+
+    symbol: SymbolInfo
+    bases: tuple[BaseInfo, ...]
+    subclasses: tuple[SymbolInfo, ...]
+    routes: tuple[RouteInfo, ...]
+    dependencies: tuple[DependencyInfo, ...]
+    stands_for: tuple[DependencyInfo, ...]  # of an alias: the dependencies it stands for
+    callee_count: int
+    caller_count: int
+
+
+def describe(connection: sqlite3.Connection, symbol: SymbolInfo) -> SymbolDetails:
+    bases = connection.execute(
+        "SELECT base, resolution, target_id, external FROM inherits WHERE class_id = ?"
+        " ORDER BY position",
+        (symbol.id,),
+    ).fetchall()
+    routes = connection.execute(
+        "SELECT method, path, handler, line, own FROM routes WHERE symbol_id = ? ORDER BY line",
+        (symbol.id,),
+    ).fetchall()
+    depends = connection.execute(
+        "SELECT kind, via, target, line, resolution, target_id, external FROM depends"
+        " WHERE owner_id = ? ORDER BY line, id",
+        (symbol.id,),
+    ).fetchall()
+    stands_for: list = []
+    if symbol.kind == "alias":
+        # The dependencies of an alias sit in the module code of its file, on its own lines.
+        stands_for = connection.execute(
+            "SELECT d.kind, d.via, d.target, d.line, d.resolution, d.target_id, d.external"
+            " FROM depends d JOIN symbols m ON m.id = d.owner_id"
+            " WHERE m.kind = 'module' AND m.file_id = (SELECT file_id FROM symbols WHERE id = ?)"
+            " AND d.via = 'annotated' AND d.line BETWEEN ? AND ? ORDER BY d.line, d.id",
+            (symbol.id, symbol.start_line, symbol.end_line),
+        ).fetchall()
+    made = connection.execute("SELECT COUNT(*) FROM calls WHERE caller_id = ?", (symbol.id,))
+    taken = connection.execute("SELECT COUNT(*) FROM calls WHERE target_id = ?", (symbol.id,))
+
+    def dependency(row: tuple) -> DependencyInfo:
+        kind, via, target, line, resolution, target_id, external = row
+        return DependencyInfo(
+            kind, via, target, line, _link(connection, resolution, target_id, external)
+        )
+
+    return SymbolDetails(
+        symbol=symbol,
+        bases=tuple(
+            BaseInfo(base, _link(connection, resolution, target_id, external))
+            for base, resolution, target_id, external in bases
+        ),
+        subclasses=tuple(subclasses(connection, symbol)),
+        routes=tuple(RouteInfo(m, p, h, line, bool(own)) for m, p, h, line, own in routes),
+        dependencies=tuple(dependency(row) for row in depends),
+        stands_for=tuple(dependency(row) for row in stands_for),
+        callee_count=made.fetchone()[0],
+        caller_count=taken.fetchone()[0],
+    )
+
+
 def _describe_symbol(connection: sqlite3.Connection, symbol: SymbolInfo, limit: int) -> list[str]:
+    details = describe(connection, symbol)
     lines = [f"{symbol.label}  [{symbol.kind}]  {symbol.location}"]
     if symbol.signature:
         shown = symbol.signature
@@ -160,67 +268,42 @@ def _describe_symbol(connection: sqlite3.Connection, symbol: SymbolInfo, limit: 
         lines.append("  decorators: " + ", ".join(f"@{d}" for d in symbol.decorators))
     if symbol.docstring:
         lines.append(f"  docstring: {_first_line(symbol.docstring)}")
-    bases = connection.execute(
-        "SELECT base, resolution, target_id, external FROM inherits WHERE class_id = ?"
-        " ORDER BY position",
-        (symbol.id,),
-    ).fetchall()
-    if bases:
+    if details.bases:
         lines.append("  bases:")
-        for base, resolution, target_id, external in bases:
-            lines.append(f"    {base}  {_where(connection, resolution, target_id, external)}")
-    children = subclasses(connection, symbol)
-    if children:
-        lines.append(f"  subclasses ({len(children)}):")
-        lines += _limited([f"    {child.label}  {child.location}" for child in children], limit)
-    routes = connection.execute(
-        "SELECT method, path, handler, line, own FROM routes WHERE symbol_id = ? ORDER BY line",
-        (symbol.id,),
-    ).fetchall()
-    if routes:
+        for base in details.bases:
+            lines.append(f"    {base.base}  {base.link.text}")
+    if details.subclasses:
+        lines.append(f"  subclasses ({len(details.subclasses)}):")
+        lines += _limited(
+            [f"    {child.label}  {child.location}" for child in details.subclasses], limit
+        )
+    if details.routes:
         lines.append("  routes:")
-        for method, path, handler, line, own in routes:
-            kind = "endpoint" if own else f"declared in it, handler {handler}"
-            lines.append(f"    {method} {path}  line {line}  ({kind})")
-    depends = connection.execute(
-        "SELECT kind, via, target, line, resolution, target_id, external FROM depends"
-        " WHERE owner_id = ? ORDER BY line, id",
-        (symbol.id,),
-    ).fetchall()
-    if depends:
+        for route in details.routes:
+            kind = "endpoint" if route.own else f"declared in it, handler {route.handler}"
+            lines.append(f"    {route.method} {route.path}  line {route.line}  ({kind})")
+    if details.dependencies:
         lines.append("  dependencies:")
-        for kind, via, target, line, resolution, target_id, external in depends:
-            shown = target if target is not None else "(none)"
-            place = _where(connection, resolution, target_id, external)
-            lines.append(f"    {kind} {shown}  [{via}]  line {line}  {place}")
-    if symbol.kind == "alias":
-        # The dependencies of an alias sit in the module code of its file, on its own lines.
-        stands_for = connection.execute(
-            "SELECT d.kind, d.via, d.target, d.line, d.resolution, d.target_id, d.external"
-            " FROM depends d JOIN symbols m ON m.id = d.owner_id"
-            " WHERE m.kind = 'module' AND m.file_id = (SELECT file_id FROM symbols WHERE id = ?)"
-            " AND d.via = 'annotated' AND d.line BETWEEN ? AND ? ORDER BY d.line, d.id",
-            (symbol.id, symbol.start_line, symbol.end_line),
-        ).fetchall()
-        if stands_for:
-            lines.append("  stands for:")
-            for kind, _, target, line, resolution, target_id, external in stands_for:
-                place = _where(connection, resolution, target_id, external)
-                lines.append(
-                    f"    {kind} {target if target is not None else '(none)'}  line {line}  {place}"
-                )
-    made = connection.execute("SELECT COUNT(*) FROM calls WHERE caller_id = ?", (symbol.id,))
-    taken = connection.execute("SELECT COUNT(*) FROM calls WHERE target_id = ?", (symbol.id,))
+        for item in details.dependencies:
+            shown = item.target if item.target is not None else "(none)"
+            lines.append(
+                f"    {item.kind} {shown}  [{item.via}]  line {item.line}  {item.link.text}"
+            )
+    if details.stands_for:
+        lines.append("  stands for:")
+        for item in details.stands_for:
+            shown = item.target if item.target is not None else "(none)"
+            lines.append(f"    {item.kind} {shown}  line {item.line}  {item.link.text}")
     lines.append(
-        f"  calls {made.fetchone()[0]} callees; called from {taken.fetchone()[0]} places"
+        f"  calls {details.callee_count} callees; called from {details.caller_count} places"
         " (resolved; see `rag callees` and `rag callers`)"
     )
     return lines
 
 
-def _where(
+def _link(
     connection: sqlite3.Connection, resolution: str, target_id: int | None, external: str | None
-) -> str:
+) -> Link:
     """How an edge ended: the symbol it leads to, the outside name, or why it leads nowhere."""
     if target_id is not None:
         row = connection.execute(
@@ -228,10 +311,8 @@ def _where(
             " JOIN files f ON f.id = s.file_id WHERE s.id = ?",
             (target_id,),
         ).fetchone()
-        return f"-> {row[0]}::{row[1]}  {row[0]}:{row[2]}-{row[3]}"
-    if external is not None:
-        return f"-> {external}  ({resolution})"
-    return f"-> not resolved ({resolution})" if resolution != "builtin" else "-> builtin"
+        return Link(resolution, f"{row[0]}::{row[1]}", f"{row[0]}:{row[2]}-{row[3]}", external)
+    return Link(resolution, None, None, external)
 
 
 def format_symbol(connection: sqlite3.Connection, query: str, limit: int = 50) -> str | None:
