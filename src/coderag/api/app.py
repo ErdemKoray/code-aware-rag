@@ -1,5 +1,6 @@
 """The FastAPI app (S16): routes over an `Engine`, errors as `{"code", "detail"}`."""
 
+from importlib.metadata import version
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
@@ -212,7 +213,7 @@ def create_app(engine: Engine) -> FastAPI:
     """The app over an engine. The caller owns the engine and closes it."""
     app = FastAPI(
         title="Code-Aware RAG",
-        version="0.16.0",
+        version=version("coderag"),
         description="Questions about the FastAPI source code, answered with citations.",
     )
     app.state.engine = engine
