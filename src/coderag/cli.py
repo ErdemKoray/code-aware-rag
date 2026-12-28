@@ -2,6 +2,7 @@ import ipaddress
 import sqlite3
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -32,13 +33,22 @@ from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import budget_tokens
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.answer_notes import AnswerNote, load_notes
+from coderag.eval.answers import (
+    AnswerSection,
+    JudgeSpec,
+    Tools,
+    evaluate_answers,
+)
 from coderag.eval.context_eval import SEEDS_GRID, context_report
 from coderag.eval.diff import compare_runs, render_comparison
 from coderag.eval.golden import GoldenQuestion, load_golden
+from coderag.eval.judge import JUDGE_VERSION
 from coderag.eval.metrics import DEPTH
 from coderag.eval.metrics import measure as measure_outcomes
 from coderag.eval.phase1 import measure, measure_timings, render_report
 from coderag.eval.queries import read_queries, render_side_by_side
+from coderag.eval.reliability import means, render_reliability_report
 from coderag.eval.retrieval import Search, evaluate
 from coderag.eval.run import (
     RunError,
@@ -56,6 +66,7 @@ from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.log import AnswerLog
+from coderag.generate.prompt import PROMPT_VERSION
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
@@ -1336,6 +1347,32 @@ def eval_command(
     ] = False,
     rerank: RerankOption = None,
     candidates: CandidatesOption = None,
+    answers: Annotated[
+        bool,
+        typer.Option(
+            "--answers",
+            help="Also answer every question (as `rag ask`) and score the answers with the judge.",
+        ),
+    ] = False,
+    final: Annotated[
+        bool, typer.Option("--final", help="With --answers: the final model answers and judges.")
+    ] = False,
+    judge_model: Annotated[
+        str | None, typer.Option("--judge-model", help="With --answers: the judge's model.")
+    ] = None,
+    judge_repeats: Annotated[
+        int, typer.Option("--judge-repeats", min=1, help="Independent scorings by the judge.")
+    ] = 1,
+    also_judge: Annotated[
+        list[str] | None,
+        typer.Option("--also-judge", help="Another judge model that scores the same answers once."),
+    ] = None,
+    only: Annotated[
+        str | None, typer.Option("--only", help="Only these question ids, comma separated.")
+    ] = None,
+    notes: Annotated[
+        Path, typer.Option("--notes", help="The key points of the questions (JSON lines).")
+    ] = Path("eval/answer_notes.jsonl"),
 ) -> None:
     """Ask the golden questions of one way of searching the index and measure where answers rank.
 
@@ -1347,8 +1384,16 @@ def eval_command(
     a hybrid run lets the reranking model reorder the best fused results (the RERANK_*
     settings): its answers are kept in a local cache (RERANK_CACHE_PATH) too, so a second run
     sends nothing.
+
+    With --answers (hybrid search, no reranking) every question is also answered from the context
+    of `rag ask` and the answer is scored by the judge (correctness, groundedness, citations),
+    next to the signals that need no model; the retrieval and the answer measures are in one
+    report. Answers and judgements are cached, so a second run costs nothing; the spend limit
+    counts both.
     """
     settings = Settings()
+    if answers and (mode is not EvalMode.HYBRID or rerank):
+        _fail("--answers measures `rag ask`, which is the hybrid search without reranking")
     if rerank and mode is not EvalMode.HYBRID:
         _fail("--rerank reorders the hybrid search; use --mode hybrid")
     reranking = mode is EvalMode.HYBRID and (settings.rerank_enabled if rerank is None else rerank)
@@ -1361,6 +1406,22 @@ def eval_command(
         questions = load_golden(golden)
     except ValueError as error:
         _fail(str(error))
+    if only:
+        wanted = [name.strip() for name in only.split(",") if name.strip()]
+        unknown = sorted(set(wanted) - {q.id for q in questions})
+        if unknown:
+            _fail(f"--only names no question of the set: {', '.join(unknown)}")
+        questions = [q for q in questions if q.id in wanted]
+    key_points: dict[str, AnswerNote] = {}
+    if answers:
+        try:
+            key_points = load_notes(notes)
+        except (OSError, ValueError) as error:
+            _fail(f"the key points cannot be read: {error}")
+        missing = [q.id for q in questions if q.id not in key_points]
+        if missing:
+            _fail(f"{notes} has no key points for {', '.join(missing)}")
+    answer_section: AnswerSection | None = None
     root = repo if repo is not None else settings.fastapi_repo_path
     cache: QueryCache | None = None
     embedder: CachedQueryEmbedder | None = None
@@ -1447,6 +1508,18 @@ def eval_command(
             typer.echo(f"  question {number}/{total}", err=True)
 
         results = evaluate(questions, search, on_question=progress)
+        if answers:
+            answer_section = _evaluate_answers(
+                settings,
+                questions,
+                key_points,
+                dense_store,
+                query_embedder,
+                final=final,
+                judge_model=judge_model,
+                judge_repeats=judge_repeats,
+                also_judge=also_judge or [],
+            )
     except IndexMismatchError as error:
         _fail(str(error))
     except (EmbeddingError, RerankError) as error:
@@ -1476,6 +1549,8 @@ def eval_command(
         query_cache=query_cache,
         project_root=Path.cwd(),
     )
+    if answer_section is not None:
+        run = replace(run, answers=answer_section)
     if no_save:
         typer.echo(render_run(run), nl=False)
         return
@@ -1493,7 +1568,90 @@ def eval_command(
             f"  rerank calls: {cached_reranker.cached} from the cache, {cached_reranker.sent} "
             f"sent ({cached_reranker.stats.tokens} tokens)"
         )
+    if answer_section is not None:
+        for line in _answer_lines(answer_section):
+            typer.echo(line)
     typer.echo(f"Saved {json_path.as_posix()} and {report_path.as_posix()}")
+
+
+def _answer_lines(section: AnswerSection) -> list[str]:
+    lines = [f"  answers by {section.model}, judged by {', '.join(section.judges)}"]
+    for criterion, value in means(section).items():
+        lines.append(f"  {criterion:<14}{'n/a' if value is None else f'{value:.2f}'} / 5")
+    lines.append(
+        f"  spent: ${section.paid_usd:.4f} (answers ${section.paid_for_answers_usd:.4f}, "
+        f"judging ${section.paid_for_judging_usd:.4f})"
+    )
+    return lines
+
+
+def _evaluate_answers(
+    settings: Settings,
+    questions: Sequence[GoldenQuestion],
+    key_points: dict[str, AnswerNote],
+    store: ChunkStore,
+    embedder: Embedder,
+    *,
+    final: bool,
+    judge_model: str | None,
+    judge_repeats: int,
+    also_judge: Sequence[str],
+) -> AnswerSection:
+    """Answer and judge the questions; the caches and logs of `rag ask` are the same."""
+    if not settings.graph_db_path.is_file():
+        _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
+    model = settings.answer_final_model if final else settings.answer_model
+    chosen = ContextParams.from_settings(settings)
+    fusion = FusionParams.from_settings(settings)
+    params = AnswerParams(settings.answer_max_tokens, settings.answer_effort)
+    try:
+        generator = make_generator(settings, model)
+        specs = [JudgeSpec(make_generator(settings, judge_model or model), judge_repeats)]
+        specs += [JudgeSpec(make_generator(settings, name)) for name in also_judge]
+    except MissingSettingError as error:
+        _fail(str(error))
+    graph = open_graph(settings.graph_db_path)
+    answer_cache = AnswerCache.open(settings.answer_cache_path)
+    judge_cache = AnswerCache.open(settings.judge_cache_path)
+    tools = Tools(
+        answer_cache,
+        AnswerLog(settings.answer_log_path),
+        judge_cache,
+        AnswerLog(settings.judge_log_path),
+        settings.answer_spend_limit_usd,
+    )
+
+    def pack_for(question: str) -> Pack | None:
+        return retrieve_pack(store, embedder, graph, question, chosen, fusion)
+
+    def progress(number: int, total: int) -> None:
+        typer.echo(f"  answer {number}/{total} (spent ${tools.spent():.4f})", err=True)
+
+    try:
+        records = evaluate_answers(
+            questions, key_points, pack_for, generator, params, specs, tools, progress
+        )
+    except GenerationError as error:
+        _fail(f"{error}\nWhat was done is cached; run the command again to go on.", code=1)
+    finally:
+        graph.close()
+        answer_cache.close()
+        judge_cache.close()
+    return AnswerSection(
+        model=model,
+        judges=tuple(spec.generator.model for spec in specs),
+        repeats=judge_repeats,
+        settings={
+            "context_seeds": chosen.expand.seeds,
+            "context_per_result": chosen.expand.per_result,
+            "context_budget": chosen.budget,
+            "answer_max_tokens": params.max_tokens,
+            "answer_effort": params.effort,
+            "prompt_version": PROMPT_VERSION,
+            "judge_version": JUDGE_VERSION,
+        },
+        records=tuple(records),
+    )
 
 
 @app.command("eval-context")
@@ -1696,6 +1854,40 @@ def eval_compare(
     typer.echo(
         f"Wrote {output.as_posix()}: B won {won} and lost {lost} of {len(comparison.changes)}"
     )
+
+
+@app.command("eval-judge")
+def eval_judge(
+    names: Annotated[
+        list[str],
+        typer.Argument(
+            help="Saved runs made with --answers: a file, a name or the start of an id."
+        ),
+    ],
+    runs: RunsOption = Path("reports/eval"),
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the report to this file instead of printing."),
+    ] = None,
+) -> None:
+    """How far the judge can be trusted: its consistency, the agreement of two judges, and its
+    scores against the signals that need no model (key points, citation check, context)."""
+    sections = []
+    try:
+        for name in names:
+            run = load_run(find_run(name, runs))
+            if run.answers is None:
+                _fail(f"{name} was not made with --answers")
+            sections.append((f"Run {run.run_id}", run.answers))
+    except RunError as error:
+        _fail(str(error))
+    report = render_reliability_report(sections)
+    if output is None:
+        typer.echo(report, nl=False)
+        return
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output.as_posix()}")
 
 
 @app.command("compare-queries")

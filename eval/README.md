@@ -1,21 +1,25 @@
 # Evaluation data
 
-`golden.jsonl` is the **golden set**: 30 questions about the pinned FastAPI source
+`golden.jsonl` is the **golden set**: 50 questions about the pinned FastAPI source
 (`data/repos/fastapi`, tag `0.143.0`), each with the places in the code that answer it. `g01`-`g15`
-(set v0) were written in sprint 05, `g16`-`g30` in sprint 11. The questions are never edited: a
-change of the set is a new batch. `rag eval` uses it to measure retrieval (does the right file,
-symbol or line range come back?); later sprints use it to measure answers (is the citation right?).
+(set v0) were written in sprint 05, `g16`-`g30` in sprint 11, `g31`-`g50` in sprint 17. The
+questions are never edited: a change of the set is a new batch. `rag eval` uses it to measure
+retrieval (does the right file, symbol or line range come back?) and, with `--answers`, the answers
+(is it correct, grounded in the context, is the citation right?).
 
-| | `g01`-`g15` | `g16`-`g30` | Together |
-|---|---:|---:|---:|
-| `definition` | 3 | 3 | 6 |
-| `how_it_works` | 3 | 3 | 6 |
-| `flow` | 3 | 3 | 6 |
-| `dependencies` | 3 | 3 | 6 |
-| `multi_file` | 3 | 3 | 6 |
-| Answer only in `fastapi/` | 10 | 9 | 19 |
-| Answer only in `tests/` | 4 | 4 | 8 |
-| Answer in both | 1 | 2 | 3 |
+| | `g01`-`g15` | `g16`-`g30` | `g31`-`g50` | Together |
+|---|---:|---:|---:|---:|
+| `definition` | 3 | 3 | 4 | 10 |
+| `how_it_works` | 3 | 3 | 4 | 10 |
+| `flow` | 3 | 3 | 4 | 10 |
+| `dependencies` | 3 | 3 | 4 | 10 |
+| `multi_file` | 3 | 3 | 4 | 10 |
+| Answer only in `fastapi/` | 10 | 9 | 13 | 32 |
+| Answer only in `tests/` | 4 | 4 | 5 | 13 |
+| Answer in both | 1 | 2 | 2 | 5 |
+
+`answer_notes.jsonl` holds, for every one of the 50 questions, the **key points** a correct answer
+must state (below).
 
 ## Schema
 
@@ -23,7 +27,7 @@ One JSON object per line. Unknown fields are rejected.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `id` | string | yes | Unique, `g01` … `g30` |
+| `id` | string | yes | Unique, `g01` … `g50` |
 | `question` | string | yes | One line, English, how a FastAPI user would ask it. Must not name a file (no `.py`) |
 | `type` | string | yes | `definition`, `how_it_works`, `flow`, `dependencies` or `multi_file` (below) |
 | `expected_files` | list of strings | yes | Repository-relative `.py` paths with `/`, of files that are **indexed**: under `fastapi/` or `tests/`, never `docs_src/` or `scripts/`. A `multi_file` question lists at least two |
@@ -48,7 +52,7 @@ Example (not part of the set):
 
 ## Checking
 
-`tests/test_golden.py` loads the set and checks every expected file, symbol and line range against
+`tests/test_golden_set.py` loads the set and checks every expected file, symbol and line range against
 the clone with Python's own parser (`coderag.eval.golden`). Without the clone those checks are
 skipped; the schema checks always run.
 
@@ -166,3 +170,41 @@ YOUR FINAL MESSAGE
 ````
 
 The follow-up message for the replacements, in short: "Replace g16, g21, g22 and g27: each asks about code that another question of the set already covers. Same ids, same types, same answer location (g21 under `tests/`, the others under `fastapi/`); do not use these symbols, and do not take the same topic" followed by a list of the symbols. For `g22`, a second message of the same kind.
+
+### `g31`-`g50` (sprint 17)
+
+The third batch was written the same way, by a fresh subagent that was shown the clone and the
+schema and nothing of this project (no `src/`, `reports/`, results or earlier batches). The
+instruction was the text above with three changes: 20 questions with ids `g31` ... `g50`, 4 of
+each type, and at least 10 questions answered by `fastapi/` alone and at least 5 by `tests/`
+alone. As before, "did not look elsewhere" is the agent's word, not something the tools enforce.
+
+Its first round overlapped the older questions again. Nine questions had at least 75 % of their
+`expected_symbols` in common with an earlier one (`g31` and `g46` with `g01`, `g34` with `g10`,
+`g38` with `g23`, `g39` with `g07`, `g40` with `g09`, `g43` with `g12`, `g44` with `g26`, `g47` with
+`g30`), so the same subagent was asked, in one follow-up message, for replacements of the same ids,
+types and answer locations, told which symbols and topics to stay away from. The replacement for
+`g38` (HTTP Basic) covered `g20`, and a second follow-up produced the final `g38` (background
+tasks). Nothing was edited by hand. The checker (`verify_question` for every file, symbol and line
+range, plus the symbol overlap of every pair) found no error in the final 20, and no pair of the 50
+questions shares more than 67 % of its symbols.
+
+## Key points (`answer_notes.jsonl`)
+
+One JSON object per line: `{"id": "g01", "points": [...]}`, 3 to 5 points per question. A point is
+
+| Field | Meaning |
+|---|---|
+| `point` | One sentence: a fact a correct answer states |
+| `terms` | 1 to 3 literal strings an answer stating this fact would almost surely contain (identifiers, numbers) |
+| `file`, `start`, `end` | Where the code shows the fact: a `.py` file under `fastapi/` or `tests/`, at most 40 lines |
+| `quote` | A verbatim piece of one line inside those lines, at least 8 characters |
+
+The points were written by a subagent that saw the clone and the questions (with the expected files
+and symbols) and nothing of the project's code or results, in two rounds (`g01`-`g30` and
+`g31`-`g50`). Every point is checked mechanically against the clone (`coderag.eval.answer_notes.verify_note`,
+run by `tests/test_answer_notes.py`): the file and lines exist and the quote and every term are in the
+cited lines. A point that fails the check is corrected against the clone or dropped; none is taken on
+trust. The judge reads the `point` sentences as the reference answer, and the share of points whose
+`terms` all appear in an answer (word-boundary, case-insensitive) is the "key-point coverage" signal
+the judge is compared with.

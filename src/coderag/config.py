@@ -95,7 +95,9 @@ class Settings(BaseSettings):
     answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     answer_cache_path: Path = Path("data/index/answer_cache.sqlite")  # answers already written
     answer_log_path: Path = Path("data/index/answer_log.jsonl")  # tokens and cost of every answer
-    # A call that would take the money spent (the sum of the log) past this is refused before it
+    judge_cache_path: Path = Path("data/index/judge_cache.sqlite")  # judgements already made
+    judge_log_path: Path = Path("data/index/judge_log.jsonl")  # tokens and cost of every judgement
+    # A call that would take the money spent (the sum of the logs) past this is refused before it
     # is sent. Raise it on purpose; the budget of the project is not this number.
     answer_spend_limit_usd: float = Field(default=2.0, gt=0)
 
