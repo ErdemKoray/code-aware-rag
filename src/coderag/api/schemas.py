@@ -1,0 +1,280 @@
+"""Request and response schemas of the HTTP API (S16)."""
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Mode = Literal["hybrid", "dense", "sparse"]
+Tier = Literal["dev", "final"]
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelt option is an error, not ignored
+
+
+class ContextOptions(Request):
+    seeds: int | None = Field(
+        None, ge=1, le=50, description="Search results used (default: CONTEXT_SEED_RESULTS)."
+    )
+    per_result: int | None = Field(
+        None, ge=0, le=10, description="Chunks the graph adds per result (default: setting)."
+    )
+    budget: int | None = Field(
+        None, ge=100, le=50_000, description="Token budget of the context (default: setting)."
+    )
+    expand: bool = Field(
+        True, description="False: only the search results, nothing from the graph."
+    )
+    include_tests: bool = Field(True, description="False leaves the chunks of test files out.")
+
+
+def _not_blank(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("must not be blank")
+    return value
+
+
+class QueryRequest(ContextOptions):
+    question: str = Field(min_length=1, max_length=4000)
+    tier: Tier = Field("dev", description="dev: ANSWER_MODEL; final: ANSWER_FINAL_MODEL.")
+    use_cache: bool = Field(True, description="False: do not read the answer cache.")
+    max_tokens: int | None = Field(
+        None, ge=1, le=16_000, description="The most the answer may write."
+    )
+
+    _strip = field_validator("question")(_not_blank)
+
+
+class SearchRequest(Request):
+    query: str = Field(min_length=1, max_length=4000)
+    limit: int = Field(10, ge=1, le=50)
+    mode: Mode = "hybrid"
+    kinds: list[str] | None = Field(None, description="Only these kinds (function, class, ...).")
+    include_tests: bool = True
+    include_text: bool = Field(False, description="Put the text of each chunk in the result.")
+
+    _strip = field_validator("query")(_not_blank)
+
+
+class ContextRequest(ContextOptions):
+    query: str = Field(min_length=1, max_length=4000)
+    numbered: bool = Field(True, description="Write line numbers, as the model gets the context.")
+
+    _strip = field_validator("query")(_not_blank)
+
+
+class IndexRequest(Request):
+    include_tests: bool = True
+    recreate: bool = Field(False, description="Drop the collection first (after a model change).")
+    dry_run: bool = Field(False, description="Plan only: send, write and change nothing.")
+    graph: bool = Field(True, description="Bring the symbol graph up to date as well.")
+    max_tokens: int | None = Field(
+        None, ge=1, description="Refuse a run that embeds more (capped by API_INDEX_MAX_TOKENS)."
+    )
+
+
+# --- responses -------------------------------------------------------------------------------
+
+
+class Response(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SearchHit(Response):
+    rank: int
+    score: float
+    path: str
+    start_line: int
+    end_line: int
+    name: str | None
+    kind: str
+    is_test: bool
+    dense_rank: int | None
+    sparse_rank: int | None
+    text: str | None = None
+
+
+class SearchResponse(Response):
+    query: str
+    mode: Mode
+    hits: list[SearchHit]
+
+
+class ContextBlock(Response):
+    path: str
+    start_line: int
+    end_line: int
+    names: list[str]
+    reasons: list[str]
+    score: float
+
+
+class ContextResponse(Response):
+    query: str
+    text: str
+    tokens: int
+    budget: int
+    files: list[str]
+    blocks: list[ContextBlock]
+
+
+class SourceBlock(ContextBlock):
+    cited: bool = Field(description="A valid citation of the answer falls inside this block.")
+
+
+class Citation(Response):
+    text: str
+    path: str
+    start_line: int
+    end_line: int
+    valid: bool
+    reason: str = Field(description="Why it is not valid; empty when it is.")
+
+
+class LinkOut(Response):
+    resolution: str
+    target: str | None
+    location: str | None
+    external: str | None
+    text: str
+
+
+class BaseOut(Response):
+    base: str
+    link: LinkOut
+
+
+class RouteOut(Response):
+    method: str
+    path: str
+    handler: str | None
+    line: int
+    own: bool
+
+
+class DependencyOut(Response):
+    kind: str
+    via: str
+    target: str | None
+    line: int
+    link: LinkOut
+
+
+class SymbolOut(Response):
+    path: str
+    qualname: str
+    name: str
+    kind: str
+    start_line: int
+    end_line: int
+    signature: str | None
+    docstring: str | None
+    decorators: list[str]
+    is_test: bool
+
+
+class SymbolDetailsOut(Response):
+    symbol: SymbolOut
+    bases: list[BaseOut]
+    subclasses: list[SymbolOut]
+    routes: list[RouteOut]
+    dependencies: list[DependencyOut]
+    stands_for: list[DependencyOut]
+    callee_count: int
+    caller_count: int
+
+
+class SymbolResponse(Response):
+    name: str
+    matches: list[SymbolDetailsOut]
+    text: str = Field(description="What `rag symbol` prints for the same name.")
+
+
+class HealthResponse(Response):
+    status: Literal["ok", "indexing"]
+    indexing: bool
+    index_exists: bool
+    points: int | None
+    graph_exists: bool
+    voyage_configured: bool
+    anthropic_configured: bool
+    embedding_model: str
+    answer_model: str
+    answer_final_model: str
+    spent_usd: float
+    spend_limit_usd: float
+
+
+class JobResponse(BaseModel):
+    id: str
+    state: Literal["running", "succeeded", "failed"]
+    options: dict[str, Any]
+    created: float
+    finished: float | None
+    done: int
+    total: int
+    result: dict[str, Any] | None
+    error: "ErrorBody | None"
+
+
+class ErrorBody(BaseModel):
+    code: str
+    detail: str
+
+
+JobResponse.model_rebuild()
+
+
+# --- the events of POST /query ---------------------------------------------------------------
+
+
+class Usage(BaseModel):
+    input_tokens: int
+    output_tokens: int
+    cache_write_tokens: int
+    cache_read_tokens: int
+
+
+class StartEvent(BaseModel):
+    """`event: start`: what the answer is made from."""
+
+    model: str
+    question: str
+    blocks: int
+    files: int
+    context_tokens: int
+
+
+class DeltaEvent(BaseModel):
+    """`event: delta`: a piece of the answer, in order. Joined they are the answer text."""
+
+    text: str
+
+
+class SourcesEvent(BaseModel):
+    """`event: sources`: the blocks the answer was written from and the check of its citations."""
+
+    blocks: list[SourceBlock]
+    citations: list[Citation]
+    invalid_citations: int
+    uncited: bool
+
+
+class DoneEvent(BaseModel):
+    """`event: done`: the end of a good stream."""
+
+    status: str = Field(description="ANSWERED, NOT_FOUND or UNKNOWN.")
+    model: str
+    from_cache: bool
+    stop_reason: str
+    usage: Usage
+    cost_usd: float | None
+    paid_usd: float
+    seconds: float
+    spent_usd: float
+    limit_usd: float
+
+
+class ErrorEvent(ErrorBody):
+    """`event: error`: the end of a stream that failed after it had started."""
