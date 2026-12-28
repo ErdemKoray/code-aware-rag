@@ -24,7 +24,7 @@ STEPS = (
     ("1b", "2b", "AST chunks instead of fixed-size, budget filled"),
 )
 SHALLOW, DEEP = CUTOFFS
-Values = Callable[[EvalRun], list[float]]
+Values = Callable[[EvalRun], dict[str, float]]  # question id -> value
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,33 +38,45 @@ class Measured:
         return self.run.answers.records
 
 
-def _scores(run: EvalRun, criterion: str) -> list[float]:
+def _scores(run: EvalRun, criterion: str) -> dict[str, float]:
+    """The judged scores; a question whose judgement could not be read has none."""
     assert run.answers is not None
-    return [
-        float(score)
+    return {
+        record.id: float(score)
         for record in run.answers.records
         if (score := record.score(criterion)) is not None
-    ]
+    }
 
 
-def _context_recall(run: EvalRun) -> list[float]:
+def _context_recall(run: EvalRun) -> dict[str, float]:
     assert run.answers is not None
-    return [record.context_recall for record in run.answers.records]
+    return {record.id: record.context_recall for record in run.answers.records}
 
 
-def _points(run: EvalRun) -> list[float]:
+def _points(run: EvalRun) -> dict[str, float]:
     assert run.answers is not None
-    return [record.context_points or 0.0 for record in run.answers.records]
+    return {record.id: record.context_points or 0.0 for record in run.answers.records}
 
 
-# The measures whose differences are shown, with the values of every question.
+# The measures whose differences are shown, with the value of every question.
 PAIRED: tuple[tuple[str, Values], ...] = (
-    (f"Recall@{DEEP}", lambda run: [o.recall(DEEP) for o in run.outcomes]),
-    ("MRR", lambda run: [o.reciprocal_rank for o in run.outcomes]),
+    (f"Recall@{DEEP}", lambda run: {o.id: o.recall(DEEP) for o in run.outcomes}),
+    ("MRR", lambda run: {o.id: o.reciprocal_rank for o in run.outcomes}),
     ("Context recall", _context_recall),
     ("Key points in context", _points),
     ("Correctness", lambda run: _scores(run, "correctness")),
 )
+
+
+def _paired(values: Values, old: EvalRun, new: EvalRun) -> Difference | None:
+    """The difference over the questions both runs have a value for."""
+    before, after = values(old), values(new)
+    both = [key for key in before if key in after]
+    return paired_difference([before[k] for k in both], [after[k] for k in both])
+
+
+def _mean(values: dict[str, float]) -> float | None:
+    return mean(list(values.values()))
 
 
 def _number(value: float | None, digits: int = 3) -> str:
@@ -80,10 +92,10 @@ def _summary_row(measured: Measured) -> list[str]:
         f"{metrics.hit_count(DEEP)}/{metrics.questions}",
         _number(metrics.recall(DEEP)),
         _number(metrics.mrr),
-        _number(mean(_context_recall(run))),
-        _number(mean(_points(run))),
+        _number(_mean(_context_recall(run))),
+        _number(_mean(_points(run))),
         "n/a" if tokens is None else f"{tokens:,.0f}",
-        _number(mean(_scores(run, "correctness")), 2),
+        _number(_mean(_scores(run, "correctness")), 2),
     ]
 
 
@@ -116,7 +128,7 @@ def _contributions(by_key: Mapping[str, Measured]) -> list[str]:
             continue
         old, new = by_key[before].run, by_key[after].run
         step = f"{before} → {after}: {label}"
-        found = [paired_difference(values(old), values(new)) for _, values in PAIRED]
+        found = [_paired(values, old, new) for _, values in PAIRED]
         rows.append([step, *(_difference(item) for item in found)])
         hits = new.metrics.hit_count(DEEP) - old.metrics.hit_count(DEEP)
         correctness = found[-1]
@@ -167,15 +179,17 @@ def _other_scores(rows: Sequence[Measured]) -> list[str]:
         invalid = sum(record.invalid_citations for record in row.records)
         cited = sum(len(record.citations) for record in row.records)
         not_found = sum(record.status == "NOT_FOUND" for record in row.records)
+        unscored = len(row.records) - len(_scores(row.run, "correctness"))
         body.append(
             [
                 f"{row.config.key}. {row.config.name}",
-                _number(mean(_scores(row.run, "groundedness")), 2),
-                _number(mean(_scores(row.run, "citations")), 2),
+                _number(_mean(_scores(row.run, "groundedness")), 2),
+                _number(_mean(_scores(row.run, "citations")), 2),
                 f"{invalid}/{cited}",
                 str(not_found),
                 str(causes.count("search")),
                 str(causes.count("generation")),
+                str(unscored),
             ]
         )
     headers = [
@@ -186,6 +200,7 @@ def _other_scores(rows: Sequence[Measured]) -> list[str]:
         "Said not found",
         "Search failures",
         "Generation failures",
+        "Unscored",
     ]
     return [
         "## Other answer measures",

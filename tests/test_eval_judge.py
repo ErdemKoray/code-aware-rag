@@ -3,6 +3,7 @@ import json
 import pytest
 
 from coderag.eval.judge import (
+    CRITERIA,
     JUDGE_VERSION,
     JudgeItem,
     JudgeParseError,
@@ -137,3 +138,27 @@ def test_the_spend_limit_stops_a_judgement_before_it_is_sent():
         judge_answer(ITEM, generator, spent=lambda: 2.999999, spend_limit_usd=3.0)
 
     assert generator.requests == []
+
+
+def test_quotes_left_unescaped_in_a_reason_do_not_lose_the_scores():
+    reply = (
+        '{"correctness": {"reason": "Shows ["foo","bar"] as asked.", "score": 4}, '
+        '"groundedness": {"reason": "All shown.", "score": 5}, '
+        '"citations": {"reason": "The "read" lines.", "score": 3}}'
+    )
+
+    scores = parse_judgement(reply)
+
+    assert [scores[name].score for name in CRITERIA] == [4, 5, 3]
+    assert scores["correctness"].reason == 'Shows ["foo","bar"] as asked.'
+
+
+@pytest.mark.parametrize("score", ["9", "4.5"])
+def test_the_lenient_reading_still_refuses_a_wrong_score(score):
+    reply = (
+        '{"correctness": {"reason": "A "quote".", "score": ' + score + "}, "
+        '"groundedness": {"reason": "x", "score": 5}, "citations": {"reason": "y", "score": 3}}'
+    )
+
+    with pytest.raises(JudgeParseError):
+        parse_judgement(reply)
