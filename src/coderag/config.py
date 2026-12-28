@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     # The context for a question (sprint 14): the first search results, the chunks the symbol graph
     # adds to each, packed into a token budget.
     context_seed_results: int = Field(default=10, ge=1)  # results put in the context
-    context_expand_per_result: int = Field(default=3, ge=0)  # chunks the graph adds per result
+    context_expand_per_result: int = Field(default=2, ge=0)  # chunks the graph adds per result
     context_token_budget: int = Field(default=8_000, gt=0)  # the most the pack may hold
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.

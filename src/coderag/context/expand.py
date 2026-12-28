@@ -23,7 +23,7 @@ from coderag.index.store import ChunkStore, Hit
 @dataclass(frozen=True, slots=True)
 class ExpandParams:
     seeds: int = 10  # how many results are put in the context
-    per_result: int = 3  # how many chunks the graph adds for each of them (0: none)
+    per_result: int = 2  # how many chunks the graph adds for each of them (0: none)
     relations: tuple[str, ...] = RELATIONS
 
     def __post_init__(self) -> None:

@@ -15,7 +15,9 @@ def world(tmp_path) -> World:
 def test_the_context_has_the_results_and_what_the_graph_adds_under_headers(world):
     results = [world.hit("read_items")]
 
-    pack = build_context(results, world.graph, world.store, ContextParams(budget=5000))
+    params = ContextParams(ExpandParams(per_result=3), budget=5000)  # room for every relation
+
+    pack = build_context(results, world.graph, world.store, params)
 
     text = pack.render()
     assert "### app/main.py:" in text and "read_items" in text
@@ -66,7 +68,7 @@ def test_the_defaults_of_the_context_settings(monkeypatch):
 
     params = ContextParams.from_settings(Settings(_env_file=None))
 
-    assert (params.expand.seeds, params.expand.per_result, params.budget) == (10, 3, 8000)
+    assert (params.expand.seeds, params.expand.per_result, params.budget) == (10, 2, 8000)
 
 
 def test_a_budget_below_one_is_refused():
