@@ -58,8 +58,8 @@ def test_what_is_printed_is_what_would_be_sent_and_the_summary_goes_elsewhere(se
 
 
 def test_the_graph_adds_the_callers_of_a_result_and_no_expand_does_not(setup):
-    with_graph = ask("--seeds", "1")
-    without = ask("--seeds", "1", "--no-expand")
+    with_graph = ask("--seeds", "1", "--fill", "0")
+    without = ask("--seeds", "1", "--fill", "0", "--no-expand")
 
     assert "caller of app/main.py::read_items" in with_graph.stdout
     assert "tests/test_main.py" in with_graph.stdout
@@ -72,6 +72,15 @@ def test_the_per_result_limit_is_applied(setup):
 
     assert one.stdout.count("(result 1)") == 1
     assert "(result 1)" not in none.stdout
+
+
+def test_further_results_fill_the_room_left_unless_turned_off(setup):
+    alone = ask("--seeds", "1", "--no-expand", "--fill", "0")
+    filled = ask("--seeds", "1", "--no-expand")
+
+    assert "search result 2" not in alone.stdout
+    assert "search result 2" in filled.stdout and len(filled.stdout) > len(alone.stdout)
+    assert ask("--fill", "-1").exit_code == 2
 
 
 def test_the_budget_is_never_exceeded(setup):

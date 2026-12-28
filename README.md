@@ -4,7 +4,7 @@
 
 A retrieval-augmented generation system that answers questions about a Python codebase with precise `file:line` citations.
 
-> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); it is off by default (its retrieval measures were not better on the whole; its answers scored higher in the [ablation](reports/ablation.md)). `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Search results are expanded with the symbol graph, packed into a token budget and answered with citations (`rag ask`, `rag serve`); an [ablation](reports/ablation.md) compares this pipeline with fixed-size chunks.
+> **Status:** Early development. The index half works: the structure-aware chunker (phase 1, [report](reports/phase1.md)), the SQLite symbol graph ([report](reports/graph.md)), Voyage embeddings ([report](reports/embedding.md)), and a local Qdrant index of the pinned FastAPI clone with a dense and a sparse (word) vector per chunk ([report](reports/indexing.md)). Dense and sparse search can each be run on their own, and `rag search` fuses them by default (reciprocal rank fusion, settings chosen by a sweep, [report](reports/hybrid-sweep.md)); all three are measured against a golden set of 50 questions (`rag eval`, runs in [reports/eval](reports/eval)). A reranking model (Voyage `rerank-3`) can reorder the best hybrid results (`--rerank`); it is off by default. `rag index` is incremental: a second run embeds nothing, an edit costs the chunks it touches, and deleted code leaves the vector index and the symbol graph. Search results are expanded with the symbol graph, packed into a token budget and answered with citations (`rag ask`, `rag serve`); an [ablation](reports/ablation.md) compares this pipeline with fixed-size chunks. On 25 questions that no setting was chosen on ([held-out evaluation](reports/heldout.md)), filling the context's token budget with further search results raised answer correctness from 3.98 to 4.30 (of 5), so it is now the default.
 
 ## Why
 
@@ -54,7 +54,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
 | M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
 | M4 | Cited answers via CLI and HTTP API | Done (`rag ask`, `rag serve`) |
-| M5 | Evaluation and ablation results | Done: answer quality ([notes](notes/sprint-17.md)) and ablation ([report](reports/ablation.md)) |
+| M5 | Evaluation and ablation results | Done: answer quality ([notes](notes/sprint-17.md)), ablation ([report](reports/ablation.md)) and a held-out evaluation of the defaults ([report](reports/heldout.md)) |
 
 ## Getting started
 
@@ -256,19 +256,20 @@ The service counts tokens as the query's tokens times the number of candidates p
 
 ### Context: graph expansion and packing
 
-`rag context "<question>" [--budget N] [--seeds N] [--per-result N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
+`rag context "<question>" [--budget N] [--seeds N] [--per-result N] [--fill N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
 
-1. **Search:** the first `--seeds` hybrid results (reranking is not used here: it did not help on the golden set).
+1. **Search:** the first `--seeds` hybrid results. The context is not reranked (`RERANK_ENABLED` changes `rag search` and `rag eval` only).
 2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another.
-3. **Pack** (`coderag.context.pack`): duplicates are dropped, blocks that overlap or touch in a file are merged into one range, and the blocks are taken in order of priority (the results first, in their order, then what was added) while the **token budget** holds; the rest is left out and counted. The blocks are ordered by the most important block of their file, then by path and line, so the same input always gives the same text. Every block has a header `### path:start-end`, then a line with the names in it and why it is there (`search result 3`, `callee of app/main.py::read_items (result 1)`).
+3. **Pack** (`coderag.context.pack`): duplicates are dropped, blocks that overlap or touch in a file are merged into one range, and the blocks are taken in order of priority (the results first, in their order, then what was added, then the further search results up to place `--fill`) while the **token budget** holds; the rest is left out and counted. The blocks are ordered by the most important block of their file, then by path and line, so the same input always gives the same text. Every block has a header `### path:start-end`, then a line with the names in it and why it is there (`search result 3`, `callee of app/main.py::read_items (result 1)`).
 
 | Setting | Default | Meaning |
 |---|---:|---|
 | `CONTEXT_SEED_RESULTS` | 10 | search results put in the context |
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
 | `CONTEXT_TOKEN_BUDGET` | 8000 | the most the pack may hold (counted on the text that is printed) |
+| `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) |
 
-`rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request): **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](reports/context-eval.md), decisions in [notes/sprint-14.md](notes/sprint-14.md).
+`rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](reports/context-eval.md), decisions in [notes/sprint-14.md](notes/sprint-14.md).
 
 ### Cited answers
 
@@ -277,7 +278,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 - **The context** is the pack of the section above, written with the line number of the file before every line (the model cannot cite lines it cannot see), and the header of a block written as a citation is (`### path:L10-40`). `rag context` prints exactly this (`--no-numbered` leaves the numbers off; the token budget counts the text without them, which they enlarge by about 12-17%).
 - **The prompt** (`coderag.generate.prompt`, version `v2`) says: use only the context, cite lines inside one block, say so when the context does not answer (and do not guess), answer in the language of the question. The first line of a reply is `STATUS: ANSWERED` or `STATUS: NOT_FOUND`; it is taken off before the answer is shown. The answer streams to the output; the model, tokens (input, written to and read from the prompt cache, output), cost, status and citations go to the error output.
 - **Citations are checked** (`coderag.generate.citations`): each must fall inside one block of the context, same file, whole range. Invalid ones are listed with the reason (file not in the context, lines outside the blocks, a range over two blocks, no `L`); an answer that says it found something and cites nothing is flagged. `--strict` exits with 3 on either.
-- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0014 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.024 $ a question; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
+- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0022 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.036 $ a question, estimated from the length of the filled context; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
 - **Caches:** the instructions and the context each end with a prompt-cache breakpoint (a second question reads the instructions from the cache; the same question again reads the whole prompt). A question asked before with the same model, prompt version, settings and context is answered from `data/index/answer_cache.sqlite` without a request (`--no-cache` asks again).
 - **Cost log and limit:** every answer is a line of `data/index/answer_log.jsonl` (tokens by kind, cost at the list price, what the run paid). A call that could take the sum paid past `ANSWER_SPEND_LIMIT_USD` (default 2) is refused before it is sent.
 
@@ -301,7 +302,7 @@ Tests never reach the API: they use `FakeGenerator` (same input, same answer, no
 |---|---|
 | `POST /query` | The answer of `rag ask`, streamed as server-sent events |
 | `POST /search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
-| `POST /context` | The context pack of `rag context` (text, tokens, blocks) |
+| `POST /context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
 | `GET /symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
 | `POST /index` | Start a background index job (`202`); `GET /index` and `GET /index/{id}` give its state and progress |
 | `GET /health` | Whether there is an index and a graph, how many points, which keys are set (never the keys), the spend so far |
@@ -357,7 +358,7 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 
 ### Answer quality
 
-What `rag eval --answers` found on the 50 golden questions (hybrid search, graph-expanded context of `rag context`, answers by `rag ask`; runs in [reports/eval/](reports/eval/), full analysis in [notes/sprint-17.md](notes/sprint-17.md)):
+What `rag eval --answers` found in sprint 17 on the 50 golden questions (hybrid search, graph-expanded context of `rag context` without filling the budget, which became the default later, answers by `rag ask`; runs in [reports/eval/](reports/eval/), full analysis in [notes/sprint-17.md](notes/sprint-17.md)):
 
 | Answers by | Judge | Correctness (1-5) | Groundedness | Citations |
 |---|---|---:|---:|---:|
@@ -379,18 +380,34 @@ What `rag eval --answers` found on the 50 golden questions (hybrid search, graph
 | 1. fixed-size chunks, dense | 44/50 | 0.724 | 0.775 | 5,299 | 3.42 |
 | 2. AST chunks, dense | 46/50 | 0.810 | 0.780 | 2,274 | 3.22 |
 | 3. AST chunks, hybrid | 47/50 | 0.863 | 0.797 | 3,244 | 3.28 |
-| 4. AST chunks, hybrid, graph (default) | 47/50 | 0.863 | 0.898 | 4,958 | 3.42 |
+| 4. AST chunks, hybrid, graph (default until sprint 19) | 47/50 | 0.863 | 0.898 | 4,958 | 3.42 |
 | 5. 4 + rerank | 48/50 | 0.853 | 0.908 | 5,136 | 3.68 |
 | control: fixed-size, dense, budget filled | 44/50 | 0.724 | 0.847 | 7,935 | 3.62 |
 | control: AST, dense, budget filled | 46/50 | 0.810 | 0.865 | 7,486 | 3.70 |
 | control: AST, hybrid, budget filled | 47/50 | 0.863 | 0.892 | 7,967 | 3.64 |
 
-- **The structured pipeline improves retrieval and context recall:** MRR 0.72 → 0.86 and context recall 0.78 → 0.90 from the fixed-size baseline to the default.
-- **Answer correctness does not follow from that yet.** It depends most on how much of the code that answers the question is in the context. The default and the baseline both score 3.42; filling the 8,000-token budget with more results (the controls, 3.62 to 3.70) or reordering with the reranker (3.68, +0.26 over the default, interval above 0) scores higher. With the same amount of context AST chunks and fixed-size chunks are within the noise (3.70 and 3.62).
-- **"Fill the budget" is not verified.** It was found after the first results, on the same 50 questions; the default settings were not changed.
+- **The structured pipeline improves retrieval and context recall:** MRR 0.72 → 0.86 and context recall 0.78 → 0.90 from the fixed-size baseline to configuration 4.
+- **Answer correctness does not follow from that yet.** It depends most on how much of the code that answers the question is in the context. Configuration 4 and the baseline both score 3.42; filling the 8,000-token budget with more results (the controls, 3.62 to 3.70) or reordering with the reranker (3.68, +0.26 over 4, interval above 0) scores higher. With the same amount of context AST chunks and fixed-size chunks are within the noise (3.70 and 3.62).
+- **"Fill the budget" was found after the first results**, on the same 50 questions, so the ablation could not verify it. The held-out evaluation below did.
 - **Limits:** 50 questions about one repository; the pipeline's settings were tuned on these same questions and the baseline was not tuned at all; the judge, the answering model and the writer of the key points are all Claude models, and no human scored anything.
 
 The command builds the index of the fixed-size chunks on its first run (about 730,000 embedding tokens; `--max-embed-tokens` limits it) in `ABLATION_QDRANT_PATH` (default `data/index/qdrant_fixed`) and only reads the main index. Query vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and writes the same report. `--configs` picks some of them; the rerank configuration (`5`) takes about 900,000 rerank tokens when not cached. The findings in words are kept in [eval/ablation_commentary.md](eval/ablation_commentary.md). Decisions and spending: [notes/sprint-18.md](notes/sprint-18.md).
+
+### Held-out evaluation
+
+`rag heldout` chooses between four settings on 25 questions that no setting was ever chosen on ([eval/heldout.jsonl](eval/heldout.jsonl); writers that saw neither this project's code nor the golden set wrote the questions and their key points). The rule that reads the result was committed **before** the measurement: a change becomes the default only if the 95% interval of the paired difference of correctness is above 0, and the cheaper of two that pass is kept unless the dearer one also passes against it. Full report: [reports/heldout.md](reports/heldout.md).
+
+| Setting | Correctness (1-5) | Against A | Context tokens | Answer cost (Haiku) |
+|---|---:|---:|---:|---:|
+| A. the default until sprint 19 | 3.98 | | 4,525 | $0.0014 |
+| **B. budget filled (the default now)** | **4.30** | +0.32 [+0.04, +0.62] | 7,971 | $0.0022 |
+| C. rerank | 4.24 | +0.26 [+0.08, +0.48] | 4,548 | $0.0015 |
+| D. rerank + budget filled | 4.52 | +0.54 [+0.22, +0.88] | 7,949 | $0.0022 |
+
+- **The defaults in use:** the hybrid search's first 10 results, at most 2 graph additions for each, the 8,000-token budget filled with further results up to place 50 (`CONTEXT_FILL_RESULTS=50`), no reranking (`RERANK_ENABLED=false`).
+- **D has the highest mean and did not pass against B** (+0.22 [+0.00, +0.46]: the lower end is on 0). With the reranker a question would take about 17,900 more Voyage tokens and 0.54 s (median; 0.96 s at the 95th percentile), and `rag ask` cannot use it without a code change.
+- **The levels are not comparable with the golden set's** (these questions are narrower and each score is the mean of two scorings); only the differences mean something. 25 questions, one repository, Claude models as writers and judge.
+- The held-out set is never used to choose a setting ([eval/README.md](eval/README.md) has the rule and the record of its uses). Decisions and spending: [notes/sprint-19.md](notes/sprint-19.md).
 
 ### Sparse (word) search
 
@@ -511,8 +528,9 @@ src/coderag/
     stats.py      # kappa, Spearman, agreement, paired differences
     ablation.py   # the configurations of the ablation: their search and context
     ablation_report.py # the ablation report from the runs of the configurations
-eval/             # golden set (questions with their expected files and symbols), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md); reports/eval/ holds the evaluation runs
+    heldout.py    # the held-out evaluation: its configurations, its rule and its report
+eval/             # golden set and held-out set (questions, expected files and symbols, key points), identifier queries
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)

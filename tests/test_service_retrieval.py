@@ -71,6 +71,19 @@ def test_the_pack_holds_what_the_graph_adds_to_the_results(world, embedder, fusi
     assert "app/main.py" in pack.files
 
 
+def test_a_filled_pack_searches_further_than_the_seeds(world, embedder, fusion):
+    small = ContextParams(ExpandParams(seeds=1, per_result=0), budget=5000)
+    filled = ContextParams(ExpandParams(seeds=1, per_result=0, fill_to=20), budget=5000)
+
+    before = retrieve_pack(world.store, embedder, world.graph, QUERY, small, fusion)
+    after = retrieve_pack(world.store, embedder, world.graph, QUERY, filled, fusion)
+
+    assert before is not None and after is not None
+    ids = {chunk for part in before.parts for chunk in part.chunk_ids}
+    assert ids < {chunk for part in after.parts for chunk in part.chunk_ids}
+    assert after.tokens <= 5000
+
+
 def test_a_budget_nothing_fits_gives_no_pack(world, embedder, fusion):
     chosen = ContextParams(ExpandParams(seeds=3, per_result=2), budget=1)
 

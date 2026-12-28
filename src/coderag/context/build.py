@@ -23,7 +23,9 @@ class ContextParams:
     def from_settings(cls, settings: Settings) -> "ContextParams":
         return cls(
             expand=ExpandParams(
-                seeds=settings.context_seed_results, per_result=settings.context_expand_per_result
+                seeds=settings.context_seed_results,
+                per_result=settings.context_expand_per_result,
+                fill_to=settings.context_fill_results,
             ),
             budget=settings.context_token_budget,
         )

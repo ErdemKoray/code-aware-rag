@@ -132,6 +132,18 @@ class AnswerRecord:
         item = self.judged(judge, repeat)
         return item.scores[criterion] if item is not None and item.scores else None
 
+    def mean_score(self, criterion: str) -> float | None:
+        """The mean of the first judge's scorings (its repeats) that could be read."""
+        if not self.judgements:
+            return None
+        judge = self.judgements[0].judge
+        found = [
+            item.scores[criterion]
+            for item in self.judgements
+            if item.judge == judge and item.scores
+        ]
+        return sum(found) / len(found) if found else None
+
     @property
     def cause(self) -> str:
         return cause_of(self)

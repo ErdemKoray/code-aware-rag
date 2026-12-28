@@ -40,13 +40,14 @@ class Measured:
         return self.run.answers.records
 
 
-def _scores(run: EvalRun, criterion: str) -> dict[str, float]:
-    """The judged scores; a question whose judgement could not be read has none."""
+def scores_of(run: EvalRun, criterion: str) -> dict[str, float]:
+    """The judged scores (the mean of the judge's repeats); a question whose judgements could
+    not be read has none."""
     assert run.answers is not None
     return {
-        record.id: float(score)
+        record.id: score
         for record in run.answers.records
-        if (score := record.score(criterion)) is not None
+        if (score := record.mean_score(criterion)) is not None
     }
 
 
@@ -66,11 +67,11 @@ PAIRED: tuple[tuple[str, Values], ...] = (
     ("MRR", lambda run: {o.id: o.reciprocal_rank for o in run.outcomes}),
     ("Context recall", _context_recall),
     ("Key points in context", _points),
-    ("Correctness", lambda run: _scores(run, "correctness")),
+    ("Correctness", lambda run: scores_of(run, "correctness")),
 )
 
 
-def _paired(values: Values, old: EvalRun, new: EvalRun) -> Difference | None:
+def paired(values: Values, old: EvalRun, new: EvalRun) -> Difference | None:
     """The difference over the questions both runs have a value for."""
     before, after = values(old), values(new)
     both = [key for key in before if key in after]
@@ -97,11 +98,11 @@ def _summary_row(measured: Measured) -> list[str]:
         _number(_mean(_context_recall(run))),
         _number(_mean(_points(run))),
         "n/a" if tokens is None else f"{tokens:,.0f}",
-        _number(_mean(_scores(run, "correctness")), 2),
+        _number(_mean(scores_of(run, "correctness")), 2),
     ]
 
 
-def _summary(rows: Sequence[Measured]) -> str:
+def summary_table(rows: Sequence[Measured]) -> str:
     headers = [
         "Configuration",
         f"Hit@{SHALLOW}",
@@ -116,7 +117,7 @@ def _summary(rows: Sequence[Measured]) -> str:
     return table(headers, [_summary_row(row) for row in rows])
 
 
-def _difference(found: Difference | None) -> str:
+def difference_text(found: Difference | None) -> str:
     if found is None:
         return "n/a"
     return f"{found.mean:+.3f} [{found.low:+.3f}, {found.high:+.3f}]"
@@ -130,8 +131,8 @@ def _contributions(by_key: Mapping[str, Measured]) -> list[str]:
             continue
         old, new = by_key[before].run, by_key[after].run
         step = f"{before} → {after}: {label}"
-        found = [_paired(values, old, new) for _, values in PAIRED]
-        rows.append([step, *(_difference(item) for item in found)])
+        found = [paired(values, old, new) for _, values in PAIRED]
+        rows.append([step, *(difference_text(item) for item in found)])
         hits = new.metrics.hit_count(DEEP) - old.metrics.hit_count(DEEP)
         correctness = found[-1]
         if correctness is not None:
@@ -155,16 +156,16 @@ def _contributions(by_key: Mapping[str, Measured]) -> list[str]:
     ]
 
 
-def _by_type(rows: Sequence[Measured]) -> list[str]:
+def correctness_by_type(rows: Sequence[Measured]) -> list[str]:
     types = list(dict.fromkeys(record.type for record in rows[0].records))
     body = []
     for row in rows:
         cells = [f"{row.config.key}. {row.config.name}"]
         for kind in types:
             scores = [
-                float(score)
+                score
                 for r in row.records
-                if r.type == kind and (score := r.score("correctness")) is not None
+                if r.type == kind and (score := r.mean_score("correctness")) is not None
             ]
             cells.append(_number(mean(scores), 2))
         body.append(cells)
@@ -174,19 +175,19 @@ def _by_type(rows: Sequence[Measured]) -> list[str]:
     ]
 
 
-def _other_scores(rows: Sequence[Measured]) -> list[str]:
+def other_measures(rows: Sequence[Measured]) -> list[str]:
     body = []
     for row in rows:
         causes = [record.cause for record in row.records]
         invalid = sum(record.invalid_citations for record in row.records)
         cited = sum(len(record.citations) for record in row.records)
         not_found = sum(record.status == "NOT_FOUND" for record in row.records)
-        unscored = len(row.records) - len(_scores(row.run, "correctness"))
+        unscored = len(row.records) - len(scores_of(row.run, "correctness"))
         body.append(
             [
                 f"{row.config.key}. {row.config.name}",
-                _number(_mean(_scores(row.run, "groundedness")), 2),
-                _number(_mean(_scores(row.run, "citations")), 2),
+                _number(_mean(scores_of(row.run, "groundedness")), 2),
+                _number(_mean(scores_of(row.run, "citations")), 2),
                 f"{invalid}/{cited}",
                 str(not_found),
                 str(causes.count("search")),
@@ -225,7 +226,8 @@ def _limits(questions: int, model: str, judges: Sequence[str]) -> list[str]:
                 "test weight, the number of results and of graph additions, the token budget and "
                 "the reranker's candidates were all tuned on this golden set (sprints 12 to 14), "
                 "so the configurations that use them are favoured over the baseline, which was "
-                "not tuned at all. No held-out set exists.",
+                "not tuned at all. These questions are not held out; a held-out set came in "
+                "sprint 19 ([heldout.md](heldout.md)).",
                 f"- **The judge is of the same family as the writer.** Answers are by `{model}`, "
                 f"judged by `{', '.join(judges)}`, and a Claude model also wrote the key points. "
                 "One scoring per answer; scoring the same answers twice agreed with a weighted "
@@ -259,7 +261,7 @@ def render_ablation(rows: Sequence[Measured], commentary: str | None = None) -> 
         f"- Repository: `{first.repository}`\n- Golden set: sha256 `{first.golden_sha256[:16]}`",
     ]
     if main:
-        parts += ["## Results", _summary(main)]
+        parts += ["## Results", summary_table(main)]
         parts.append(
             f"Hit@k and recall@{DEEP} are about the files of the first k chunks; context recall "
             "is the share of the expected files with a block in the context; key points in "
@@ -271,11 +273,11 @@ def render_ablation(rows: Sequence[Measured], commentary: str | None = None) -> 
             "Without the graph a context holds the first 10 results only, so fixed-size chunks "
             "bring about twice the text of AST chunks. Here the budget is filled with results. "
             "`3b` was added after the first results were seen.",
-            _summary(control),
+            summary_table(control),
         ]
     parts += _contributions({row.config.key: row for row in rows})
-    parts += _by_type(rows)
-    parts += _other_scores(rows)
+    parts += correctness_by_type(rows)
+    parts += other_measures(rows)
     parts += _limits(first.golden_questions, answers.model, answers.judges)
     if commentary and commentary.strip():
         parts.append(commentary.strip())

@@ -43,7 +43,7 @@ from coderag.eval.ablation import (
     pack_maker,
     ranked_search,
 )
-from coderag.eval.ablation_report import Measured, render_ablation
+from coderag.eval.ablation_report import Measured, render_ablation, scores_of
 from coderag.eval.answer_notes import AnswerNote, load_notes
 from coderag.eval.answers import (
     AnswerSection,
@@ -55,6 +55,7 @@ from coderag.eval.answers import (
 from coderag.eval.context_eval import SEEDS_GRID, context_report
 from coderag.eval.diff import compare_runs, render_comparison
 from coderag.eval.golden import GoldenQuestion, load_golden
+from coderag.eval.heldout import HELDOUT_CONFIGS, decide, render_heldout
 from coderag.eval.judge import JUDGE_VERSION
 from coderag.eval.metrics import DEPTH
 from coderag.eval.metrics import measure as measure_outcomes
@@ -911,6 +912,16 @@ def search(
     typer.echo(output)
 
 
+FillOption = Annotated[
+    int | None,
+    typer.Option(
+        "--fill",
+        help="Further results up to this place fill the budget that is left "
+        "(CONTEXT_FILL_RESULTS; 0: none).",
+    ),
+]
+
+
 @app.command()
 def context(
     query: Annotated[str, typer.Argument(help="The question to build the context for.")],
@@ -932,6 +943,7 @@ def context(
     no_expand: Annotated[
         bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
     ] = False,
+    fill: FillOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
     ] = False,
@@ -946,14 +958,15 @@ def context(
     """Print the context a language model would be given for a question.
 
     The best hybrid search results, the chunks the symbol graph adds to them (the class of a
-    method, the dependencies of an endpoint, what it calls, who calls it) and nothing more, packed
-    into the token budget: overlapping ranges are one block, every block has a `file:lines`
-    header, and the order is fixed. The context goes to the output exactly as `rag ask` sends it
-    (every line has its line number; `--no-numbered` leaves them off, which is the text the token
-    budget counts); what was packed is written to the error output.
+    method, the dependencies of an endpoint, what it calls, who calls it) and, in the room that is
+    left, further search results (--fill), packed into the token budget: overlapping ranges are
+    one block, every block has a `file:lines` header, and the order is fixed. The context goes to
+    the output exactly as `rag ask` sends it (every line has its line number; `--no-numbered`
+    leaves them off, which is the text the token budget counts); what was packed is written to the
+    error output.
     """
     settings = Settings()
-    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     pack = _search_pack(settings, query, chosen, no_tests)
     if pack is None:
         typer.echo("No results.", err=True)
@@ -968,6 +981,7 @@ def _context_params(
     per_result: int | None,
     budget: int | None,
     no_expand: bool,
+    fill: int | None,
 ) -> ContextParams:
     """The context settings of a command: its options over the settings, checked."""
     try:
@@ -977,6 +991,7 @@ def _context_params(
                 per_result=0
                 if no_expand
                 else (per_result if per_result is not None else settings.context_expand_per_result),
+                fill_to=fill if fill is not None else settings.context_fill_results,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
@@ -1050,6 +1065,7 @@ def ask(
     no_expand: Annotated[
         bool, typer.Option("--no-expand", help="Only the search results, nothing from the graph.")
     ] = False,
+    fill: FillOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the chunks of test files out of the search.")
     ] = False,
@@ -1081,7 +1097,7 @@ def ask(
     cache and costs nothing. Tokens and cost go to the error output and to the answer log.
     """
     settings = Settings()
-    chosen = _context_params(settings, seeds, per_result, budget, no_expand)
+    chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     params = AnswerParams(
         max_tokens=max_tokens if max_tokens is not None else settings.answer_max_tokens,
         effort=effort if effort is not None else settings.answer_effort,
@@ -1662,6 +1678,7 @@ def _evaluate_answers(
             "context_seeds": chosen.expand.seeds,
             "context_per_result": chosen.expand.per_result,
             "context_budget": chosen.budget,
+            "context_fill": chosen.expand.fill_to,
             "answer_max_tokens": params.max_tokens,
             "answer_effort": params.effort,
             "prompt_version": PROMPT_VERSION,
@@ -1691,7 +1708,8 @@ def eval_context(
 
     The first hybrid search results of every golden question (the query vectors come from the
     cache) are put in a context, once alone and once with what the symbol graph adds, and the
-    share of the expected files that have a block in it is measured: context recall. The report
+    share of the expected files that have a block in it is measured: context recall. The budget is
+    not filled with further results here, so what the graph adds can be told apart. The report
     also lists the questions the graph helped, those it only added noise to, and the files that
     are still missing.
     """
@@ -2008,6 +2026,89 @@ def ablation_command(
     settings = Settings()
     try:
         chosen = chosen_configs(configs)
+    except ValueError as error:
+        _fail(str(error))
+    measured, embedder, cached_reranker = _measure_configs(
+        settings, chosen, golden, notes, repo, max_embed_tokens=max_embed_tokens
+    )
+    _save_runs(measured, runs)
+    text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_ablation(measured, text), encoding="utf-8", newline="\n")
+    _measured_summary(measured, embedder, cached_reranker, output, runs)
+
+
+@app.command("heldout")
+def heldout_command(
+    golden: Annotated[
+        Path, typer.Option("--questions", help="The held-out questions (JSON lines).")
+    ] = Path("eval/heldout.jsonl"),
+    notes: Annotated[
+        Path, typer.Option("--notes", help="The key points of the questions (JSON lines).")
+    ] = Path("eval/heldout_notes.jsonl"),
+    repo: Annotated[
+        Path | None, typer.Option("--repo", help="Repository the index was made from.")
+    ] = None,
+    runs: Annotated[
+        Path, typer.Option("--runs", help="The folder a run per configuration is written to.")
+    ] = Path("reports/eval/heldout"),
+    output: Annotated[Path, typer.Option("--output", "-o", help="The report.")] = Path(
+        "reports/heldout.md"
+    ),
+    commentary: Annotated[
+        Path,
+        typer.Option("--commentary", help="Findings written by hand, added to the report."),
+    ] = Path("eval/heldout_commentary.md"),
+    judge_repeats: Annotated[
+        int, typer.Option("--judge-repeats", min=1, help="Independent scorings by the judge.")
+    ] = 2,
+) -> None:
+    """Measure the candidate defaults on the held-out questions and apply the rule to them.
+
+    Four configurations: the default, the context budget filled, the reranker, and both. The
+    rule that chooses between them was written before the measurement (`coderag.eval.heldout`).
+    The held-out questions are never used to choose a setting by looking: see eval/README.md.
+    Answers, judgements, query vectors and rerank calls are cached, so a second run sends nothing
+    and writes the same report.
+    """
+    settings = Settings()
+    measured, embedder, cached_reranker = _measure_configs(
+        settings, HELDOUT_CONFIGS, golden, notes, repo, judge_repeats=judge_repeats
+    )
+    if cached_reranker is not None:
+        # The numbers of one call, the same on a cached run; the counts of this run are not.
+        costs = {
+            name: value
+            for name, value in rerank_run_settings(cached_reranker).items()
+            if name.startswith(("rerank_latency", "rerank_call_tokens_mean"))
+        }
+        measured = [
+            Measured(item.config, replace(item.run, settings={**item.run.settings, **costs}))
+            if item.config.rerank
+            else item
+            for item in measured
+        ]
+    _save_runs(measured, runs)
+    text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_heldout(measured, text), encoding="utf-8", newline="\n")
+    _measured_summary(measured, embedder, cached_reranker, output, runs)
+    decision = decide({m.config.key: scores_of(m.run, "correctness") for m in measured})
+    typer.echo(f"  chosen by the rule: {decision.chosen}")
+
+
+def _measure_configs(
+    settings: Settings,
+    chosen: Sequence[AblationConfig],
+    golden: Path,
+    notes: Path,
+    repo: Path | None,
+    *,
+    max_embed_tokens: int = 0,
+    judge_repeats: int = 1,
+) -> tuple[list[Measured], CachedQueryEmbedder, CachedReranker | None]:
+    """Every configuration measured on the questions of a file, and what was asked for it."""
+    try:
         questions = load_golden(golden)
         key_points = load_notes(notes)
     except (OSError, ValueError) as error:
@@ -2073,6 +2174,7 @@ def ablation_command(
                 key_points,
                 golden,
                 root,
+                judge_repeats,
             )
             measured.append(Measured(config, run))
     except (IndexMismatchError, ManifestError) as error:
@@ -2086,15 +2188,25 @@ def ablation_command(
         cache.close()
         if rerank_cache is not None:
             rerank_cache.close()
-    # Written only when all are measured, so a run record never sees a tree the command itself
-    # has changed, and a run that stops half way leaves the records of the last one.
+    return measured, embedder, cached_reranker
+
+
+def _save_runs(measured: Sequence[Measured], runs: Path) -> None:
+    """Written only when all are measured, so a run record never sees a tree the command itself
+    has changed, and a run that stops half way leaves the records of the last one."""
     runs.mkdir(parents=True, exist_ok=True)
     for item in measured:
         path = runs / f"{item.config.key}.json"
         path.write_text(to_json(item.run), encoding="utf-8", newline="\n")
-    text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(render_ablation(measured, text), encoding="utf-8", newline="\n")
+
+
+def _measured_summary(
+    measured: Sequence[Measured],
+    embedder: CachedQueryEmbedder,
+    cached_reranker: CachedReranker | None,
+    output: Path,
+    runs: Path,
+) -> None:
     paid = sum(m.run.answers.paid_usd for m in measured if m.run.answers is not None)
     typer.echo(f"Wrote {output.as_posix()}; runs in {runs.as_posix()}")
     typer.echo(f"  query vectors sent: {embedder.sent} ({embedder.stats.tokens} tokens)")
@@ -2118,6 +2230,7 @@ def _ablation_run(
     key_points: dict[str, AnswerNote],
     golden: Path,
     root: Path,
+    judge_repeats: int = 1,
 ) -> EvalRun:
     """One configuration measured: its search, its contexts, its answers."""
     search = ranked_search(config, store, embedder, fusion, reranking)
@@ -2131,7 +2244,7 @@ def _ablation_run(
         params,
         final=False,
         judge_model=None,
-        judge_repeats=1,
+        judge_repeats=judge_repeats,
         also_judge=[],
     )
     run_settings: dict[str, str | int | float] = {

@@ -8,7 +8,8 @@ caller, then the second of each ...) so that one relation with twenty members do
 others out. The chunks of the results themselves are never added again.
 
 The pieces come out in the order the pack takes them: the results in their order, then the added
-chunks, those of the better result first.
+chunks, those of the better result first, and last the further results that may fill what is left
+of the budget (`fill_to`, S19). Those come after everything else, so they never push anything out.
 """
 
 import sqlite3
@@ -25,13 +26,19 @@ class ExpandParams:
     seeds: int = 10  # how many results are put in the context
     per_result: int = 2  # how many chunks the graph adds for each of them (0: none)
     relations: tuple[str, ...] = RELATIONS
+    fill_to: int = 0  # results up to this place fill the room that is left (0: none)
 
     def __post_init__(self) -> None:
-        if self.seeds < 0 or self.per_result < 0:
-            raise ValueError("seeds and per_result must not be negative")
+        if self.seeds < 0 or self.per_result < 0 or self.fill_to < 0:
+            raise ValueError("seeds, per_result and fill_to must not be negative")
         unknown = set(self.relations) - set(RELATIONS)
         if unknown:
             raise ValueError(f"unknown relations: {', '.join(sorted(unknown))}")
+
+    @property
+    def wanted_results(self) -> int:
+        """How many search results the context can use."""
+        return max(self.seeds, self.fill_to)
 
 
 def _in_turn(found: dict[str, list[Related]], limit: int) -> list[Related]:
@@ -51,14 +58,23 @@ def expand(
     store: ChunkStore,
     params: ExpandParams | None = None,
 ) -> list[Piece]:
-    """The pieces of a context: the first `seeds` results, then what the graph adds to them."""
+    """The pieces of a context: the first `seeds` results, then what the graph adds to them,
+    then the results up to `fill_to`."""
     params = params or ExpandParams()
     seeds = list(results[: params.seeds])
     pieces = [
         Piece(hit, f"search result {rank}", rank - 1) for rank, hit in enumerate(seeds, start=1)
     ]
+    # Behind every place the graph can use, so the filler is taken only from what is left.
+    first_fill = len(seeds) * (1 + params.per_result)
+    filler = [
+        Piece(hit, f"search result {rank}", first_fill + offset)
+        for offset, (rank, hit) in enumerate(
+            enumerate(results[len(seeds) : params.fill_to], start=len(seeds) + 1)
+        )
+    ]
     if params.per_result == 0:
-        return pieces
+        return pieces + filler
     taken = {hit.chunk_id for hit in seeds}
     wanted: list[tuple[int, str, Related]] = []  # (result rank, label of the result, related)
     for rank, hit in enumerate(seeds, start=1):
@@ -93,4 +109,4 @@ def expand(
                 len(seeds) + (rank - 1) * params.per_result + slot,
             )
         )
-    return pieces
+    return pieces + filler

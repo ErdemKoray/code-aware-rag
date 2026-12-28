@@ -170,6 +170,7 @@ class Engine:
         per_result: int | None = None,
         budget: int | None = None,
         expand: bool = True,
+        fill: int | None = None,
     ) -> ContextParams:
         """The context settings of a request: its options over the settings."""
         settings = self.settings
@@ -182,6 +183,7 @@ class Engine:
                     else (
                         per_result if per_result is not None else settings.context_expand_per_result
                     ),
+                    fill_to=fill if fill is not None else settings.context_fill_results,
                 ),
                 budget=budget if budget is not None else settings.context_token_budget,
             )

@@ -193,6 +193,16 @@ def test_context_is_the_pack_the_cli_prints(indexed):
     assert "### app/main.py:L" not in plain["text"] and "### app/main.py:" in plain["text"]
 
 
+def test_context_takes_the_fill_of_the_request(indexed):
+    ask = {"query": "read_items", "seeds": 1, "expand": False}
+
+    filled = indexed.post("/context", json=ask).json()
+    alone = indexed.post("/context", json={**ask, "fill": 0}).json()
+
+    assert "search result 2" in filled["text"] and "search result 2" not in alone["text"]
+    assert indexed.post("/context", json={**ask, "fill": 51}).status_code == 422
+
+
 def test_symbols_gives_the_data_and_the_text_of_rag_symbol(indexed):
     response = indexed.get("/symbols/read_items")
 

@@ -25,6 +25,12 @@ class ContextOptions(Request):
     expand: bool = Field(
         True, description="False: only the search results, nothing from the graph."
     )
+    fill: int | None = Field(
+        None,
+        ge=0,
+        le=50,
+        description="Results up to this place fill the budget left (default: setting; 0: none).",
+    )
     include_tests: bool = Field(True, description="False leaves the chunks of test files out.")
 
 
