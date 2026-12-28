@@ -3,7 +3,7 @@
 Branch: `sprint/s14-context` · Başlangıç: 2026-12-28
 
 ## Durum
-Kod ve ölçüm tamam; 3.12 testi ve son kapı sonuçları en altta. Hedef (bağlam recall ≥ %80) **tutuyor: 0,886**.
+Tamam. Son kapı: pytest 1463 geçti (3.14 ve **3.12**), ruff check/format temiz. Hedef (bağlam recall ≥ %80) **tutuyor: 0,886**.
 
 ## Kapsam
 | Bu sprint (S14) | Dışında |
@@ -29,7 +29,7 @@ Kod ve ölçüm tamam; 3.12 testi ve son kapı sonuçları en altta. Hedef (bağ
 | 7 | `eval/context_eval.py`, `rag eval-context` (+ testler) | `27e79f3` |
 | 8 | Varsayılan `per_result` 3 → 2 (ızgaradan) | `05d0d67` |
 | 9 | `reports/context-eval.md` (resmî rapor, temiz ağaç) | `45d3890` |
-| 10 | README, bu not | `dc55b91` + bu commit |
+| 10 | README, bu not | `dc55b91`, `9c8525c` |
 
 ## 1. Model geçişi (voyage-4)
 
