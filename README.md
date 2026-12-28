@@ -52,7 +52,7 @@ Question ──► Hybrid search ──► Rerank ──► Graph expansion
 | M1b | SQLite symbol graph: definitions, imports, calls, inheritance, endpoint dependencies ([report](reports/graph.md)) | Done |
 | M1c | Embeddings (Voyage), local Qdrant index, dense and sparse search, first baselines | Done |
 | M2 | Incremental indexing: only changed chunks are embedded again, deleted code is cleaned from the index and the graph | Done |
-| M3 | Hybrid retrieval (fusion of dense and sparse) with reranking and graph expansion | In progress: fusion and reranking done, graph expansion planned |
+| M3 | Hybrid retrieval (fusion of dense and sparse) with reranking, graph expansion and context packing ([report](reports/context-eval.md)) | Done |
 | M4 | Cited answers via CLI and HTTP API | Planned |
 | M5 | Evaluation and ablation results | Planned |
 
@@ -254,6 +254,22 @@ A weight of 0 leaves that channel (or the test chunks) out. The defaults come fr
 
 The service counts tokens as the query's tokens times the number of candidates plus the tokens of all candidates, about 18 000 tokens for a question with 50 candidates; the first 200 million tokens of `rerank-3` and `rerank-3-lite` are free for an account. `NoopReranker` (`coderag.rerank.noop`) keeps the order it is given. The sweep of the candidate number, of what the reranker reads and of the model, with the questions the rerank made worse, is in [notes/sprint-13.md](notes/sprint-13.md).
 
+### Context: graph expansion and packing
+
+`rag context "<question>" [--budget N] [--seeds N] [--per-result N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
+
+1. **Search:** the first `--seeds` hybrid results (reranking is not used here: it did not help on the golden set).
+2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another.
+3. **Pack** (`coderag.context.pack`): duplicates are dropped, blocks that overlap or touch in a file are merged into one range, and the blocks are taken in order of priority (the results first, in their order, then what was added) while the **token budget** holds; the rest is left out and counted. The blocks are ordered by the most important block of their file, then by path and line, so the same input always gives the same text. Every block has a header `### path:start-end`, then a line with the names in it and why it is there (`search result 3`, `callee of app/main.py::read_items (result 1)`).
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `CONTEXT_SEED_RESULTS` | 10 | search results put in the context |
+| `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
+| `CONTEXT_TOKEN_BUDGET` | 8000 | the most the pack may hold (counted on the text that is printed) |
+
+`rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request): **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](reports/context-eval.md), decisions in [notes/sprint-14.md](notes/sprint-14.md).
+
 ### Incremental indexing
 
 `rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file, default `data/index/manifest.sqlite`, setting `MANIFEST_PATH`) that has one row per chunk: its id, content hash, embedding-text hash and place.
@@ -274,7 +290,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 - **`rag eval-compare A B`** lists what run B won and lost against run A, question by question (a run is a path, a file name or the start of an id), with the difference of every measure; `-o FILE` writes it.
 - **The query vectors are cached.** A dense run embeds each question once; the vector is kept by model, vector size and text in `data/index/query_cache.sqlite` (`QUERY_CACHE_PATH`), so a question is never sent to the embedding service twice: a second run costs nothing, needs no key and gives exactly the same numbers. The cache never expires; delete the file to ask the service again.
 - **`rag eval-sweep [-o FILE]`** collects the dense and sparse candidates of every golden question once (the query vectors come from the cache) and scores a grid of fusion settings on them: no further request, whatever the grid.
-- **Another embedding model** is measured by building its index in a folder of its own, so the main index stays as it is: `VOYAGE_MODEL=voyage-4 QDRANT_PATH=data/index/qdrant_voyage4 QDRANT_COLLECTION=chunks_voyage4 MANIFEST_PATH=data/index/manifest_voyage4.sqlite rag index --no-graph`, and the same variables in front of `rag eval`. Sprint 13 did this for `voyage-4`: the same 30 questions give the same results as with `voyage-code-3` (dense and hybrid, [reports/eval](reports/eval/): `dense-code3-vs-voyage4.md`, `hybrid-code3-vs-voyage4.md`), at a third of the list price and inside the free tokens of the service ([notes/sprint-13.md](notes/sprint-13.md)).
+- **Another embedding model** is measured by building its index in a folder of its own, so the main index stays as it is (`voyage-4` was measured like this in sprint 13 and became the main model in sprint 14): `VOYAGE_MODEL=voyage-4 QDRANT_PATH=data/index/qdrant_voyage4 QDRANT_COLLECTION=chunks_voyage4 MANIFEST_PATH=data/index/manifest_voyage4.sqlite rag index --no-graph`, and the same variables in front of `rag eval`. Sprint 13 did this for `voyage-4`: the same 30 questions give the same results as with `voyage-code-3` (dense and hybrid, [reports/eval](reports/eval/): `dense-code3-vs-voyage4.md`, `hybrid-code3-vs-voyage4.md`), at a third of the list price and inside the free tokens of the service ([notes/sprint-13.md](notes/sprint-13.md)).
 - Runs of the current state: [reports/eval/](reports/eval/) (dense, sparse, hybrid and hybrid with rerank, with their comparisons: `dense-vs-sparse.md`, `dense-vs-hybrid.md`, `sparse-vs-hybrid.md`, `hybrid-vs-rerank50.md`, `rerank30-embedding-vs-text.md`).
 
 ### Sparse (word) search
@@ -350,6 +366,11 @@ src/coderag/
     query.py      # symbol, callers and callees queries and their output
     report.py     # measures the graph and renders the report
     sync.py       # keeps the graph in step with the repository
+    related.py    # the symbols near a symbol: class, dependencies, callees, callers
+  context/
+    expand.py     # the results plus what the graph adds, as prioritised pieces
+    pack.py       # merges and orders the pieces within a token budget
+    build.py      # search results in, the pack out (settings -> parameters)
   eval/
     ast_check.py  # compares the chunks with Python's own parser
     markdown.py   # number, table and timing-block helpers for the reports
@@ -361,8 +382,9 @@ src/coderag/
     diff.py       # two runs compared: questions won and lost
     queries.py    # the identifier queries, dense and sparse side by side
     sweep.py      # the fusion settings tried on the golden set, and the choice
+    context_eval.py # context recall with and without the graph, grids, noise, missing files
 eval/             # golden set (questions with their expected files and symbols), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md); reports/eval/ holds the evaluation runs
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)
