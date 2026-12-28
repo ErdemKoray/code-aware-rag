@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from generate_helpers import make_pack
 
@@ -191,3 +193,20 @@ def test_a_citation_that_lost_its_l_counts_as_invalid():
 
     (bad,) = answer.invalid_citations
     assert "without the L" in bad.reason and not answer.uncited
+
+
+def test_a_cut_reply_is_kept_only_for_an_evaluation_and_stays_marked(tmp_path):
+    class Cut(FakeGenerator):
+        def generate(self, request, on_text=None):
+            return replace(super().generate(request, on_text), stop_reason="max_tokens")
+
+    cache = AnswerCache.open(":memory:")
+    generator = Cut("claude-haiku-5-5")
+
+    first = answer_question("q?", PACK, generator, cache=cache, keep_cut=True)
+    again = answer_question("q?", PACK, generator, cache=cache, keep_cut=True)
+    plain = answer_question("q?", PACK, generator, cache=cache)
+
+    assert first.stop_reason == again.stop_reason == "max_tokens"
+    assert again.from_cache and again.text == first.text and again.paid_usd == 0.0
+    assert not plain.from_cache and len(generator.requests) == 2

@@ -131,6 +131,21 @@ def build_request(item: JudgeItem) -> GenerationRequest:
     return GenerationRequest(RUBRIC, item.context, item_message(item), MAX_TOKENS, EFFORT)
 
 
+def _unescaped(text: str) -> dict[str, dict[str, object]] | None:
+    """The reply when only the quotes inside a reason are not escaped (a judge quoting code such
+    as `["a"]`): read by the exact form the rubric asks for, or None when it has another form."""
+    entry = r""""{name}"\s*:\s*\{{\s*"reason"\s*:\s*"(.*?)"\s*,\s*"score"\s*:\s*(\d+)\s*\}}"""
+    form = r"\s*,\s*".join(entry.format(name=name) for name in CRITERIA)
+    found = re.fullmatch(rf"\{{\s*{form}\s*\}}", text, re.DOTALL)
+    if found is None:
+        return None
+    values = found.groups()
+    return {
+        name: {"reason": values[2 * i], "score": int(values[2 * i + 1])}
+        for i, name in enumerate(CRITERIA)
+    }
+
+
 def parse_judgement(reply: str) -> dict[str, Score]:
     """The scores of a reply; `JudgeParseError` when it is not what the rubric asks for."""
     match = re.search(r"\{.*\}", reply, re.DOTALL)
@@ -139,7 +154,9 @@ def parse_judgement(reply: str) -> dict[str, Score]:
     try:
         data = json.loads(match.group(0))
     except json.JSONDecodeError as error:
-        raise JudgeParseError(f"not valid JSON ({error.msg})") from error
+        data = _unescaped(match.group(0))
+        if data is None:
+            raise JudgeParseError(f"not valid JSON ({error.msg})") from error
     scores: dict[str, Score] = {}
     for name in CRITERIA:
         entry = data.get(name) if isinstance(data, dict) else None

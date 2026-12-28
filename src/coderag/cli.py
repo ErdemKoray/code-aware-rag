@@ -1,7 +1,7 @@
 import ipaddress
 import sqlite3
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
@@ -14,6 +14,7 @@ from tree_sitter import Node
 
 from coderag.api.app import create_app
 from coderag.chunking.chunker import chunk_source
+from coderag.chunking.fixed import FIXED_CHUNK_TOKENS, fixed_chunks
 from coderag.chunking.model import (
     Chunk,
     ChunkKind,
@@ -33,10 +34,21 @@ from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import budget_tokens
 from coderag.embed.voyage import VoyageEmbedder
+from coderag.eval.ablation import (
+    CONFIG_KEYS,
+    AblationConfig,
+    Reranking,
+    chosen_configs,
+    context_params,
+    pack_maker,
+    ranked_search,
+)
+from coderag.eval.ablation_report import Measured, render_ablation
 from coderag.eval.answer_notes import AnswerNote, load_notes
 from coderag.eval.answers import (
     AnswerSection,
     JudgeSpec,
+    PackFor,
     Tools,
     evaluate_answers,
 )
@@ -51,6 +63,7 @@ from coderag.eval.queries import read_queries, render_side_by_side
 from coderag.eval.reliability import means, render_reliability_report
 from coderag.eval.retrieval import Search, evaluate
 from coderag.eval.run import (
+    EvalRun,
     RunError,
     find_run,
     load_run,
@@ -58,6 +71,7 @@ from coderag.eval.run import (
     new_run,
     render_run,
     save_run,
+    to_json,
     with_free_id,
 )
 from coderag.eval.sweep import Axes, collect, outcomes_of, render_sweep, sweep
@@ -1509,12 +1523,18 @@ def eval_command(
 
         results = evaluate(questions, search, on_question=progress)
         if answers:
+            context = ContextParams.from_settings(settings)
+            fusion = FusionParams.from_settings(settings)
             answer_section = _evaluate_answers(
                 settings,
                 questions,
                 key_points,
-                dense_store,
-                query_embedder,
+                lambda graph: (
+                    lambda question: retrieve_pack(
+                        dense_store, query_embedder, graph, question, context, fusion
+                    )
+                ),
+                context,
                 final=final,
                 judge_model=judge_model,
                 judge_repeats=judge_repeats,
@@ -1589,8 +1609,8 @@ def _evaluate_answers(
     settings: Settings,
     questions: Sequence[GoldenQuestion],
     key_points: dict[str, AnswerNote],
-    store: ChunkStore,
-    embedder: Embedder,
+    make_pack_for: Callable[[sqlite3.Connection], PackFor],
+    chosen: ContextParams,
     *,
     final: bool,
     judge_model: str | None,
@@ -1601,8 +1621,6 @@ def _evaluate_answers(
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
     model = settings.answer_final_model if final else settings.answer_model
-    chosen = ContextParams.from_settings(settings)
-    fusion = FusionParams.from_settings(settings)
     params = AnswerParams(settings.answer_max_tokens, settings.answer_effort)
     try:
         generator = make_generator(settings, model)
@@ -1621,8 +1639,7 @@ def _evaluate_answers(
         settings.answer_spend_limit_usd,
     )
 
-    def pack_for(question: str) -> Pack | None:
-        return retrieve_pack(store, embedder, graph, question, chosen, fusion)
+    pack_for = make_pack_for(graph)
 
     def progress(number: int, total: int) -> None:
         typer.echo(f"  answer {number}/{total} (spent ${tools.spent():.4f})", err=True)
@@ -1888,6 +1905,271 @@ def eval_judge(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {output.as_posix()}")
+
+
+def _bring_fixed_index(
+    settings: Settings, client: QdrantClient, root: Path, max_tokens: int
+) -> None:
+    """Build or update the index of the fixed-size chunks (`settings` point at its folder).
+
+    Nothing is sent when it already holds the chunks of the repository.
+    """
+    files = [
+        SourceFile(
+            found.path,
+            (root / found.path).read_bytes(),
+            found.is_test,
+            fixed_chunks((root / found.path).read_bytes(), found.path),
+        )
+        for found in scan(root, settings.max_file_size_bytes).included
+    ]
+    chunks = select_chunks(files)
+    store = None
+    if client.collection_exists(settings.qdrant_collection):
+        store = ChunkStore(
+            client, settings.qdrant_collection, settings.embedding_dim, settings.voyage_model
+        )
+    plan = plan_dry_run(settings, files, chunks, store, recreate=False).plan
+    if store is not None and not (plan.embed or plan.stale or plan.moved):
+        return
+    if plan.estimated_tokens > max_tokens:
+        _fail(
+            f"indexing the fixed-size chunks would embed about {plan.estimated_tokens} tokens, "
+            f"more than --max-embed-tokens ({max_tokens})"
+        )
+    typer.echo(
+        f"Indexing {len(plan.embed)} of {len(chunks)} fixed-size chunks "
+        f"(about {plan.estimated_tokens} tokens) into {settings.qdrant_collection}",
+        err=True,
+    )
+    embedder = _open_embedder(settings)
+
+    def progress(done: int, total: int) -> None:
+        typer.echo(f"  chunk {done}/{total}", err=True)
+
+    outcome = run_index(
+        settings,
+        embedder,
+        client,
+        files,
+        chunks,
+        root,
+        with_graph=False,
+        max_tokens=max_tokens,
+        on_progress=progress,
+    )
+    typer.echo(f"  indexed: {outcome.result.tokens} tokens sent", err=True)
+
+
+@app.command("ablation")
+def ablation_command(
+    configs: Annotated[
+        str | None,
+        typer.Option(
+            "--configs",
+            help=f"Only these configurations, comma separated ({', '.join(CONFIG_KEYS)}).",
+        ),
+    ] = None,
+    golden: GoldenOption = Path("eval/golden.jsonl"),
+    notes: Annotated[
+        Path, typer.Option("--notes", help="The key points of the questions (JSON lines).")
+    ] = Path("eval/answer_notes.jsonl"),
+    repo: Annotated[
+        Path | None, typer.Option("--repo", help="Repository the index was made from.")
+    ] = None,
+    runs: Annotated[
+        Path, typer.Option("--runs", help="The folder a run per configuration is written to.")
+    ] = Path("reports/eval/ablation"),
+    output: Annotated[Path, typer.Option("--output", "-o", help="The report.")] = Path(
+        "reports/ablation.md"
+    ),
+    commentary: Annotated[
+        Path,
+        typer.Option("--commentary", help="Findings written by hand, added to the report."),
+    ] = Path("eval/ablation_commentary.md"),
+    max_embed_tokens: Annotated[
+        int,
+        typer.Option(
+            "--max-embed-tokens",
+            min=0,
+            help="The most the index of the fixed-size chunks may embed.",
+        ),
+    ] = 1_000_000,
+) -> None:
+    """Compare the configurations of the ablation on the golden questions.
+
+    Fixed-size chunks against AST chunks, dense against hybrid search, with and without the graph
+    and the reranker: every configuration gets the retrieval measures, the context measures and
+    answers scored by the judge (both `ANSWER_MODEL`). The fixed-size chunks have an index of
+    their own (ABLATION_QDRANT_PATH), built on the first run; the main index is only read. Query
+    vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and
+    writes the same report. The spend limit (ANSWER_SPEND_LIMIT_USD) holds for the answers.
+    """
+    settings = Settings()
+    try:
+        chosen = chosen_configs(configs)
+        questions = load_golden(golden)
+        key_points = load_notes(notes)
+    except (OSError, ValueError) as error:
+        _fail(str(error))
+    missing = [q.id for q in questions if q.id not in key_points]
+    if missing:
+        _fail(f"{notes} has no key points for {', '.join(missing)}")
+    if not settings.graph_db_path.is_file():
+        _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
+    root = repo if repo is not None else settings.fastapi_repo_path
+    fixed = settings.model_copy(
+        update={
+            "qdrant_path": settings.ablation_qdrant_path,
+            "qdrant_collection": settings.ablation_collection,
+            "manifest_path": settings.ablation_manifest_path,
+        }
+    )
+    base = ContextParams.from_settings(settings)
+    fusion = FusionParams.from_settings(settings)
+    measured: list[Measured] = []
+    cache = QueryCache.open(settings.query_cache_path)
+    embedder = CachedQueryEmbedder(
+        cache, settings.voyage_model, settings.embedding_dim, lambda: _open_embedder(settings)
+    )
+    client = _open_client(settings)
+    fixed_client: QdrantClient | None = None
+    rerank_cache: RerankCache | None = None
+    cached_reranker: CachedReranker | None = None
+    try:
+        if not client.collection_exists(settings.qdrant_collection):
+            _fail("there is no index yet; run `rag index` first")
+        stores = {
+            "ast": ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        }
+        if any(config.chunks == "fixed" for config in chosen):
+            fixed_client = _open_client(fixed)
+            _bring_fixed_index(fixed, fixed_client, root, max_embed_tokens)
+            stores["fixed"] = ChunkStore(
+                fixed_client, fixed.qdrant_collection, embedder.dim, embedder.model
+            )
+        reranking = None
+        if any(config.rerank for config in chosen):
+            rerank_cache = RerankCache.open(settings.rerank_cache_path)
+            cached_reranker = CachedReranker(
+                rerank_cache, settings.rerank_model, lambda: _open_reranker(settings)
+            )
+            reranking = Reranking(
+                cached_reranker,
+                document_reader(DocumentMode(settings.rerank_document), root, settings),
+                settings.rerank_candidates,
+            )
+        for config in chosen:
+            typer.echo(f"Configuration {config.key}: {config.name}", err=True)
+            run = _ablation_run(
+                settings,
+                config,
+                stores[config.chunks],
+                embedder,
+                fusion,
+                base,
+                reranking,
+                questions,
+                key_points,
+                golden,
+                root,
+            )
+            measured.append(Measured(config, run))
+    except (IndexMismatchError, ManifestError) as error:
+        _fail(str(error))
+    except (EmbeddingError, RerankError) as error:
+        _fail(str(error), code=1)
+    finally:
+        client.close()
+        if fixed_client is not None:
+            fixed_client.close()
+        cache.close()
+        if rerank_cache is not None:
+            rerank_cache.close()
+    # Written only when all are measured, so a run record never sees a tree the command itself
+    # has changed, and a run that stops half way leaves the records of the last one.
+    runs.mkdir(parents=True, exist_ok=True)
+    for item in measured:
+        path = runs / f"{item.config.key}.json"
+        path.write_text(to_json(item.run), encoding="utf-8", newline="\n")
+    text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_ablation(measured, text), encoding="utf-8", newline="\n")
+    paid = sum(m.run.answers.paid_usd for m in measured if m.run.answers is not None)
+    typer.echo(f"Wrote {output.as_posix()}; runs in {runs.as_posix()}")
+    typer.echo(f"  query vectors sent: {embedder.sent} ({embedder.stats.tokens} tokens)")
+    if cached_reranker is not None:
+        typer.echo(
+            f"  rerank calls: {cached_reranker.cached} from the cache, {cached_reranker.sent} "
+            f"sent ({cached_reranker.stats.tokens} tokens)"
+        )
+    typer.echo(f"  paid for answers and judging: ${paid:.4f}")
+
+
+def _ablation_run(
+    settings: Settings,
+    config: AblationConfig,
+    store: ChunkStore,
+    embedder: Embedder,
+    fusion: FusionParams,
+    base: ContextParams,
+    reranking: Reranking | None,
+    questions: Sequence[GoldenQuestion],
+    key_points: dict[str, AnswerNote],
+    golden: Path,
+    root: Path,
+) -> EvalRun:
+    """One configuration measured: its search, its contexts, its answers."""
+    search = ranked_search(config, store, embedder, fusion, reranking)
+    params = context_params(config, base)
+    results = evaluate(questions, lambda question: search(question, DEPTH))
+    section = _evaluate_answers(
+        settings,
+        questions,
+        key_points,
+        lambda graph: pack_maker(search, store, graph, params),
+        params,
+        final=False,
+        judge_model=None,
+        judge_repeats=1,
+        also_judge=[],
+    )
+    run_settings: dict[str, str | int | float] = {
+        "configuration": config.name,
+        "collection": store.collection,
+        "points": store.count(),
+        "search": config.mode,
+        "graph": int(config.graph),
+        "rerank": int(config.rerank),
+        "embedding_model": embedder.model,
+        "embedding_dim": embedder.dim,
+    }
+    if config.chunks == "fixed":
+        run_settings["fixed_chunk_tokens"] = FIXED_CHUNK_TOKENS
+    if config.mode == "hybrid":
+        run_settings.update(
+            {
+                "rrf_k": fusion.k,
+                "rrf_dense_weight": fusion.dense_weight,
+                "rrf_sparse_weight": fusion.sparse_weight,
+                "rrf_test_weight": fusion.test_weight,
+                "rrf_depth": fusion.depth,
+            }
+        )
+    if config.rerank and reranking is not None:
+        run_settings["rerank_model"] = settings.rerank_model
+        run_settings["rerank_candidates"] = reranking.candidates
+        run_settings["rerank_document"] = settings.rerank_document
+    run = new_run(
+        results,
+        mode=f"ablation-{config.key}",
+        repository=repository_revision(root),
+        golden=golden,
+        settings=run_settings,
+        query_cache=None,
+        project_root=Path.cwd(),
+    )
+    return replace(run, answers=section)
 
 
 @app.command("compare-queries")

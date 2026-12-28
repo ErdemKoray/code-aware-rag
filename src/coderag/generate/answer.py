@@ -134,8 +134,15 @@ def answer_question(
     log: AnswerLog | None = None,
     spend_limit_usd: float | None = None,
     on_text: OnText | None = None,
+    keep_cut: bool = False,
 ) -> Answer:
-    """Answer the question from the pack, from the cache when it has been asked before."""
+    """Answer the question from the pack, from the cache when it has been asked before.
+
+    A reply cut at the output limit is not kept, so asking again asks the model again. With
+    `keep_cut` (an evaluation, which must give the same numbers when it is run again) it is kept
+    under a key of its own, which a call without `keep_cut` never reads, and it stays marked as
+    cut.
+    """
     params = params or AnswerParams()
     context = pack.render(numbered=True)
     request = GenerationRequest(SYSTEM_PROMPT, context, question, params.max_tokens, params.effort)
@@ -143,8 +150,13 @@ def answer_question(
         generator.model, question, context, effort=params.effort, max_tokens=params.max_tokens
     )
     cached = cache.get(key) if cache is not None else None
+    stop_reason = "end_turn"
+    cut_key = f"{key}:max_tokens"
+    if cached is None and keep_cut and cache is not None:
+        cached = cache.get(cut_key)
+        stop_reason = "max_tokens"
     if cached is not None:
-        generation = Generation(cached.text, generator.model, cached.usage, "end_turn")
+        generation = Generation(cached.text, generator.model, cached.usage, stop_reason)
         seconds = cached.seconds
         status, body = split_status(cached.text)
         if on_text is not None and body:
@@ -164,9 +176,12 @@ def answer_question(
             shown.finish()
         seconds = generation.seconds
         status, body = split_status(generation.text)
-        if cache is not None and generation.stop_reason == "end_turn" and generation.text.strip():
+        kept = generation.stop_reason == "end_turn" or (
+            keep_cut and generation.stop_reason == "max_tokens"
+        )
+        if cache is not None and kept and generation.text.strip():
             cache.put(
-                key,
+                key if generation.stop_reason == "end_turn" else cut_key,
                 model=generator.model,
                 question=question,
                 context=context,

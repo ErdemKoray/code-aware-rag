@@ -1,5 +1,6 @@
 """The few statistics the judge checks need, without a dependency (S17)."""
 
+import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -60,6 +61,49 @@ def weighted_kappa(a: Sequence[int], b: Sequence[int], low: int = 1, high: int =
     if denominator == 0:
         return None
     return 1 - numerator / denominator
+
+
+@dataclass(frozen=True, slots=True)
+class Difference:
+    """The paired difference of two series measured on the same questions."""
+
+    pairs: int
+    mean: float  # of after - before
+    low: float  # bootstrap interval of the mean
+    high: float
+    better: int  # pairs where after is higher
+    worse: int
+
+
+def paired_difference(
+    before: Sequence[float],
+    after: Sequence[float],
+    *,
+    resamples: int = 10_000,
+    confidence: float = 0.95,
+    seed: int = 0,
+) -> Difference | None:
+    """How much `after` is above `before`, with a percentile bootstrap interval over the pairs.
+
+    The seed is fixed, so the same series give the same interval. None when there are no pairs.
+    """
+    if len(before) != len(after):
+        raise ValueError("the series differ in length")
+    if not before:
+        return None
+    diffs = [b - a for a, b in zip(before, after, strict=True)]
+    n = len(diffs)
+    chooser = random.Random(seed)
+    means = sorted(sum(chooser.choices(diffs, k=n)) / n for _ in range(resamples))
+    tail = (1 - confidence) / 2
+    return Difference(
+        pairs=n,
+        mean=sum(diffs) / n,
+        low=means[int(tail * (resamples - 1))],
+        high=means[int(round((1 - tail) * (resamples - 1)))],
+        better=sum(d > 0 for d in diffs),
+        worse=sum(d < 0 for d in diffs),
+    )
 
 
 @dataclass(frozen=True, slots=True)

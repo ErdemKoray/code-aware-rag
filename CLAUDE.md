@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S17 — answer quality evaluation**. Sprint notes live in `notes/`.
+Current sprint: **S18 — ablation**. Sprint notes live in `notes/`.
 
 ## Environment
 - Windows, PowerShell. Give PowerShell commands, not bash.
@@ -26,6 +26,8 @@ Current sprint: **S17 — answer quality evaluation**. Sprint notes live in `not
 - Voyage budget: up to 100,000 tokens of Voyage requests per sprint in total (a few cents) need no
   question; keep count and write the total in the sprint notes. A full index run, or any job larger
   than that, needs the owner's approval first. Never change the rate-limit settings.
+- Spending estimates (Claude API and Voyage) include a 25% margin. An approved amount is a hard
+  ceiling: if the estimate plus the margin would reach it, stop and ask before spending.
 - Small fixes that are local, free and consistent with earlier decisions (an inconsistency in notes,
   reports or texts, for example): do not ask. Do them and say so in the summary.
 

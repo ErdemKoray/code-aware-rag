@@ -3,7 +3,8 @@
 The key is the sha256 of the model, the prompt version and the digest of the instructions, the
 effort and the output limit, the question and the digest of the context text as it is sent.
 Change any of them and the answer is made again; leave them and it never is. Only an answer
-that ended on its own is kept (a cut or refused one would be wrong to repeat). The answer is
+that ended on its own is kept (a cut or refused one would be wrong to repeat; an evaluation keeps a
+cut one under a key of its own, `answer_question(keep_cut=True)`). The answer is
 kept with the usage and the cost of the call that made it, so a report on a cached answer can
 still say what it cost. The cache never expires: delete the file to ask the service again.
 """
