@@ -35,6 +35,18 @@ A number seen once is no longer unseen, so every use is listed here:
 | Sprint | Decision | Result |
 |---|---|---|
 | 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
+| 22 | is the Qdrant server with the copied index the same as the local index? (rule below) | recorded after the measurement |
+
+**Rule of sprint 22, committed before measuring.** The four configurations of the held-out
+evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything
+changed (local index) and after (the sprint's code, the index copied to a Qdrant server), and the
+two are compared value by value, together with the golden sets of FastAPI and click. Same means:
+the same ranked hits (file, lines, name, kind) in the same order, the same measures, contexts,
+answers and judge scores, and nothing paid; a raw search score may differ by at most 0.00001.
+*Same:* server mode is accepted as equal to local mode. *Any difference:* its cause is looked for
+on the golden sets only and fixed or described; a difference on the held-out set that stays
+unexplained means server mode is not declared equal and the evaluation stays on the local index.
+No setting is chosen or changed from these numbers.
 
 ## The second repository (`click.jsonl`, `click_notes.jsonl`)
 
