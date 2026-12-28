@@ -9,7 +9,8 @@ searched, whether the symbol graph adds to the results and whether a reranker re
 The numbered configurations each change one thing from the one before, so the difference between
 two neighbours is what that thing adds. The `b` configurations are a control: without the graph a
 context holds only the first ten results, and ten fixed-size chunks are much more text than ten
-structural ones, so these fill the whole budget with results for both kinds of chunk.
+structural ones, so these fill the whole budget with results for both kinds of chunk. `3b` also
+asks what the graph is compared with: the room it uses, filled with more search results instead.
 """
 
 import sqlite3
@@ -50,6 +51,7 @@ CONFIGS = (
     AblationConfig("5", "4 + rerank", "ast", "hybrid", graph=True, rerank=True),
     AblationConfig("1b", "fixed-size chunks, dense, budget filled", "fixed", "dense", fill=True),
     AblationConfig("2b", "AST chunks, dense, budget filled", "ast", "dense", fill=True),
+    AblationConfig("3b", "AST chunks, hybrid, budget filled", "ast", "hybrid", fill=True),
 )
 CONFIG_KEYS = tuple(config.key for config in CONFIGS)
 

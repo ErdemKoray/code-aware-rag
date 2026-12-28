@@ -22,6 +22,8 @@ STEPS = (
     ("4", "5", "adding the reranker"),
     ("1", "4", "all three together (the default against the baseline)"),
     ("1b", "2b", "AST chunks instead of fixed-size, budget filled"),
+    ("2b", "3b", "adding the sparse channel, budget filled"),
+    ("4", "3b", "more search results instead of graph additions"),
 )
 SHALLOW, DEEP = CUTOFFS
 Values = Callable[[EvalRun], dict[str, float]]  # question id -> value
@@ -267,7 +269,8 @@ def render_ablation(rows: Sequence[Measured], commentary: str | None = None) -> 
         parts += [
             "## Control: the same amount of text",
             "Without the graph a context holds the first 10 results only, so fixed-size chunks "
-            "bring about twice the text of AST chunks. Here both fill the budget with results.",
+            "bring about twice the text of AST chunks. Here the budget is filled with results. "
+            "`3b` was added after the first results were seen.",
             _summary(control),
         ]
     parts += _contributions({row.config.key: row for row in rows})

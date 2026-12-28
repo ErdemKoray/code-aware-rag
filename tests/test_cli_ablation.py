@@ -88,7 +88,7 @@ def test_every_configuration_is_measured_and_reported(ablation):
     for heading in ("## Results", "## Control", "## What each step adds", "## Limits"):
         assert heading in report
     assert "Written by hand." in report and "2b. AST chunks, dense, budget filled" in report
-    for key in ("1", "2", "3", "4", "5", "1b", "2b"):
+    for key in ("1", "2", "3", "4", "5", "1b", "2b", "3b"):
         assert saved(tmp_path, key).answers is not None
     assert reranker.calls > 0
 
