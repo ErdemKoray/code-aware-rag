@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S20 — hardening**. Sprint notes live in `notes/`.
+Current sprint: **S21 — web UI**. Sprint notes live in `notes/`.
 
 ## Environment
 - Windows, PowerShell. Give PowerShell commands, not bash.
