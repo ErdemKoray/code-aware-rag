@@ -39,6 +39,14 @@ A number seen once is no longer unseen, so every use is listed here:
 | 23 | documentation in the context: the winner of the rule, `extra`, on the held-out contexts (step 4 of the rule below) | no expected file or symbol is lost (0 of 25) |
 | 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
 
+**Rule of sprint 24, committed before measuring.** The sprint adds the job queue and keeps the vector
+of a question; it is not meant to change what search, context or answers give. Once, at its end,
+`python -m coderag.eval.parity run` measures the sprint's code from the caches (local index) and
+`compare` puts it next to the last snapshot of sprint 23 (`data/out/s23/after`), with the same
+meaning of *same* as the rule of sprint 22. *Same:* the sprint changed no result. *Any difference:*
+its cause is looked for on the golden sets only and the code is corrected or the difference is
+described; no setting is chosen or changed from these numbers.
+
 **Rule of sprint 22, committed before measuring.** The four configurations of the held-out
 evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything
 changed (local index) and after (the sprint's code, the index copied to a Qdrant server), and the
