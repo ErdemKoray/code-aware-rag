@@ -410,7 +410,8 @@ class Queue:
         try:
             yield job
         except BaseException as error:
-            self.finish(job, "failed", code="internal", detail=type(error).__name__)
+            detail = f"the command did not finish ({type(error).__name__})"
+            self.finish(job, "failed", code="internal", detail=detail)
             raise
         else:
             self.finish(job, "succeeded")

@@ -73,6 +73,20 @@ Beklenmeyen hata kalıcı sayılır ve yalnız tipi yazılır.
 **K15. Duran çalışan** (Ctrl+C, konteyner durdurma) elindeki grubu bitirip işi kuyruğa geri verir;
 deneme sayılmaz. Öldürülen çalışanın işi 60 sn sonra başka bir iş parçacığınca alınır.
 
+**K16. Uyarı alanı** `warning` adlı tek bir metin alanı: arama ve bağlam yanıtlarında, `/query`'nin
+`start` olayında ve `GET /repos/{repo}`'da. Web sayfası da gösterir (K8'de sayfa değişmeyecekti;
+uyarı yalnız API'de kalsaydı sayfadan soran için sessiz kalırdı). Uyarı okumadan sonra sorulur,
+böylece okuma sırasında başlayan bir iş de görünür.
+
+**K17. Yerel kipte API işleri kendi iş parçacığında sırayla yapar;** kapanırken elindeki işi kuyruğa
+geri verir, `rag serve` açılışta bekleyenleri sürdürür. Komut satırından tutulan iş API'den iptal
+edilemez.
+
+**K18. `rag index` de bir iştir:** çalışırken reposunu tutar (`cli` işi), o repo için iş sıraya
+alınamaz; etkin işi olan repoda `rag index` ve `rag repo remove` reddedilir. Komut ölürse işi başka
+bir çalışan devralmaz, `failed` olur. Bu koruma yalnız aynı veritabanını kullananlar arasında işler:
+ana makineden yığına karşı `rag index` için `DATABASE_URL` de yığınınki olmalı.
+
 ## 2. Yığının S23'e yükseltilmesi (adım 1)
 
 Önce PostgreSQL dökümü ve uygulama verisi `data/out/s24/backup/` altına alındı. `docker compose up -d
@@ -91,4 +105,6 @@ kod birlikte); `scripts/smoke.py` geçti.
 | Sorgu embedding önbelleği (`RememberingEmbedder`) | `48b89d1` |
 | `jobs` tablosu, kuyruk, "eksik indeks" işareti; `registry_unavailable` hata kodu eksikti, eklendi | `591e254` |
 | Boyut ve token sınırları (`REPO_MAX_*`) | `9d7e97a` |
-| Çalışan süreç (`execute`, `worker`): paralel iş, kira, yeniden deneme, iptal, eksik indeks işareti | aşağıdaki commit |
+| Çalışan süreç (`execute`, `worker`): paralel iş, kira, yeniden deneme, iptal, eksik indeks işareti | `6829d59` |
+| API kuyrukta: ilerleme akışı (SSE), iptal, uyarı alanı (web sayfasında da), sunucu kipinde yalnız o repo 503 | `0e450d8` |
+| CLI: `rag index --queue`, `rag jobs`, işin repoyu tutması, uyarılar | aşağıdaki commit |

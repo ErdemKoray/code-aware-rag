@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn, cast, get_args
@@ -115,7 +116,7 @@ from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.observe.events import Event, fill_answer, observed
 from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
-from coderag.repos import Registry, RepoError, new_repo, open_repo
+from coderag.repos import Registry, RepoError, index_warning, new_repo, open_repo
 from coderag.repos.remove import remove_repo
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
@@ -127,6 +128,7 @@ from coderag.scan import ScanResult, scan
 from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
+from coderag.service.queue import Job, JobBusy, Lost, Queue
 from coderag.service.repository import (
     Sources,
     docs_settings,
@@ -732,18 +734,38 @@ def index(
             help="Refuse, before anything is sent, a run that would embed more than this.",
         ),
     ] = None,
+    to_worker: Annotated[
+        bool,
+        typer.Option(
+            "--queue",
+            help="Queue the run for `rag worker` instead of doing it here (needs QDRANT_URL).",
+        ),
+    ] = False,
 ) -> None:
     """Bring the vector indexes (and the symbol graph) to the state of the repository.
 
     Python code and Markdown documentation go into a collection each, and what became of every
     file is recorded (`rag repo coverage`). Only new and changed chunks are embedded; chunks of
     deleted code are removed. A run that would remove more than half of an index, or all of it,
-    is refused without --allow-removal.
+    is refused without --allow-removal. A repository over a size limit (REPO_MAX_*) is refused
+    before anything is sent, and so is one that has a queued or running job.
     """
     settings = _repo_settings(repo, register=not dry_run)
     root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
+    options = {
+        "include_tests": not no_tests,
+        "docs": not no_docs,
+        "recreate": recreate,
+        "dry_run": False,
+        "graph": not no_graph,
+        "max_tokens": max_tokens,
+        "allow_removal": allow_removal,
+    }
+    if to_worker:
+        _queue_run(settings, options, dry_run)
+        return
     try:
         sources = read_sources(settings, include_tests=not no_tests, include_docs=not no_docs)
     except IndexRefused as error:  # over a limit of size: nothing is opened or sent
@@ -763,22 +785,32 @@ def index(
         )
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-
-    def progress(done: int, total: int) -> None:
-        typer.echo(f"  {done}/{total} chunks stored")
+    queue = _job_queue(settings)
 
     try:
-        made = index_repository(
-            settings,
-            sources,
-            embedder,
-            client,
-            recreate=recreate,
-            with_graph=not no_graph,
-            max_tokens=max_tokens,
-            allow_removal=allow_removal,
-            on_progress=progress,
-        )
+        # the run holds its repository, so no job of it can be queued meanwhile
+        with queue.held(settings.repo_id or "", options) as job:
+
+            def progress(done: int, total: int) -> None:
+                typer.echo(f"  {done}/{total} chunks stored")
+                try:
+                    queue.keep(job, done=done, total=total)
+                except Lost:  # only the record of the run: it goes on
+                    pass
+
+            made = index_repository(
+                settings,
+                sources,
+                embedder,
+                client,
+                recreate=recreate,
+                with_graph=not no_graph,
+                max_tokens=max_tokens,
+                allow_removal=allow_removal,
+                on_progress=progress,
+            )
+    except JobBusy as error:
+        _fail(f"{error}; see `rag jobs list`")
     except (ManifestError, IndexMismatchError, IndexRefused) as error:
         _fail(str(error))
     except EmbeddingError as error:
@@ -824,6 +856,27 @@ def index(
             f"{format_cost(estimate_cost(embedder.model, documents.tokens))}), "
             f"{documents.deleted} removed"
         )
+
+
+def _job_queue(settings: Settings) -> Queue:
+    try:
+        return Queue.from_settings(settings)
+    except SQLAlchemyError:
+        _fail("the database cannot be reached (DATABASE_URL)")
+
+
+def _queue_run(settings: Settings, options: dict[str, object], dry_run: bool) -> None:
+    if dry_run:
+        _fail("--dry-run runs here; leave out --queue")
+    if not settings.qdrant_url:
+        _fail(
+            "no worker takes the jobs of a local index folder; leave out --queue, or set QDRANT_URL"
+        )
+    try:
+        job = _job_queue(settings).submit(settings.repo_id or "", options, "worker")
+    except JobBusy as error:
+        _fail(f"{error}; see `rag jobs list`")
+    typer.echo(f"Queued job {job.id}; follow it with `rag jobs show {job.id}`.")
 
 
 def format_hits(hits: Sequence[Hit]) -> str:
@@ -969,6 +1022,7 @@ def search(
         try:
             if not client.collection_exists(settings.qdrant_collection):
                 _fail("there is no index yet; run `rag index` first")
+            _warn_if_incomplete(settings)
             if embedder is None:
                 store = ChunkStore.reader(client, settings.qdrant_collection)
                 hits = store.search_sparse(
@@ -1122,6 +1176,13 @@ def _context_params(
     return chosen
 
 
+def _warn_if_incomplete(settings: Settings) -> None:
+    """Say, beside what was found, that the index lacks part of the repository."""
+    warning = index_warning(settings)
+    if warning:
+        typer.echo(f"Warning: {warning}", err=True)
+
+
 def _found(event: Event, pack: Pack | None) -> None:
     """Note what was packed on the event, and leave the command when nothing was found."""
     event.not_found = pack is None
@@ -1147,6 +1208,7 @@ def _search_pack(
     try:
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
+        _warn_if_incomplete(settings)
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
         documentation = None
         if client.collection_exists(settings.docs_collection):
@@ -1656,7 +1718,10 @@ def repo_remove(
         )
     client = _open_client(settings)
     try:
-        removed = remove_repo(settings, repo_id, client)
+        with _job_queue(settings).held(repo_id, {"remove": True}):
+            removed = remove_repo(settings, repo_id, client)
+    except JobBusy as error:
+        _fail(f"{error}; cancel it first (`rag jobs list`, `rag jobs cancel`)")
     except RepoError as error:
         _fail(str(error))
     finally:
@@ -1665,6 +1730,72 @@ def repo_remove(
     typer.echo(f"  collections: {', '.join(removed.collections) or 'none'}")
     typer.echo(f"  files:       {len(removed.files)}")
     typer.echo(f"  events:      {removed.events}")
+
+
+jobs_app = typer.Typer(no_args_is_help=True, help="The index jobs (queued, running and past).")
+app.add_typer(jobs_app, name="jobs")
+JobArgument = Annotated[str, typer.Argument(help="Id of the job.")]
+
+
+def _moment(seconds: float | None) -> str:
+    if seconds is None:
+        return "-"
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _job_line(job: Job) -> str:
+    return (
+        f"{job.id}  {job.repo or '-'}  {job.state}  {job.done}/{job.total}  "
+        f"attempts {job.attempts}  {_moment(job.created)}"
+    )
+
+
+def _known_job(queue: Queue, job_id: str) -> Job:
+    job = queue.get(job_id)
+    if job is None:
+        _fail(f"there is no job {job_id!r}")
+    return job
+
+
+@jobs_app.command("list")
+def jobs_list(
+    repo: RepoOption = None,
+    limit: Annotated[int, typer.Option("--limit", min=1, help="How many, newest first.")] = 20,
+) -> None:
+    """The newest jobs first. Times are UTC."""
+    for job in _job_queue(Settings()).listed(repo, limit):
+        typer.echo(_job_line(job))
+
+
+@jobs_app.command("show")
+def jobs_show(job_id: JobArgument) -> None:
+    """One job: how far it is, what it did and why it failed."""
+    job = _known_job(_job_queue(Settings()), job_id)
+    typer.echo(_job_line(job))
+    typer.echo(f"  run by:   {job.runner}{f' ({job.phase})' if job.phase else ''}")
+    typer.echo(f"  started:  {_moment(job.started)}")
+    typer.echo(f"  finished: {_moment(job.finished)}")
+    typer.echo(f"  tokens:   {job.tokens}")
+    if job.cancel_requested and job.state == "running":
+        typer.echo("  cancel:   asked for; it stops after the group in hand")
+    if job.error_code:
+        typer.echo(f"  error:    {job.error_code}: {job.error_detail}")
+    for name, value in (job.result or {}).items():
+        typer.echo(f"  {name}: {value}")
+
+
+@jobs_app.command("cancel")
+def jobs_cancel(job_id: JobArgument) -> None:
+    """Cancel a job: at once when it waits; a running one stops after the group in hand."""
+    queue = _job_queue(Settings())
+    job = _known_job(queue, job_id)
+    if job.runner == "cli" and job.state == "running":
+        _fail("a command runs this job; stop it where it runs (Ctrl+C)")
+    cancelled = queue.cancel(job_id)
+    assert cancelled is not None
+    typer.echo(_job_line(cancelled))
+    if cancelled.state == "running":
+        typer.echo("Asked to stop.")
 
 
 db_app = typer.Typer(no_args_is_help=True, help="The database of events and spending.")
