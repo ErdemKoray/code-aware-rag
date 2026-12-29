@@ -9,7 +9,10 @@ derived from the chunk id, so the same chunk always lands on the same point and 
 replaces it.
 
 Local mode (a folder, one process at a time) and server mode (a URL) use the same code: the
-connection is the only difference (`client_options`).
+connection is the difference (`client_options`), and that a server is asked for an exact search.
+A server would otherwise search large collections approximately, through its HNSW graph; local
+mode always compares every vector, and the two must rank alike (S22). A repository is thousands
+of chunks, where an exact search takes milliseconds.
 """
 
 import hashlib
@@ -21,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.local.qdrant_local import QdrantLocal
 
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
@@ -139,6 +143,19 @@ class ChunkStore:
 
     def close(self) -> None:
         self._client.close()
+
+    def _search_params(self, using: str) -> models.SearchParams | None:
+        """How a server is asked so that it ranks like local mode, which is told nothing.
+
+        Exact search, because local mode is exact. For words also the IDF of the points that are
+        there now: without a corpus a server counts superseded versions of updated points until
+        its segments are optimised, and the scores drift. An empty filter is every point.
+        """
+        if isinstance(getattr(self._client, "_client", None), QdrantLocal):
+            return None
+        if using != SPARSE_NAME:
+            return models.SearchParams(exact=True)
+        return models.SearchParams(exact=True, idf=models.IdfCorpusParams(corpus=models.Filter()))
 
     @property
     def encoder(self) -> SparseEncoder:
@@ -291,6 +308,16 @@ class ChunkStore:
             )
         if points:
             self._client.upsert(self._collection, points=points)
+
+    def put_records(self, records: Sequence[models.Record]) -> None:
+        """Store points read from another collection, both vectors and payload as they are."""
+        if records:
+            self._client.upsert(
+                self._collection,
+                points=[
+                    models.PointStruct(id=r.id, vector=r.vector, payload=r.payload) for r in records
+                ],
+            )
 
     def payloads(self) -> dict[str, dict[str, Any]]:
         """The payload of every point, by point id (no vectors are read).
@@ -460,6 +487,7 @@ class ChunkStore:
                 using=using,
                 limit=count,
                 query_filter=models.Filter(must=must) if must else None,
+                search_params=self._search_params(using),
                 with_payload=True,
             ).points
             return [_hit_of(point) for point in found]
@@ -483,17 +511,40 @@ def _hit_of(point: models.ScoredPoint) -> Hit:
 
 
 SCORE_DIGITS = 6  # scores equal to this many decimals are a tie
+# So are scores this close, relative to their size: a few units in the last place of the 32-bit
+# floats the index computes in, which a local folder and a server round differently.
+SCORE_NOISE = 2e-7
 MAX_FETCH = 4096  # how far a tie at the cut may be followed
 
 
-def tie_key(hit: Hit) -> tuple[float, str, int, str]:
+def tied(a: float, b: float) -> bool:
+    if round(a, SCORE_DIGITS) == round(b, SCORE_DIGITS):
+        return True
+    return abs(a - b) <= SCORE_NOISE * max(abs(a), abs(b))
+
+
+def in_order(hits: Sequence[Hit]) -> list[Hit]:
     """The order of results: best score first, ties by path, line and chunk id (decision L2).
 
     The vector index returns equal scores in an order that depends on how its storage is laid
     out, so the same query could rank tied chunks differently after an unrelated change of the
-    index. The path, the first line and the chunk id belong to the chunk alone.
+    index. The path, the first line and the chunk id belong to the chunk alone. A tie is a run of
+    scores each tied with the one before it: rounding alone would part two equal scores that
+    happen to lie on either side of a step.
     """
-    return (-round(hit.score, SCORE_DIGITS), hit.path, hit.start_line, hit.chunk_id)
+    ordered: list[Hit] = []
+    run: list[Hit] = []
+
+    def close() -> None:
+        ordered.extend(sorted(run, key=lambda hit: (hit.path, hit.start_line, hit.chunk_id)))
+        run.clear()
+
+    for hit in sorted(hits, key=lambda hit: -hit.score):
+        if run and not tied(run[-1].score, hit.score):
+            close()
+        run.append(hit)
+    close()
+    return ordered
 
 
 def ranked(fetch: Callable[[int], list[Hit]], limit: int) -> list[Hit]:
@@ -505,12 +556,12 @@ def ranked(fetch: Callable[[int], list[Hit]], limit: int) -> list[Hit]:
     count = limit + 1
     while True:
         found = fetch(count)
-        at_cut = round(found[limit - 1].score, SCORE_DIGITS) if len(found) >= limit else None
-        after = round(found[limit].score, SCORE_DIGITS) if len(found) > limit else None
-        if len(found) < count or at_cut != after or count >= MAX_FETCH:
+        if len(found) < count or count >= MAX_FETCH:
+            break
+        if not tied(found[limit - 1].score, found[limit].score):
             break
         count = min(count * 2, MAX_FETCH)
-    return sorted(found, key=tie_key)[:limit]
+    return in_order(found)[:limit]
 
 
 def _qdrant_sparse(vector: SparseVec) -> models.SparseVector:

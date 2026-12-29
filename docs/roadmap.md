@@ -1,0 +1,42 @@
+# Yol haritası — Faz 3 (S22–S53)
+
+Sistem bugün tek repoluk, yalnız Python okuyan, yerelde çalışan bir araç. Faz 3 sonunda her dili okuyan,
+uçtan uca akışı izleyen, kapalı betada çok kullanıcılı bir ürün olacak.
+
+**Kapalı beta modeli:** misafir modu (seçilmiş repolar), davetliler, sahip.
+
+## Mimari
+
+- Docker Compose: API, çalışan, Qdrant sunucu, PostgreSQL, HTTPS vekil.
+- PostgreSQL üzerinde iş kuyruğu; repo başına bir Qdrant koleksiyonu.
+- GitHub girişi ve yalnız okuma yetkili GitHub App.
+- Ön uç: React + TypeScript + Vite (derleme Docker/CI'da).
+- Kullanıcı API anahtarları şifreli saklanır.
+- İlk günden gözlemlenebilirlik.
+
+## Dil desteği
+
+- **Evrensel çekirdek:** tree-sitter ile her dil, belgeler ve ayar dosyaları.
+- **Adaptörler:** ortak bir sözleşme (endpoint, API çağrısı, bağlama, veri erişimi).
+- **Diller arası evrensel bağlayıcı** ve **agentic izleyici**.
+
+## Sprintler
+
+| Aşama | Sprintler | Kilometre taşı |
+|---|---|---|
+| **3A Temel** | S22 konteynerler ve ölçüm · S23 çok repo ve belgeler · S24 iş kuyruğu · S25 adaptör sözleşmesi ve Python referans adaptörü | M6 (S25) |
+| **3B Evrensel çekirdek ve akış** | S26 evrensel çekirdek · S27 uçtan uca golden set (3 karışık repo) · S28 React/TS adaptörü · S29 ASP.NET/C# adaptörü · S30 bağlayıcı · S31 agentic izleyici · S32 değerlendirme | M7 (S32) |
+| **3C Arayüz** (S33–S42) | araştırma ve kimlik · tasarım sistemi · maketler (M8) · ön uç iskeleti · Ask v2 ve akış görseli · Code Explorer · Symbol Graph · Search Lab ve Evaluation · repo ve kapsam sayfaları · cila | M8, M9 |
+| **3D Kullanıcılar, admin, güvenlik** (S43–S48) | giriş ve davetler · kullanıcı repoları ve webhook · kotalar · admin I (operasyon) · admin II (kalite ve dil sağlığı) · güvenlik ve gizlilik/KVKK | M10 |
+| **3E Adaptör genişlemesi** | S49–S51 | |
+| **3F Yayın ve kapalı beta** | S52–S53 | M11 |
+
+Her aşamanın başında bir planlama turu yapılır; sonraki aşamaların sprintleri öğrenilenlere göre gözden
+geçirilir.
+
+## Faz 3 ilkeleri
+
+- FastAPI ve click golden set'leri ile tutma setinde gerileme yok.
+- Her yeni özellik ölçülür.
+- Varsayılanlar, tutma setinde önceden yazılan bir kurala göre değişir.
+- İçerik değil sayılar loglanır.

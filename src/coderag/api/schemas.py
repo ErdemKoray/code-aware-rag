@@ -213,7 +213,7 @@ class SymbolResponse(Response):
 
 
 class HealthResponse(Response):
-    status: Literal["ok", "indexing"]
+    status: Literal["ok", "indexing", "degraded"]
     indexing: bool
     index_exists: bool
     points: int | None
@@ -223,10 +223,12 @@ class HealthResponse(Response):
     embedding_model: str
     answer_model: str
     answer_final_model: str
-    spent_today_usd: float
+    spent_today_usd: float | None
     daily_limit_usd: float
-    spent_month_usd: float
+    spent_month_usd: float | None
     monthly_limit_usd: float
+    database: bool
+    qdrant: Literal["local", "server"]
 
 
 class JobResponse(BaseModel):

@@ -1,6 +1,8 @@
 import ipaddress
 import json
+import signal
 import sqlite3
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -11,6 +13,8 @@ from typing import Annotated, NoReturn
 import typer
 import uvicorn
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import ResponseHandlingException
+from sqlalchemy.exc import SQLAlchemyError
 from tree_sitter import Node
 
 from coderag.api.app import create_app
@@ -29,6 +33,7 @@ from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache
 from coderag.embed.estimate import measure_embedding, render_embedding_report
@@ -82,14 +87,15 @@ from coderag.generate.answer import Answer, AnswerParams, answer_question
 from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.claude import AnthropicGenerator
-from coderag.generate.log import AnswerLog
+from coderag.generate.ledger import Ledger
 from coderag.generate.prompt import PROMPT_VERSION
-from coderag.generate.spend import SpendGuard, eval_guard, use_guard
+from coderag.generate.spend import SpendGuard, SpendLimitError, eval_guard, use_guard
 from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.graph.sync import GraphSync
+from coderag.index.copy import CopyError, copy_index, open_collection, verify_index
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
@@ -97,6 +103,8 @@ from coderag.index.pipeline import select_chunks
 from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
+from coderag.observe.events import Event, fill_answer, observed
+from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
@@ -109,6 +117,8 @@ from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
 from coderag.service.retrieval import retrieve_pack
+from coderag.service.worker import check as check_worker
+from coderag.service.worker import run as run_worker
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -563,7 +573,14 @@ def _open_reranker(settings: Settings) -> Reranker:
 
 def _open_client(settings: Settings) -> QdrantClient:
     try:
-        return connect(settings)
+        client = connect(settings)
+        if settings.qdrant_url:
+            try:
+                client.get_collections()  # a server is asked once, so its absence is said plainly
+            except ResponseHandlingException:
+                client.close()
+                _fail(f"cannot reach the Qdrant server at {settings.qdrant_url}")
+        return client
     except RuntimeError as error:
         if "already accessed" in str(error):
             _fail(
@@ -867,59 +884,68 @@ def search(
     depth = candidates if candidates is not None else settings.rerank_candidates
     if reranking and depth < limit:
         _fail(f"--candidates ({depth}) must be at least --limit ({limit})")
-    # The reranker is made first: a missing key must not cost a query embedding.
-    reranker = _open_reranker(settings) if reranking else None
-    # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
-    embedder = _open_embedder(settings) if not sparse_only else None
-    client = _open_client(settings)
-    output: str
-    try:
-        if not client.collection_exists(settings.qdrant_collection):
-            _fail("there is no index yet; run `rag index` first")
-        if embedder is None:
-            store = ChunkStore.reader(client, settings.qdrant_collection)
-            hits = store.search_sparse(query, limit=limit, kinds=kinds, include_tests=not no_tests)
-            output = format_hits(hits)
-        else:
-            store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
-            vector = embedder.embed_query(query)
-            if dense_only:
-                hits = store.search(vector, limit=limit, kinds=kinds, include_tests=not no_tests)
+    mode = "dense" if dense_only else "sparse" if sparse_only else "hybrid"
+    with observed(settings, "search", source="cli", mode=mode) as event:
+        # The reranker is made first: a missing key must not cost a query embedding.
+        reranker = _open_reranker(settings) if reranking else None
+        # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
+        embedder = _open_embedder(settings) if not sparse_only else None
+        client = _open_client(settings)
+        output: str
+        try:
+            if not client.collection_exists(settings.qdrant_collection):
+                _fail("there is no index yet; run `rag index` first")
+            if embedder is None:
+                store = ChunkStore.reader(client, settings.qdrant_collection)
+                hits = store.search_sparse(
+                    query, limit=limit, kinds=kinds, include_tests=not no_tests
+                )
                 output = format_hits(hits)
             else:
-                fused = hybrid_search(
-                    store,
-                    vector,
-                    query,
-                    limit=depth if reranker is not None else limit,
-                    params=FusionParams.from_settings(settings),
-                    kinds=kinds or (),
-                    include_tests=not no_tests,
-                )
-                if reranker is None:
-                    hits = [item.hit for item in fused]
-                    output = format_fused(fused[:limit], debug=debug)
+                store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+                vector = embedder.embed_query(query)
+                if dense_only:
+                    hits = store.search(
+                        vector, limit=limit, kinds=kinds, include_tests=not no_tests
+                    )
+                    output = format_hits(hits)
                 else:
-                    document_of = document_reader(
-                        DocumentMode(settings.rerank_document), settings.repo_path, settings
+                    fused = hybrid_search(
+                        store,
+                        vector,
+                        query,
+                        limit=depth if reranker is not None else limit,
+                        params=FusionParams.from_settings(settings),
+                        kinds=kinds or (),
+                        include_tests=not no_tests,
                     )
-                    ranked, _ = rerank_hits(
-                        reranker, query, [item.hit for item in fused], document_of, limit
-                    )
-                    hits = [item.hit for item in ranked]
-                    output = format_reranked(
-                        ranked, {item.hit.chunk_id: item for item in fused}, debug=debug
-                    )
-    except (EmbeddingError, RerankError) as error:
-        _fail(str(error), code=1)
-    except IndexMismatchError as error:
-        _fail(str(error))
-    finally:
-        client.close()
-    if not hits:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
-    typer.echo(output)
+                    if reranker is None:
+                        hits = [item.hit for item in fused]
+                        output = format_fused(fused[:limit], debug=debug)
+                    else:
+                        document_of = document_reader(
+                            DocumentMode(settings.rerank_document), settings.repo_path, settings
+                        )
+                        ranked, _ = rerank_hits(
+                            reranker, query, [item.hit for item in fused], document_of, limit
+                        )
+                        hits = [item.hit for item in ranked]
+                        output = format_reranked(
+                            ranked, {item.hit.chunk_id: item for item in fused}, debug=debug
+                        )
+        except (EmbeddingError, RerankError) as error:
+            _fail(str(error), code=1)
+        except IndexMismatchError as error:
+            _fail(str(error))
+        finally:
+            client.close()
+        event.results = len(hits)
+        event.not_found = not hits
+        if not hits:
+            event.status = "no_results"
+            typer.echo("No results.", err=True)
+            raise typer.Exit(code=1)
+        typer.echo(output)
 
 
 FillOption = Annotated[
@@ -977,10 +1003,9 @@ def context(
     """
     settings = Settings()
     chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
-    pack = _search_pack(settings, query, chosen, no_tests)
-    if pack is None:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
+    with observed(settings, "context", source="cli", mode="hybrid") as event:
+        pack = _search_pack(settings, query, chosen, no_tests)
+        _found(event, pack)
     typer.echo(pack.render(numbered=numbered))
     typer.echo(_pack_summary(pack), err=True)
 
@@ -1010,6 +1035,17 @@ def _context_params(
     if chosen.expand.seeds < 1:
         _fail("--seeds must be at least 1")
     return chosen
+
+
+def _found(event: Event, pack: Pack | None) -> None:
+    """Note what was packed on the event, and leave the command when nothing was found."""
+    event.not_found = pack is None
+    if pack is None:
+        event.status = "no_results"
+        typer.echo("No results.", err=True)
+        raise typer.Exit(code=1)
+    event.results = len(pack.parts)
+    event.context_tokens = pack.tokens
 
 
 def _search_pack(
@@ -1115,36 +1151,40 @@ def ask(
     if params.max_tokens < 1 or params.effort not in ("low", "medium", "high", "xhigh", "max"):
         _fail("--max-tokens must be at least 1 and --effort one of low, medium, high, xhigh, max")
     chosen_model = model or (settings.answer_final_model if final else settings.answer_model)
-    pack = _search_pack(settings, question, chosen, no_tests)
-    if pack is None:
-        typer.echo("No results.", err=True)
-        raise typer.Exit(code=1)
-    typer.echo(_pack_summary(pack), err=True)
-    if show_context:
-        typer.echo(pack.render(numbered=True), err=True)
-    try:
-        generator = make_generator(settings, chosen_model)
-    except MissingSettingError as error:
-        _fail(str(error))
-    cache = AnswerCache.open(settings.answer_cache_path)
-    log = AnswerLog(settings.answer_log_path)
-    guard = use_guard(settings)
-    try:
-        answer = answer_question(
-            question,
-            pack,
-            generator,
-            params=params,
-            cache=WriteOnlyCache(cache) if no_cache else cache,
-            log=log,
-            guard=guard,
-            on_text=lambda piece: typer.echo(piece, nl=False),
-        )
-    except GenerationError as error:
-        typer.echo("", err=False)
-        _fail(str(error), code=1)
-    finally:
-        cache.close()
+    with observed(settings, "answer", source="cli", mode="hybrid") as event:
+        event.model = chosen_model
+        pack = _search_pack(settings, question, chosen, no_tests)
+        _found(event, pack)
+        typer.echo(_pack_summary(pack), err=True)
+        if show_context:
+            typer.echo(pack.render(numbered=True), err=True)
+        try:
+            generator = make_generator(settings, chosen_model)
+        except MissingSettingError as error:
+            _fail(str(error))
+        cache = AnswerCache.open(settings.answer_cache_path)
+        log = Ledger.from_settings(settings).log("use")
+        guard = use_guard(settings)
+        try:
+            answer = answer_question(
+                question,
+                pack,
+                generator,
+                params=params,
+                cache=WriteOnlyCache(cache) if no_cache else cache,
+                log=log,
+                guard=guard,
+                on_text=lambda piece: typer.echo(piece, nl=False),
+            )
+        except GenerationError as error:
+            event.status = (
+                "spend_limit" if isinstance(error, SpendLimitError) else "generation_failed"
+            )
+            typer.echo("", err=False)
+            _fail(str(error), code=1)
+        finally:
+            cache.close()
+        fill_answer(event, answer)
     typer.echo("")
     for line in _answer_summary(answer, guard):
         typer.echo(line, err=True)
@@ -1244,10 +1284,39 @@ def serve(
         )
     except ServiceError as error:
         _fail(error.detail)
+    configure_logs(settings.log_format, settings.log_level)
     try:
-        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port)
+        uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port, log_config=None)
     finally:
         engine.close()
+
+
+@app.command()
+def worker(
+    once: Annotated[
+        bool,
+        typer.Option(
+            "--check", help="Say what the worker can reach and exit (1 when something is missing)."
+        ),
+    ] = False,
+) -> None:
+    """Run the worker: it waits for the job queue, which comes in a later sprint.
+
+    It logs whether it can reach the database and the Qdrant server, and stops on Ctrl+C or
+    when the container is stopped.
+    """
+    settings = Settings()
+    if once:
+        reach = check_worker(settings)
+        qdrant = {None: "local mode, not opened", True: "ok", False: "unreachable"}[reach.qdrant]
+        typer.echo(f"database: {'ok' if reach.database else 'unreachable'}")
+        typer.echo(f"qdrant: {qdrant}")
+        raise typer.Exit(code=0 if reach.ok else 1)
+    configure_logs(settings.log_format, settings.log_level)
+    stop = threading.Event()
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda *_: stop.set())
+    run_worker(settings, stop)
 
 
 @app.command("record-examples")
@@ -1287,6 +1356,100 @@ def record_examples_command(
     text = json.dumps(recorded, ensure_ascii=False, indent=1) + "\n"
     output.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(f"Wrote {len(recorded['examples'])} answers to {output}")
+
+
+@app.command("copy-index")
+def copy_index_command(
+    url: Annotated[
+        str | None,
+        typer.Option("--url", help="The server to copy to (default: QDRANT_URL, else localhost)."),
+    ] = None,
+    collection: Annotated[
+        str | None,
+        typer.Option("--collection", help="The local collection (QDRANT_COLLECTION)."),
+    ] = None,
+    target_name: Annotated[
+        str | None,
+        typer.Option("--as", help="Its name on the server (default: the same name)."),
+    ] = None,
+    recreate: Annotated[
+        bool, typer.Option("--recreate", help="Drop the server's collection first.")
+    ] = False,
+    samples: Annotated[
+        int, typer.Option("--samples", min=1, help="Points whose vectors are compared.")
+    ] = 500,
+    verify_only: Annotated[
+        bool, typer.Option("--verify-only", help="Only compare the two; write nothing.")
+    ] = False,
+) -> None:
+    """Copy the local index to a Qdrant server without embedding anything, and check the copy.
+
+    The source is the folder of local mode (QDRANT_PATH, so INDEX_DIR chooses the repository),
+    whatever QDRANT_URL says. Points are written as they are. Then the two are compared: the
+    number of points, every payload, the vectors of a random sample and a few searches in both
+    channels. Exit code 1 when they differ.
+    """
+    settings = Settings()
+    name = collection or settings.qdrant_collection
+    address = url or settings.qdrant_url or "http://127.0.0.1:6333"
+    if not settings.qdrant_path.is_dir():
+        _fail(f"there is no local index at {settings.qdrant_path.as_posix()}")
+    local = _open_client(settings.model_copy(update={"qdrant_url": None}))
+    server: QdrantClient | None = None
+
+    def progress(done: int, total: int) -> None:
+        typer.echo(f"  {done}/{total} points copied", err=True)
+
+    try:
+        server = _open_client(settings.model_copy(update={"qdrant_url": address}))
+        source = open_collection(local, name)
+        target = ChunkStore(server, target_name or name, source.dim, source.model)
+        if not verify_only:
+            copy_index(source, target, recreate=recreate, on_progress=progress)
+        elif not server.collection_exists(target.collection):
+            _fail(f"the server has no collection {target.collection!r}")
+        result = verify_index(source, target, samples=samples)
+    except (CopyError, IndexMismatchError) as error:
+        _fail(str(error))
+    finally:
+        local.close()
+        if server is not None:
+            server.close()
+    typer.echo(
+        f"Points: {result.source_points} local, {result.target_points} on the server "
+        f"({target.collection}). Vectors compared: {result.sampled} (largest dense difference "
+        f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
+    )
+    for problem in result.problems[:20]:
+        typer.echo(f"  {problem}")
+    if not result.ok:
+        _fail(f"the copy differs from the local index ({len(result.problems)} problems)", code=1)
+    typer.echo("The server holds the same index.")
+
+
+db_app = typer.Typer(no_args_is_help=True, help="The database of events and spending.")
+app.add_typer(db_app, name="db")
+
+
+@db_app.command("upgrade")
+def db_upgrade_command() -> None:
+    """Make or update the tables, and take in the cost logs of before the database.
+
+    The database is the one of DATABASE_URL (PostgreSQL), else the file DATABASE_PATH (SQLite,
+    which needs no upgrade by hand). The old logs (ANSWER_LOG_PATH, JUDGE_LOG_PATH) are read and
+    left as they are; only lines the database does not have yet are added.
+    """
+    settings = Settings()
+    try:
+        imported = prepare(settings)
+    except SQLAlchemyError as error:
+        cause = getattr(error, "orig", None) or error
+        _fail(f"the database cannot be upgraded ({type(cause).__name__}); check DATABASE_URL")
+    typer.echo("The tables are up to date.")
+    typer.echo(
+        f"Old cost logs: {imported.lines} lines read, {imported.added} added "
+        f"(${imported.paid_usd:.4f} paid)."
+    )
 
 
 @app.command("migrate-sparse")
@@ -1714,11 +1877,12 @@ def _evaluate_answers(
     answer_cache = AnswerCache.open(settings.answer_cache_path)
     judge_cache = AnswerCache.open(settings.judge_cache_path)
     guard = eval_guard(settings)
+    ledger = Ledger.from_settings(settings)
     tools = Tools(
         answer_cache,
-        AnswerLog(settings.answer_log_path, "eval"),
+        ledger.log("eval", event="answer"),
         judge_cache,
-        AnswerLog(settings.judge_log_path, "eval"),
+        ledger.log("eval", event="judge"),
         guard,
         settings.project_name,
     )

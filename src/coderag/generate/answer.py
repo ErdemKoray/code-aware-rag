@@ -4,9 +4,9 @@ The steps: the context is the pack of sprint 14, written with a line number befo
 (the model can then cite exact lines); the answer cache is asked first; on a miss the generator
 writes the answer, streamed; the status line (`STATUS: ANSWERED` or `STATUS: NOT_FOUND`, the
 first line of the reply) is taken off; every citation is checked against the blocks of the pack;
-the call is logged with its tokens and cost. A call that would take the spend over a limit is
-refused before anything is sent; one that breaks off after text has arrived was billed, so it is
-logged at its worst case.
+the call is put in the ledger with its tokens and cost. A call that would take the spend over a
+limit is refused before anything is sent; one that breaks off after text has arrived was billed,
+so it counts at its worst case.
 """
 
 import logging
@@ -26,7 +26,7 @@ from coderag.generate.base import (
 )
 from coderag.generate.cache import AnswerCache, cache_key
 from coderag.generate.citations import Checked, check_citations, invalid
-from coderag.generate.log import AnswerLog, LogRecord
+from coderag.generate.log import CostLog, LogRecord
 from coderag.generate.pricing import PRICES, cost_usd
 from coderag.generate.prompt import (
     PROMPT_VERSION,
@@ -148,7 +148,7 @@ def answer_question(
     *,
     params: AnswerParams | None = None,
     cache: AnswerCache | None = None,
-    log: AnswerLog | None = None,
+    log: CostLog | None = None,
     guard: SpendGuard | None = None,
     on_text: OnText | None = None,
     keep_cut: bool = False,
@@ -174,7 +174,7 @@ def answer_question(
         stop_reason = "max_tokens"
     worst = worst_case_usd(generator.model, request) or 0.0
     held = guard.reserve(worst) if guard is not None and cached is None else nullcontext()
-    with held:  # the line of the log is written before the reservation is given up
+    with held:  # the cost is in the ledger before the reservation is given up
         if cached is not None:
             generation = Generation(cached.text, generator.model, cached.usage, stop_reason)
             seconds = cached.seconds
@@ -196,7 +196,7 @@ def answer_question(
                 generation = generator.generate(request, take)
             except BaseException:  # also a reader that went away, or Ctrl+C
                 if received and log is not None:
-                    log.append(_aborted(generator.model, question, worst, started))
+                    log.append(_aborted(generator.model, worst, started))
                 raise
             if shown is not None:
                 shown.finish()
@@ -240,7 +240,6 @@ def answer_question(
                 LogRecord(
                     model=generator.model,
                     prompt_version=PROMPT_VERSION,
-                    question=question,
                     status=status,
                     from_cache=result.from_cache,
                     usage=generation.usage,
@@ -255,12 +254,11 @@ def answer_question(
     return result
 
 
-def _aborted(model: str, question: str, worst: float, started: float) -> LogRecord:
+def _aborted(model: str, worst: float, started: float) -> LogRecord:
     """The line of a call that broke off: its usage is unknown, so it counts at its worst case."""
     return LogRecord(
         model=model,
         prompt_version=PROMPT_VERSION,
-        question=question,
         status=STATUS_ABORTED,
         from_cache=False,
         usage=Usage(),

@@ -5,6 +5,8 @@ import httpx
 import httpx2
 import pytest
 
+from coderag.config import Settings
+
 PRIVATE_FILES = {
     "QDRANT_PATH": "qdrant",
     "MANIFEST_PATH": "manifest.sqlite",
@@ -22,12 +24,16 @@ PRIVATE_FILES = {
 def _private_index_files(
     request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No test reads or writes the real index, caches or cost logs: each gets files of its own.
-    A live test is left alone: what it spends belongs in the real log."""
+    """No test reads or writes the real index, caches, cost logs or database: each gets files of
+    its own, and `.env` is not read (it may point at a real server). A live test is left alone:
+    what it spends belongs in the real ledger."""
     if request.node.get_closest_marker("live"):
         return
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.delenv("QDRANT_URL", raising=False)
     for name, file in PRIVATE_FILES.items():
         monkeypatch.setenv(name, str(tmp_path / file))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'coderag.sqlite').as_posix()}")
 
 
 class RealRequestRefused(AssertionError):

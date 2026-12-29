@@ -113,10 +113,12 @@ class Settings(BaseSettings):
     answer_max_tokens: int = Field(default=2_000, gt=0)  # the most one answer may write
     answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     answer_cache_path: Path = Path("data/index/answer_cache.sqlite")  # answers already written
-    answer_log_path: Path = Path("data/index/answer_log.jsonl")  # tokens and cost of every answer
+    # The cost logs of before sprint 22: they are read once into the database (`rag db upgrade`)
+    # and no longer written.
+    answer_log_path: Path = Path("data/index/answer_log.jsonl")
     judge_cache_path: Path = Path("data/index/judge_cache.sqlite")  # judgements already made
-    judge_log_path: Path = Path("data/index/judge_log.jsonl")  # tokens and cost of every judgement
-    # A call that could take the money paid in a day or a month (UTC, read from the logs) past
+    judge_log_path: Path = Path("data/index/judge_log.jsonl")
+    # A call that could take the money paid in a day or a month (UTC, read from the database) past
     # its limit is refused before it is sent. Asking (`rag ask`, the API) and evaluating are
     # counted apart (sprint 20). Raise one on purpose; 0 means nothing may be spent.
     answer_daily_limit_usd: float = Field(default=0.5, ge=0)
@@ -172,6 +174,16 @@ class Settings(BaseSettings):
                 return json.loads(text)
             return [item.strip() for item in text.split(",") if item.strip()]
         return value
+
+    # The database of events and spending (sprint 22): PostgreSQL when DATABASE_URL is set
+    # (postgresql://user:password@host:5432/name), else a SQLite file of its own. It is one for
+    # every repository, like the caches.
+    database_url: SecretStr | None = None
+    database_path: Path = Path("data/index/coderag.sqlite")
+
+    # What the program writes about itself (sprint 22): `json` gives one JSON object per line.
+    log_format: Literal["text", "json"] = "text"
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")

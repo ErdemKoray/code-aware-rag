@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 
 from coderag.config import Settings, require
-from coderag.embed.base import EmbeddingError, EmbedStats
+from coderag.embed.base import EmbeddingError, EmbedStats, count_tokens
 from coderag.embed.batching import DEFAULT_MAX_TEXTS, DEFAULT_MAX_TOKENS, batch_end
 from coderag.embed.limits import RateLimiter, backoff_delay
 from coderag.embed.pricing import estimate_cost, format_cost
@@ -226,6 +226,7 @@ class VoyageEmbedder:
         settle(tokens)
         self._stats.requests += 1
         self._stats.tokens += tokens
+        count_tokens(tokens)
         log.debug("request of %d text(s): %d token(s)", len(batch), tokens)
         return vectors
 

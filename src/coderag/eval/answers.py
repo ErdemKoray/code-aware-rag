@@ -26,7 +26,7 @@ from coderag.eval.metrics import answer_source
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
 from coderag.generate.base import Generator
 from coderag.generate.cache import AnswerCache
-from coderag.generate.log import AnswerLog
+from coderag.generate.log import CostLog
 from coderag.generate.spend import SpendGuard
 
 _NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_.]*)(?:\(\))?`")
@@ -248,9 +248,9 @@ class Tools:
     """What a run of answers uses besides the model: caches, logs and the spend limits."""
 
     answer_cache: AnswerCache | None
-    answer_log: AnswerLog | None
+    answer_log: CostLog | None
     judge_cache: AnswerCache | None
-    judge_log: AnswerLog | None
+    judge_log: CostLog | None
     guard: SpendGuard | None = None
     project: str = DEFAULT_PROJECT  # the name the judge is told
 

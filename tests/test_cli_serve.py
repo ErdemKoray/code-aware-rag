@@ -17,8 +17,14 @@ def served(monkeypatch, tmp_path):
     service_env(monkeypatch, tmp_path)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: FakeEmbedder(dim=8))
     monkeypatch.setattr(cli, "make_generator", lambda settings, model: FakeGenerator())
+    monkeypatch.setattr(cli, "configure_logs", lambda *given: None)  # the process's own logging
     calls: list[dict] = []
-    monkeypatch.setattr(cli.uvicorn, "run", lambda application, **options: calls.append(options))
+
+    def run(application, **options):
+        assert options.pop("log_config") is None  # the server's loggers are the program's
+        calls.append(options)
+
+    monkeypatch.setattr(cli.uvicorn, "run", run)
     return calls
 
 
@@ -69,6 +75,7 @@ def test_an_index_in_use_by_another_process_is_said_plainly(served, tmp_path):
 
 def test_the_service_keeps_the_index_while_it_runs(monkeypatch, tmp_path):
     service_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli, "configure_logs", lambda *given: None)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: FakeEmbedder(dim=8))
     seen: list[str] = []
 
@@ -85,6 +92,7 @@ def test_the_service_keeps_the_index_while_it_runs(monkeypatch, tmp_path):
 def test_the_address_it_listens_on_is_a_host_name_it_answers_to(monkeypatch, tmp_path):
     service_env(monkeypatch, tmp_path)
     monkeypatch.delenv("API_ALLOWED_HOSTS", raising=False)
+    monkeypatch.setattr(cli, "configure_logs", lambda *given: None)
     monkeypatch.setattr(cli, "make_embedder", lambda settings: FakeEmbedder(dim=8))
     hosts: list[list[str]] = []
     monkeypatch.setattr(

@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 from generate_helpers import make_pack
+from ledger_helpers import ledger_of
 
 from coderag.eval.answer_notes import AnswerNote, KeyPoint
 from coderag.eval.answers import (
@@ -19,7 +20,6 @@ from coderag.eval.golden import GoldenQuestion, LineRange, QuestionType
 from coderag.generate.answer import AnswerParams, SpendLimitError
 from coderag.generate.cache import AnswerCache
 from coderag.generate.fake import FakeGenerator
-from coderag.generate.log import AnswerLog
 from coderag.generate.spend import SpendGuard
 
 HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-6"
@@ -53,16 +53,15 @@ def question(**changes) -> GoldenQuestion:
 
 
 def tools(tmp_path, limit=None) -> Tools:
-    answer_log = AnswerLog(tmp_path / "answers.jsonl", "eval")
-    judge_log = AnswerLog(tmp_path / "judge.jsonl", "eval")
+    ledger = ledger_of(tmp_path)
     guard = None
     if limit is not None:
-        guard = SpendGuard("eval", [answer_log, judge_log], daily_usd=limit, monthly_usd=limit)
+        guard = SpendGuard("eval", ledger, daily_usd=limit, monthly_usd=limit)
     return Tools(
         answer_cache=AnswerCache.open(tmp_path / "answers.sqlite"),
-        answer_log=answer_log,
+        answer_log=ledger.log("eval", event="answer"),
         judge_cache=AnswerCache.open(tmp_path / "judge.sqlite"),
-        judge_log=judge_log,
+        judge_log=ledger.log("eval", event="judge"),
         guard=guard,
     )
 

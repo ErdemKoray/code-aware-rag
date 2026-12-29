@@ -35,6 +35,26 @@ A number seen once is no longer unseen, so every use is listed here:
 | Sprint | Decision | Result |
 |---|---|---|
 | 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
+| 22 | is the Qdrant server with the copied index the same as the local index? (rule below) | yes: the held-out results are the same; one golden sparse score differs by one float32 step (1.09e-5) |
+
+**Rule of sprint 22, committed before measuring.** The four configurations of the held-out
+evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything
+changed (local index) and after (the sprint's code, the index copied to a Qdrant server), and the
+two are compared value by value, together with the golden sets of FastAPI and click. Same means:
+the same ranked hits (file, lines, name, kind) in the same order, the same measures, contexts,
+answers and judge scores, and nothing paid; a raw search score may differ by at most 0.00001.
+*Same:* server mode is accepted as equal to local mode. *Any difference:* its cause is looked for
+on the golden sets only and fixed or described; a difference on the held-out set that stays
+unexplained means server mode is not declared equal and the evaluation stays on the local index.
+No setting is chosen or changed from these numbers.
+
+**Result.** Of 126,531 values in 22 run files, one differs: the score of one hit of one FastAPI golden
+question in sparse search, 65.51155090 locally and 65.51154 on the server. It is one step of a
+32-bit float (7.6e-6 at this size), written with a decimal rounding that shows it as 1.09e-5, just over
+the limit written above; the limit was not changed. The hits and their order, measures, contexts,
+answers and judge scores are the same, and no held-out value differs, so server mode is accepted
+as equal. Nothing was paid. (A first "after" run stopped in the golden ablation and never reached the
+held-out set: see [notes/sprint-22.md](../notes/sprint-22.md), K11.)
 
 ## The second repository (`click.jsonl`, `click_notes.jsonl`)
 
