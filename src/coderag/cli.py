@@ -37,7 +37,7 @@ from coderag.context.pack import Pack
 from coderag.coverage import summary as coverage_summary
 from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
-from coderag.embed.cache import CachedQueryEmbedder, QueryCache
+from coderag.embed.cache import CachedQueryEmbedder, QueryCache, RememberingEmbedder
 from coderag.embed.estimate import measure_embedding, render_embedding_report
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
@@ -589,6 +589,11 @@ def _open_embedder(settings: Settings) -> Embedder:
         _fail(str(error))
 
 
+def _open_asking_embedder(settings: Settings) -> Embedder:
+    """The embedder for a question: asked before, it gets the same vector and so the same order."""
+    return RememberingEmbedder(_open_embedder(settings), settings.query_cache_path)
+
+
 def _open_reranker(settings: Settings) -> Reranker:
     try:
         return make_reranker(settings)
@@ -954,7 +959,7 @@ def search(
         # The reranker is made first: a missing key must not cost a query embedding.
         reranker = _open_reranker(settings) if reranking else None
         # A sparse search needs no embedder, so it needs no API key and sends nothing anywhere.
-        embedder = _open_embedder(settings) if not sparse_only else None
+        embedder = _open_asking_embedder(settings) if not sparse_only else None
         client = _open_client(settings)
         output: str
         try:
@@ -1132,7 +1137,7 @@ def _search_pack(
         _fail(f"--sources must be one of {', '.join(get_args(SourceChoice))}")
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
-    embedder = _open_embedder(settings)
+    embedder = _open_asking_embedder(settings)
     client = _open_client(settings)
     graph = open_graph(settings.graph_db_path)
     try:

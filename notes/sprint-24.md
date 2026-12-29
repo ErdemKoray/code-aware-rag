@@ -62,7 +62,19 @@ işte istek sayısı). Parite sprint sonunda bir kez, S23'ün son anlık görün
 **K12. CI** `sprint/**` push'larında da çalışır; `main` dışındaki bir branch'e yeni push önceki
 çalışmayı iptal eder (sahibinin kararı).
 
-## 2. Adımlar
+## 2. Yığının S23'e yükseltilmesi (adım 1)
+
+Önce PostgreSQL dökümü ve uygulama verisi `data/out/s24/backup/` altına alındı. `docker compose up -d
+--build --wait` (S23 koduyla), `copy-index` (fastapi 5.604 + 1.229, click 1.513 + 274 nokta; vektör,
+payload ve arama doğrulaması sorunsuz), `rag repo add click ... --collection chunks_click` (yığında
+S22'den kalan koleksiyon bu adda; belgelerdeki örnek `repo_click`), `--dry-run` iki repoda da 0 parça,
+`index --max-tokens 0` (0 token). Kontrol: `/repos`, repo durumu, iki repoda sparse arama (belge ve
+kod birlikte); `scripts/smoke.py` geçti.
+
+## 3. Adımlar
 
 | Adım | Commit |
 |---|---|
+| Sprint açılışı, kurallar, CI, yol haritası notu | `567f548` |
+| Yığının S23'e yükseltilmesi, duman testi (yukarıda, kod yok) | — |
+| Sorgu embedding önbelleği (`RememberingEmbedder`) | aşağıdaki commit |

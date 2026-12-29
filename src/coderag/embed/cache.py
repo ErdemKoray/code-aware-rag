@@ -1,4 +1,4 @@
-"""A local cache of query vectors, so an evaluation asks the embedding service once (S11).
+"""A local cache of query vectors, so the embedding service is asked once per question (S11, S24).
 
 A query vector is a function of the model, the vector size and the text: the cache key is the
 sha256 of the three. The same question is then never sent twice, which makes an evaluation free
@@ -7,10 +7,19 @@ slightly different numbers from one call to the next).
 
 `CachedQueryEmbedder` is an `Embedder` that answers `embed_query` from the cache and makes the
 real embedder only when a query is missing, so a run whose queries are all cached needs no API
-key and sends nothing. The cache never expires: delete the file to ask the service again.
+key and sends nothing. The vectors never expire: delete the file to ask the service again.
+
+`RememberingEmbedder` is what `rag ask`, `rag search` and the service use (S24). The service
+answers the same text with slightly different numbers from one call to the next, which is enough
+to swap two results, change the context and miss the answer cache; with the cache the same
+question gets the same vector and so the same order. These rows keep no question, only its hash,
+and only the newest `KEPT_QUERIES` of them stay. The rows of an evaluation, which carry their
+text, are never dropped, and a question the evaluation has asked gets the vector it was measured
+with.
 """
 
 import hashlib
+import logging
 import sqlite3
 import struct
 import time
@@ -18,6 +27,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from coderag.embed.base import Embedder, EmbedStats
+
+KEPT_QUERIES = 10_000  # vectors of questions that were asked (not evaluated), about 80 MB
+log = logging.getLogger("coderag.embed")
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS queries (
@@ -65,21 +77,43 @@ class QueryCache:
         return list(struct.unpack(f"<{dim}d", row[0]))
 
     def put(self, model: str, dim: int, text: str, vector: Sequence[float]) -> None:
+        self._insert("INSERT OR REPLACE", model, dim, text, text, vector)
+        self._db.commit()
+
+    def remember(
+        self, model: str, dim: int, text: str, vector: Sequence[float], keep: int = KEPT_QUERIES
+    ) -> list[float]:
+        """Keep the vector of a question that was asked, without its text, and give back the one
+        that is kept: the first that was written, when two processes asked at once. Only the
+        newest `keep` such rows stay."""
+        self._insert("INSERT OR IGNORE", model, dim, text, "", vector)
+        self._db.execute(
+            "DELETE FROM queries WHERE text = '' AND rowid NOT IN ("
+            "SELECT rowid FROM queries WHERE text = '' "
+            "ORDER BY created_at DESC, rowid DESC LIMIT ?)",
+            (keep,),
+        )
+        self._db.commit()
+        kept = self.get(model, dim, text)
+        return list(vector) if kept is None else kept
+
+    def _insert(
+        self, verb: str, model: str, dim: int, text: str, shown: str, vector: Sequence[float]
+    ) -> None:
         if len(vector) != dim:
             raise ValueError(f"a vector of {len(vector)} numbers cannot be cached as {dim}")
         self._db.execute(
-            "INSERT OR REPLACE INTO queries (key, model, dim, text, vector, created_at) "
+            f"{verb} INTO queries (key, model, dim, text, vector, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (
                 cache_key(model, dim, text),
                 model,
                 dim,
-                text,
+                shown,
                 struct.pack(f"<{dim}d", *vector),
                 time.time(),
             ),
         )
-        self._db.commit()
 
 
 class CachedQueryEmbedder:
@@ -132,3 +166,58 @@ class CachedQueryEmbedder:
         self._cache.put(self._model, self._dim, text, vector)
         self.sent += 1
         return vector
+
+
+class RememberingEmbedder:
+    """An embedder that asks the service for a question once and keeps the vector in the query
+    cache of the repository. The file is opened for each question, so threads may share one of
+    these. A cache that cannot be used does not stop a question."""
+
+    def __init__(self, inner: Embedder, path: Path | str, keep: int = KEPT_QUERIES) -> None:
+        self._inner = inner
+        self._path = path
+        self._keep = keep
+
+    @property
+    def model(self) -> str:
+        return self._inner.model
+
+    @property
+    def dim(self) -> int:
+        return self._inner.dim
+
+    @property
+    def stats(self) -> EmbedStats:
+        return self._inner.stats
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        return self._inner.embed_documents(texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        try:
+            cache = QueryCache.open(self._path)
+        except (sqlite3.Error, OSError) as error:
+            log.warning("the query cache cannot be used (%s)", type(error).__name__)
+            return self._inner.embed_query(text)
+        try:
+            vector = self._get(cache, text)
+            if vector is None:
+                vector = self._inner.embed_query(text)  # no transaction is open while waiting
+                vector = self._remember(cache, text, vector)
+            return vector
+        finally:
+            cache.close()
+
+    def _get(self, cache: QueryCache, text: str) -> list[float] | None:
+        try:
+            return cache.get(self.model, self.dim, text)
+        except sqlite3.Error as error:
+            log.warning("the query cache cannot be read (%s)", type(error).__name__)
+            return None
+
+    def _remember(self, cache: QueryCache, text: str, vector: list[float]) -> list[float]:
+        try:
+            return cache.remember(self.model, self.dim, text, vector, self._keep)
+        except sqlite3.Error as error:
+            log.warning("the query cache cannot be written (%s)", type(error).__name__)
+            return vector

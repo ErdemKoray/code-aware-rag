@@ -40,6 +40,7 @@ from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
 from coderag.coverage import summary as coverage_summary
 from coderag.embed.base import Embedder, EmbeddingError
+from coderag.embed.cache import RememberingEmbedder
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
 from coderag.generate.base import GenerationError, Generator
 from coderag.generate.cache import AnswerCache, WriteOnlyCache
@@ -307,11 +308,12 @@ class Engine:
 
     def _embed_query(self, settings: Settings, embedder: Embedder, query: str) -> list[float]:
         """The vector of a query, made without the lock: a slow or rate limited embedding service
-        must not stall the requests that need no embedding."""
+        must not stall the requests that need no embedding. A question that was asked before
+        keeps its vector (the query cache of the repository)."""
         with self._reading():
             self._store(settings, embedder)  # an index to search, before anything is sent
         try:
-            return embedder.embed_query(query)
+            return RememberingEmbedder(embedder, settings.query_cache_path).embed_query(query)
         except EmbeddingError as error:
             raise ServiceError("embedding_failed", str(error)) from error
 
