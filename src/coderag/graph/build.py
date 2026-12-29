@@ -1,7 +1,8 @@
 """Build the symbol graph of a repository from what its adapters read (decisions D2 to D12).
 
-Nothing here knows a language or a framework. The adapters say what is defined in each file and what
-its names lead to (`coderag.adapters`); this module gives the records their rows.
+Nothing here knows a language. The adapters say what is defined in each file and what its names lead
+to (`coderag.adapters`); this module gives the records their rows. The one trace of a framework is the
+`depends` table of schema 1, which holds FastAPI's bindings only (`_DEPENDS_KIND`).
 """
 
 import hashlib
