@@ -105,10 +105,34 @@ kod bağlamı aynı, belgeler üstte; 60 kod sorusunda kayıp yok, belge sorular
 bölüm. Tutma setinde kayıp yok (0/25). 60 kod sorusunun hepsinde bağlam metni değiştiği için kuralın
 5. adımı gereği varsayılan, sahibi bir cevap kontrolünü onaylayana kadar `off` kalıyor.
 
+**K19. Duman testi repo yollarıyla.** `scripts/smoke.py` (CI'da ayrı iş) eski `/search` yolunu
+çağırıyordu. Artık `src/` klasörünü bağlıyor, sunucu `coderag` reposunu kendisi kaydediyor; test
+`/repos`, `/repos/coderag` ve oradaki aramayı kontrol ediyor. Yerelde, geçici imajla çalıştırıldı:
+hepsi geçti, imaj ve proje silindi.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
-## 2. Adımlar
+## 2. Compose kontrolü
+
+Ayrı bir projede (`coderag-s23`, kendi imajı, portları ve boş volume'ları, sahte anahtarlar,
+harcama sınırı 0): yığın sağlıklı açıldı, göç çalıştı, `fastapi` kendiliğinden kaydedildi; dört
+koleksiyon `copy-index` ile kopyalanıp doğrulandı; `click` eklendi; `rag index --max-tokens 0`
+hiçbir şey embed etmedi; `/repos`, repo durumu, arama, `code`, bilinmeyen repo için 404 ve click'te
+boş örnek listesi doğru; sunucu kipinde `rag repo remove click` iki koleksiyonu, dosyaları ve olayı
+sildi, `fastapi` olduğu gibi kaldı. Proje, volume'ları ve imajı sonra silindi. Sahibinin çalışan
+`coderag` yığınına dokunulmadı; o hâlâ eski kodla çalışıyor (yükseltme adımları:
+[reference.md](../docs/reference.md#running-with-docker)).
+
+## 3. Sahibinin kararını bekleyenler
+
+- **Cevap kontrolü (kuralın 5. adımı).** `extra`'nın varsayılan olması için 103 Haiku cevabı
+  (önbellekte olmayan 43 taban FastAPI cevabı + 60 `extra` cevabı) ve yaklaşık 206 judge çağrısı.
+  Tahmin ≈ 0,46 $ (0,22 cevap + 0,25 judge), %25 payla ≈ 0,58 $; istenen kesin sınır 0,60 $.
+  Onaylanmadan `CONTEXT_DOCS=off` kalır.
+- **Eski `data/index/click/qdrant`** artık kullanılmıyor; silinebilir.
+
+## 4. Adımlar
 
 | Adım | Commit |
 |---|---|
@@ -130,7 +154,10 @@ yollarını da geçici klasöre veriyor.
 | Verinin devralınması, sonra ölçümü (22 dosya, 126.531 değer, **0 fark**, 0 $) | `data/out/s23/after` |
 | Belge indeksleme (fastapi 1.229, click 274 bölüm) | yerel indeks |
 | Belge ölçüm aracı | `d09a92f` |
-| Ölçüm, tutma seti doğrulaması, rapor | bu commit |
+| Ölçüm, tutma seti doğrulaması, rapor | `9498bff` |
+| `copy-index` belge koleksiyonunu da kopyalar | `6f1802d` |
+| Duman testi repo yollarıyla | `591b7de` |
+| Compose kontrolü, belgeler | bu commit |
 
 **Bütçe.** Voyage: belge embedding'i 299.684 token (fastapi 239.211 + click 60.473; onaylı sınır
 400.000), belge sorularının embedding'i ≈ 360 token. Claude API: 0 $.
