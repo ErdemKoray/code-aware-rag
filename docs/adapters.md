@@ -42,23 +42,24 @@ A new framework is a new extractor in the adapter's list; the adapter itself doe
 
 ```python
 class LanguageAdapter(Protocol):
-    name: str                          # "python-ast"
+    name: str  # "python-ast"
     version: int
-    contract: str                      # the version of this contract it is written for
-    language: str                      # "python"
+    contract: str  # the version of this contract it is written for
+    language: str  # "python"
     extractors: tuple[Extractor, ...]
 
     def claims(self, path: str) -> bool: ...
     def read(self, source: bytes, path: str, options: ReadOptions) -> FileReading: ...
     def link(self, project: Project) -> Links: ...
 
-class Extractor(Protocol):
-    name: str                          # "fastapi": the `framework` of its facts
-    version: int
-    capabilities: frozenset[Concept]   # what it looks for
 
-    def extract(self, file: Any) -> Extraction: ...            # `file`: the adapter's parsed file
-    def link(self, linker: Linker) -> Iterable[Fact]: ...      # facts that need several files
+class Extractor(Protocol):
+    name: str  # "fastapi": the `framework` of its facts
+    version: int
+    capabilities: frozenset[Concept]  # what it looks for
+
+    def extract(self, file: Any) -> Extraction: ...  # `file`: the adapter's parsed file
+    def link(self, linker: Linker) -> Iterable[Fact]: ...  # facts that need several files
 ```
 
 `capabilities` tells "there is no data access here" from "nobody looked". An extractor never gives a fact
