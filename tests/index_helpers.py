@@ -2,7 +2,8 @@
 
 from qdrant_client import QdrantClient, models
 
-from coderag.chunking.chunker import chunk_source
+from coderag.adapters.contract import ReadOptions
+from coderag.adapters.registry import PYTHON
 from coderag.chunking.model import Chunk
 from coderag.embed.fake import FakeEmbedder
 from coderag.embed.text import embedding_text
@@ -40,6 +41,10 @@ def test_read_items():
 """
 
 
+def source_file(path: str, source: bytes, is_test: bool = False) -> SourceFile:
+    return SourceFile(path, source, is_test, PYTHON.read(source, path, ReadOptions(4_000)))
+
+
 def source_files() -> list[SourceFile]:
     """Three files: two of source, one of tests; every kind of chunk the pipeline meets."""
     files = []
@@ -48,7 +53,7 @@ def source_files() -> list[SourceFile]:
         ("app/helpers.py", HELPERS, False),
         ("tests/test_main.py", TESTS, True),
     ):
-        files.append(SourceFile(path, source, is_test, chunk_source(source, path, 4_000)))
+        files.append(source_file(path, source, is_test))
     return files
 
 
@@ -91,8 +96,5 @@ FILES = {"app/main.py": APP, "app/helpers.py": HELPERS, "tests/test_main.py": TE
 def chunks_for_files(files: dict[str, bytes]) -> list[Chunk]:
     """The chunks of a small repository given as {path: source}; paths under tests/ are tests."""
     return chunks_of(
-        [
-            SourceFile(path, source, path.startswith("tests/"), chunk_source(source, path, 4_000))
-            for path, source in files.items()
-        ]
+        [source_file(path, source, path.startswith("tests/")) for path, source in files.items()]
     )

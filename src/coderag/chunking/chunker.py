@@ -1,9 +1,11 @@
+import bisect
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.adapters.records import Extracted
 from coderag.chunking.calls import FileCalls
 from coderag.chunking.definition import (
     decorators_of,
@@ -11,11 +13,10 @@ from coderag.chunking.definition import (
     module_docstring_of,
     signature_of,
 )
-from coderag.chunking.fastapi import FileDependencies, FileRoutes
 from coderag.chunking.imports import FileImports
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 from coderag.chunking.split import LineSplitter
-from coderag.parsing.python import capture, compile_query, line_range, parse
+from coderag.parsing.python import capture, compile_query, line_range
 from coderag.scan import is_test_path
 
 _COMMENTS = compile_query("(comment) @comment")
@@ -91,6 +92,27 @@ def _method_label(method: _Definition) -> str:
     return f"{keyword} {method.name}"
 
 
+class _Declared:
+    """Where the facts of a file belong. `found` is in the order of their first lines."""
+
+    def __init__(self, found: Sequence[Extracted]) -> None:
+        self._lines = [item.fact.location.start_line for item in found]
+        self._own: dict[int, list[int]] = {}
+        for index, item in enumerate(found):
+            if item.unit is not None:
+                self._own.setdefault(item.unit, []).append(index)
+
+    def in_part(self, first_line: int, last_line: int, definition: Node | None) -> tuple[int, ...]:
+        """Indexes of the facts declared on first_line..last_line, and of those in the decorators
+        and signature of `definition` (what the part belongs to), in source order."""
+        start = bisect.bisect_left(self._lines, first_line)
+        end = bisect.bisect_right(self._lines, last_line)
+        wanted = set(range(start, end))
+        if definition is not None:
+            wanted.update(self._own.get(definition.start_byte, ()))
+        return tuple(sorted(wanted))
+
+
 class _FileChunks:
     """Collects the chunks of one file and keeps their ids unique.
 
@@ -99,7 +121,14 @@ class _FileChunks:
     """
 
     def __init__(
-        self, source: bytes, path: str, root: Node, has_error: bool, max_chunk_bytes: int
+        self,
+        source: bytes,
+        path: str,
+        root: Node,
+        has_error: bool,
+        max_chunk_bytes: int,
+        calls: FileCalls,
+        found: Sequence[Extracted],
     ) -> None:
         self._source = source
         # Split on "\n" only, which is how tree-sitter counts rows.
@@ -110,12 +139,12 @@ class _FileChunks:
         self._has_error = has_error
         self._module_docstring = module_docstring_of(root)
         self._imports = FileImports(root)
-        self._calls = FileCalls(root)
-        self._routes = FileRoutes(root)
-        self._dependencies = FileDependencies(root, source)
+        self._calls = calls
+        self._found = _Declared(found)
         self._is_test = is_test_path(path)
         self._seen: Counter[tuple[ChunkKind, str | None, str]] = Counter()
         self.chunks: list[Chunk] = []
+        self.declared: list[tuple[int, ...]] = []  # of each chunk: indexes into `found`
 
     def add(
         self,
@@ -176,10 +205,9 @@ class _FileChunks:
                     decorators=decorators,
                     imports=self._imports.used_in(part_first, part_last),
                     calls=self._calls.names_in(part_first, part_last),
-                    routes=self._routes.in_part(part_first, part_last, owner),
-                    dependencies=self._dependencies.in_part(part_first, part_last, owner),
                 )
             )
+            self.declared.append(self._found.in_part(part_first, part_last, owner))
 
     def add_module(self, root: Node) -> None:
         members = self._members(_definitions(root), floor=0)
@@ -296,17 +324,33 @@ class _FileChunks:
         ]
 
 
-def chunk_source(source: bytes, path: str, max_chunk_bytes: int) -> tuple[Chunk, ...]:
-    """Split one file into chunks, in source order. path is repo-relative, "/" separated.
+def chunk_tree(
+    source: bytes,
+    path: str,
+    root: Node,
+    has_error: bool,
+    max_chunk_bytes: int,
+    calls: FileCalls,
+    found: Sequence[Extracted] = (),
+) -> tuple[list[Chunk], list[tuple[int, ...]]]:
+    """Split a parsed file into chunks, in source order, and say for each chunk which of the facts
+    `found` (sorted by line) it holds, as indexes: the facts get their ids and owners later.
 
-    Every non-blank line belongs to exactly one chunk. A chunk's text is at most
-    max_chunk_bytes of UTF-8, unless it is a single longer line. Never raises on bad
-    syntax; raises ValueError for a non-positive limit.
+    Every non-blank line belongs to exactly one chunk. A chunk's text is at most max_chunk_bytes of
+    UTF-8, unless it is a single longer line. Raises ValueError for a non-positive limit.
     """
     if max_chunk_bytes <= 0:
         raise ValueError("max_chunk_bytes must be > 0")
-    result = parse(source)
-    root = result.tree.root_node
-    file_chunks = _FileChunks(source, path, root, result.has_error, max_chunk_bytes)
+    file_chunks = _FileChunks(source, path, root, has_error, max_chunk_bytes, calls, found)
     file_chunks.add_module(root)
-    return tuple(file_chunks.chunks)
+    return file_chunks.chunks, file_chunks.declared
+
+
+def chunk_source(source: bytes, path: str, max_chunk_bytes: int) -> tuple[Chunk, ...]:
+    """The chunks of one Python file as its adapter makes them, for a caller that needs nothing
+    else of the reading. path is repo-relative, "/" separated. Never raises on bad syntax."""
+    # Imported here because the adapter is made from this module.
+    from coderag.adapters.contract import ReadOptions
+    from coderag.adapters.python.adapter import PythonAdapter
+
+    return PythonAdapter().read(source, path, ReadOptions(max_chunk_bytes)).chunks

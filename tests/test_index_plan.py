@@ -1,10 +1,8 @@
 import pytest
-from index_helpers import APP, HELPERS, TESTS, chunks_of
+from index_helpers import APP, HELPERS, TESTS, chunks_of, source_file
 
-from coderag.chunking.chunker import chunk_source
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import estimate_tokens
-from coderag.graph.build import SourceFile
 from coderag.index.manifest import entry_of
 from coderag.index.plan import make_plan
 
@@ -13,10 +11,7 @@ FILES = {"app/main.py": APP, "app/helpers.py": HELPERS, "tests/test_main.py": TE
 
 def chunks_for(files: dict[str, bytes]):
     return chunks_of(
-        [
-            SourceFile(path, source, path.startswith("tests/"), chunk_source(source, path, 4_000))
-            for path, source in files.items()
-        ]
+        [source_file(path, source, path.startswith("tests/")) for path, source in files.items()]
     )
 
 

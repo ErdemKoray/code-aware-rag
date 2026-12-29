@@ -2,11 +2,9 @@ import sqlite3
 from dataclasses import replace
 
 import pytest
-from index_helpers import APP, chunks_of, source_files
+from index_helpers import APP, chunks_of, source_file, source_files
 
-from coderag.chunking.chunker import chunk_source
 from coderag.embed.text import embedding_text
-from coderag.graph.build import SourceFile
 from coderag.index.manifest import (
     SCHEMA_VERSION,
     Manifest,
@@ -35,9 +33,7 @@ def manifest(tmp_path) -> Manifest:
 
 
 def chunks_of_source(source: bytes):
-    return chunks_of(
-        [SourceFile("app/main.py", source, False, chunk_source(source, "app/main.py", 4_000))]
-    )
+    return chunks_of([source_file("app/main.py", source)])
 
 
 # --- the entries -------------------------------------------------------------------------------

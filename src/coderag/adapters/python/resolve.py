@@ -1,4 +1,4 @@
-"""Name resolution for the symbol graph, best effort (decisions D5 to D8).
+"""Name resolution in Python, best effort (decisions D5 to D8).
 
 A name written in a file is tied to a definition in two ways only: a definition of that same
 file, or an import of that file, which is followed through the modules of the repository
@@ -14,32 +14,24 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from coderag.adapters.python.modules import ModuleMap, is_stdlib, module_name
+from coderag.adapters.records import Import, Ref, Symbol
 from coderag.chunking.builtin_names import BUILTIN_NAMES
-from coderag.graph.model import Symbol
-from coderag.graph.modules import ModuleMap, is_stdlib, module_name
 
 MAX_DEPTH = 8  # re-exports followed before giving up
 _MEMBER_KINDS = ("function", "method", "class", "conditional")
 
 
 @dataclass(frozen=True, slots=True)
-class ImportRow:
-    """One name bound by an import statement."""
-
-    path: str
-    scope: str | None  # qualified name of the symbol it is in; None at module level
-    name: str  # the name it binds
-    module: str | None  # absolute module; None when the dots climb out of the repository
-    imported: str | None  # the name taken from the module; None for a plain `import`
-    level: int
-    line: int
-
-
-@dataclass(frozen=True, slots=True)
 class Target:
-    resolution: str  # one of coderag.graph.schema.RESOLUTIONS
+    resolution: str  # one of coderag.adapters.records.RESOLUTIONS
     symbol: Symbol | None = None
     external: str | None = None
+
+    def ref(self, name: str) -> Ref:
+        """The name as written, with this as where it leads."""
+        target = self.symbol.id if self.symbol is not None else None
+        return Ref(name, self.resolution, target, self.external)
 
 
 class Resolver:
@@ -49,15 +41,15 @@ class Resolver:
         self,
         modules: ModuleMap,
         symbols: Mapping[str, Mapping[str, Sequence[Symbol]]],
-        imports: Sequence[ImportRow],
+        imports: Sequence[Import],
     ) -> None:
         self.modules = modules
         self.symbols = symbols
-        self._imports: dict[tuple[str, str], list[ImportRow]] = defaultdict(list)
+        self._imports: dict[tuple[str, str], list[Import]] = defaultdict(list)
         for row in imports:
             self._imports[(row.path, row.name)].append(row)
-        # class symbol id -> the targets of its base classes, in order; filled by the builder
-        self.bases: dict[int, list[Target]] = {}
+        # class symbol id -> the targets of its base classes, in order; filled by the linker
+        self.bases: dict[str, list[Target]] = {}
 
     # --- names ------------------------------------------------------------
 
@@ -75,10 +67,10 @@ class Resolver:
             return Target("builtin")
         return Target("unknown")
 
-    def _visible_import(self, path: str, scope: str | None, name: str) -> ImportRow | None:
+    def _visible_import(self, path: str, scope: str | None, name: str) -> Import | None:
         """The import that binds `name` where it is used: the one in the innermost enclosing
         scope, the first one of that scope."""
-        best: ImportRow | None = None
+        best: Import | None = None
         best_rank = -1
         for row in self._imports.get((path, name), ()):
             if row.scope is None:
@@ -112,7 +104,7 @@ class Resolver:
                 return found
         return Target("import")
 
-    def find_member(self, cls: Symbol, name: str, _seen: set[int] | None = None) -> Target | None:
+    def find_member(self, cls: Symbol, name: str, _seen: set[str] | None = None) -> Target | None:
         """`name` in a class: defined there, else in its bases (see find_inherited)."""
         for found in self.symbols.get(cls.path, {}).get(f"{cls.qualname}.{name}", ()):
             if found.kind in _MEMBER_KINDS:
@@ -120,7 +112,7 @@ class Resolver:
         return self.find_inherited(cls, name, _seen)
 
     def find_inherited(
-        self, cls: Symbol, name: str, _seen: set[int] | None = None
+        self, cls: Symbol, name: str, _seen: set[str] | None = None
     ) -> Target | None:
         """`name` in the bases of a class, left to right, depth first (what `super().name` is).
         A member that only an external base can supply is `external` (spelled base.name)."""
@@ -142,7 +134,7 @@ class Resolver:
     # --- imports ------------------------------------------------------------
 
     def _follow(
-        self, row: ImportRow, rest: list[str], visited: frozenset[tuple[str, str]], depth: int
+        self, row: Import, rest: list[str], visited: frozenset[tuple[str, str]], depth: int
     ) -> Target:
         if depth > MAX_DEPTH or row.module is None:
             return Target("import")

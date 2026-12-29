@@ -16,7 +16,8 @@ from pathlib import Path
 
 from qdrant_client import QdrantClient
 
-from coderag.chunking.markdown import chunk_markdown
+from coderag.adapters.contract import ReadOptions
+from coderag.adapters.registry import adapter_for
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
 from coderag.coverage import FileCoverage, Reason, Tier, cover
@@ -96,10 +97,12 @@ def read_sources(
     code = select_chunks(files, include_tests=include_tests)
     documents: list[Chunk] = []
     if include_docs:
+        options = ReadOptions(settings.max_chunk_bytes, root)
         for entry in entries:
-            if entry.tier is Tier.DOCS:
+            adapter = adapter_for(entry.path) if entry.tier is Tier.DOCS else None
+            if adapter is not None:
                 data = (root / entry.path).read_bytes()
-                documents += chunk_markdown(data, entry.path, settings.max_chunk_bytes, root)
+                documents += adapter.read(data, entry.path, options).chunks
     _check_estimate(settings, [*code, *documents])
     made = Counter(chunk.path for chunk in (*code, *documents))
     tests = set() if include_tests else {file.path for file in files if file.is_test}

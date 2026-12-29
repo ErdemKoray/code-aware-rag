@@ -1,24 +1,36 @@
+import sqlite3
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 from graph_repo import write_repo
 
+from coderag.adapters.python.link import PythonLinker
+from coderag.adapters.python.resolve import Resolver, Target
+from coderag.adapters.registry import PYTHON
 from coderag.graph.build import GraphBuilder, read_repository
-from coderag.graph.resolve import Target
 from coderag.graph.schema import create
 
 SIZES = (500_000, 4_000)
 
 
-def make_builder(root: Path, db_path: Path) -> GraphBuilder:
-    builder = GraphBuilder(create(db_path), read_repository(root, *SIZES))
+@dataclass(frozen=True)
+class Built:
+    db: sqlite3.Connection
+    resolver: Resolver
+
+
+def make_builder(root: Path, db_path: Path) -> Built:
+    files = read_repository(root, *SIZES)
+    builder = GraphBuilder(create(db_path), files)
     builder.build()
-    return builder
+    linker = PythonLinker([file.reading for file in files], PYTHON.name)
+    return Built(builder.db, linker.resolver)
 
 
 @pytest.fixture(scope="module")
-def builder(tmp_path_factory) -> Iterator[GraphBuilder]:
+def builder(tmp_path_factory) -> Iterator[Built]:
     root = write_repo(tmp_path_factory.mktemp("repo"))
     built = make_builder(root, tmp_path_factory.mktemp("db") / "graph.sqlite")
     yield built
@@ -32,14 +44,14 @@ def where(target: Target) -> tuple[str, str | None]:
     return target.resolution, target.external
 
 
-def resolve(builder: GraphBuilder, path: str, name: str, scope: str | None = None):
+def resolve(builder: Built, path: str, name: str, scope: str | None = None):
     return where(builder.resolver.resolve(path, scope, name))
 
 
 # --- the imports table -------------------------------------------------------------------------
 
 
-def imports_of(builder: GraphBuilder, path: str) -> list[tuple]:
+def imports_of(builder: Built, path: str) -> list[tuple]:
     return builder.db.execute(
         "SELECT i.name, i.module, i.imported, i.level, i.scope, t.path FROM imports i "
         "JOIN files f ON f.id = i.file_id LEFT JOIN files t ON t.id = i.target_file_id "

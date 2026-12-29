@@ -2,10 +2,16 @@ from functools import partial
 
 import pytest
 
+from coderag.adapters.python.fastapi import find_dependencies
+from coderag.adapters.python.syntax import parse_file
 from coderag.chunking import chunker
-from coderag.chunking.fastapi import FileDependencies
-from coderag.chunking.model import ChunkKind, Dependency, DependencyKind, DependencyVia
-from coderag.parsing.python import parse
+from coderag.chunking.model import (
+    ChunkKind,
+    Dependency,
+    DependencyKind,
+    DependencyVia,
+    dependency_of,
+)
 
 chunk_source = partial(chunker.chunk_source, max_chunk_bytes=4_000)
 PATH = "pkg/mod.py"
@@ -19,9 +25,8 @@ ALIAS = DependencyVia.ALIAS
 
 def dependencies(source: str) -> list[Dependency]:
     """All dependencies of a file, in source order."""
-    encoded = source.encode()
-    root = parse(encoded).tree.root_node
-    return list(FileDependencies(root, encoded).in_part(1, source.count("\n") + 1))
+    file = parse_file(source.encode(), PATH)
+    return [dependency_of(found.fact) for found in find_dependencies(file)]
 
 
 def summary(source: str) -> list[tuple[str, str | None, str, int]]:

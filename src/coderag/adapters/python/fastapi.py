@@ -1,4 +1,6 @@
-"""FastAPI enrichment: the routes and the dependencies a piece of code declares (K5, K6).
+"""The `fastapi` extractor: the routes and the dependencies a piece of code declares (K5, K6).
+
+A route is an `Endpoint` of the adapter contract, a dependency a `Binding` that requires.
 
 A route is a decorator of the form `@<receiver>.<method>("<path>", ...)` on a function:
 `@app.get("/items")`, `@router.post("/users/", response_model=User)`, `@app.websocket("/ws")`,
@@ -16,23 +18,49 @@ and a parameter annotated with a same-file alias of such an Annotated, `SessionD
 Annotated[Session, Depends(get_session)]`, which is read as the Depends it stands for. Any
 other call (a plain assignment, the `return params.Depends(...)` inside FastAPI's own
 Depends function) is left out. The target is written as in the source, compressed to one
-line; for a bare `Depends()` it is the annotation of the parameter. Aliases of other files
-are not followed. Which module `Depends` comes from is not checked.
+line; for a bare `Depends()` it is the annotation of the parameter. Which
+module `Depends` comes from is not checked.
 
-A chunk carries the routes and dependencies of its unit's own decorators and signature, on
-every part of the unit, and those declared in its own lines, such as a route of a function
-defined inside a test.
+An alias of another file is followed when the project is linked, through the import and never by
+its name: the parameter then has a dependency derived from the alias.
+
+Nothing here checks what a name stands for, so every fact is of medium confidence.
 """
 
-import bisect
+from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from tree_sitter import Node
 
+from coderag.adapters.contract import Extraction, Linker
+from coderag.adapters.python.syntax import (
+    PythonFile,
+    arguments_of,
+    dotted_names,
+    function_nodes,
+)
+from coderag.adapters.records import (
+    MODULE,
+    Binding,
+    Concept,
+    Confidence,
+    Endpoint,
+    Extracted,
+    Fact,
+    Location,
+    Ref,
+    Role,
+    Symbol,
+    SymbolKind,
+    UrlPath,
+)
 from coderag.chunking.calls import callee_name
 from coderag.chunking.definition import literal_string, one_line
-from coderag.chunking.model import Dependency, DependencyKind, DependencyVia, Route
-from coderag.parsing.python import capture, compile_query
+from coderag.chunking.model import FASTAPI_MECHANISM, DependencyKind, DependencyVia
+from coderag.parsing.python import capture, compile_query, line_range
+
+NAME = "fastapi"
 
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 _DECORATORS = compile_query("(decorator) @decorator")
@@ -78,7 +106,7 @@ def _path_of(arguments: Node) -> str | None:
     return None if found is None else literal_string(found)
 
 
-def routes_of(decorator: Node, handler: str) -> list[Route]:
+def _endpoints_of(decorator: Node, handler: str, path: str) -> list[Endpoint]:
     """The routes a decorator declares for the function `handler`; none if it is no route."""
     expression = next(
         (child for child in decorator.named_children if child.type != "comment"), None
@@ -93,52 +121,44 @@ def routes_of(decorator: Node, handler: str) -> list[Route]:
     receiver = function.child_by_field_name("object")
     if receiver is None or not (name in _HTTP_METHODS or name in ("websocket", "api_route")):
         return []
-    path = _path_of(arguments)
-    if path is None:
+    url = _path_of(arguments)
+    if url is None:
         return []
     if name == "api_route":
         methods = _methods_of(arguments)
     else:
         methods = [name.upper()]
-    line = decorator.start_point.row + 1
     return [
-        Route(method=method, path=path, handler=handler, receiver=callee_name(receiver), line=line)
+        Endpoint(
+            location=Location(path, *line_range(decorator)),
+            framework=NAME,
+            confidence=Confidence.MEDIUM,
+            method=method,
+            path=UrlPath.of(url),
+            handler=Ref(handler),
+            group=Ref(callee_name(receiver)),
+        )
         for method in methods
     ]
 
 
-class FileRoutes:
-    """The routes declared in one file."""
-
-    def __init__(self, root: Node) -> None:
-        self._routes: list[Route] = []
-        # Indexes into _routes of the routes of each decorated definition, by where it starts.
-        self._own: dict[int, list[int]] = {}
-        for decorator in capture(_DECORATORS, root).get("decorator", ()):
-            definition = decorator.parent
-            if definition is None or definition.type != "decorated_definition":
-                continue
-            function = definition.child_by_field_name("definition")
-            if function is None or function.type != "function_definition":
-                continue
-            found = routes_of(decorator, _text(function.child_by_field_name("name")))
-            for route in found:
-                self._own.setdefault(definition.start_byte, []).append(len(self._routes))
-                self._routes.append(route)
-        # Decorators come in source order, so the lines are sorted.
-        self._lines = [route.line for route in self._routes]
-
-    def in_part(
-        self, first_line: int, last_line: int, definition: Node | None = None
-    ) -> tuple[Route, ...]:
-        """Routes declared on first_line..last_line, and those of the decorators of `definition`
-        (the decorated_definition or function the part belongs to), in source order."""
-        start = bisect.bisect_left(self._lines, first_line)
-        end = bisect.bisect_right(self._lines, last_line)
-        wanted = set(range(start, end))
-        if definition is not None:
-            wanted.update(self._own.get(definition.start_byte, ()))
-        return tuple(self._routes[index] for index in sorted(wanted))
+def find_routes(file: PythonFile) -> list[Extracted]:
+    """The routes declared in a file, in source order."""
+    found = []
+    for decorator in capture(_DECORATORS, file.root).get("decorator", ()):
+        definition = decorator.parent
+        if definition is None or definition.type != "decorated_definition":
+            continue
+        function = definition.child_by_field_name("definition")
+        if function is None or function.type != "function_definition":
+            continue
+        handler = _text(function.child_by_field_name("name"))
+        if handler:  # error recovery can leave a function without a name
+            found += [
+                Extracted(endpoint, definition.start_byte)
+                for endpoint in _endpoints_of(decorator, handler, file.path)
+            ]
+    return found
 
 
 # --- dependencies ------------------------------------------------------------
@@ -274,81 +294,165 @@ def _alias_name(annotated: Node) -> tuple[str, int] | None:
     return None
 
 
-# (where it starts in the source, order of discovery, the dependency, owner)
-_Found = list[tuple[int, int, Dependency, int | None]]
 # alias name -> its definitions by the id of their Annotated node: (line, [(kind, target)])
 _Aliases = dict[str, dict[int, tuple[int, list[tuple[DependencyKind, str | None]]]]]
 
 
-class FileDependencies:
-    """The Depends and Security calls of one file."""
+def _binding(
+    location: Location, kind: DependencyKind, target: str | None, via: DependencyVia
+) -> Binding:
+    return Binding(
+        location=location,
+        framework=NAME,
+        confidence=Confidence.MEDIUM,
+        role=Role.REQUIRE,
+        mechanism=f"{FASTAPI_MECHANISM}{kind.value}",
+        provider=None if target is None else Ref(target),
+        via=via.value,
+    )
 
-    def __init__(self, root: Node, source: bytes) -> None:
-        found: _Found = []
-        aliases: _Aliases = {}
-        mentioned = b"Depends" in source or b"Security" in source
-        for call in capture(_CALLS, root).get("call", ()) if mentioned else ():
-            kind = _dependency_kind(call)
-            context = _context(call) if kind is not None else None
-            if kind is None or context is None:
-                continue
-            target = _target_of(call, context, source)
-            line = call.start_point.row + 1
-            record = Dependency(kind=kind, target=target, via=context.via, line=line)
-            found.append((call.start_byte, len(found), record, _owner(call)))
-            if context.annotated is not None:
-                alias = _alias_name(context.annotated)
-                if alias is not None:
-                    name, alias_line = alias
-                    slot = aliases.setdefault(name, {})
-                    slot.setdefault(context.annotated.id, (alias_line, []))[1].append(
-                        (kind, target)
+
+def find_dependencies(file: PythonFile) -> list[Extracted]:
+    """The Depends and Security calls of a file, in source order."""
+    if b"Depends" not in file.source and b"Security" not in file.source:
+        return []
+    found: list[tuple[int, Extracted]] = []  # (where it starts in the source, the dependency)
+    aliases: _Aliases = {}
+    for call in capture(_CALLS, file.root).get("call", ()):
+        kind = _dependency_kind(call)
+        context = _context(call) if kind is not None else None
+        if kind is None or context is None:
+            continue
+        target = _target_of(call, context, file.source)
+        location = Location(file.path, *line_range(call))
+        binding = _binding(location, kind, target, context.via)
+        found.append((call.start_byte, Extracted(binding, _owner(call))))
+        if context.annotated is not None:
+            alias = _alias_name(context.annotated)
+            if alias is not None:
+                name, alias_line = alias
+                slot = aliases.setdefault(name, {})
+                slot.setdefault(context.annotated.id, (alias_line, []))[1].append((kind, target))
+    if aliases:
+        found += _alias_uses(file, aliases)
+    found.sort(key=lambda item: item[0])  # stable: what starts together stays in order
+    return [extracted for _, extracted in found]
+
+
+def _alias_uses(file: PythonFile, aliases: _Aliases) -> Iterator[tuple[int, Extracted]]:
+    """A parameter annotated with an alias of its file depends on what the alias stands for."""
+    sorted_aliases = {
+        name: sorted(definitions.values(), key=lambda item: item[0])
+        for name, definitions in aliases.items()
+    }
+    for parameter in capture(_PARAMETERS, file.root).get("parameter", ()):
+        annotation = parameter.child_by_field_name("type")
+        if annotation is None:
+            continue
+        owner = _owner(parameter)
+        stack = [annotation]
+        while stack:
+            node = stack.pop()
+            if node.type == "identifier" and _text(node) in sorted_aliases:
+                line = node.start_point.row + 1
+                definitions = sorted_aliases[_text(node)]
+                # The nearest definition above the use, else the first one.
+                chosen = [d for d in definitions if d[0] <= line][-1:] or definitions[:1]
+                for kind, target in chosen[0][1]:
+                    location = Location(file.path, line, line)
+                    binding = _binding(location, kind, target, DependencyVia.ALIAS)
+                    yield node.start_byte, Extracted(binding, owner)
+            stack.extend(node.children)
+
+
+# --- the extractor ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class AnnotationName:
+    """A name in the annotation of a parameter: it may be an alias of another file."""
+
+    function: str  # the qualified name of the function
+    function_line: int
+    name: str
+    line: int
+
+
+def _annotation_names(file: PythonFile) -> tuple[AnnotationName, ...]:
+    if file.tree is None:
+        return ()
+    return tuple(
+        AnnotationName(qualname, function.lineno, name, line)
+        for qualname, function in function_nodes(file.tree)
+        for argument in arguments_of(function)
+        for name, line in dotted_names(argument.annotation)
+    )
+
+
+class FastApiExtractor:
+    name = NAME
+    version = 1
+    capabilities = frozenset({Concept.ENDPOINT, Concept.BINDING})
+
+    def extract(self, file: PythonFile) -> Extraction:
+        facts = (*find_routes(file), *find_dependencies(file))
+        return Extraction(facts, _annotation_names(file))
+
+    def link(self, linker: Linker) -> Iterator[Fact]:
+        """A parameter annotated with an alias of another file depends on what the alias stands
+        for (the same-file case is found in the file itself). The alias is found through the
+        import, never by its name."""
+        stands_for = _alias_bindings(linker)
+        if not stands_for:
+            return
+        for reading in linker.readings:
+            for use in reading.notes.get(self.name, ()):
+                alias = linker.resolve(reading.path, use.function, use.name).target
+                bindings = stands_for.get(alias or "", ())
+                if not bindings or linker.symbol(alias or "").path == reading.path:
+                    continue
+                owner = _function_at(linker, reading.path, use)
+                if owner is None:
+                    continue
+                for binding in bindings:
+                    yield Binding(
+                        location=Location(reading.path, use.line, use.line),
+                        framework=NAME,
+                        confidence=binding.confidence,
+                        owner=owner.id,
+                        derived_from=(alias or "", binding.id),
+                        role=binding.role,
+                        mechanism=binding.mechanism,
+                        provider=binding.provider,
+                        via=DependencyVia.ALIAS.value,
                     )
-        if aliases:
-            self._add_alias_uses(root, aliases, found)
-        found.sort(key=lambda item: item[:2])
-        self._dependencies = [record for _, _, record, _ in found]
-        self._own: dict[int, list[int]] = {}
-        for index, (_, _, _, owner) in enumerate(found):
-            if owner is not None:
-                self._own.setdefault(owner, []).append(index)
-        self._lines = [record.line for record in self._dependencies]
 
-    @staticmethod
-    def _add_alias_uses(root: Node, aliases: _Aliases, found: _Found) -> None:
-        """A parameter annotated with an alias depends on what the alias stands for."""
-        sorted_aliases = {
-            name: sorted(definitions.values(), key=lambda item: item[0])
-            for name, definitions in aliases.items()
-        }
-        for parameter in capture(_PARAMETERS, root).get("parameter", ()):
-            annotation = parameter.child_by_field_name("type")
-            if annotation is None:
-                continue
-            owner = _owner(parameter)
-            stack = [annotation]
-            while stack:
-                node = stack.pop()
-                if node.type == "identifier" and _text(node) in sorted_aliases:
-                    line = node.start_point.row + 1
-                    definitions = sorted_aliases[_text(node)]
-                    # The nearest definition above the use, else the first one.
-                    chosen = [d for d in definitions if d[0] <= line][-1:] or definitions[:1]
-                    for kind, target in chosen[0][1]:
-                        record = Dependency(
-                            kind=kind, target=target, via=DependencyVia.ALIAS, line=line
-                        )
-                        found.append((node.start_byte, len(found), record, owner))
-                stack.extend(node.children)
 
-    def in_part(
-        self, first_line: int, last_line: int, definition: Node | None = None
-    ) -> tuple[Dependency, ...]:
-        """Dependencies declared on first_line..last_line, and those in the decorators and
-        signature of `definition` (the decorated_definition or function the part belongs to)."""
-        start = bisect.bisect_left(self._lines, first_line)
-        end = bisect.bisect_right(self._lines, last_line)
-        wanted = set(range(start, end))
-        if definition is not None:
-            wanted.update(self._own.get(definition.start_byte, ()))
-        return tuple(self._dependencies[index] for index in sorted(wanted))
+def _alias_bindings(linker: Linker) -> dict[str, list[Binding]]:
+    """The id of each alias -> the dependencies written in it."""
+    of_module: dict[str, list[Binding]] = defaultdict(list)
+    for fact in linker.facts:
+        if isinstance(fact, Binding) and fact.via == DependencyVia.ANNOTATED and fact.owner:
+            of_module[fact.owner].append(fact)
+    found = {}
+    for reading in linker.readings:
+        aliases = [symbol for symbol in reading.symbols if symbol.kind is SymbolKind.ALIAS]
+        if not aliases:
+            continue
+        written = of_module[linker.named(reading.path, MODULE)[0].id]
+        for alias in aliases:
+            found[alias.id] = [
+                b for b in written if alias.start_line <= b.location.start_line <= alias.end_line
+            ]
+    return found
+
+
+def _function_at(linker: Linker, path: str, use: AnnotationName) -> Symbol | None:
+    """The function a parameter belongs to; the last one of its name when none is on its line."""
+    owners = [
+        symbol
+        for symbol in linker.named(path, use.function)
+        if symbol.kind in (SymbolKind.FUNCTION, SymbolKind.METHOD)
+    ]
+    on_line = (s for s in owners if s.start_line <= use.function_line <= s.end_line)
+    return next(on_line, owners[-1] if owners else None)

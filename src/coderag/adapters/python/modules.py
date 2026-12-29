@@ -9,7 +9,7 @@ Files are named the way Python would import them from the repository root:
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 
-from coderag.graph.stdlib_names import STDLIB_MODULES
+from coderag.adapters.python.stdlib_names import STDLIB_MODULES
 
 SOURCE_ROOT = "src"  # the folder of a src layout, left out of the installed module names
 
