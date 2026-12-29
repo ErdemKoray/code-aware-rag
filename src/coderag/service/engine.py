@@ -35,6 +35,7 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
+from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
 from coderag.coverage import summary as coverage_summary
@@ -71,7 +72,13 @@ from coderag.service.repository import (
     plan_repository,
     read_sources,
 )
-from coderag.service.retrieval import Found, Mode, retrieve_context, retrieve_hits
+from coderag.service.retrieval import (
+    Found,
+    Mode,
+    retrieve_context,
+    retrieve_hits,
+    search_all,
+)
 from coderag.service.source import SourceLines, read_lines
 from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
 from coderag.service.trace import NO_PIECES, PieceMap, piece_map, trace_of
@@ -125,6 +132,7 @@ class AskOptions:
     include_tests: bool = True
     use_cache: bool = True
     max_tokens: int | None = None
+    sources: SourceChoice = "auto"
 
 
 def open_client(settings: Settings) -> QdrantClient:
@@ -232,6 +240,15 @@ class Engine:
         collection = settings.qdrant_collection
         if not self._client.collection_exists(collection):
             raise ServiceError("no_index", "there is no index yet; start an index job")
+        if embedder is None:
+            return ChunkStore.reader(self._client, collection)
+        return ChunkStore(self._client, collection, embedder.dim, embedder.model)
+
+    def _docs_store(self, settings: Settings, embedder: Embedder | None) -> ChunkStore | None:
+        """The store of the documentation; None when the repository has none indexed."""
+        collection = settings.docs_collection
+        if not self._client.collection_exists(collection):
+            return None
         if embedder is None:
             return ChunkStore.reader(self._client, collection)
         return ChunkStore(self._client, collection, embedder.dim, embedder.model)
@@ -371,6 +388,7 @@ class Engine:
         kinds: Sequence[str] | None = None,
         include_tests: bool = True,
         repo: str | None = None,
+        sources: SourceChoice = "auto",
     ) -> list[FusedHit]:
         settings = self.settings_of(repo)
         with observed(settings, "search", source="api", mode=mode) as event:
@@ -378,17 +396,27 @@ class Engine:
             vector = None if embedder is None else self._embed_query(settings, embedder, query)
             try:
                 with self._reading():
-                    found = retrieve_hits(
-                        self._store(settings, embedder),
-                        embedder,
-                        query,
-                        limit=limit,
-                        fusion=FusionParams.from_settings(settings),
-                        mode=mode,
-                        kinds=kinds,
-                        include_tests=include_tests,
-                        vector=vector,
-                    )
+
+                    def in_store(store: ChunkStore | None) -> list[FusedHit]:
+                        if store is None:
+                            return []
+                        return retrieve_hits(
+                            store,
+                            embedder,
+                            query,
+                            limit=limit,
+                            fusion=FusionParams.from_settings(settings),
+                            mode=mode,
+                            kinds=kinds,
+                            include_tests=include_tests,
+                            vector=vector,
+                        )
+
+                    code = self._store(settings, embedder)  # an index there must be
+                    found = [] if sources == "docs" else in_store(code)
+                    if sources in ("docs", "all"):
+                        documentation = in_store(self._docs_store(settings, embedder))
+                        found = search_all(found, documentation, limit)
             except IndexMismatchError as error:
                 raise ServiceError("index_mismatch", str(error)) from error
             event.results = len(found)
@@ -402,13 +430,15 @@ class Engine:
         *,
         include_tests: bool = True,
         repo: str | None = None,
+        sources: SourceChoice = "auto",
     ) -> Pack:
         """The pack for a question; `no_results` when nothing is found or nothing fits."""
         with observed(self.settings_of(repo), "context", source="api", mode="hybrid") as event:
             try:
-                pack = self.found_context(query, chosen, include_tests=include_tests, repo=repo)[
-                    0
-                ].pack
+                found, _ = self.found_context(
+                    query, chosen, include_tests=include_tests, repo=repo, sources=sources
+                )
+                pack = found.pack
             except ServiceError as error:
                 event.not_found = error.code == "no_results"
                 raise
@@ -424,6 +454,7 @@ class Engine:
         *,
         include_tests: bool = True,
         repo: str | None = None,
+        sources: SourceChoice = "auto",
     ) -> tuple[Found, PieceMap]:
         """The pack with the results it was made from, and the list of the index's chunks."""
         settings = self.settings_of(repo)
@@ -443,6 +474,9 @@ class Engine:
                         FusionParams.from_settings(settings),
                         include_tests=include_tests,
                         vector=vector,
+                        docs=self._docs_store(settings, embedder),
+                        docs_mode=docs_mode(sources, settings.context_docs),
+                        docs_margin=settings.context_docs_margin,
                     )
                 finally:
                     graph.close()
@@ -547,7 +581,11 @@ class Engine:
                 event.model = generator.model
                 try:
                     found, pieces = self.found_context(
-                        question, chosen, include_tests=options.include_tests, repo=repo
+                        question,
+                        chosen,
+                        include_tests=options.include_tests,
+                        repo=repo,
+                        sources=options.sources,
                     )
                 except ServiceError as error:
                     event.not_found = error.code == "no_results"

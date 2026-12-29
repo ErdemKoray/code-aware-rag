@@ -97,12 +97,14 @@ function explain() {
 function story(cites, cited) {
   const { trace, done } = page;
   const graph = trace.blocks.filter((block) => block.origin === "graph");
+  const docs = trace.blocks.filter((block) => block.origin === "docs");
   const only = cites.filter(({ block }) => block >= 0 && trace.blocks[block].result === null).map(({ n }) => n);
   const listed = only.length > 1 ? `${only.slice(0, -1).join(", ")} and ${only.at(-1)}` : only[0];
   $("#made-search").textContent = [
     trace.pieces ? `The question was matched against ${number(trace.pieces)} pieces of code, by meaning and by exact words.` : "The question was matched against the code by meaning and by exact words.",
     `The first ${trace.seeds} results went in first.`,
     graph.length ? `The call graph added ${plural(graph.length, "block")} that those results are tied to.` : "",
+    docs.length ? `${plural(docs.length, "block")} came from the documentation.` : "",
     only.length ? `The code behind ${only.length > 1 ? "footnotes" : "footnote"} ${listed} is there only because of the graph: it was not among the search results.` : "",
     `In all the model read ${plural(trace.blocks.length, "block")}, ${number(trace.tokens)} of at most ${number(trace.budget)} tokens, and cites ${cited.size} of them.`,
   ].filter(Boolean).join(" ");

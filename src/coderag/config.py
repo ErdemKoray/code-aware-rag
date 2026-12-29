@@ -112,6 +112,11 @@ class Settings(BaseSettings):
     # budget has left; 0 or a value up to CONTEXT_SEED_RESULTS adds nothing. On by the rule of the
     # held-out evaluation of sprint 19 (reports/heldout.md).
     context_fill_results: int = Field(default=50, ge=0)
+    # Documentation in the context of a question (sprint 23): how it enters when the request does
+    # not say (context/docs.py), decided by the rule in eval/README.md. The margin is that of
+    # "gate": how much nearer to the question the documentation must be than the code (cosine).
+    context_docs: Literal["off", "share", "gate", "extra"] = "off"
+    context_docs_margin: float = 0.0
 
     # Answers (sprint 15): Claude writes a cited answer from the packed context. Two tiers: the
     # small model for development (the default, cents for a whole sprint) and the model the final

@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from coderag.chunking.model import ChunkKind
+from coderag.context.docs import SourceChoice
 
 Mode = Literal["hybrid", "dense", "sparse"]
 Tier = Literal["dev", "final"]
@@ -34,6 +35,10 @@ class ContextOptions(Request):
         description="Results up to this place fill the budget left (default: setting; 0: none).",
     )
     include_tests: bool = Field(True, description="False leaves the chunks of test files out.")
+    sources: SourceChoice = Field(
+        "auto",
+        description="code, docs, all (both), or auto: what CONTEXT_DOCS says.",
+    )
 
 
 def _not_blank(value: str) -> str:
@@ -63,6 +68,9 @@ class SearchRequest(Request):
     )
     include_tests: bool = True
     include_text: bool = Field(False, description="Put the text of each chunk in the result.")
+    sources: SourceChoice = Field(
+        "auto", description="code (also auto), docs, or all: both, one result of each in turn."
+    )
 
     _strip = field_validator("query")(_not_blank)
 
@@ -301,8 +309,9 @@ class TraceBlock(Response):
     start_line: int
     end_line: int
     names: list[str]
-    origin: Literal["search", "graph", "fill"] = Field(
-        description="A first search result, added by the symbol graph, or a further result."
+    origin: Literal["search", "graph", "fill", "docs"] = Field(
+        description="A first search result, added by the symbol graph, a further result, or a "
+        "section of the documentation."
     )
     result: int | None = Field(description="Its best place in the search; null: only the graph.")
     dense_rank: int | None

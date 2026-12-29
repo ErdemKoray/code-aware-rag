@@ -14,6 +14,7 @@ export const linesOf = (start, end) => h("span", { class: "lines-of" }, lines(st
 /** How a block came into the context, in a visitor's words. */
 export function origin(block) {
   if (!block) return "";
+  if (block.origin === "docs") return "From the documentation";
   if (block.origin !== "graph") return `Search result ${block.result}`;
   const link = block.links[0];
   const other = link.of.split("::").pop();

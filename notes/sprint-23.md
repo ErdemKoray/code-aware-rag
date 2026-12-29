@@ -86,6 +86,12 @@ bağlantıları ve "altı soru" paragrafı yalnız `fastapi`'de. Node kurulu olm
 başsız Edge ile, geçici bir sunucuda (`data/out/s23/web`, sahte anahtar, harcama sınırı 0) iki repo
 için yüklenip kontrol edildi.
 
+**K16. Belgelerin istekte seçimi.** `CONTEXT_DOCS` (off/share/gate/extra, varsayılan off; kuralın
+sonucuna göre değişir) ve `CONTEXT_DOCS_MARGIN`. İstek başına `sources`: `auto` ayarı izler, `code`
+yalnız kod, `docs` yalnız belge (bütçenin tamamı), `all` paylaşımlı. Aramada `auto` = `code`; `all`
+iki listeyi sırayla karıştırır (puanlar farklı koleksiyonlardan, karşılaştırılmaz). CLI `search`
+yalnız `code`/`docs`. Trace'te belge bloklarının kaynağı `docs`; web haritasında ayrı grup.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -103,6 +109,7 @@ yollarını da geçici klasöre veriyor.
 | Belge araması ve paketleme | `4a5afa4` |
 | CLI: repo kimliği, `rag repo`, belge indeksleme | `0164378` |
 | API: `/repos/{repo}/...` | `4b211f1` |
-| Web sayfasında repo seçimi | bu commit |
+| Web sayfasında repo seçimi | `bf2b843` |
+| Belgeler aramada ve bağlamda (`sources`, `CONTEXT_DOCS`) | bu commit |
 
 Voyage: şimdiye kadar 0 token. Claude API: 0 $.

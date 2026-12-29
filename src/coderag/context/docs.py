@@ -12,6 +12,9 @@ it enters a context is one of the candidates of the rule in eval/README.md:
 The documentation of a question is the first `DOCS_RESULTS` results of the hybrid search, packed
 in the order of their rank into at most `DOCS_BUDGET` tokens. Both numbers were fixed before
 anything was measured.
+
+A request may also say what it wants itself (`SourceChoice`): the code alone, the documentation
+alone, or both.
 """
 
 from collections.abc import Sequence
@@ -21,9 +24,17 @@ from coderag.context.pack import Pack, Piece, pack
 from coderag.index.fusion import FusionParams, hybrid_search
 from coderag.index.store import ChunkStore, Hit
 
-DocsMode = Literal["off", "share", "gate", "extra"]
+DocsMode = Literal["off", "share", "gate", "extra", "only"]  # "only": asked for, never a default
+SourceChoice = Literal["auto", "code", "docs", "all"]
 DOCS_RESULTS = 5
 DOCS_BUDGET = 1_500
+DOCS_REASON = "documentation result"  # how a block of documentation says why it is there
+
+
+def docs_mode(sources: SourceChoice, default: DocsMode) -> DocsMode:
+    """How documentation enters the context of a request: "auto" follows the settings."""
+    chosen: dict[SourceChoice, DocsMode] = {"code": "off", "docs": "only", "all": "share"}
+    return chosen.get(sources, default)
 
 
 def docs_hits(
@@ -39,8 +50,7 @@ def docs_hits(
 def docs_pack(hits: Sequence[Hit], budget: int = DOCS_BUDGET) -> Pack:
     """The documentation sections that fit, the best ranked first."""
     pieces = [
-        Piece(hit, f"documentation result {rank}", rank - 1)
-        for rank, hit in enumerate(hits, start=1)
+        Piece(hit, f"{DOCS_REASON} {rank}", rank - 1) for rank, hit in enumerate(hits, start=1)
     ]
     return pack(pieces, budget)
 

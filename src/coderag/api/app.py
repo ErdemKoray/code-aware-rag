@@ -95,6 +95,7 @@ def query(repo_id: str, body: schemas.QueryRequest, engine: EngineDep) -> Stream
             include_tests=body.include_tests,
             use_cache=body.use_cache,
             max_tokens=body.max_tokens,
+            sources=body.sources,
         ),
         repo=repo_id,
     )
@@ -114,6 +115,7 @@ def search(repo_id: str, body: schemas.SearchRequest, engine: EngineDep) -> sche
         kinds=body.kinds,
         include_tests=body.include_tests,
         repo=repo_id,
+        sources=body.sources,
     )
     return schemas.SearchResponse(
         query=body.query,
@@ -143,7 +145,13 @@ def context(
 ) -> schemas.ContextResponse:
     """The context pack `rag context` prints: search results and what the graph adds."""
     chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand, body.fill)
-    pack = engine.context(body.query, chosen, include_tests=body.include_tests, repo=repo_id)
+    pack = engine.context(
+        body.query,
+        chosen,
+        include_tests=body.include_tests,
+        repo=repo_id,
+        sources=body.sources,
+    )
     return schemas.ContextResponse(
         query=body.query,
         text=pack.render(numbered=body.numbered),

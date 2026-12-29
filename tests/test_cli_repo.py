@@ -160,6 +160,20 @@ def test_one_repository_never_shows_another(two):
     assert "alpha_core" in ok("symbol", "alpha_parse", "--repo", "alpha")
 
 
+def test_the_documentation_is_searched_and_put_in_a_context_on_request(two):
+    found = ok(
+        "search", "pip install walrus", "--repo", "beta", "--sparse-only", "--sources", "docs"
+    )
+    assert "README.md" in found and "beta_core" not in found
+    code = ok("context", "beta_render", "--repo", "beta")
+    assert "lib/beta_core.py" in code and "README.md" not in code  # off unless asked
+    both = ok("context", "beta_render", "--repo", "beta", "--sources", "all")
+    assert "lib/beta_core.py" in both and "README.md" in both
+    docs = ok("context", "beta_render", "--repo", "beta", "--sources", "docs")
+    assert "README.md" in docs and "beta_core" not in docs
+    assert run("context", "x", "--repo", "beta", "--sources", "nope").exit_code == 2
+
+
 def test_an_unknown_repository_is_said_so(two):
     result = run("search", "anything", "--repo", "gamma", "--sparse-only")
 

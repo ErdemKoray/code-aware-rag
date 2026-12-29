@@ -39,6 +39,7 @@ export class RouteMap {
       .filter(({ block }) => block.origin === "graph")
       .sort((a, b) => !a.notes.length - !b.notes.length || a.block.links[0].result - b.block.links[0].result);
     const fill = all.filter(({ block }) => block.origin === "fill").sort(byResult);
+    const docs = all.filter(({ block }) => block.origin === "docs");
     const graphShown = graph.filter(({ notes }, i) => notes.length || i < GRAPH_ROWS);
     const fillShown = fill.filter(({ notes }) => notes.length);
 
@@ -52,6 +53,7 @@ export class RouteMap {
       { class: "stations" },
       group("The first results of the search", search),
       group("Added by the call graph", graphShown, more ? `and ${more} more` : ""),
+      group("From the documentation", docs),
       group(
         fillShown.length ? "Further results that filled the budget, those cited" : "Further results that filled the budget",
         fillShown,

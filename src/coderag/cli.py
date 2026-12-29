@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated, NoReturn, cast, get_args
 
 import typer
 import uvicorn
@@ -31,6 +31,7 @@ from coderag.chunking.model import (
 )
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
+from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
 from coderag.coverage import summary as coverage_summary
@@ -121,6 +122,7 @@ from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
 from coderag.service.repository import (
     Sources,
+    docs_settings,
     index_repository,
     plan_repository,
     read_sources,
@@ -908,6 +910,9 @@ def search(
     rerank: RerankOption = None,
     candidates: CandidatesOption = None,
     repo: RepoOption = None,
+    sources: Annotated[
+        str, typer.Option("--sources", help="code, or docs to search the documentation.")
+    ] = "code",
 ) -> None:
     """Search the index without generating an answer.
 
@@ -926,7 +931,11 @@ def search(
             _fail(f"unknown kind {item!r}; choose from {', '.join(sorted(known))}")
     if limit < 1:
         _fail("--limit must be at least 1")
+    if sources not in ("code", "docs"):
+        _fail("--sources must be code or docs")
     settings = _repo_settings(repo)
+    if sources == "docs":
+        settings = docs_settings(settings)
     hybrid = not (dense_only or sparse_only)
     if rerank and not hybrid:
         _fail("--rerank reorders the hybrid search; leave out --dense-only/--sparse-only")
@@ -998,6 +1007,15 @@ def search(
         typer.echo(output)
 
 
+SourcesOption = Annotated[
+    str,
+    typer.Option(
+        "--sources",
+        help="code, docs (the documentation), all (both), or auto: what CONTEXT_DOCS says.",
+    ),
+]
+
+
 FillOption = Annotated[
     int | None,
     typer.Option(
@@ -1041,6 +1059,7 @@ def context(
         ),
     ] = True,
     repo: RepoOption = None,
+    sources: SourcesOption = "auto",
 ) -> None:
     """Print the context a language model would be given for a question.
 
@@ -1055,7 +1074,7 @@ def context(
     settings = _repo_settings(repo)
     chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     with observed(settings, "context", source="cli", mode="hybrid") as event:
-        pack = _search_pack(settings, query, chosen, no_tests)
+        pack = _search_pack(settings, query, chosen, no_tests, sources)
         _found(event, pack)
     typer.echo(pack.render(numbered=numbered))
     typer.echo(_pack_summary(pack), err=True)
@@ -1100,9 +1119,11 @@ def _found(event: Event, pack: Pack | None) -> None:
 
 
 def _search_pack(
-    settings: Settings, query: str, chosen: ContextParams, no_tests: bool
+    settings: Settings, query: str, chosen: ContextParams, no_tests: bool, sources: str
 ) -> Pack | None:
     """Search the index for the question and pack what it finds (None: nothing found)."""
+    if sources not in get_args(SourceChoice):
+        _fail(f"--sources must be one of {', '.join(get_args(SourceChoice))}")
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
     embedder = _open_embedder(settings)
@@ -1112,6 +1133,11 @@ def _search_pack(
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        documentation = None
+        if client.collection_exists(settings.docs_collection):
+            documentation = ChunkStore(
+                client, settings.docs_collection, embedder.dim, embedder.model
+            )
         pack = retrieve_pack(
             store,
             embedder,
@@ -1120,6 +1146,9 @@ def _search_pack(
             chosen,
             FusionParams.from_settings(settings),
             include_tests=not no_tests,
+            docs=documentation,
+            docs_mode=docs_mode(cast(SourceChoice, sources), settings.context_docs),
+            docs_margin=settings.context_docs_margin,
         )
     except EmbeddingError as error:
         _fail(str(error), code=1)
@@ -1186,6 +1215,7 @@ def ask(
         ),
     ] = False,
     repo: RepoOption = None,
+    sources: SourcesOption = "auto",
 ) -> None:
     """Answer a question about the code, with a citation (file:Lx-y) for every claim.
 
@@ -1205,7 +1235,7 @@ def ask(
     chosen_model = model or (settings.answer_final_model if final else settings.answer_model)
     with observed(settings, "answer", source="cli", mode="hybrid") as event:
         event.model = chosen_model
-        pack = _search_pack(settings, question, chosen, no_tests)
+        pack = _search_pack(settings, question, chosen, no_tests, sources)
         _found(event, pack)
         typer.echo(_pack_summary(pack), err=True)
         if show_context:
