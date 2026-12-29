@@ -147,3 +147,12 @@ gösteriyor, yani önceden yazılan 1e-5 sınırının hemen üstünde. Sınır 
 modu yerel moda **denk** kabul edildi. Sıralar, ölçüler, bağlamlar, cevaplar ve hakem puanları aynı.
 Tutma setinde yerel modda K10/K11 öncesi kodla alınan sonuçlar sunucu modunda yeni kodla birebir çıktı.
 
+## 6. Sprint sonu
+
+- Testler: Python 3.14 ve 3.12'de 1996 geçti (6 canlı test seçilmedi); ruff temiz.
+- Son kodla yığın yeniden derlendi; dört servis sağlıklı, duman testinin dokuz kontrolü geçti.
+- Harcama: Claude API 0,0020 $ (tek canlı cevap; bütçe 0,50 $), Voyage 24 token (bütçe 100.000).
+- Sapma: bugünkü varsayılanın golden cevapları yeniden üretilmedi; önbellekteki ablation konfigürasyonları
+  ve bağlam karşılaştırması yeterli sayıldı (§1; sahibi de onayladı).
+- Açık: CI'daki compose işi ilk kez PR açılınca koşacak. PR, merge ve etiket yapılmadı.
+
