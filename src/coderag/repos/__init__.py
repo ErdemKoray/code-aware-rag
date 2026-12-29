@@ -1,0 +1,320 @@
+"""The registry of repositories (S23): which there are and where what is made of each one lives.
+
+A repository has an id, the folder of its source, two Qdrant collections (code and documentation)
+and a data folder of its own (manifests, symbol graph, caches). No two repositories share a
+collection or a data folder, so nothing of one can be found through another.
+
+Everything else in the program works on `Settings`. `settings_for` gives the settings of one
+repository: the same, with that repository's folder, collections and files.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import Engine, delete, insert, select
+from sqlalchemy.exc import SQLAlchemyError
+
+from coderag.config import Settings
+from coderag.coverage import Adapter, FileCoverage, Language, Reason, Tier
+from coderag.db import engine_for
+from coderag.db.tables import events, repo_files, repos
+
+# Also the name of a folder and part of a URL, so nothing that could leave either.
+ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+# The files of a repository that live in its data folder, by the setting that names each.
+DATA_FILES: tuple[tuple[str, str], ...] = (
+    ("manifest_path", "manifest.sqlite"),
+    ("docs_manifest_path", "manifest_docs.sqlite"),
+    ("graph_db_path", "graph.sqlite"),
+    ("query_cache_path", "query_cache.sqlite"),
+    ("rerank_cache_path", "rerank_cache.sqlite"),
+    ("answer_cache_path", "answer_cache.sqlite"),
+    ("judge_cache_path", "judge_cache.sqlite"),
+    ("ablation_manifest_path", "manifest_fixed.sqlite"),
+    ("ablation_qdrant_path", "qdrant_fixed"),
+)
+
+
+class RepoError(Exception):
+    """A repository cannot be used or registered; the message says why."""
+
+
+class UnknownRepo(RepoError):
+    """No repository of this id is registered."""
+
+
+class RegistryUnavailable(RepoError):
+    """The database that holds the registry cannot be reached."""
+
+
+@dataclass(frozen=True, slots=True)
+class Repo:
+    id: str
+    root: str  # "/" separated; relative to the working directory when it lies inside it
+    collection: str
+    docs_collection: str
+    data_dir: str
+
+    def __post_init__(self) -> None:
+        if not ID_PATTERN.match(self.id):
+            raise RepoError(
+                f"{self.id!r} is not a repository id: lower case letters, digits, '-' and '_', "
+                "at most 64 characters, starting with a letter or a digit"
+            )
+        if self.collection == self.docs_collection:
+            raise RepoError("code and documentation need a collection each")
+
+
+def id_from_name(name: str) -> str:
+    """An id made from a folder name."""
+    cleaned = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-_")[:64]
+    return cleaned or "repo"
+
+
+def stored_path(path: Path) -> str:
+    """How a folder is written in the registry: relative when it is inside the working directory,
+    so the same record serves this machine and a container."""
+    resolved = path.resolve()
+    here = Path.cwd().resolve()
+    return (resolved.relative_to(here) if resolved.is_relative_to(here) else resolved).as_posix()
+
+
+def new_repo(
+    settings: Settings,
+    repo_id: str,
+    root: Path,
+    *,
+    collection: str | None = None,
+    docs_collection: str | None = None,
+    data_dir: Path | None = None,
+) -> Repo:
+    """The record of a repository to register, with the usual names for what is not given."""
+    collection = collection or f"repo_{repo_id}"
+    return Repo(
+        repo_id,
+        stored_path(root),
+        collection,
+        docs_collection or f"{collection}_docs",
+        stored_path(data_dir if data_dir is not None else settings.index_dir / "repos" / repo_id),
+    )
+
+
+class Registry:
+    """The repositories and their coverage records, in the database of the settings."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "Registry":
+        try:
+            return cls(engine_for(settings))
+        except SQLAlchemyError as error:
+            raise RegistryUnavailable("the database cannot be reached") from error
+
+    def all(self) -> list[Repo]:
+        try:
+            with self._engine.begin() as connection:
+                rows = connection.execute(select(repos).order_by(repos.c.id)).all()
+        except SQLAlchemyError as error:
+            raise RegistryUnavailable("the database cannot be reached") from error
+        return [
+            Repo(row.id, row.root, row.collection, row.docs_collection, row.data_dir)
+            for row in rows
+        ]
+
+    def get(self, repo_id: str) -> Repo:
+        found = next((repo for repo in self.all() if repo.id == repo_id), None)
+        if found is None:
+            raise UnknownRepo(f"no repository {repo_id!r} is registered (`rag repo list`)")
+        return found
+
+    def add(self, repo: Repo) -> None:
+        """Register a repository. Its id, collections and data folder must be its own, and the
+        data folder must not lie in a source folder."""
+        others = self.all()
+        if any(other.id == repo.id for other in others):
+            raise RepoError(f"a repository {repo.id!r} is registered already")
+        data = Path(repo.data_dir).resolve()
+        for other in others:
+            taken = {other.collection, other.docs_collection}
+            if taken & {repo.collection, repo.docs_collection}:
+                raise RepoError(f"the collection belongs to {other.id!r}")
+            if Path(other.data_dir).resolve() == data:
+                raise RepoError(f"the data folder {repo.data_dir} belongs to {other.id!r}")
+        for source in [repo, *others]:
+            if data.is_relative_to(Path(source.root).resolve()):
+                raise RepoError(f"the data folder {repo.data_dir} lies inside a source folder")
+        with self._engine.begin() as connection:
+            connection.execute(
+                insert(repos).values(
+                    id=repo.id,
+                    root=repo.root,
+                    collection=repo.collection,
+                    docs_collection=repo.docs_collection,
+                    data_dir=repo.data_dir,
+                    created=datetime.now(UTC),
+                )
+            )
+
+    def delete(self, repo_id: str) -> int:
+        """Forget a repository: its record, its coverage and its events; the number of events.
+
+        What was spent stays: it names no repository and the spend limits are counted from it.
+        """
+        with self._engine.begin() as connection:
+            connection.execute(delete(repo_files).where(repo_files.c.repo == repo_id))
+            gone = connection.execute(delete(events).where(events.c.repo == repo_id)).rowcount
+            connection.execute(delete(repos).where(repos.c.id == repo_id))
+        return int(gone)
+
+    def save_coverage(self, repo_id: str, entries: list[FileCoverage]) -> None:
+        """Replace what is recorded about the files of a repository."""
+        rows = [
+            {
+                "repo": repo_id,
+                "path": entry.path,
+                "tier": entry.tier.value,
+                "reason": entry.reason.value if entry.reason else None,
+                "language": entry.language.value if entry.language else None,
+                "adapter": entry.adapter.value if entry.adapter else None,
+                "size_bytes": entry.size_bytes,
+                "sha256": entry.sha256,
+                "chunks": entry.chunks,
+            }
+            for entry in entries
+        ]
+        with self._engine.begin() as connection:
+            connection.execute(delete(repo_files).where(repo_files.c.repo == repo_id))
+            if rows:
+                connection.execute(insert(repo_files), rows)
+
+    def coverage(self, repo_id: str) -> list[FileCoverage]:
+        with self._engine.begin() as connection:
+            rows = connection.execute(
+                select(repo_files).where(repo_files.c.repo == repo_id).order_by(repo_files.c.path)
+            ).all()
+        return [
+            FileCoverage(
+                row.path,
+                Tier(row.tier),
+                Reason(row.reason) if row.reason else None,
+                Language(row.language) if row.language else None,
+                Adapter(row.adapter) if row.adapter else None,
+                row.size_bytes,
+                row.sha256,
+                row.chunks,
+            )
+            for row in rows
+        ]
+
+    def docs_files(self, repo_id: str) -> dict[str, str]:
+        """{path: sha256} of the documentation files that were indexed."""
+        with self._engine.begin() as connection:
+            rows = connection.execute(
+                select(repo_files.c.path, repo_files.c.sha256).where(
+                    repo_files.c.repo == repo_id, repo_files.c.tier == Tier.DOCS.value
+                )
+            ).all()
+        return {row.path: row.sha256 for row in rows}
+
+
+# --- the settings of one repository --------------------------------------------------------------
+
+
+def settings_for(base: Settings, repo: Repo) -> Settings:
+    """`base` turned to one repository.
+
+    The repository whose data folder is the general one (INDEX_DIR) keeps a file path that was set
+    on its own (GRAPH_DB_PATH and the like); every other one has all its files in its own folder,
+    so two repositories can never be pointed at the same file.
+    """
+    data = Path(repo.data_dir)
+    general = data.resolve() == base.index_dir.resolve()
+    update: dict[str, object] = {
+        "repo_id": repo.id,
+        "repo_path": Path(repo.root),
+        "index_dir": data,
+        "qdrant_collection": repo.collection,
+        "docs_collection": repo.docs_collection,
+    }
+    for name, file in DATA_FILES:
+        if not (general and name in base.model_fields_set):
+            update[name] = data / file
+    if not (general and "ablation_collection" in base.model_fields_set):
+        update["ablation_collection"] = (
+            base.ablation_collection if general else f"{repo.collection}_fixed"
+        )
+    return base.model_copy(update=update)
+
+
+def _default_id(settings: Settings, registered: list[Repo]) -> str:
+    if "default_repo" in settings.model_fields_set:
+        return settings.default_repo
+    if len(registered) == 1:
+        return registered[0].id
+    return settings.default_repo
+
+
+def _register_default(settings: Settings, registry: Registry) -> Repo:
+    """Take the repository of the settings into an empty registry, with the index it may have."""
+    repo_id = (
+        settings.default_repo
+        if "default_repo" in settings.model_fields_set
+        else id_from_name(settings.repo_path.resolve().name)
+    )
+    repo = new_repo(
+        settings,
+        repo_id,
+        settings.repo_path,
+        collection=settings.qdrant_collection,
+        docs_collection=settings.docs_collection,
+        data_dir=settings.index_dir,
+    )
+    registry.add(repo)
+    return repo
+
+
+def _check_environment(settings: Settings, repo: Repo) -> None:
+    """REPO_PATH and INDEX_DIR seed the registry; afterwards they must not quietly mean another
+    repository than the one that is used."""
+    given = settings.model_fields_set
+    wrong = None
+    if "repo_path" in given and settings.repo_path.resolve() != Path(repo.root).resolve():
+        wrong = ("REPO_PATH", settings.repo_path, repo.root)
+    # INDEX_DIR is the folder the data folders are in, or the data folder itself.
+    elif "index_dir" in given:
+        if not Path(repo.data_dir).resolve().is_relative_to(settings.index_dir.resolve()):
+            wrong = ("INDEX_DIR", settings.index_dir, repo.data_dir)
+    if wrong:
+        variable, wanted, recorded = wrong
+        raise RepoError(
+            f"{variable} is {wanted.as_posix()} but the repository {repo.id!r} is registered "
+            f"with {recorded}; name one with --repo, or register the other with `rag repo add`"
+        )
+
+
+def open_repo(
+    settings: Settings, repo_id: str | None = None, *, register: bool = False
+) -> Settings:
+    """The settings of one repository: the one named, else the default one.
+
+    With an empty registry the repository of the settings is registered when it has an index or a
+    graph already, or when `register` says it is about to get one; otherwise the settings are
+    returned as they are, so a command can say that there is no index yet.
+    """
+    registry = Registry.from_settings(settings)
+    registered = registry.all()
+    if not registered and repo_id is None:
+        made = settings.manifest_path.is_file() or settings.graph_db_path.is_file()
+        if not (settings.repo_path.is_dir() and (register or made)):
+            return settings
+        registered = [_register_default(settings, registry)]
+    wanted = repo_id if repo_id is not None else _default_id(settings, registered)
+    repo = registry.get(wanted)
+    if repo_id is None:
+        _check_environment(settings, repo)
+    return settings_for(settings, repo)
