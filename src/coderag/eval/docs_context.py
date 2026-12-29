@@ -45,6 +45,16 @@ MARGINS = tuple(round(step / 100, 2) for step in range(-10, 11))
 FILE_HITS_NEEDED = 13
 ORDER = {"gate": 0, "share": 1, "extra": 2}  # on a full tie, the one that adds less
 DEPTH = 10  # of the retrieval measures of the documentation alone
+# What the numbers of the documentation set cannot carry (details in eval/README.md).
+LIMITATIONS = (
+    "- **The writer of the documentation set was not blind to the project.** The tool the subagent "
+    "ran in had loaded this project's `CLAUDE.md`, recent commit titles and excerpts of the "
+    "owner's messages, with the plan for this set, into its session. They hold no question, code "
+    "or result, and it said it did not use them; its tool calls were not read back. The results "
+    "on these questions are worth less than those of a set written by someone who knew nothing.",
+    "- The set is small (16 questions), and the candidate was chosen on it, so what it says about "
+    "that candidate flatters it.",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -331,6 +341,10 @@ def render(
         "nothing.",
         "",
         table(["Search", "Counted by", "Hit@5", "Hit@10", "MRR"], alone, left=(0, 1)),
+        "",
+        "## Limitations",
+        "",
+        *LIMITATIONS,
     ]
     return "\n".join(lines) + "\n"
 

@@ -110,8 +110,33 @@ bölüm. Tutma setinde kayıp yok (0/25). 60 kod sorusunun hepsinde bağlam metn
 `/repos`, `/repos/coderag` ve oradaki aramayı kontrol ediyor. Yerelde, geçici imajla çalıştırıldı:
 hepsi geçti, imaj ve proje silindi.
 
+**K20. `extra`'nın varsayılan olma kuralı** (sahibinin isteğiyle, bu kontrolün hiçbir cevabı
+üretilmeden commit'lendi; İngilizce metni [eval/README.md](../eval/README.md) içinde). İki kol:
+`off` ve `extra`; cevap ve judge `claude-haiku-5-5`, her cevap iki kez puanlanır, sorunun puanı iki
+doğruluk puanının ortalaması. `extra` ancak hepsi sağlanırsa varsayılan olur:
+1. Ortalama fark (extra − off): FastAPI golden ≥ −0,10, click ≥ −0,20 (10 soruda tek sorudaki 1
+   puan zaten 0,10), tutma seti ≥ −0,10; her set ayrı.
+2. Bu üç setin hiçbir sorusu 1 puandan fazla düşmez.
+3. 16 belge sorusunda ortalama fark ≥ +0,50.
+
+Sağlanmazsa `off` kalır; bir kez ölçülür, eşik sonradan değişmez. Gerekçe: eşikler küçük tutuldu,
+çünkü soru başına ek maliyet var ve kuşkuda eski davranış korunmalı. Cevaplar her üretimde
+değiştiği için kural yalnız rastlantıyla da tutmayabilir (judge tutarlılığı: aynı cevapta puanların
+%80–84'ü aynı, hepsi 1 puan içinde).
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
+
+## Sınırlamalar
+
+- **Belge golden setinin yazarı projeye kör değildi.** Seti yazan temiz alt ajanın oturumuna,
+  çalıştığı araç tarafından bu projenin `CLAUDE.md`'si, son commit başlıkları ve sahibinin
+  mesajlarından (bu setin planını içeren) alıntılar kendiliğinden yüklendi. Alıntılarda soru, kod
+  ya da sonuç yoktu ve ajan bunları kullanmadığını söyledi; bu onun beyanı, araç çağrıları
+  transkriptten kontrol edilmedi. Belge sorularındaki sonuçlar (16/16 dosya, 14/16 bölüm ve cevap
+  kontrolündeki kazanç) bu yüzden bağımsız bir setinki kadar güvenilir sayılmamalı.
+- Belge seti küçük (16 soru) ve `extra` bu sette seçildi; setin kendi sonucu yöntemi olduğundan
+  iyi gösterir.
 
 ## 2. Compose kontrolü
 

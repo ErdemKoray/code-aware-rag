@@ -131,6 +131,32 @@ hits and 14 of 16 section hits. Step 4: on the held-out set nothing is lost. Ste
 of all 60 code questions changes, so the default stays `off` until the owner approves a check of
 answers.
 
+## The rule for making `extra` the default (sprint 23, committed before any answer of this check)
+
+This is the check of answers of step 5. It compares two arms on the same questions: **off** (the
+context of today) and **extra**. The answers are written by `claude-haiku-5-5` with the settings of
+`rag ask`; the judge is `claude-haiku-5-5` with the rubric `j2`, and judges every answer twice. A
+question's score in an arm is the mean of its two **correctness** scores, and its difference is
+extra minus off. Answers and judgements already in the caches are used as they are.
+
+Four sets: the FastAPI golden set (50), click (10), the held-out set (25) and the documentation set
+(16, with the key points of `docs_notes.jsonl`, written and checked before any answer).
+
+`extra` becomes the default only when **all** of these hold:
+
+1. **Code questions, mean.** The mean difference is at least -0.10 on the FastAPI golden set, at
+   least -0.20 on click (10 questions: one point on one question is already 0.10) and at least
+   -0.10 on the held-out set. Each set counts on its own.
+2. **Code questions, each one.** No question of these three sets drops by more than 1 point.
+3. **Documentation questions.** The mean difference is at least +0.50.
+
+If one does not hold, the default stays `off`. Groundedness, citations, context size and cost are
+reported and decide nothing. The check is run once: no answer is made again to get another result,
+and no threshold is changed afterwards. A question with no readable judgement in an arm is left out
+of both and named; with more than two such questions in a set the rule does not hold. Answers vary
+from one writing to the next, so a rule this strict can fail by chance alone; in doubt the default
+stays `off`.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

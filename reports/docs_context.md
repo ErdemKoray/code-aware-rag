@@ -47,3 +47,8 @@ The search of the documentation collection for the documentation questions. It c
 | sparse | section | 13/16 | 13/16 | 0.690 |
 | hybrid | file | 16/16 | 16/16 | 0.938 |
 | hybrid | section | 14/16 | 16/16 | 0.768 |
+
+## Limitations
+
+- **The writer of the documentation set was not blind to the project.** The tool the subagent ran in had loaded this project's `CLAUDE.md`, recent commit titles and excerpts of the owner's messages, with the plan for this set, into its session. They hold no question, code or result, and it said it did not use them; its tool calls were not read back. The results on these questions are worth less than those of a set written by someone who knew nothing.
+- The set is small (16 questions), and the candidate was chosen on it, so what it says about that candidate flatters it.
