@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S22 — containers and observability**. Sprint notes live in `notes/`.
+Current sprint: **S23 — many repositories and documentation**. Sprint notes live in `notes/`.
 Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Phase 3 principles
@@ -29,10 +29,9 @@ Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
   setting, a prompt or anything else: no sweeps, grids or debugging on it. It is used only for
   decisions fixed beforehand: write what is compared and which result leads to which decision, commit
   that, then measure and follow it. Tune on the golden set. Record every use in `eval/README.md`.
-- You may commit after tests and ruff pass. Never push, tag or merge unless asked.
-  Exception for sprint 22: after every commit push the sprint branch, without asking
-  (`git push -u origin sprint/s22-containers`), so the work survives a crash. Only this branch:
-  pushing to `main`, merging and tagging stay forbidden.
+- Commit each step after tests and ruff pass, and push it to the branch of the current sprint
+  without asking (`git push -u origin sprint/sNN-name`), so the work survives a crash. Only that
+  branch: never push to `main`, never merge and never tag unless asked.
 - Never create, edit or delete files outside the repository. The only exceptions are tool caches
   (uv, ruff, pytest) and pytest's temporary directories. Put temporary scripts and their output
   under `data/out/` (gitignored).
