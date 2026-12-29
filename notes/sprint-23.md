@@ -92,6 +92,19 @@ yalnız kod, `docs` yalnız belge (bütçenin tamamı), `all` paylaşımlı. Ara
 iki listeyi sırayla karıştırır (puanlar farklı koleksiyonlardan, karşılaştırılmaz). CLI `search`
 yalnız `code`/`docs`. Trace'te belge bloklarının kaynağı `docs`; web haritasında ayrı grup.
 
+**K17. Mevcut verinin devralınması** (tek seferlik, `data/out/s23/` betikleri; önce yedek alındı).
+`fastapi` kendiliğinden kaydedildi (`data/index`, `chunks_hybrid`); `click` kendi klasörüyle ve
+`chunks_click` adıyla eklendi. Click'in yerel koleksiyonu ortak Qdrant klasörüne kopyalandı (1.513
+nokta; payload, vektör ve arama doğrulaması sorunsuz), manifestindeki koleksiyon adı güncellendi,
+ortak önbelleklerdeki click satırları (19 cevap, 38 judge, 10 sorgu vektörü) click klasörüne taşınıp
+ortak dosyalar `VACUUM`'landı. Eski `data/index/click/qdrant` silinmedi (artık kullanılmıyor);
+`rag repo remove click` onu da siler.
+
+**K18. Ölçüm sonucu.** Kural `extra`'yı seçti ([reports/docs_context.md](../reports/docs_context.md)):
+kod bağlamı aynı, belgeler üstte; 60 kod sorusunda kayıp yok, belge sorularında 16/16 dosya, 14/16
+bölüm. Tutma setinde kayıp yok (0/25). 60 kod sorusunun hepsinde bağlam metni değiştiği için kuralın
+5. adımı gereği varsayılan, sahibi bir cevap kontrolünü onaylayana kadar `off` kalıyor.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -110,6 +123,14 @@ yollarını da geçici klasöre veriyor.
 | CLI: repo kimliği, `rag repo`, belge indeksleme | `0164378` |
 | API: `/repos/{repo}/...` | `4b211f1` |
 | Web sayfasında repo seçimi | `bf2b843` |
-| Belgeler aramada ve bağlamda (`sources`, `CONTEXT_DOCS`) | bu commit |
+| Belgeler aramada ve bağlamda (`sources`, `CONTEXT_DOCS`) | `be3a6dc` |
+| Yalıtım testleri | `5abcca4` |
+| Parity aracı kayıtlı repolarla | `fadc44f` |
+| Silmede eski yerel indeks | `82d5b99` |
+| Verinin devralınması, sonra ölçümü (22 dosya, 126.531 değer, **0 fark**, 0 $) | `data/out/s23/after` |
+| Belge indeksleme (fastapi 1.229, click 274 bölüm) | yerel indeks |
+| Belge ölçüm aracı | `d09a92f` |
+| Ölçüm, tutma seti doğrulaması, rapor | bu commit |
 
-Voyage: şimdiye kadar 0 token. Claude API: 0 $.
+**Bütçe.** Voyage: belge embedding'i 299.684 token (fastapi 239.211 + click 60.473; onaylı sınır
+400.000), belge sorularının embedding'i ≈ 360 token. Claude API: 0 $.

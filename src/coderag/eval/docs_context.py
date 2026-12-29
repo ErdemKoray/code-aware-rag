@@ -320,7 +320,10 @@ def render(
         "",
         table(["Candidate", "Lose", "Changed", "File hits", "Section hits"], rows),
         "",
-        f"**The rule chooses: {chosen.label}.**",
+        f"**The rule chooses: {chosen.label}.** Whether it becomes the default is settled by "
+        "steps 4 and 5 of the rule (the held-out questions; a check of answers when the code "
+        "questions' context changes); what happened is recorded in "
+        "[eval/README.md](../eval/README.md).",
         "",
         "## The documentation alone",
         "",
