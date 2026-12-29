@@ -1,0 +1,65 @@
+"""Documentation in the context of a question (S23).
+
+Documentation is searched in a collection of its own, so it never changes how code is ranked. How
+it enters a context is one of the candidates of the rule in eval/README.md:
+
+- `off`: it does not;
+- `share`: it takes its part of the budget and the code is packed into the rest;
+- `gate`: as `share`, but only when the documentation is clearly nearer to the question than the
+  code is: its best cosine above the best cosine of the code by more than a margin;
+- `extra`: the code context stays as it is and the documentation comes on top of the budget.
+
+The documentation of a question is the first `DOCS_RESULTS` results of the hybrid search, packed
+in the order of their rank into at most `DOCS_BUDGET` tokens. Both numbers were fixed before
+anything was measured.
+"""
+
+from collections.abc import Sequence
+from typing import Literal
+
+from coderag.context.pack import Pack, Piece, pack
+from coderag.index.fusion import FusionParams, hybrid_search
+from coderag.index.store import ChunkStore, Hit
+
+DocsMode = Literal["off", "share", "gate", "extra"]
+DOCS_RESULTS = 5
+DOCS_BUDGET = 1_500
+
+
+def docs_hits(
+    store: ChunkStore,
+    vector: Sequence[float],
+    query: str,
+    fusion: FusionParams,
+    limit: int = DOCS_RESULTS,
+) -> list[Hit]:
+    return [item.hit for item in hybrid_search(store, vector, query, limit=limit, params=fusion)]
+
+
+def docs_pack(hits: Sequence[Hit], budget: int = DOCS_BUDGET) -> Pack:
+    """The documentation sections that fit, the best ranked first."""
+    pieces = [
+        Piece(hit, f"documentation result {rank}", rank - 1)
+        for rank, hit in enumerate(hits, start=1)
+    ]
+    return pack(pieces, budget)
+
+
+def gate_gap(code: ChunkStore, docs: ChunkStore, vector: Sequence[float]) -> float | None:
+    """How much nearer to the question the documentation is than the code (cosine of the best of
+    each); None when there is no documentation."""
+    best_docs = docs.search(vector, limit=1)
+    if not best_docs:
+        return None
+    best_code = code.search(vector, limit=1)
+    return best_docs[0].score - (best_code[0].score if best_code else 0.0)
+
+
+def joined(code: Pack, documentation: Pack, budget: int) -> Pack:
+    """One context of both, the code first. The blocks of each keep their own order."""
+    return Pack(
+        code.parts + documentation.parts,
+        code.tokens + documentation.tokens,
+        budget,
+        code.left_out + documentation.left_out,
+    )
