@@ -1,0 +1,10 @@
+# Only for scripts/smoke.py, on top of docker-compose.yml: no key of .env reaches a container (an
+# empty value counts as unset), and indexing through the API is on.
+services:
+  api:
+    environment: &smoke
+      API_INDEX_ENABLED: "true"
+      VOYAGE_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+  worker:
+    environment: *smoke

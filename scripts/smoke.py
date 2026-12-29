@@ -1,5 +1,5 @@
 """Smoke test of the compose stack (S22): the services come up, /health is green and a search
-returns results.
+returns results; and the job queue (S24) does its work on PostgreSQL and a Qdrant server.
 
     uv run python scripts/smoke.py
 
@@ -7,13 +7,20 @@ It needs Docker, no key and no clone, and sends nothing to any paid service: the
 stack is this project's own `src/coderag` (mounted read only), the few chunks it searches are made
 from it with the fake embedder, and the search is by words. It runs as a compose project of its own
 (`coderag-smoke`), on ports and volumes of its own, so a stack that is running for development is
-not touched; that project and its volumes are removed at the end.
+not touched; that project and its volumes are removed at the end. `smoke.compose.yml` keeps the
+keys of `.env` out of it.
+
+For the jobs, folders of `src/coderag` are registered as repositories of their own, the real worker
+is stopped and `smoke_worker.py` stands in for it with the fake embedder: three jobs run at the same
+time, a repository over a limit is refused, a queued job is cancelled, and a worker is killed in
+mid-job and another finishes it without embedding the stored chunks again.
 """
 
 import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -34,6 +41,8 @@ REPO = "coderag"  # the folder in CODERAG_REPOS, which the service registers und
 COLLECTION = "smoke_chunks"
 API = "http://127.0.0.1:18000"
 QDRANT = "http://127.0.0.1:16333"
+FILES = ("-f", "docker-compose.yml", "-f", "scripts/smoke.compose.yml")
+GROUP = 64  # chunks the pipeline embeds and stores together
 ENVIRONMENT = {
     "CODERAG_API_PORT": "18000",
     "CODERAG_QDRANT_PORT": "16333",
@@ -46,7 +55,7 @@ ENVIRONMENT = {
 
 def compose(*arguments: str, capture: bool = False) -> str:
     done = subprocess.run(
-        ["docker", "compose", "-p", PROJECT, *arguments],
+        ["docker", "compose", "-p", PROJECT, *FILES, *arguments],
         cwd=ROOT,
         env={**os.environ, **ENVIRONMENT},
         capture_output=capture,
@@ -123,14 +132,96 @@ def check() -> None:
     expect(True, "there is no .env in the image")
 
 
+def events(path: str) -> list[dict[str, Any]]:
+    """The events of a stream that ends by itself."""
+    with urllib.request.urlopen(API + path, timeout=30) as response:
+        text = response.read().decode()
+    return [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]
+
+
+def stand_in(mode: str, *, detached: bool = False, environment: tuple[str, ...] = ()) -> str:
+    """Run smoke_worker.py in a container of the worker's service; its name."""
+    name = f"{PROJECT}-stand-in-{mode}"
+    arguments = ["run", "--no-deps", "-T", "--name", name]
+    arguments += ["-v", f"{ROOT / 'scripts'}:/app/smoke:ro"]
+    for pair in ("VOYAGE_MODEL=smoke", *environment):
+        arguments += ["-e", pair]
+    arguments.append("-d" if detached else "--rm")
+    compose(*arguments, "worker", "python", "/app/smoke/smoke_worker.py", mode, capture=detached)
+    return name
+
+
+def submit(repo: str) -> str:
+    return call(f"/repos/{repo}/index", {})["id"]
+
+
+def job_of(repo: str, job: str) -> dict[str, Any]:
+    return call(f"/repos/{repo}/index/{job}")
+
+
+def check_jobs() -> None:
+    compose("stop", "worker")  # from here on the stand-in is the only worker
+    for name in ("index", "service", "chunking", "eval"):
+        compose("exec", "-T", "api", "rag", "repo", "add", name, f"data/repos/{REPO}/{name}",
+                capture=True)  # fmt: skip
+
+    three = {name: submit(name) for name in ("index", "service", "chunking")}
+    expect(job_of("index", three["index"])["state"] == "queued", "the API leaves jobs to a worker")
+    stand_in("meet")
+    ended = [job_of(name, job) for name, job in three.items()]
+    expect(
+        all(job["state"] == "succeeded" for job in ended),
+        "three index jobs embedded at the same time and succeeded",
+    )
+    seen = events(f"/repos/index/index/{three['index']}/events")
+    expect(seen[-1]["done"] == seen[-1]["total"] > 0, "the progress of a job is streamed")
+    found = call("/repos/service/search", {"query": "job queue", "mode": "sparse"})
+    expect(len(found["hits"]) > 0 and found["warning"] is None, "a new repository is searched")
+
+    refused = submit("eval")
+    stand_in("drain", environment=("REPO_MAX_FILES=1",))
+    job = job_of("eval", refused)
+    expect(
+        job["state"] == "failed" and job["error"]["code"] == "repo_too_large",
+        f"a repository over a limit is refused: {job['error']['detail']}",
+    )
+
+    waiting = submit("eval")
+    cancelled = call(f"/repos/eval/index/{waiting}/cancel", {})
+    expect(cancelled["state"] == "cancelled", "a queued job is cancelled")
+
+    job_id = submit("eval")
+    container = stand_in("hang", detached=True)
+    deadline = time.monotonic() + 120
+    while job_of("eval", job_id)["done"] < GROUP and time.monotonic() < deadline:
+        time.sleep(0.5)
+    subprocess.run(["docker", "kill", container], check=True, capture_output=True)
+    subprocess.run(["docker", "rm", container], check=True, capture_output=True)
+    job = job_of("eval", job_id)
+    expect(job["state"] == "running" and job["done"] == GROUP, "a worker is killed in mid-job")
+    time.sleep(6)  # the stand-in's lease
+    stand_in("drain")
+    job = job_of("eval", job_id)
+    result = job["result"]
+    expect(
+        job["state"] == "succeeded" and job["attempts"] == 2,
+        "another worker takes the job and finishes it",
+    )
+    expect(
+        result["already_stored"] == GROUP and result["embedded"] == result["chunks"] - GROUP,
+        f"it embeds the {result['embedded']} chunks that were missing, not all {result['chunks']}",
+    )
+
+
 def main() -> int:
     try:
         compose("up", "-d", "--build", "--wait", "--wait-timeout", "300")
         check()
+        check_jobs()
     except Exception as error:
         print(f"the smoke test failed: {type(error).__name__}: {error}", file=sys.stderr)
         subprocess.run(
-            ["docker", "compose", "-p", PROJECT, "logs", "--tail", "60"],
+            ["docker", "compose", "-p", PROJECT, *FILES, "logs", "--tail", "60"],
             cwd=ROOT,
             env={**os.environ, **ENVIRONMENT},
             check=False,

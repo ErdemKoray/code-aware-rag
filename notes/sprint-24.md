@@ -87,6 +87,12 @@ alınamaz; etkin işi olan repoda `rag index` ve `rag repo remove` reddedilir. K
 bir çalışan devralmaz, `failed` olur. Bu koruma yalnız aynı veritabanını kullananlar arasında işler:
 ana makineden yığına karşı `rag index` için `DATABASE_URL` de yığınınki olmalı.
 
+**K19. Duman testi kuyruğu da sınar.** Gerçek çalışan durdurulur, yerine konteynerde sahte
+embedder'lı `scripts/smoke_worker.py` çalışır (K10: sahte embedder ayar değil; betik `VOYAGE_MODEL`
+`smoke` değilse çalışmaz). `scripts/smoke.compose.yml` `.env`'deki anahtarları bu projede boşaltır.
+Yerel sonuç: üç iş aynı anda, 25 dosyalık repo `REPO_MAX_FILES=1` ile reddedildi, öldürülen
+çalışanın işini diğeri 395 parçanın eksik 331'ini embed ederek bitirdi.
+
 ## 2. Yığının S23'e yükseltilmesi (adım 1)
 
 Önce PostgreSQL dökümü ve uygulama verisi `data/out/s24/backup/` altına alındı. `docker compose up -d
@@ -107,4 +113,5 @@ kod birlikte); `scripts/smoke.py` geçti.
 | Boyut ve token sınırları (`REPO_MAX_*`) | `9d7e97a` |
 | Çalışan süreç (`execute`, `worker`): paralel iş, kira, yeniden deneme, iptal, eksik indeks işareti | `6829d59` |
 | API kuyrukta: ilerleme akışı (SSE), iptal, uyarı alanı (web sayfasında da), sunucu kipinde yalnız o repo 503 | `0e450d8` |
-| CLI: `rag index --queue`, `rag jobs`, işin repoyu tutması, uyarılar | aşağıdaki commit |
+| CLI: `rag index --queue`, `rag jobs`, işin repoyu tutması, uyarılar | `3ffe95c` |
+| Duman testi: PostgreSQL ve Qdrant sunucusunda üç paralel iş, sınır reddi, iptal, öldürülen çalışan | aşağıdaki commit |
