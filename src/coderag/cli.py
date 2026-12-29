@@ -97,7 +97,13 @@ from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.graph.sync import GraphSync
-from coderag.index.copy import CopyError, copy_index, open_collection, verify_index
+from coderag.index.copy import (
+    CopyError,
+    Verification,
+    copy_index,
+    open_collection,
+    verify_index,
+)
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
@@ -1466,7 +1472,8 @@ def copy_index_command(
     ] = False,
     repo: RepoOption = None,
 ) -> None:
-    """Copy the local index to a Qdrant server without embedding anything, and check the copy.
+    """Copy a repository's local index to a Qdrant server without embedding anything, and check
+    the copy: its code and its documentation, or the one collection named with --collection.
 
     The source is the folder of local mode (QDRANT_PATH, so INDEX_DIR chooses the repository),
     whatever QDRANT_URL says. Points are written as they are. Then the two are compared: the
@@ -1484,30 +1491,39 @@ def copy_index_command(
     def progress(done: int, total: int) -> None:
         typer.echo(f"  {done}/{total} points copied", err=True)
 
+    results: list[tuple[str, Verification]] = []
     try:
         server = _open_client(settings.model_copy(update={"qdrant_url": address}))
-        source = open_collection(local, name)
-        target = ChunkStore(server, target_name or name, source.dim, source.model)
-        if not verify_only:
-            copy_index(source, target, recreate=recreate, on_progress=progress)
-        elif not server.collection_exists(target.collection):
-            _fail(f"the server has no collection {target.collection!r}")
-        result = verify_index(source, target, samples=samples)
+        pairs = [(name, target_name or name)]
+        documentation = settings.docs_collection
+        if collection is None and target_name is None and local.collection_exists(documentation):
+            if local.count(documentation).count:
+                pairs.append((documentation, documentation))
+        for here, there in pairs:
+            source = open_collection(local, here)
+            target = ChunkStore(server, there, source.dim, source.model)
+            if not verify_only:
+                copy_index(source, target, recreate=recreate, on_progress=progress)
+            elif not server.collection_exists(there):
+                _fail(f"the server has no collection {there!r}")
+            results.append((there, verify_index(source, target, samples=samples)))
     except (CopyError, IndexMismatchError) as error:
         _fail(str(error))
     finally:
         local.close()
         if server is not None:
             server.close()
-    typer.echo(
-        f"Points: {result.source_points} local, {result.target_points} on the server "
-        f"({target.collection}). Vectors compared: {result.sampled} (largest dense difference "
-        f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
-    )
-    for problem in result.problems[:20]:
-        typer.echo(f"  {problem}")
-    if not result.ok:
-        _fail(f"the copy differs from the local index ({len(result.problems)} problems)", code=1)
+    for there, result in results:
+        typer.echo(
+            f"Points: {result.source_points} local, {result.target_points} on the server "
+            f"({there}). Vectors compared: {result.sampled} (largest dense difference "
+            f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
+        )
+        for problem in result.problems[:20]:
+            typer.echo(f"  {problem}")
+    problems = sum(len(result.problems) for _, result in results)
+    if problems:
+        _fail(f"the copy differs from the local index ({problems} problems)", code=1)
     typer.echo("The server holds the same index.")
 
 

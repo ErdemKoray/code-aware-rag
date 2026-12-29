@@ -132,6 +132,25 @@ def test_the_command_copies_verifies_and_says_so(indexed, monkeypatch):
     assert again.exit_code == 0, again.output
 
 
+def test_the_command_copies_the_documentation_as_well(indexed, monkeypatch):
+    (indexed / "repo" / "README.md").write_bytes(b"# Guide\n\n## Install\n\nRun it.\n")
+    assert runner.invoke(app, ["index"]).exit_code == 0
+    opened = cli.connect
+
+    def connect(settings):
+        if settings.qdrant_url:  # the "server" of the test is another folder
+            return QdrantClient(path=str(indexed / "server"))
+        return opened(settings)
+
+    monkeypatch.setattr(cli, "connect", connect)
+    monkeypatch.setattr(cli.QdrantClient, "get_collections", lambda self: None, raising=False)
+
+    result = runner.invoke(app, ["copy-index"])
+
+    assert result.exit_code == 0, result.output
+    assert "(test_chunks)" in result.stdout and "(test_chunks_docs)" in result.stdout
+
+
 def test_the_command_needs_a_local_index_and_a_server_collection_to_verify(indexed, monkeypatch):
     missing = runner.invoke(app, ["copy-index", "--url", "http://127.0.0.1:1"])
 
