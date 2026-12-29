@@ -84,19 +84,19 @@ def test_the_code_an_example_cites_is_in_the_clone(item):
 
 
 def test_examples_are_served_without_an_index_or_a_budget(client):
-    listed = client.get("/examples").json()
+    listed = client.get("/repos/fastapi/examples").json()
     assert [item["slug"] for item in listed["examples"]] == [e.slug for e in EXAMPLES]
     assert all(set(item) == {"slug", "label", "type", "question"} for item in listed["examples"])
 
     for item in listed["examples"]:
-        body = client.get(f"/examples/{item['slug']}").json()
+        body = client.get(f"/repos/fastapi/examples/{item['slug']}").json()
         assert body["question"] == item["question"] and body["text"]
         assert body["trace"]["blocks"] and body["sources"]["citations"]
 
 
 @pytest.mark.parametrize("slug", ["nope", "..%2fexamples", "g04"])
 def test_an_unknown_example_is_404(client, slug):
-    assert client.get(f"/examples/{slug}").status_code == 404
+    assert client.get(f"/repos/fastapi/examples/{slug}").status_code == 404
 
 
 def test_recording_joins_the_stream_and_leaves_the_service_out(settings):

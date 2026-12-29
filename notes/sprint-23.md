@@ -73,6 +73,13 @@ reddedilir. Onaylı bütçe bu seçenekle uygulanacak.
 silemeyip hatayı yuttuğunu gösterdi (noktalar dosyanın boş sayfalarında kalabiliyordu). Depolama
 önce kapatılıyor (kütüphanenin özel alanı üzerinden; test koleksiyon klasörünün gittiğini denetler).
 
+**K14. API.** Tek `Engine`; Qdrant istemcisi, kilit, embedder ve iş kuyruğu ortak, her istek kendi
+reposunun ayarlarıyla çalışır. Indeksleme bitene kadar (hangi repo olursa olsun) okumalar 503 döner:
+yerel Qdrant tek istemci. `/health`'ten `points`, `index_exists`, `graph_exists` çıktı (repo verisi);
+bunlar `GET /repos/{id}`'de. Sunucu kayıtlı repo yoksa `REPO_PATH`'i kendiliğinden kaydeder. Kayıtlı
+örnek cevaplar yalnız kaydedildikleri repoda (`fastapi`) görünür; o repo için kayıt, indeks ya da klon
+gerekmez (eskisi gibi). `GET /repos` kök klasör yollarını vermez.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -88,6 +95,7 @@ yollarını da geçici klasöre veriyor.
 | Markdown parçalayıcı | `8428991` |
 | Repo kaydı ve silme | `a159fce` |
 | Belge araması ve paketleme | `4a5afa4` |
-| CLI: repo kimliği, `rag repo`, belge indeksleme | bu commit |
+| CLI: repo kimliği, `rag repo`, belge indeksleme | `0164378` |
+| API: `/repos/{repo}/...` | bu commit |
 
 Voyage: şimdiye kadar 0 token. Claude API: 0 $.

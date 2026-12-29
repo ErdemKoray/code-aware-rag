@@ -251,7 +251,8 @@ def settings_for(base: Settings, repo: Repo) -> Settings:
     return base.model_copy(update=update)
 
 
-def _default_id(settings: Settings, registered: list[Repo]) -> str:
+def default_id(settings: Settings, registered: list[Repo]) -> str:
+    """The repository that is meant when none is named: DEFAULT_REPO, else the only one."""
     if "default_repo" in settings.model_fields_set:
         return settings.default_repo
     if len(registered) == 1:
@@ -315,7 +316,7 @@ def open_repo(
         if not (settings.repo_path.is_dir() and (register or made)):
             return settings
         registered = [_register_default(settings, registry)]
-    wanted = repo_id if repo_id is not None else _default_id(settings, registered)
+    wanted = repo_id if repo_id is not None else default_id(settings, registered)
     repo = registry.get(wanted)
     if repo_id is None:
         _check_environment(settings, repo)

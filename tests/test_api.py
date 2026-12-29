@@ -49,14 +49,16 @@ def parse_events(text: str) -> list[tuple[str, dict]]:
 
 
 def ask(client, **body):
-    return client.post("/query", json={"question": "where is read_items?", **body})
+    return client.post("/repos/repo/query", json={"question": "where is read_items?", **body})
 
 
 # --- /query -----------------------------------------------------------------------------------
 
 
 def test_a_query_streams_start_then_deltas_then_sources_then_done(indexed):
-    with indexed.stream("POST", "/query", json={"question": "where is read_items?"}) as response:
+    with indexed.stream(
+        "POST", "/repos/repo/query", json={"question": "where is read_items?"}
+    ) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
         assert response.headers["cache-control"] == "no-cache"
@@ -160,10 +162,14 @@ def test_the_spend_limit_holds_for_the_api_and_the_answer_log_is_shared(settings
 
 
 def test_a_blank_or_unknown_field_is_422(indexed):
-    assert indexed.post("/query", json={"question": "   "}).status_code == 422
-    assert indexed.post("/query", json={"question": "x", "modle": "y"}).status_code == 422
-    assert indexed.post("/query", json={"question": "x", "tier": "huge"}).status_code == 422
-    assert indexed.post("/query", json={"question": "x", "budget": 5}).status_code == 422
+    assert indexed.post("/repos/repo/query", json={"question": "   "}).status_code == 422
+    assert (
+        indexed.post("/repos/repo/query", json={"question": "x", "modle": "y"}).status_code == 422
+    )
+    assert (
+        indexed.post("/repos/repo/query", json={"question": "x", "tier": "huge"}).status_code == 422
+    )
+    assert indexed.post("/repos/repo/query", json={"question": "x", "budget": 5}).status_code == 422
 
 
 # --- /search, /context, /symbols --------------------------------------------------------------
@@ -171,7 +177,9 @@ def test_a_blank_or_unknown_field_is_422(indexed):
 
 def test_search_returns_ranked_hits_in_every_mode(indexed):
     for mode in ("hybrid", "dense", "sparse"):
-        response = indexed.post("/search", json={"query": "read_items", "limit": 5, "mode": mode})
+        response = indexed.post(
+            "/repos/repo/search", json={"query": "read_items", "limit": 5, "mode": mode}
+        )
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["mode"] == mode and 1 <= len(body["hits"]) <= 5
@@ -182,7 +190,8 @@ def test_search_returns_ranked_hits_in_every_mode(indexed):
 
 def test_search_can_give_the_text_and_leave_tests_out(indexed):
     response = indexed.post(
-        "/search", json={"query": "read_items", "include_text": True, "include_tests": False}
+        "/repos/repo/search",
+        json={"query": "read_items", "include_text": True, "include_tests": False},
     )
 
     hits = response.json()["hits"]
@@ -190,13 +199,13 @@ def test_search_can_give_the_text_and_leave_tests_out(indexed):
 
 
 def test_context_is_the_pack_the_cli_prints(indexed):
-    response = indexed.post("/context", json={"query": "read_items", "budget": 3000})
+    response = indexed.post("/repos/repo/context", json={"query": "read_items", "budget": 3000})
 
     body = response.json()
     assert response.status_code == 200 and body["tokens"] <= body["budget"] == 3000
     assert "### app/main.py:L" in body["text"] and body["blocks"] and "app/main.py" in body["files"]
     plain = indexed.post(
-        "/context", json={"query": "read_items", "budget": 3000, "numbered": False}
+        "/repos/repo/context", json={"query": "read_items", "budget": 3000, "numbered": False}
     ).json()
     assert "### app/main.py:L" not in plain["text"] and "### app/main.py:" in plain["text"]
 
@@ -204,15 +213,15 @@ def test_context_is_the_pack_the_cli_prints(indexed):
 def test_context_takes_the_fill_of_the_request(indexed):
     ask = {"query": "read_items", "seeds": 1, "expand": False}
 
-    filled = indexed.post("/context", json=ask).json()
-    alone = indexed.post("/context", json={**ask, "fill": 0}).json()
+    filled = indexed.post("/repos/repo/context", json=ask).json()
+    alone = indexed.post("/repos/repo/context", json={**ask, "fill": 0}).json()
 
     assert "search result 2" in filled["text"] and "search result 2" not in alone["text"]
-    assert indexed.post("/context", json={**ask, "fill": 51}).status_code == 422
+    assert indexed.post("/repos/repo/context", json={**ask, "fill": 51}).status_code == 422
 
 
 def test_symbols_gives_the_data_and_the_text_of_rag_symbol(indexed):
-    response = indexed.get("/symbols/read_items")
+    response = indexed.get("/repos/repo/symbols/read_items")
 
     body = response.json()
     assert response.status_code == 200 and body["name"] == "read_items"
@@ -223,36 +232,36 @@ def test_symbols_gives_the_data_and_the_text_of_rag_symbol(indexed):
 
 
 def test_symbols_takes_a_path_and_reports_what_is_missing(indexed):
-    assert indexed.get("/symbols/app/main.py::read_items").status_code == 200
-    missing = indexed.get("/symbols/nothing_like_this")
+    assert indexed.get("/repos/repo/symbols/app/main.py::read_items").status_code == 200
+    missing = indexed.get("/repos/repo/symbols/nothing_like_this")
     assert missing.status_code == 404 and missing.json()["code"] == "not_found"
 
 
 def test_the_reads_say_when_there_is_no_index_or_graph(client):
-    assert client.post("/search", json={"query": "x"}).json()["code"] == "no_index"
-    assert client.post("/context", json={"query": "x"}).json()["code"] == "no_index"
-    assert client.get("/symbols/x").json()["code"] == "no_graph"
+    assert client.post("/repos/repo/search", json={"query": "x"}).json()["code"] == "no_index"
+    assert client.post("/repos/repo/context", json={"query": "x"}).json()["code"] == "no_index"
+    assert client.get("/repos/repo/symbols/x").json()["code"] == "no_graph"
 
 
 # --- /index, /health --------------------------------------------------------------------------
 
 
 def test_an_index_job_is_started_and_asked_about(engine, client):
-    started = client.post("/index", json={})
+    started = client.post("/repos/repo/index", json={})
 
     assert started.status_code == 202
     job = started.json()
     assert job["state"] in {"running", "succeeded"} and job["options"]["dry_run"] is False
     engine.jobs.wait(job["id"], timeout=60)
-    done = client.get(f"/index/{job['id']}").json()
+    done = client.get(f"/repos/repo/index/{job['id']}").json()
     assert done["state"] == "succeeded" and done["error"] is None
     assert done["result"]["embedded"] == done["result"]["chunks"] == done["done"] == done["total"]
-    assert client.get("/index").json()["id"] == job["id"]
-    assert client.get("/health").json()["points"] == done["result"]["chunks"]
+    assert client.get("/repos/repo/index").json()["id"] == job["id"]
+    assert client.get("/repos/repo").json()["points"] == done["result"]["chunks"]
 
 
 def test_a_dry_run_job_plans_only(engine, client, settings):
-    job = client.post("/index", json={"dry_run": True}).json()
+    job = client.post("/repos/repo/index", json={"dry_run": True}).json()
 
     done = engine.jobs.wait(job["id"], timeout=60)
 
@@ -262,28 +271,30 @@ def test_a_dry_run_job_plans_only(engine, client, settings):
 
 def test_a_job_that_is_too_big_fails_and_says_why(engine, client):
     engine.settings = engine.settings.model_copy(update={"api_index_max_tokens": 1})
-    job = client.post("/index", json={}).json()
+    job = client.post("/repos/repo/index", json={}).json()
 
     engine.jobs.wait(job["id"], timeout=60)
 
-    failed = client.get(f"/index/{job['id']}").json()
+    failed = client.get(f"/repos/repo/index/{job['id']}").json()
     assert failed["state"] == "failed" and failed["error"]["code"] == "index_refused"
 
 
 def test_unknown_jobs_are_404(client):
-    assert client.get("/index").status_code == 404
-    assert client.get("/index/nope").json()["code"] == "not_found"
+    assert client.get("/repos/repo/index").status_code == 404
+    assert client.get("/repos/repo/index/nope").json()["code"] == "not_found"
 
 
 def test_the_reads_are_503_with_a_retry_hint_while_a_job_writes(indexed, engine):
     engine._indexing = True
 
-    response = indexed.post("/search", json={"query": "read_items"})
+    response = indexed.post("/repos/repo/search", json={"query": "read_items"})
     health = indexed.get("/health").json()
 
     assert response.status_code == 503 and response.json()["code"] == "indexing"
     assert response.headers["retry-after"] == "10"
-    assert health["status"] == "indexing" and health["points"] is None
+    assert health["status"] == "indexing" and health["indexing"] is True
+    status = indexed.get("/repos/repo").json()
+    assert status["points"] is None and status["indexing"] is True
     engine._indexing = False
 
 
@@ -293,11 +304,55 @@ def test_health_says_what_there_is_and_never_a_key(engine, client, monkeypatch):
 
     body = client.get("/health").json()
 
-    assert body["status"] == "ok" and body["index_exists"] is False and body["points"] == 0
+    assert body["status"] == "ok" and "points" not in body  # that is a repository's
     assert body["voyage_configured"] is True and body["anthropic_configured"] is False
     assert "voyage-secret-value" not in json.dumps(body)
     assert (body["daily_limit_usd"], body["monthly_limit_usd"]) == (0.5, 5.0)
     assert body["spent_today_usd"] == 0.0 and body["spent_month_usd"] == 0.0
+
+
+# --- the repositories ----------------------------------------------------------------------------
+
+
+def test_the_repositories_are_listed_and_described(engine, client):
+    job = client.post("/repos/repo/index", json={}).json()
+    engine.jobs.wait(job["id"], timeout=60)
+
+    listed = client.get("/repos").json()["repositories"]
+    assert listed == [{"id": "repo", "default": True}]
+
+    body = client.get("/repos/repo").json()
+
+    assert body["id"] == "repo" and body["index_exists"] and body["graph_exists"]
+    assert body["points"] > 0 and body["docs_points"] == 0
+    assert body["files"] == {"code": 3}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("get", "", None),
+        ("post", "/query", {"question": "read_items"}),
+        ("post", "/search", {"query": "read_items"}),
+        ("post", "/context", {"query": "read_items"}),
+        ("get", "/symbols/read_items", None),
+        ("get", "/code?path=app/main.py&start=1&end=2", None),
+        ("post", "/index", {}),
+        ("get", "/index", None),
+        ("get", "/examples", None),
+        ("get", "/examples/no-body", None),
+    ],
+)
+def test_an_unknown_repository_is_not_found_everywhere(indexed, method, path, body):
+    response = indexed.request(method.upper(), f"/repos/nowhere{path}", json=body)
+
+    assert response.status_code == 404, response.text
+    assert response.json()["code"] == "not_found"
+
+
+def test_no_endpoint_of_a_repository_answers_without_its_id(indexed):
+    for method, path in (("POST", "/search"), ("GET", "/symbols/read_items"), ("GET", "/index")):
+        assert indexed.request(method, path, json={"query": "x"}).status_code == 404
 
 
 # --- the app ----------------------------------------------------------------------------------
@@ -306,16 +361,21 @@ def test_health_says_what_there_is_and_never_a_key(engine, client, monkeypatch):
 def test_the_docs_and_the_schema_are_served(client):
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert set(paths) >= {
-        "/query", "/search", "/context", "/symbols/{name}", "/index", "/index/{job_id}", "/health",
-    }  # fmt: skip
-    assert "text/event-stream" in paths["/query"]["post"]["responses"]["200"]["content"]
+    under = "/repos/{repo_id}"
+    of_one = ("query", "search", "context", "symbols/{name}", "code", "index", "index/{job_id}")
+    assert set(paths) >= {f"{under}/{name}" for name in of_one} | {under, "/repos", "/health"}
+    for path in paths:  # nothing of a repository is reached without naming it
+        assert path in ("/health", "/repos") or path.startswith(under), path
+    assert "text/event-stream" in paths[f"{under}/query"]["post"]["responses"]["200"]["content"]
 
 
 def test_cors_is_off_by_default_and_follows_the_settings(settings, engine):
     plain = TestClient(create_app(engine))
     headers = {"Origin": "http://site.test", "Access-Control-Request-Method": "POST"}
-    assert "access-control-allow-origin" not in plain.options("/search", headers=headers).headers
+    assert (
+        "access-control-allow-origin"
+        not in plain.options("/repos/repo/search", headers=headers).headers
+    )
     assert (
         "access-control-allow-origin"
         not in plain.get("/health", headers={"Origin": "http://site.test"}).headers
@@ -325,9 +385,11 @@ def test_cors_is_off_by_default_and_follows_the_settings(settings, engine):
     other = make_engine(allowed.model_copy(update={"qdrant_path": allowed.qdrant_path / "x"}))
     try:
         client = TestClient(create_app(other))
-        answer = client.options("/search", headers=headers)
+        answer = client.options("/repos/repo/search", headers=headers)
         assert answer.headers["access-control-allow-origin"] == "http://site.test"
-        refused = client.options("/search", headers={**headers, "Origin": "http://evil.test"})
+        refused = client.options(
+            "/repos/repo/search", headers={**headers, "Origin": "http://evil.test"}
+        )
         assert "access-control-allow-origin" not in refused.headers
     finally:
         other.close()

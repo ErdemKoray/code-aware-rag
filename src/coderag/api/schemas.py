@@ -79,6 +79,7 @@ class IndexRequest(Request):
     recreate: bool = Field(False, description="Drop the collection first (after a model change).")
     dry_run: bool = Field(False, description="Plan only: send, write and change nothing.")
     graph: bool = Field(True, description="Bring the symbol graph up to date as well.")
+    docs: bool = Field(True, description="Bring the documentation index up to date as well.")
     max_tokens: int | None = Field(
         None, ge=1, description="Refuse a run that embeds more (capped by API_INDEX_MAX_TOKENS)."
     )
@@ -215,9 +216,6 @@ class SymbolResponse(Response):
 class HealthResponse(Response):
     status: Literal["ok", "indexing", "degraded"]
     indexing: bool
-    index_exists: bool
-    points: int | None
-    graph_exists: bool
     voyage_configured: bool
     anthropic_configured: bool
     embedding_model: str
@@ -229,6 +227,27 @@ class HealthResponse(Response):
     monthly_limit_usd: float
     database: bool
     qdrant: Literal["local", "server"]
+
+
+class RepoItem(Response):
+    id: str
+    default: bool = Field(description="The one that is meant when none is chosen.")
+
+
+class RepoList(Response):
+    repositories: list[RepoItem]
+
+
+class RepoResponse(Response):
+    id: str
+    indexing: bool
+    index_exists: bool
+    points: int | None = Field(description="Chunks of code; null while an index job runs.")
+    docs_points: int | None = Field(description="Sections of documentation; null as above.")
+    graph_exists: bool
+    files: dict[str, int] = Field(
+        description="Files by how they were taken: code, documentation, or why they were not."
+    )
 
 
 class JobResponse(BaseModel):

@@ -33,6 +33,7 @@ STATUS = {
     "index_locked": 503,
     "index_unavailable": 503,
     "ledger_unavailable": 503,
+    "registry_unavailable": 503,
     "not_configured": 503,
     "embedding_failed": 502,
     "generation_failed": 502,
@@ -52,7 +53,8 @@ def get_engine(request: Request) -> Engine:
 
 
 EngineDep = Annotated[Engine, Depends(get_engine)]
-router = APIRouter()
+router = APIRouter()  # what belongs to no repository
+repo_router = APIRouter(prefix="/repos/{repo_id}")  # everything else names one
 
 SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
@@ -77,8 +79,8 @@ SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
 }
 
 
-@router.post("/query", responses=SSE_RESPONSE, response_class=StreamingResponse)
-def query(body: schemas.QueryRequest, engine: EngineDep) -> StreamingResponse:
+@repo_router.post("/query", responses=SSE_RESPONSE, response_class=StreamingResponse)
+def query(repo_id: str, body: schemas.QueryRequest, engine: EngineDep) -> StreamingResponse:
     """Answer a question about the code, streamed as server-sent events.
 
     Failures before the first word (nothing found, no index, spend limit, a missing key) are
@@ -94,6 +96,7 @@ def query(body: schemas.QueryRequest, engine: EngineDep) -> StreamingResponse:
             use_cache=body.use_cache,
             max_tokens=body.max_tokens,
         ),
+        repo=repo_id,
     )
     failure = stream.prime()
     if isinstance(failure, Failed):
@@ -101,8 +104,8 @@ def query(body: schemas.QueryRequest, engine: EngineDep) -> StreamingResponse:
     return StreamingResponse(stream_events(stream), media_type="text/event-stream", headers=HEADERS)
 
 
-@router.post("/search", responses=_errors(409, 422, 502, 503))
-def search(body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResponse:
+@repo_router.post("/search", responses=_errors(404, 409, 422, 502, 503))
+def search(repo_id: str, body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResponse:
     """The chunks that best match a query (dense, sparse or both fused)."""
     found = engine.search(
         body.query,
@@ -110,6 +113,7 @@ def search(body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResp
         mode=body.mode,
         kinds=body.kinds,
         include_tests=body.include_tests,
+        repo=repo_id,
     )
     return schemas.SearchResponse(
         query=body.query,
@@ -133,11 +137,13 @@ def search(body: schemas.SearchRequest, engine: EngineDep) -> schemas.SearchResp
     )
 
 
-@router.post("/context", responses=_errors(403, 404, 409, 422, 502, 503))
-def context(body: schemas.ContextRequest, engine: EngineDep) -> schemas.ContextResponse:
+@repo_router.post("/context", responses=_errors(403, 404, 409, 422, 502, 503))
+def context(
+    repo_id: str, body: schemas.ContextRequest, engine: EngineDep
+) -> schemas.ContextResponse:
     """The context pack `rag context` prints: search results and what the graph adds."""
     chosen = engine.context_params(body.seeds, body.per_result, body.budget, body.expand, body.fill)
-    pack = engine.context(body.query, chosen, include_tests=body.include_tests)
+    pack = engine.context(body.query, chosen, include_tests=body.include_tests, repo=repo_id)
     return schemas.ContextResponse(
         query=body.query,
         text=pack.render(numbered=body.numbered),
@@ -148,12 +154,12 @@ def context(body: schemas.ContextRequest, engine: EngineDep) -> schemas.ContextR
     )
 
 
-@router.get("/symbols/{name:path}", responses=_errors(404, 409, 503))
+@repo_router.get("/symbols/{name:path}", responses=_errors(404, 409, 503))
 def symbols(
-    name: str, engine: EngineDep, limit: Annotated[int, Query(ge=1, le=500)] = 50
+    repo_id: str, name: str, engine: EngineDep, limit: Annotated[int, Query(ge=1, le=500)] = 50
 ) -> schemas.SymbolResponse:
     """What the symbol graph says about a name: the data, and the text `rag symbol` prints."""
-    found = engine.symbol(name, limit)
+    found = engine.symbol(name, limit, repo=repo_id)
     return schemas.SymbolResponse(
         name=name,
         matches=[schemas.SymbolDetailsOut.model_validate(item) for item in found.matches],
@@ -161,8 +167,9 @@ def symbols(
     )
 
 
-@router.get("/code", responses=_errors(404, 409, 422, 503))
+@repo_router.get("/code", responses=_errors(404, 409, 422, 503))
 def code(
+    repo_id: str,
     engine: EngineDep,
     path: Annotated[str, Query(min_length=1, max_length=500, description="As in a citation.")],
     start: Annotated[int, Query(ge=1)],
@@ -173,19 +180,31 @@ def code(
     Only files of the index are read, by their exact path; anything else is `not_found`. A file
     that changed since it was indexed is refused (`index_mismatch`): its lines have moved.
     """
-    return schemas.CodeResponse.model_validate(engine.code(path, start, end))
+    return schemas.CodeResponse.model_validate(engine.code(path, start, end, repo=repo_id))
 
 
-@router.get("/examples")
-def examples() -> schemas.ExampleList:
-    """The example questions, whose answers are recorded: they need no key, index or budget."""
+def _has_examples(repo_id: str, engine: Engine) -> bool:
+    """Whether the recorded answers are about this repository. For the one they are about nothing
+    is looked up, so they are shown with no index, registry or clone."""
+    if load_examples()["source"]["repository"] == repo_id:
+        return True
+    engine.settings_of(repo_id)  # an unknown repository is not found
+    return False
+
+
+@repo_router.get("/examples", responses=_errors(404, 503))
+def examples(repo_id: str, engine: EngineDep) -> schemas.ExampleList:
+    """The example questions, whose answers are recorded: they need no key, index or budget.
+    Another repository than the recorded one has none."""
+    if not _has_examples(repo_id, engine):
+        return schemas.ExampleList(source={}, examples=[])
     return schemas.ExampleList.model_validate(load_examples())
 
 
-@router.get("/examples/{slug}", responses=_errors(404))
-def example(slug: str) -> schemas.ExampleAnswer:
+@repo_router.get("/examples/{slug}", responses=_errors(404, 503))
+def example(repo_id: str, slug: str, engine: EngineDep) -> schemas.ExampleAnswer:
     """One recorded answer, with everything `/query` streamed when it was made."""
-    found = find_example(slug)
+    found = find_example(slug) if _has_examples(repo_id, engine) else None
     if found is None:
         raise ServiceError("not_found", "no example by that name")
     return schemas.ExampleAnswer.model_validate(found)
@@ -207,9 +226,9 @@ def _job(job: Job) -> schemas.JobResponse:
     )
 
 
-@router.post("/index", status_code=202, responses=_errors(403, 409, 422, 503))
-def start_index(body: schemas.IndexRequest, engine: EngineDep) -> schemas.JobResponse:
-    """Start a background job that brings the index to the state of the configured repository.
+@repo_router.post("/index", status_code=202, responses=_errors(403, 404, 409, 422, 503))
+def start_index(repo_id: str, body: schemas.IndexRequest, engine: EngineDep) -> schemas.JobResponse:
+    """Start a background job that brings the indexes to the state of the repository's source.
 
     Off unless API_INDEX_ENABLED is set. One job runs at a time. While one writes the index, the
     read endpoints answer 503. What a job may embed is capped by `API_INDEX_MAX_TOKENS`; a
@@ -219,34 +238,54 @@ def start_index(body: schemas.IndexRequest, engine: EngineDep) -> schemas.JobRes
         include_tests=body.include_tests,
         recreate=body.recreate,
         dry_run=body.dry_run,
+        include_docs=body.docs,
         with_graph=body.graph,
         max_tokens=body.max_tokens,
+        repo=repo_id,
     )
     return _job(job)
 
 
-@router.get("/index", responses=_errors(404))
-def latest_index_job(engine: EngineDep) -> schemas.JobResponse:
-    """The job that was started last."""
-    job = engine.jobs.latest()
+@repo_router.get("/index", responses=_errors(404))
+def latest_index_job(repo_id: str, engine: EngineDep) -> schemas.JobResponse:
+    """The job of this repository that was started last."""
+    engine.settings_of(repo_id)
+    job = engine.jobs.latest(repo_id)
     if job is None:
         raise ServiceError("not_found", "no index job has been started")
     return _job(job)
 
 
-@router.get("/index/{job_id}", responses=_errors(404))
-def index_job(job_id: str, engine: EngineDep) -> schemas.JobResponse:
+@repo_router.get("/index/{job_id}", responses=_errors(404))
+def index_job(repo_id: str, job_id: str, engine: EngineDep) -> schemas.JobResponse:
     """The state and progress of one job (jobs are kept in memory, the last 20)."""
     job = engine.jobs.get(job_id)
-    if job is None:
+    if job is None or job.options.get("repo") != repo_id:
         raise ServiceError("not_found", f"no index job {job_id!r}")
     return _job(job)
 
 
 @router.get("/health")
 def health(engine: EngineDep) -> schemas.HealthResponse:
-    """Whether the service is up, what it has, and what it can do (never a key)."""
+    """Whether the service is up and what it can do (never a key). What a repository has is said
+    by `GET /repos/{repo_id}`."""
     return schemas.HealthResponse.model_validate(engine.health())
+
+
+@router.get("/repos", responses=_errors(503))
+def repositories(engine: EngineDep) -> schemas.RepoList:
+    """The registered repositories (they are added and removed with `rag repo`)."""
+    return schemas.RepoList(
+        repositories=[
+            schemas.RepoItem(id=repo.id, default=default) for repo, default in engine.repositories()
+        ]
+    )
+
+
+@repo_router.get("", responses=_errors(404, 503))
+def repository(repo_id: str, engine: EngineDep) -> schemas.RepoResponse:
+    """What there is of one repository: its indexes, its graph and how its files were taken."""
+    return schemas.RepoResponse.model_validate(engine.status(repo_id))
 
 
 def create_app(engine: Engine) -> FastAPI:
@@ -278,6 +317,7 @@ def create_app(engine: Engine) -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(repo_router)
     app.include_router(page_router)
     app.mount("/static", PageFiles(directory=WEB), name="static")
     return app

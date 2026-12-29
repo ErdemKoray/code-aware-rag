@@ -73,9 +73,17 @@ class JobRunner:
         with self._lock:
             return self._jobs.get(job_id)
 
-    def latest(self) -> Job | None:
+    def latest(self, repo: str | None = None) -> Job | None:
+        """The job started last, of all or of one repository."""
         with self._lock:
-            return next(reversed(self._jobs.values()), None)
+            return next(
+                (
+                    job
+                    for job in reversed(self._jobs.values())
+                    if repo is None or job.options.get("repo") == repo
+                ),
+                None,
+            )
 
     def wait(self, job_id: str, timeout: float = 10.0) -> Job | None:
         """Block until the job is over (for tests and scripts)."""
