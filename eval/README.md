@@ -69,9 +69,64 @@ instruction was that of `g01`-`g15` with these changes: two questions of each ty
 and settings a feature relies on (click has no `Depends`). `tests/test_click_set.py` checks every
 file, symbol, line range, quote and term against the clone.
 
+## The documentation set (`docs.jsonl`)
+
+16 questions, `d01`-`d16`, that the English Markdown of a repository answers: 8 about FastAPI and 8
+about click, of each 4 about installing and running (`install`) and 4 about how the pieces fit
+together (`architecture`). The fields are `id`, `repo`, `type`, `question`, `expected` (a list of
+`{file, heading}`: the section from that heading to the next one of any level answers it) and
+`note`. `tests/test_docs_set.py` checks every file and heading against the clones. The set is used
+to choose how documentation enters the context (below), so what it says about the chosen way
+flatters it.
+
+**Who wrote it (sprint 23).** A fresh subagent, told to read only the English documentation of the
+two clones (`docs/en/docs/` and `README.md` of FastAPI, `docs/` and `README.md` of click) and no
+release notes. Its report says it opened nothing else. It also says its session was not blank: the
+tool it runs in had put this project's `CLAUDE.md`, the recent commit titles and excerpts of the
+owner's messages, with the plan for this set, into its context. They hold no question, code or
+result, and it says it did not use them. That is its word; its tool calls were not read back. The
+16 lines are saved as it wrote them.
+
+## The rule for documentation in the context (sprint 23, committed before measuring)
+
+Code and documentation are kept in separate collections. The documentation of a question is the
+first 5 results of the same hybrid search (same fusion settings) in the documentation collection of
+the repository; they may take at most 1,500 tokens, taken in the order of their rank, and a section
+that does not fit is skipped.
+
+Candidates:
+
+- **A, off.** The context of a question holds code only, as today. Documentation only when asked.
+- **B, gate.** When the best dense score (cosine) of the documentation is more than the best dense
+  score of the code plus a margin, the documentation takes its share of the 8,000 tokens and the
+  code is packed into the rest; otherwise as A. Every margin from -0.10 to 0.10 in steps of 0.01 is a
+  candidate.
+- **C, share.** As B with the gate always open.
+- **D, extra.** The code context of A, unchanged, and the documentation on top of the 8,000 tokens.
+
+Measures: for each of the 50 FastAPI golden and 10 click golden questions, which expected files and
+expected symbols are in the context (a symbol is when a block of its file overlaps its lines). For
+each of the 16 documentation questions, a **file hit** (a block of at least one expected file) and a
+**section hit** (a block overlaps an expected section).
+
+1. A candidate is dropped when any of the 60 code questions loses an expected file or symbol that A
+   has in its context.
+2. Of the others, the one with the most file hits wins; it must have at least 13 of 16. On a tie:
+   more section hits, then fewer code golden questions whose context text changes, then B before C
+   before D, and for B the larger margin.
+3. No candidate that fits: A.
+4. A winner other than A is then run once on the 25 held-out questions (contexts only). If any of
+   them loses an expected file or symbol that A has, the default is A.
+5. If the winner changes the context text of a golden code question, retrieval does not show that
+   the answers stay as good: it becomes the default only after a check of answers that the owner
+   approves with its estimate; without that, A.
+
+Retrieval of the documentation alone (dense, sparse, hybrid; Hit@5, Hit@10, MRR) is reported as
+well. It chooses nothing.
+
 ## Schema
 
-One JSON object per line. Unknown fields are rejected.
+One JSON object per line of the golden and held-out sets. Unknown fields are rejected.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
