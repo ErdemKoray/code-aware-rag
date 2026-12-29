@@ -30,7 +30,7 @@ def client(engine):
 
 
 def get(client, path="app/main.py", start=1, end=3):
-    return client.get("/code", params={"path": path, "start": start, "end": end})
+    return client.get("/repos/repo/code", params={"path": path, "start": start, "end": end})
 
 
 def test_the_lines_are_those_of_the_file(client, settings):

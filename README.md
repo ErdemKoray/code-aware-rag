@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ErdemKoray/code-aware-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ErdemKoray/code-aware-rag/actions/workflows/ci.yml)
 
-Ask questions about a Python codebase and get answers that cite `file:line`. Code is split along its syntax tree instead of every N lines, stored in a vector index and a symbol graph, and answered by Claude from that context only. Developed and measured on the [FastAPI](https://github.com/fastapi/fastapi) source (tag `0.143.0`).
+Ask questions about a Python codebase and get answers that cite `file:line`. Code is split along its syntax tree instead of every N lines, stored in a vector index and a symbol graph, and answered by Claude from that context only. Several repositories can be kept side by side, and their Markdown documentation is indexed too. Developed and measured on the [FastAPI](https://github.com/fastapi/fastapi) source (tag `0.143.0`).
 
 ## Example
 
@@ -20,7 +20,6 @@ The first part of a real answer (Claude Haiku 5.5, $0.0022):
 3. If the header is missing or the scheme is not `bearer` (compared case-insensitively), it either raises the 401 error when `auto_error` is true, or returns `None` when it is false [fastapi/security/oauth2.py:L539-543].
 4. Otherwise it returns the parameter, which is the token [fastapi/security/oauth2.py:L544].
 ...
-[37 blocks from 13 files, 7986 of 8000 tokens (9273 with line numbers), 17 chunks left out]
 [status ANSWERED, stopped on end_turn; 9 citations, 0 invalid]
 ```
 
@@ -28,7 +27,7 @@ Every citation is checked to lie inside the context the model was given. When th
 
 ## Web page
 
-`rag serve` also serves a page to ask from, at `http://127.0.0.1:8000`. Footnotes open the lines they cite, and every answer shows how its code was found. Six questions come with recorded answers, which cost nothing and need no API key.
+`rag serve` also serves a page to ask from, at `http://127.0.0.1:8000`. Footnotes open the lines they cite, and every answer shows how its code was found. Six questions come with recorded answers, which cost nothing and need no API key. With more than one repository, the header has a selector.
 
 ![The web page: an answer with footnotes, and the cited code in the margin](notes/images/s21-desktop.png)
 
@@ -45,7 +44,7 @@ flowchart TB
     subgraph asking["rag ask and the HTTP API: for every question"]
         question["question"] --> search["hybrid search<br/>(both rankings fused)"]
         search --> expand["add related code:<br/>class, dependencies,<br/>callees, callers"]
-        expand --> pack["fill a budget<br/>of 8,000 tokens"]
+        expand --> pack["fill a budget<br/>of 8,000 tokens,<br/>documentation on top"]
         pack --> claude["Claude"]
         claude --> answer["answer with<br/>checked citations"]
     end
@@ -57,6 +56,8 @@ flowchart TB
 - **Hybrid search** fuses meaning (Voyage embeddings) with exact words, so identifiers are not lost.
 - **The symbol graph** pulls in code the search did not rank: the class of a method, the dependencies of an endpoint, what a function calls.
 - **A reranker** (Voyage) is available with `--rerank` and off by default.
+- **Documentation** (Markdown, English) is split by heading section into a collection of its own, so it never changes how code is ranked. A question gets up to 1,500 tokens of it on top of the code (`--sources code` leaves it out; `rag search --sources docs` searches it alone) ([how](docs/reference.md#documentation)).
+- **Repositories are kept apart:** each has its own collections, symbol graph and caches, and removing one removes all of them ([how](docs/reference.md#repositories)).
 
 ## Results
 
@@ -70,6 +71,7 @@ Retrieval on a hand-built question set; answers by Claude Haiku 5.5 unless noted
 | **Ablation** against fixed-size chunks (50 questions) | fixed-size + dense: MRR 0.72, expected files in context 0.78; this pipeline: **MRR 0.86, 0.90**; correctness 3.42 for both | [ablation](reports/ablation.md) |
 | **Held-out** choice of the default (25 questions, rule fixed beforehand) | filling the token budget with more results: **3.98 → 4.30** (+0.32, 95% interval +0.04 to +0.62) | [held-out](reports/heldout.md) |
 | **Another repository**, [click](https://github.com/pallets/click) (10 questions, same settings) | hybrid Hit@10 10/10, correctness 3.8–4.0 | [second repository](reports/second-repo.md) |
+| **Documentation** (16 installation and architecture questions, FastAPI and click) | documentation search: expected file in the top 5 for **16/16**, MRR 0.94; added on top of the code, correctness on these questions **2.38 → 4.16**, and no worse on the 85 code and held-out questions | [search](reports/docs_context.md), [answers](reports/docs_answers.md) |
 
 What the numbers say:
 
@@ -78,7 +80,8 @@ What the numbers say:
 
 ## Limits
 
-- **Python only.** Settings were tuned on one repository; one other was checked, with 10 questions.
+- **Python code only**, with its Markdown documentation in English. Settings were tuned on one repository; one other was checked, with 10 questions.
+- **The documentation result rests on 16 questions** whose writer was not blind to the project, so it flatters the method.
 - **Small samples, no human scoring.** Questions, key points and judgements come from Claude models ([how far the judge can be trusted](reports/judge-reliability.md)).
 - **The call graph has no types:** `client.get()` on an instance is not tied to a definition. Route and `Depends` enrichment only helps FastAPI-style code.
 - **Citations are checked for place, not for meaning:** a cited range is in the context, but may not support the sentence.
@@ -101,7 +104,7 @@ git -C data/repos/fastapi checkout 0.143.0
 uv run rag index
 ```
 
-The first index embeds about 900,000 tokens (a few cents at list price). The default rate limits suit a Voyage account without a payment method and make that run slow; with one, set `VOYAGE_REQUESTS_PER_MINUTE=2000` and `VOYAGE_TOKENS_PER_MINUTE=3000000`.
+The first index embeds about 900,000 tokens of code and 240,000 of documentation (a few cents at list price; `--no-docs` leaves the documentation out). The default rate limits suit a Voyage account without a payment method and make that run slow; with one, set `VOYAGE_REQUESTS_PER_MINUTE=2000` and `VOYAGE_TOKENS_PER_MINUTE=3000000`.
 
 ```bash
 uv run rag search "where are path operations registered?"   # ranked chunks
@@ -110,7 +113,13 @@ uv run rag ask "How does dependency caching work?"          # cited answer
 uv run rag serve                                            # web page and HTTP API on 127.0.0.1:8000
 ```
 
-Claude spending is capped by default: $0.50 a day and $5 a month for `ask` and the API, counted apart from evaluation runs ([spend limits](docs/reference.md#spend-limits)). Another repository is chosen with `REPO_PATH` and `INDEX_DIR` ([how](docs/reference.md#another-repository)).
+Claude spending is capped by default: $0.50 a day and $5 a month for `ask` and the API, counted apart from evaluation runs ([spend limits](docs/reference.md#spend-limits)). Another repository is registered and then named with `--repo` ([how](docs/reference.md#repositories)):
+
+```bash
+uv run rag repo add click data/repos/click
+uv run rag index --repo click
+uv run rag ask --repo click "What does the version option rely on?"
+```
 
 ### With Docker
 
@@ -119,7 +128,7 @@ PostgreSQL, a Qdrant server, the API and a worker, on 127.0.0.1 only (Docker Des
 ```bash
 docker compose up -d --build --wait                    # settings and keys from .env
 uv run rag copy-index --url http://127.0.0.1:6333      # an existing local index, without embedding again
-docker compose run --rm api rag graph-build
+docker compose run --rm api rag index --max-tokens 0   # the graph and the file records; embeds nothing
 ```
 
 Every search and answer is recorded without its text, and the spend limits are counted in the same database ([Docker](docs/reference.md#running-with-docker), [events](docs/reference.md#events-and-the-database)).

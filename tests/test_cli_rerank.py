@@ -77,7 +77,7 @@ def setup(monkeypatch, tmp_path):
         (repo / name).write_bytes(source)
     golden = tmp_path / "golden.jsonl"
     golden.write_text("".join(json.dumps(q) + "\n" for q in QUESTIONS), encoding="utf-8")
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     return repo, golden, tmp_path / "runs", reranker, fake
 
 
@@ -211,8 +211,8 @@ def run_eval(setup, *options, mode="hybrid"):
     repo, golden, runs, *_ = setup
     return runner.invoke(
         app,
-        ["eval", "--mode", mode, "--golden", str(golden), "--repo", str(repo)]
-        + ["--runs", str(runs), *options],
+        ["eval", "--mode", mode, "--golden", str(golden)] + ["--runs", str(runs), *options],
+        env={"REPO_PATH": str(repo)},
     )
 
 

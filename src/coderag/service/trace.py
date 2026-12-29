@@ -12,11 +12,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from coderag.context.docs import DOCS_REASON
 from coderag.context.pack import Pack, Part
 from coderag.index.fusion import FusedHit
 from coderag.index.manifest import Entry
 
-Origin = Literal["search", "graph", "fill"]
+Origin = Literal["search", "graph", "fill", "docs"]
 
 RESULT = re.compile(r"search result (\d+)")
 LINK = re.compile(r"(\w+) of (.+) \(result (\d+)\)")
@@ -84,7 +85,9 @@ def _block(part: Part, hits: Sequence[FusedHit], seeds: int, pieces: PieceMap) -
     )
     best = results[0] if results else None
     origin: Origin = "fill"
-    if best is not None and best <= seeds:
+    if any(reason.startswith(DOCS_REASON) for reason in reasons):
+        origin = "docs"
+    elif best is not None and best <= seeds:
         origin = "search"
     elif links:
         origin = "graph"

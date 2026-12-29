@@ -2,8 +2,14 @@
 
 The Engine holds what a running service holds: the Qdrant client (local mode allows one process,
 so the service opens it at startup and keeps it, see below), the embedder and generator (made
-the first time a request needs them, so `/health` and `/symbols` work without keys), and the
-index jobs. Every operation calls the same core functions the CLI calls.
+the first time a request needs them, so `/health` and a symbol lookup work without keys), and
+the index jobs. Every operation calls the same core functions the CLI calls.
+
+Many repositories (S23)
+-----------------------
+Every operation names a repository and runs on that repository's settings (`settings_of`): its
+collections, graph, manifests and caches. The client, the lock, the embedder and the job runner are
+shared. Without a name an operation uses the Engine's own settings as they are.
 
 Qdrant local mode and the index
 -------------------------------
@@ -21,16 +27,18 @@ import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException
 
-from coderag.chunking.model import Chunk
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
+from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.coverage import summary as coverage_summary
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
 from coderag.generate.base import GenerationError, Generator
@@ -38,18 +46,39 @@ from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.ledger import Ledger, LedgerError
 from coderag.generate.sources import source_blocks, source_citations
 from coderag.generate.spend import use_guard
-from coderag.graph.build import read_repository
 from coderag.graph.query import SymbolDetails, describe, find_symbols, format_symbol
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.fusion import FusedHit, FusionParams
 from coderag.index.manifest import Manifest, ManifestError
-from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore, IndexMismatchError, connect
 from coderag.observe.events import fill_answer, observed
+from coderag.repos import (
+    Registry,
+    RegistryUnavailable,
+    Repo,
+    RepoError,
+    UnknownRepo,
+    default_id,
+    open_repo,
+    settings_for,
+)
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import IndexOutcome, IndexRefused, plan_dry_run, run_index
+from coderag.service.indexing import IndexRefused
 from coderag.service.jobs import Job, JobRunner
-from coderag.service.retrieval import Found, Mode, retrieve_context, retrieve_hits
+from coderag.service.repository import (
+    RepositoryOutcome,
+    Sources,
+    index_repository,
+    plan_repository,
+    read_sources,
+)
+from coderag.service.retrieval import (
+    Found,
+    Mode,
+    retrieve_context,
+    retrieve_hits,
+    search_all,
+)
 from coderag.service.source import SourceLines, read_lines
 from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
 from coderag.service.trace import NO_PIECES, PieceMap, piece_map, trace_of
@@ -80,6 +109,17 @@ class Health:
 
 
 @dataclass(frozen=True, slots=True)
+class RepoStatus:
+    id: str
+    indexing: bool
+    index_exists: bool
+    points: int | None  # of the code; None while an index job holds the index
+    docs_points: int | None
+    graph_exists: bool
+    files: dict[str, int]  # how many files are code, documentation or excluded for each reason
+
+
+@dataclass(frozen=True, slots=True)
 class SymbolLookup:
     matches: list[SymbolDetails]
     text: str  # what `rag symbol` prints
@@ -92,6 +132,7 @@ class AskOptions:
     include_tests: bool = True
     use_cache: bool = True
     max_tokens: int | None = None
+    sources: SourceChoice = "auto"
 
 
 def open_client(settings: Settings) -> QdrantClient:
@@ -124,12 +165,45 @@ class Engine:
         self._embedder_lock = threading.Lock()
         self._lock = threading.Lock()  # one thread at a time on the Qdrant client
         self._indexing = False
-        self._files: tuple[tuple[int, int], dict[str, str]] | None = None  # see `_indexed_files`
+        # {graph file: (its stamp, indexed files)}, see `_indexed_files`
+        self._files: dict[Path, tuple[tuple[int, int] | None, dict[str, str]]] = {}
         self.jobs = JobRunner()
+        if settings.repo_id is None:
+            # An installation from before the registry: its repository is taken in, so it can be
+            # named. What is wrong with the registry is said by the requests that need it.
+            try:
+                open_repo(settings, register=True)
+            except RepoError:
+                pass
 
     def close(self) -> None:
         if self._owns_client:
             self._client.close()
+
+    # --- the repositories ----------------------------------------------------------------------
+
+    @contextmanager
+    def _registry(self) -> Iterator[Registry]:
+        try:
+            yield Registry.from_settings(self.settings)
+        except UnknownRepo as error:
+            raise ServiceError("not_found", str(error)) from error
+        except RegistryUnavailable as error:
+            raise ServiceError("registry_unavailable", str(error)) from error
+
+    def repositories(self) -> list[tuple[Repo, bool]]:
+        """The registered repositories, each with whether it is the default one."""
+        with self._registry() as registry:
+            found = registry.all()
+        chosen = default_id(self.settings, found)
+        return [(repo, repo.id == chosen) for repo in found]
+
+    def settings_of(self, repo_id: str | None) -> Settings:
+        """The settings an operation on this repository runs on."""
+        if repo_id is None:
+            return self.settings
+        with self._registry() as registry:
+            return settings_for(self.settings, registry.get(repo_id))
 
     # --- what the requests share -------------------------------------------------------------
 
@@ -162,16 +236,25 @@ class Engine:
                     error
                 )
 
-    def _store(self, embedder: Embedder | None) -> ChunkStore:
-        collection = self.settings.qdrant_collection
+    def _store(self, settings: Settings, embedder: Embedder | None) -> ChunkStore:
+        collection = settings.qdrant_collection
         if not self._client.collection_exists(collection):
             raise ServiceError("no_index", "there is no index yet; start an index job")
         if embedder is None:
             return ChunkStore.reader(self._client, collection)
         return ChunkStore(self._client, collection, embedder.dim, embedder.model)
 
-    def _graph(self) -> sqlite3.Connection:
-        path = self.settings.graph_db_path
+    def _docs_store(self, settings: Settings, embedder: Embedder | None) -> ChunkStore | None:
+        """The store of the documentation; None when the repository has none indexed."""
+        collection = settings.docs_collection
+        if not self._client.collection_exists(collection):
+            return None
+        if embedder is None:
+            return ChunkStore.reader(self._client, collection)
+        return ChunkStore(self._client, collection, embedder.dim, embedder.model)
+
+    def _graph(self, settings: Settings) -> sqlite3.Connection:
+        path = settings.graph_db_path
         if not path.is_file():
             raise ServiceError("no_graph", "there is no symbol graph yet; start an index job")
         try:
@@ -222,17 +305,40 @@ class Engine:
                     f"{name} may be at most {most} here (API_ALLOW_COSTLY_OPTIONS)",
                 )
 
-    def _embed_query(self, embedder: Embedder, query: str) -> list[float]:
+    def _embed_query(self, settings: Settings, embedder: Embedder, query: str) -> list[float]:
         """The vector of a query, made without the lock: a slow or rate limited embedding service
         must not stall the requests that need no embedding."""
         with self._reading():
-            self._store(embedder)  # an index to search, before anything is sent
+            self._store(settings, embedder)  # an index to search, before anything is sent
         try:
             return embedder.embed_query(query)
         except EmbeddingError as error:
             raise ServiceError("embedding_failed", str(error)) from error
 
     # --- reading -----------------------------------------------------------------------------
+
+    def status(self, repo_id: str) -> RepoStatus:
+        settings = self.settings_of(repo_id)
+        indexing = self._indexing
+        exists, points, docs_points = False, None, None
+        if not indexing:
+            with self._reading():
+                exists = self._client.collection_exists(settings.qdrant_collection)
+                points = self._store(settings, None).count() if exists else 0
+                docs_points = 0
+                if self._client.collection_exists(settings.docs_collection):
+                    docs_points = self._client.count(settings.docs_collection, exact=True).count
+        with self._registry() as registry:
+            files = coverage_summary(registry.coverage(repo_id))
+        return RepoStatus(
+            id=repo_id,
+            indexing=indexing,
+            index_exists=exists,
+            points=points,
+            docs_points=docs_points,
+            graph_exists=settings.graph_db_path.is_file(),
+            files=files,
+        )
 
     def health(self) -> Health:
         settings = self.settings
@@ -242,7 +348,7 @@ class Engine:
             try:
                 with self._reading():
                     exists = self._client.collection_exists(settings.qdrant_collection)
-                    points = self._store(None).count() if exists else 0
+                    points = self._store(settings, None).count() if exists else 0
             except ServiceError as error:
                 if error.code == "index_unavailable":
                     reachable = False
@@ -281,34 +387,58 @@ class Engine:
         mode: Mode = "hybrid",
         kinds: Sequence[str] | None = None,
         include_tests: bool = True,
+        repo: str | None = None,
+        sources: SourceChoice = "auto",
     ) -> list[FusedHit]:
-        with observed(self.settings, "search", source="api", mode=mode) as event:
+        settings = self.settings_of(repo)
+        with observed(settings, "search", source="api", mode=mode) as event:
             embedder = None if mode == "sparse" else self.embedder()
-            vector = None if embedder is None else self._embed_query(embedder, query)
+            vector = None if embedder is None else self._embed_query(settings, embedder, query)
             try:
                 with self._reading():
-                    found = retrieve_hits(
-                        self._store(embedder),
-                        embedder,
-                        query,
-                        limit=limit,
-                        fusion=FusionParams.from_settings(self.settings),
-                        mode=mode,
-                        kinds=kinds,
-                        include_tests=include_tests,
-                        vector=vector,
-                    )
+
+                    def in_store(store: ChunkStore | None) -> list[FusedHit]:
+                        if store is None:
+                            return []
+                        return retrieve_hits(
+                            store,
+                            embedder,
+                            query,
+                            limit=limit,
+                            fusion=FusionParams.from_settings(settings),
+                            mode=mode,
+                            kinds=kinds,
+                            include_tests=include_tests,
+                            vector=vector,
+                        )
+
+                    code = self._store(settings, embedder)  # an index there must be
+                    found = [] if sources == "docs" else in_store(code)
+                    if sources in ("docs", "all"):
+                        documentation = in_store(self._docs_store(settings, embedder))
+                        found = search_all(found, documentation, limit)
             except IndexMismatchError as error:
                 raise ServiceError("index_mismatch", str(error)) from error
             event.results = len(found)
             event.not_found = not found
         return found
 
-    def context(self, query: str, chosen: ContextParams, *, include_tests: bool = True) -> Pack:
+    def context(
+        self,
+        query: str,
+        chosen: ContextParams,
+        *,
+        include_tests: bool = True,
+        repo: str | None = None,
+        sources: SourceChoice = "auto",
+    ) -> Pack:
         """The pack for a question; `no_results` when nothing is found or nothing fits."""
-        with observed(self.settings, "context", source="api", mode="hybrid") as event:
+        with observed(self.settings_of(repo), "context", source="api", mode="hybrid") as event:
             try:
-                pack = self.found_context(query, chosen, include_tests=include_tests)[0].pack
+                found, _ = self.found_context(
+                    query, chosen, include_tests=include_tests, repo=repo, sources=sources
+                )
+                pack = found.pack
             except ServiceError as error:
                 event.not_found = error.code == "no_results"
                 raise
@@ -318,15 +448,22 @@ class Engine:
         return pack
 
     def found_context(
-        self, query: str, chosen: ContextParams, *, include_tests: bool = True
+        self,
+        query: str,
+        chosen: ContextParams,
+        *,
+        include_tests: bool = True,
+        repo: str | None = None,
+        sources: SourceChoice = "auto",
     ) -> tuple[Found, PieceMap]:
         """The pack with the results it was made from, and the list of the index's chunks."""
+        settings = self.settings_of(repo)
         embedder = self.embedder()
-        vector = self._embed_query(embedder, query)
+        vector = self._embed_query(settings, embedder, query)
         try:
             with self._reading():
-                store = self._store(embedder)
-                graph = self._graph()
+                store = self._store(settings, embedder)
+                graph = self._graph(settings)
                 try:
                     found = retrieve_context(
                         store,
@@ -334,23 +471,25 @@ class Engine:
                         graph,
                         query,
                         chosen,
-                        FusionParams.from_settings(self.settings),
+                        FusionParams.from_settings(settings),
                         include_tests=include_tests,
                         vector=vector,
+                        docs=self._docs_store(settings, embedder),
+                        docs_mode=docs_mode(sources, settings.context_docs),
+                        docs_margin=settings.context_docs_margin,
                     )
                 finally:
                     graph.close()
-                pieces = self._pieces()
+                pieces = self._pieces(settings)
         except IndexMismatchError as error:
             raise ServiceError("index_mismatch", str(error)) from error
         if found is None:
             raise ServiceError("no_results", "nothing was found for the question")
         return found, pieces
 
-    def _pieces(self) -> PieceMap:
+    def _pieces(self, settings: Settings) -> PieceMap:
         """Where every chunk of the index stands in the list of them. Only the trace shows it, so
         an index without a usable manifest gives an empty list and not an error."""
-        settings = self.settings
         try:
             manifest = Manifest.open(
                 settings.manifest_path, settings.qdrant_collection, create=False
@@ -362,9 +501,10 @@ class Engine:
         finally:
             manifest.close()
 
-    def symbol(self, name: str, limit: int = 50) -> SymbolLookup:
+    def symbol(self, name: str, limit: int = 50, repo: str | None = None) -> SymbolLookup:
+        settings = self.settings_of(repo)
         with self._reading():
-            connection = self._graph()
+            connection = self._graph(settings)
             try:
                 found = find_symbols(connection, name)
                 text = format_symbol(connection, name, limit)
@@ -374,39 +514,47 @@ class Engine:
             finally:
                 connection.close()
 
-    def code(self, path: str, start: int, end: int) -> SourceLines:
+    def code(self, path: str, start: int, end: int, repo: str | None = None) -> SourceLines:
         """Lines of a file of the index (see `service.source` for what is refused)."""
-        return read_lines(self.settings.repo_path, self._indexed_files(), path, start, end)
+        settings = self.settings_of(repo)
+        return read_lines(settings.repo_path, self._indexed_files(settings), path, start, end)
 
-    def _indexed_files(self) -> dict[str, str]:
-        """{path: sha256} of the graph's files, read again only when the graph was replaced. While
-        an index job runs the last list serves, so the notes of an answer can still be opened."""
-        kept = self._files
+    def _indexed_files(self, settings: Settings) -> dict[str, str]:
+        """{path: sha256} of the graph's files and of the indexed documentation, read again only
+        when the graph was replaced or the record of the documentation changed. While an index job
+        runs the last list serves, so the notes of an answer can still be opened."""
+        kept = self._files.get(settings.graph_db_path)
         if kept is not None and self._indexing:
             return kept[1]
         try:
-            stat = self.settings.graph_db_path.stat()
+            stat = settings.graph_db_path.stat()
             stamp = (stat.st_mtime_ns, stat.st_size)
         except FileNotFoundError:
             stamp = None
+        documents: dict[str, str] = {}
+        if settings.repo_id is not None:
+            with self._registry() as registry:
+                documents = registry.docs_files(settings.repo_id)
         if kept is not None and kept[0] == stamp:
-            return kept[1]
+            return kept[1] | documents
         with self._reading():
-            graph = self._graph()
+            graph = self._graph(settings)
             try:
                 files = dict(graph.execute("SELECT path, sha256 FROM files").fetchall())
             finally:
                 graph.close()
         if stamp is not None:
-            self._files = (stamp, files)
-        return files
+            self._files[settings.graph_db_path] = (stamp, files)
+        return files | documents
 
     # --- answering ---------------------------------------------------------------------------
 
-    def ask(self, question: str, options: AskOptions | None = None) -> AnswerStream:
+    def ask(
+        self, question: str, options: AskOptions | None = None, repo: str | None = None
+    ) -> AnswerStream:
         """Start an answer; the generator is made here, so a missing key fails before any work."""
         options = options or AskOptions()
-        settings = self.settings
+        settings = self.settings_of(repo)
         if not settings.api_allow_costly_options:
             if options.tier == "final" or not options.use_cache:
                 raise ServiceError(
@@ -433,7 +581,11 @@ class Engine:
                 event.model = generator.model
                 try:
                     found, pieces = self.found_context(
-                        question, chosen, include_tests=options.include_tests
+                        question,
+                        chosen,
+                        include_tests=options.include_tests,
+                        repo=repo,
+                        sources=options.sources,
                     )
                 except ServiceError as error:
                     event.not_found = error.code == "no_results"
@@ -490,17 +642,19 @@ class Engine:
         self,
         *,
         include_tests: bool = True,
+        include_docs: bool = True,
         recreate: bool = False,
         dry_run: bool = False,
         with_graph: bool = True,
         max_tokens: int | None = None,
+        repo: str | None = None,
     ) -> Job:
-        """Start a job that brings the index to the state of the configured repository.
+        """Start a job that brings the indexes of a repository to the state of its source.
 
         What it may embed is capped by `API_INDEX_MAX_TOKENS`: a larger run is refused before
         anything is sent (a full index is run from the CLI, with the owner's approval).
         """
-        settings = self.settings
+        settings = self.settings_of(repo)
         if not settings.api_index_enabled:
             raise ServiceError(
                 "not_allowed",
@@ -514,7 +668,9 @@ class Engine:
         allowed = ceiling if max_tokens is None else min(max_tokens, ceiling)
         embedder = None if dry_run else self.embedder()
         options: dict[str, Any] = {
+            "repo": settings.repo_id,
             "include_tests": include_tests,
+            "docs": include_docs,
             "recreate": recreate,
             "dry_run": dry_run,
             "graph": with_graph,
@@ -522,21 +678,18 @@ class Engine:
         }
 
         def function(job: Job) -> dict[str, Any]:
-            files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
-            chunks = select_chunks(files, include_tests=include_tests)
+            sources = read_sources(settings, include_tests=include_tests, include_docs=include_docs)
             if dry_run:
-                return self._dry_run(files, chunks, recreate)
+                return self._dry_run(settings, sources, recreate)
             assert embedder is not None
             self._indexing = True
             try:
                 with self._lock:
-                    outcome = run_index(
+                    outcome = index_repository(
                         settings,
+                        sources,
                         embedder,
                         self._client,
-                        files,
-                        chunks,
-                        root,
                         recreate=recreate,
                         with_graph=with_graph,
                         max_tokens=allowed,
@@ -556,22 +709,27 @@ class Engine:
 
         return self.jobs.start(options, function)
 
-    def _dry_run(self, files: Sequence[Any], chunks: Sequence[Chunk], recreate: bool) -> dict:
-        settings = self.settings
+    def _dry_run(self, settings: Settings, sources: Sources, recreate: bool) -> dict[str, Any]:
         with self._lock:
-            store = None
-            if not recreate and self._client.collection_exists(settings.qdrant_collection):
-                store = ChunkStore(
-                    self._client,
-                    settings.qdrant_collection,
-                    settings.embedding_dim,
-                    settings.voyage_model,
-                )
             try:
-                report = plan_dry_run(settings, files, chunks, store, recreate)
+                planned = plan_repository(settings, sources, self._client, recreate=recreate)
             except (ManifestError, IndexMismatchError) as error:
                 raise ServiceError("index_mismatch", str(error)) from error
+        report = planned.code
         plan = report.plan
+        documents = None
+        if planned.documents is not None:
+            of_docs = planned.documents.plan
+            documents = {
+                "files": sources.document_files,
+                "sections": len(sources.documents),
+                "to_add": of_docs.added,
+                "to_update": of_docs.updated,
+                "to_delete": of_docs.deleted,
+                "unchanged": of_docs.unchanged,
+                "to_embed": len(of_docs.embed),
+                "estimated_tokens": of_docs.estimated_tokens,
+            }
         return {
             "dry_run": True,
             "files": report.files,
@@ -585,13 +743,26 @@ class Engine:
             "to_delete": plan.deleted,
             "unchanged": plan.unchanged,
             "to_embed": len(plan.embed),
-            "estimated_tokens": plan.estimated_tokens,
-            "graph": report.graph.status,
+            "estimated_tokens": planned.estimated_tokens,  # of code and documentation
+            "graph": report.graph.status if report.graph is not None else None,
+            "documents": documents,
         }
 
 
-def _summary(outcome: IndexOutcome) -> dict[str, Any]:
+def _summary(made: RepositoryOutcome) -> dict[str, Any]:
+    outcome = made.code
     result = outcome.result
+    documents = None
+    if made.documents is not None:
+        of_docs = made.documents.result
+        documents = {
+            "files": made.documents.files,
+            "sections": made.documents.chunks,
+            "embedded": of_docs.embedded,
+            "removed": of_docs.deleted,
+            "points_stored": of_docs.stored,
+            "tokens": of_docs.tokens,
+        }
     return {
         "dry_run": False,
         "files": outcome.files,
@@ -607,4 +778,5 @@ def _summary(outcome: IndexOutcome) -> dict[str, Any]:
         "requests": result.requests,
         "seconds": round(result.elapsed_seconds, 2),
         "graph": outcome.graph.status if outcome.graph is not None else None,
+        "documents": documents,
     }

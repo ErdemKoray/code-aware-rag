@@ -1,0 +1,6086 @@
+{
+ "model": "claude-haiku-5-5",
+ "judges": [
+  "claude-haiku-5-5"
+ ],
+ "repeats": 2,
+ "settings": {
+  "arm": "extra",
+  "context_budget": 8000
+ },
+ "records": [
+  {
+   "id": "d01",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Yes. Install the extra `standard-no-fastapi-cloud-cli` instead of `standard`. The docs give the command `uv add \"fastapi[standard-no-fastapi-cloud-cli]\"` for FastAPI with the standard dependencies but without `fastapi-cloud-cli` [README.md:L513-515] [docs/en/docs/index.md:L561-563]. The context does not show the package list behind that extra or the pip form of the command.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.002167965,
+   "paid_usd": 0.002167965,
+   "seconds": 2.2313672000000224,
+   "input_tokens": 16378,
+   "output_tokens": 407,
+   "context_tokens": 8731,
+   "blocks": [
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 301,
+     "end_line": 502,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.09523809523809523
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 610,
+     "end_line": 798,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.13257575757575757
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 882,
+     "end_line": 1052,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2461,
+     "end_line": 2520,
+     "names": [
+      "FastAPI.post"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3212,
+     "end_line": 3296,
+     "names": [
+      "FastAPI.options"
+     ],
+     "score": 0.06075581395348837
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3958,
+     "end_line": 4017,
+     "names": [
+      "FastAPI.patch"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/cli.py",
+     "start_line": 1,
+     "end_line": 5,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/telemetry/_api.py",
+     "start_line": 35,
+     "end_line": 85,
+     "names": [
+      "TelemetryConfig"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/__init__.py",
+     "start_line": 1,
+     "end_line": 25,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04
+    },
+    {
+     "path": "tests/test_optional_file_list.py",
+     "start_line": 1,
+     "end_line": 4,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "tests/test_response_model_include_exclude.py",
+     "start_line": 22,
+     "end_line": 22,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.0380952380952381
+    },
+    {
+     "path": "docs/en/docs/index.md",
+     "start_line": 561,
+     "end_line": 563,
+     "names": [
+      "FastAPI > Dependencies > Without `fastapi-cloud-cli`"
+     ],
+     "score": 0.12090909090909091
+    },
+    {
+     "path": "README.md",
+     "start_line": 463,
+     "end_line": 471,
+     "names": [
+      "Example upgrade > Deploy your app (optional) > About FastAPI Cloud"
+     ],
+     "score": 0.09615384615384616
+    },
+    {
+     "path": "README.md",
+     "start_line": 513,
+     "end_line": 515,
+     "names": [
+      "Dependencies > Without `fastapi-cloud-cli`"
+     ],
+     "score": 0.1111111111111111
+    },
+    {
+     "path": "docs/en/docs/deployment/cloud.md",
+     "start_line": 7,
+     "end_line": 15,
+     "names": [
+      "Deploy FastAPI on Cloud Providers > FastAPI Cloud"
+     ],
+     "score": 0.11011904761904762
+    },
+    {
+     "path": "docs/en/docs/deployment/fastapicloud.md",
+     "start_line": 23,
+     "end_line": 37,
+     "names": [
+      "FastAPI Cloud > About FastAPI Cloud"
+     ],
+     "score": 0.10043988269794721
+    }
+   ],
+   "expected_files_in_context": [
+    true,
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "README.md:L513-515",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/index.md:L561-563",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States point 1 (the extra and uv command) and says it omits fastapi-cloud-cli from standard deps; does not explicitly state point 2's 'still installs standard dependencies' beyond 'standard dependencies' wording, and does not mention that the standard extra includes fastapi-cloud-cli via fastapi-cli[standard] (point 3). Mostly correct but partial.",
+      "groundedness": "Claims are the docs' command and wording, which the cited lines show; the answer honestly says the package list is not shown. Stating that the extra 'gives standard dependencies without fastapi-cloud-cli' is supported by the doc text.",
+      "citations": "Citations point to README.md:L513-515 and docs/en/docs/index.md:L561-563, which contain the exact uv command and description cited."
+     },
+     "paid_usd": 0.0021564750000000006,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States point 1 (the extra and uv command) and loosely gestures at standard dependencies, but does not state point 2 (that the extra keeps standard deps and drops only fastapi-cloud-cli) explicitly and omits point 3 (fastapi-cloud-cli is the FastAPI Cloud deploy tool; standard includes it via fastapi-cli[standard]).",
+      "groundedness": "Claims are the docs' command and the 'standard dependencies but without fastapi-cloud-cli' wording, both shown in the context; the note about the missing package list is true of the context.",
+      "citations": "The cited README.md:L513-515 and docs/en/docs/index.md:L561-563 both show the uv command and the description, so the citations match the claim."
+     },
+     "paid_usd": 0.00035179000000000005,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/index.md",
+    "README.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    false
+   ],
+   "identifiers": 0,
+   "identifiers_in_context": 0
+  },
+  {
+   "id": "d02",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "No. The docs advise against pinning `starlette` separately. They say \"You shouldn't pin the version of `starlette`,\" and that each FastAPI version uses a specific newer Starlette version, so you can let FastAPI select the correct one [docs/en/docs/deployment/versions.md:L75-81]. Pin only `fastapi` itself, for example `fastapi[standard]==0.112.0` [docs/en/docs/deployment/versions.md:L11-23].\n\nThe context shows that `FastAPI` is a subclass of Starlette's `Starlette` [fastapi/applications.py:L48-62], so FastAPI's own version pin determines the Starlette version you get.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.00215804,
+   "paid_usd": 0.00215804,
+   "seconds": 2.2748406999999133,
+   "input_tokens": 16392,
+   "output_tokens": 383,
+   "context_tokens": 9058,
+   "blocks": [
+    {
+     "path": "fastapi/staticfiles.py",
+     "start_line": 1,
+     "end_line": 1,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/middleware/wsgi.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 222,
+     "end_line": 237,
+     "names": [
+      "_wrap_gen_lifespan_context"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 257,
+     "end_line": 266,
+     "names": [
+      "_DefaultLifespan"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2329,
+     "end_line": 2421,
+     "names": [
+      "APIRouter.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2528,
+     "end_line": 2615,
+     "names": [
+      "APIRouter.__init__"
+     ],
+     "score": 0.060534591194968554
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 6443,
+     "end_line": 6457,
+     "names": [
+      "APIRouter._startup"
+     ],
+     "score": 0.038461538461538464
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1,
+     "end_line": 45,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 882,
+     "end_line": 967,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.06633986928104575
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1900,
+     "end_line": 1976,
+     "names": [
+      "FastAPI.get"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3029,
+     "end_line": 3105,
+     "names": [
+      "FastAPI.delete"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3402,
+     "end_line": 3478,
+     "names": [
+      "FastAPI.options"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3775,
+     "end_line": 3851,
+     "names": [
+      "FastAPI.head"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/middleware/trustedhost.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 1,
+     "end_line": 22,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_starlette_urlconvertors.py",
+     "start_line": 1,
+     "end_line": 4,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/middleware/__init__.py",
+     "start_line": 1,
+     "end_line": 1,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05555555555555555
+    },
+    {
+     "path": "tests/test_prepare_release.py",
+     "start_line": 50,
+     "end_line": 54,
+     "names": [
+      "test_update_version_file_requires_newer_version"
+     ],
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/templating.py",
+     "start_line": 1,
+     "end_line": 1,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05263157894736842
+    },
+    {
+     "path": "fastapi/requests.py",
+     "start_line": 1,
+     "end_line": 2,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "tests/test_starlette_exception.py",
+     "start_line": 1,
+     "end_line": 8,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "fastapi/__init__.py",
+     "start_line": 1,
+     "end_line": 25,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.045454545454545456
+    },
+    {
+     "path": "fastapi/middleware/httpsredirect.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04
+    },
+    {
+     "path": "fastapi/testclient.py",
+     "start_line": 1,
+     "end_line": 1,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.03333333333333333
+    },
+    {
+     "path": "docs/en/docs/deployment/versions.md",
+     "start_line": 11,
+     "end_line": 33,
+     "names": [
+      "About FastAPI versions > Pin your `fastapi` version"
+     ],
+     "score": 0.12692307692307692
+    },
+    {
+     "path": "docs/en/docs/deployment/versions.md",
+     "start_line": 39,
+     "end_line": 63,
+     "names": [
+      "About FastAPI versions > About versions"
+     ],
+     "score": 0.10892857142857143
+    },
+    {
+     "path": "docs/en/docs/deployment/versions.md",
+     "start_line": 65,
+     "end_line": 73,
+     "names": [
+      "About FastAPI versions > Upgrading the FastAPI versions"
+     ],
+     "score": 0.14102564102564102
+    },
+    {
+     "path": "docs/en/docs/deployment/versions.md",
+     "start_line": 75,
+     "end_line": 81,
+     "names": [
+      "About FastAPI versions > About Starlette"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/en/docs/features.md",
+     "start_line": 160,
+     "end_line": 176,
+     "names": [
+      "Features > Starlette features"
+     ],
+     "score": 0.10119047619047619
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/en/docs/deployment/versions.md:L75-81",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/versions.md:L11-23",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/applications.py:L48-62",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States all three reference points: don't pin starlette, FastAPI versions use a specific newer Starlette, and let FastAPI pick the correct one.",
+      "groundedness": "All stated claims match the versions.md lines; the subclass claim is shown at applications.py:L48-62 (class FastAPI(Starlette)). The inference that the FastAPI pin determines Starlette version is a reasonable reading of the docs.",
+      "citations": "Citations point to versions.md L75-81 and L11-23 for the quoted advice and examples, and applications.py L48-62 for the subclass claim; the ranges show the claimed content."
+     },
+     "paid_usd": 0.00212675,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States all three reference points: don't pin starlette, FastAPI versions use a specific newer Starlette, and let FastAPI pick the correct one.",
+      "groundedness": "Every claim matches the versions.md excerpt at L75-81 and the applications.py class declaration; the advice to pin fastapi[standard]==0.112.0 is shown at L11-23; the inference that the FastAPI pin determines the Starlette version is a reasonable reading of the docs.",
+      "citations": "Citations point to the correct ranges: L75-81 for the Starlette advice, L11-23 for the pin example, and L48-62 for the FastAPI(Starlette) subclass declaration."
+     },
+     "paid_usd": 0.00033645999999999996,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/deployment/versions.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true
+   ],
+   "identifiers": 1,
+   "identifiers_in_context": 1
+  },
+  {
+   "id": "d03",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Run several worker processes of the same app. The docs say to use the `--workers` CLI option with either the `fastapi` or the `uvicorn` command. Each worker is a separate process, so the OS can schedule them on different cores [docs/en/docs/deployment/server-workers.md:L14-18] [docs/en/docs/deployment/server-workers.md:L135]. The concepts page describes this as running multiple processes of the same API program at the same time, which are called workers [docs/en/docs/deployment/concepts.md:L187-189].\n\nThe context does not show the exact command line, so check the server-workers page for the full syntax.\n\nIf you run in containers, the docs recommend one process per container and scaling by adding containers instead. Kubernetes is the example given [docs/en/docs/deployment/server-workers.md:L22-24]. Also, when you run multiple processes per container, make sure total memory use stays within what is available [docs/en/docs/deployment/docker.md:L545].",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.00226129,
+   "paid_usd": 0.00226129,
+   "seconds": 3.044353000001138,
+   "input_tokens": 16721,
+   "output_tokens": 507,
+   "context_tokens": 9285,
+   "blocks": [
+    {
+     "path": "fastapi/concurrency.py",
+     "start_line": 1,
+     "end_line": 14,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "fastapi/concurrency.py",
+     "start_line": 17,
+     "end_line": 41,
+     "names": [
+      "contextmanager_in_threadpool"
+     ],
+     "score": 0.058823529411764705
+    },
+    {
+     "path": "fastapi/__main__.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "tests/benchmarks/test_general_performance.py",
+     "start_line": 70,
+     "end_line": 70,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 13,
+     "end_line": 118,
+     "names": [
+      "Path"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 357,
+     "end_line": 468,
+     "names": [
+      "Query"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/telemetry/_runtime.py",
+     "start_line": 1,
+     "end_line": 17,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 301,
+     "end_line": 391,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 799,
+     "end_line": 881,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.04583333333333334
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 4718,
+     "end_line": 4745,
+     "names": [
+      "FastAPI.on_event"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_telemetry/test_runtime.py",
+     "start_line": 1,
+     "end_line": 14,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "tests/test_telemetry/test_runtime.py",
+     "start_line": 526,
+     "end_line": 578,
+     "names": [
+      "test_environment_export_initializes_after_fork"
+     ],
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_depends_hashable.py",
+     "start_line": 1,
+     "end_line": 5,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 257,
+     "end_line": 266,
+     "names": [
+      "_DefaultLifespan"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2422,
+     "end_line": 2527,
+     "names": [
+      "APIRouter.__init__"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 6495,
+     "end_line": 6527,
+     "names": [
+      "APIRouter.on_event"
+     ],
+     "score": 0.04411764705882353
+    },
+    {
+     "path": "fastapi/params.py",
+     "start_line": 221,
+     "end_line": 222,
+     "names": [
+      "Query"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 566,
+     "end_line": 574,
+     "names": [
+      "_solve_generator"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/_otlp.py",
+     "start_line": 7,
+     "end_line": 7,
+     "names": [
+      "_CollectorServer"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/test_background.py",
+     "start_line": 1,
+     "end_line": 17,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 40,
+     "end_line": 122,
+     "names": [
+      "get_swagger_ui_html"
+     ],
+     "score": 0.046875
+    },
+    {
+     "path": "tests/test_tutorial/test_background_tasks/test_tutorial001.py",
+     "start_line": 1,
+     "end_line": 9,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "fastapi/cli.py",
+     "start_line": 1,
+     "end_line": 5,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04
+    },
+    {
+     "path": "fastapi/cli.py",
+     "start_line": 8,
+     "end_line": 13,
+     "names": [
+      "main"
+     ],
+     "score": 0.038461538461538464
+    },
+    {
+     "path": "tests/test_multi_body_errors.py",
+     "start_line": 22,
+     "end_line": 22,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.0380952380952381
+    },
+    {
+     "path": "fastapi/security/oauth2.py",
+     "start_line": 401,
+     "end_line": 421,
+     "names": [
+      "OAuth2.make_not_authenticated_error"
+     ],
+     "score": 0.0375
+    },
+    {
+     "path": "tests/test_dump_json_fast_path.py",
+     "start_line": 14,
+     "end_line": 14,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.034782608695652174
+    },
+    {
+     "path": "docs/en/docs/deployment/concepts.md",
+     "start_line": 185,
+     "end_line": 189,
+     "names": [
+      "Deployments Concepts > Replication - Processes and Memory > Multiple Processes - Workers"
+     ],
+     "score": 0.11363636363636363
+    },
+    {
+     "path": "docs/en/docs/deployment/server-workers.md",
+     "start_line": 1,
+     "end_line": 26,
+     "names": [
+      "Server Workers - Uvicorn with Workers"
+     ],
+     "score": 0.09927536231884057
+    },
+    {
+     "path": "docs/en/docs/deployment/server-workers.md",
+     "start_line": 133,
+     "end_line": 139,
+     "names": [
+      "Server Workers - Uvicorn with Workers > Recap"
+     ],
+     "score": 0.10721343873517787
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 537,
+     "end_line": 545,
+     "names": [
+      "FastAPI in Containers - Docker > Memory"
+     ],
+     "score": 0.10096153846153846
+    },
+    {
+     "path": "docs/en/docs/async.md",
+     "start_line": 293,
+     "end_line": 301,
+     "names": [
+      "Concurrency and async / await > Asynchronous Code > Concurrency + Parallelism: Web + Machine Learning"
+     ],
+     "score": 0.09659090909090909
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/en/docs/deployment/server-workers.md:L14-18",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/server-workers.md:L135",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/concepts.md:L187-189",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/server-workers.md:L22-24",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/docker.md:L545",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers --workers with fastapi and uvicorn and parallel processes (points 1-2), and the worker-as-separate-process idea, but omits the parent process manager (point 3) and the note that workers don't handle HTTPS/startup/memory/restarts (point 4); it does mention memory caveats for containers only.",
+      "groundedness": "Most claims are supported by the cited docs (--workers with fastapi/uvicorn, workers as processes, containers guidance); the statement that the OS schedules them on different cores is an inference not shown in the context, and the 'Kubernetes is the example' and memory-within-available claims are shown, so only one minor unsupported fact.",
+      "citations": "Citations point to the right server-workers, concepts, and docker pages; the L14-18 and L135 ranges show the claims, though L22-24 and L545 are a bit loose for the memory claim and the concepts citation is accurate."
+     },
+     "paid_usd": 0.0022339,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Answer covers --workers with fastapi and uvicorn commands and multiple processes on cores (points 1-2), and mentions workers as separate processes (point 3 partly). It omits the example '--workers 4' and does not mention that workers only partly cover restarts and that HTTPS/startup/memory still need separate handling (point 4), though it touches memory caveat in containers.",
+      "groundedness": "Claims about --workers and both commands are supported by the cited server-workers recap and intro text; 'the OS can schedule them on different cores' is a reasonable paraphrase of the parallelism statement. The container recommendation and memory note are in the context. The claim that the context lacks exact syntax is true.",
+      "citations": "Citations point at the server-workers intro and recap and the concepts and docker memory sections, which show the claimed content. The L14-18 range and the container lines L22-24 match; the docker citation is a single line that supports the memory claim."
+     },
+     "paid_usd": 0.00040019999999999997,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/deployment/server-workers.md"
+   ],
+   "points_in_context": [
+    false,
+    true,
+    false,
+    false
+   ],
+   "identifiers": 0,
+   "identifiers_in_context": 0
+  },
+  {
+   "id": "d04",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Most likely you used the shell form of `CMD`. The docs say to use the exec form so FastAPI can shut down gracefully and lifespan events run. The shell-form example is `CMD fastapi run app/main.py --port 80`, marked \"Don't do this\" [docs/en/docs/deployment/docker.md:L241-251]. The docs also say to use exec form \"to ensure that FastAPI can shutdown gracefully and lifespan events are triggered\" [docs/en/docs/deployment/docker.md:L253]. Docker Compose's slow stop, which the docs tie to this same topic, is the roughly ten-second wait [docs/en/docs/deployment/docker.md:L257]. I can't see your Dockerfile, so this is an inference from the docs.\n\nWhat happens in your case:\n\n- With shell form, the container's main process is a shell, not `fastapi`. A stop signal sent to the container may not reach the Python process. The docs' explanation for the delay is the Docker Compose stop behavior [docs/en/docs/deployment/docker.md:L257].\n- Shutdown code runs only when the lifespan exits. For `on_shutdown` handlers, `_DefaultLifespan.__aexit__` calls `self._router._shutdown()` [fastapi/routing.py:L271-275], and `_shutdown` runs each handler [fastapi/routing.py:L6460-6473]. If the process is killed before that, these handlers never run.\n- Telemetry flushing works the same way. It runs on `lifespan.shutdown.complete` and similar messages [fastapi/telemetry/_runtime.py:L225-236]. The module also registers an `atexit` hook [fastapi/telemetry/_runtime.py:L39], but that does not run if the process is killed.\n\nThe fix is to change the Dockerfile to the exec form, for example `CMD [\"fastapi\", \"run\", \"app/main.py\", \"--port\", \"80\"]` [docs/en/docs/deployment/docker.md:L243]. Then the Python process is PID 1, receives the stop signal, and runs its lifespan shutdown before exiting.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.002493565,
+   "paid_usd": 0.002493565,
+   "seconds": 5.97778180000023,
+   "input_tokens": 16039,
+   "output_tokens": 1143,
+   "context_tokens": 9311,
+   "blocks": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 213,
+     "end_line": 219,
+     "names": [
+      "_AsyncLiftContextManager.__aexit__"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 257,
+     "end_line": 266,
+     "names": [
+      "_DefaultLifespan"
+     ],
+     "score": 0.1270053475935829
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 271,
+     "end_line": 272,
+     "names": [
+      "_DefaultLifespan.__aenter__"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 274,
+     "end_line": 275,
+     "names": [
+      "_DefaultLifespan.__aexit__"
+     ],
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2329,
+     "end_line": 2421,
+     "names": [
+      "APIRouter.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 6459,
+     "end_line": 6473,
+     "names": [
+      "APIRouter._shutdown"
+     ],
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "fastapi/telemetry/_runtime.py",
+     "start_line": 28,
+     "end_line": 36,
+     "names": [
+      "_shutdown"
+     ],
+     "score": 0.10256410256410256
+    },
+    {
+     "path": "fastapi/telemetry/_runtime.py",
+     "start_line": 39,
+     "end_line": 39,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "fastapi/telemetry/_runtime.py",
+     "start_line": 210,
+     "end_line": 238,
+     "names": [
+      "lifespan"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/test_runtime.py",
+     "start_line": 26,
+     "end_line": 46,
+     "names": [
+      "test_real_otlp_export_and_repeated_lifespans"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/test_runtime.py",
+     "start_line": 392,
+     "end_line": 415,
+     "names": [
+      "test_owned_flush_failure_does_not_break_shutdown"
+     ],
+     "score": 0.08190476190476191
+    },
+    {
+     "path": "tests/test_telemetry/test_runtime.py",
+     "start_line": 418,
+     "end_line": 461,
+     "names": [
+      "test_lifespan_flush_runs_off_event_loop"
+     ],
+     "score": 0.08730158730158731
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 42,
+     "end_line": 75,
+     "names": [
+      "_run_asgi_and_cancel"
+     ],
+     "score": 0.07666666666666666
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 78,
+     "end_line": 83,
+     "names": [
+      "test_raw_stream_cancellation"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 86,
+     "end_line": 89,
+     "names": [
+      "test_jsonl_stream_cancellation"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_router_events.py",
+     "start_line": 89,
+     "end_line": 111,
+     "names": [
+      "test_app_lifespan_state"
+     ],
+     "score": 0.055113636363636365
+    },
+    {
+     "path": "tests/test_router_events.py",
+     "start_line": 245,
+     "end_line": 265,
+     "names": [
+      "test_router_async_shutdown_handler"
+     ],
+     "score": 0.07307692307692308
+    },
+    {
+     "path": "tests/test_router_events.py",
+     "start_line": 268,
+     "end_line": 292,
+     "names": [
+      "test_router_sync_generator_lifespan"
+     ],
+     "score": 0.05242966751918159
+    },
+    {
+     "path": "tests/test_router_events.py",
+     "start_line": 295,
+     "end_line": 318,
+     "names": [
+      "test_router_async_generator_lifespan"
+     ],
+     "score": 0.05924812030075188
+    },
+    {
+     "path": "tests/test_router_events.py",
+     "start_line": 321,
+     "end_line": 378,
+     "names": [
+      "test_startup_shutdown_handlers_as_parameters"
+     ],
+     "score": 0.05927272727272728
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 503,
+     "end_line": 609,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.06125
+    },
+    {
+     "path": "tests/test_telemetry/test_environment_integrations.py",
+     "start_line": 9,
+     "end_line": 62,
+     "names": [
+      "test_environment_export_with_existing_integrations"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/test_http.py",
+     "start_line": 475,
+     "end_line": 492,
+     "names": [
+      "test_multiple_lifespans_borrowed_providers"
+     ],
+     "score": 0.0561046511627907
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "names": [
+      "Depends"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_ws_router.py",
+     "start_line": 177,
+     "end_line": 185,
+     "names": [
+      "test_wrong_uri"
+     ],
+     "score": 0.046153846153846156
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 82,
+     "end_line": 92,
+     "names": [
+      "FastAPI in Containers - Docker > Containers and Processes"
+     ],
+     "score": 0.10692307692307693
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 235,
+     "end_line": 257,
+     "names": [
+      "FastAPI in Containers - Docker > Build a Docker Image for FastAPI > Dockerfile > Use `CMD` - Exec Form"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 441,
+     "end_line": 449,
+     "names": [
+      "FastAPI in Containers - Docker > Running on Startup and Restarts"
+     ],
+     "score": 0.12023809523809523
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 520,
+     "end_line": 535,
+     "names": [
+      "FastAPI in Containers - Docker > Replication - Number of Processes > Containers with Multiple Processes and Special Cases > Docker Compose"
+     ],
+     "score": 0.11032388663967611
+    },
+    {
+     "path": "docs/en/docs/deployment/concepts.md",
+     "start_line": 272,
+     "end_line": 286,
+     "names": [
+      "Deployments Concepts > Previous Steps Before Starting > Examples of Previous Steps Strategies"
+     ],
+     "score": 0.1125
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/en/docs/deployment/docker.md:L241-251",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/docker.md:L253",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/docker.md:L257",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/docker.md:L257",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/routing.py:L271-275",
+     "valid": false,
+     "reason": "the lines are not inside one block of the file (213-219, 257-266, 271-272, 274-275, 2302-2327, 2329-2421, 6459-6473)"
+    },
+    {
+     "text": "fastapi/routing.py:L6460-6473",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/telemetry/_runtime.py:L225-236",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/telemetry/_runtime.py:L39",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/deployment/docker.md:L243",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 3,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers reference points 1-4: names shell form as the problem, exec form as the fix with the list-of-strings example, lifespan/graceful shutdown link, and the Docker Compose ten-second stop. Adds some extra explanation about signals that is reasonable.",
+      "groundedness": "Claims about the docs (shell vs exec, ten-second Compose stop, lifespan triggering) are in the docker.md context. Claims that the shell is the main process and that a stop signal may not reach Python are general Docker knowledge not shown in context, though hedged with 'may not'. The statement 'Then the Python process is PID 1 ... runs its lifespan shutdown' is stated as fact and not shown in the context.",
+      "citations": "Most claims are cited. The shell/exec examples at L241-251 and the lifespan sentence at L253 are correct. The Docker Compose citation L257 is right. The routing citations L271-275 and L6460-6473 match the code. The telemetry citations are accurate, though the L225-236 range is slightly broad, and the L243 citation is correct."
+     },
+     "paid_usd": 0.002213575,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "States the exec-vs-shell CMD point, the exec-form list example, graceful shutdown/lifespan triggering, and the Docker Compose ten-second stop; all four reference points are covered without contradiction.",
+      "groundedness": "Most claims trace to the docker.md text, and the lifespan/telemetry details are in the shown code. Unsupported stated-as-fact claims include that a stop signal 'may not reach' the Python process (hedged), and that the Python process becomes PID 1 and 'receives the stop signal' under exec form, which the docs imply but the context does not state explicitly. The claim that the atexit hook does not run on kill is general knowledge not in the context.",
+      "citations": "Citations are mostly accurate: L241-251 shows shell/exec examples, L253 the graceful shutdown sentence, L257 the Compose timing, and routing and telemetry ranges show the cited code. Minor looseness: L243 for the exec example is correct, but the lifespan chain cites L271-275 and L6460-6473 which match. The telemetry L225-236 range matches."
+     },
+     "paid_usd": 0.00045799,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/deployment/docker.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 5,
+   "identifiers_in_context": 5
+  },
+  {
+   "id": "d05",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Without modifying the router, call `app.include_router(router, ...)` with your own `prefix` and `dependencies`. The router object itself is not changed; the prefix and dependencies are recorded on the include step.\n\n- `include_router` takes `prefix` and `dependencies` as parameters, and it builds an include context from them via `_RouterIncludeContext.for_include` before appending an `_IncludedRouter` to `self.routes` [fastapi/routing.py:L3309-3400]. The prefix is asserted to start with `/` and not end with `/` [fastapi/routing.py:L3356-3360].\n- The effective path is computed as the include prefix plus the route's own path [fastapi/routing.py:L1398-1399], so `prefix=\"/admin\"` turns a route `/users` into `/admin/users`.\n- The docs describe this same pattern: a shared `APIRouter` is included with a custom `prefix`, `tags`, `responses` and `dependencies`, and the original router stays unmodified [docs/en/docs/tutorial/bigger-applications.md:L415-442].\n- Tests show `dependencies` passed at include time, e.g. `app.include_router(router, prefix=\"/prefix\", dependencies=[...])` [tests/test_ws_dependencies.py:L48-51], and `dependencies` applied to a router's routes with a prefix, where the dependency check runs before the path is served [tests/test_frontend.py:L313-343].\n\nSo your code would look like:\n\n```python\napp.include_router(\n    other_team_router,\n    prefix=\"/myprefix\",\n    dependencies=[Depends(my_auth_check)],\n)\n```\n\nThe context does not show the body of `my_auth_check` or how the dependencies are executed at request time in detail, so the exact auth behavior beyond what the frontend test demonstrates is not confirmed here.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.0022244400000000003,
+   "paid_usd": 0.0022244400000000003,
+   "seconds": 3.040813999999955,
+   "input_tokens": 15989,
+   "output_tokens": 617,
+   "context_tokens": 9308,
+   "blocks": [
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1398,
+     "end_line": 1399,
+     "names": [
+      "_RouterIncludeContext.path_for"
+     ],
+     "score": 0.043478260869565216
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1885,
+     "end_line": 1893,
+     "names": [
+      "_iter_routes_with_context"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1924,
+     "end_line": 1939,
+     "names": [
+      "_resolve_frontend_check_dir"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2677,
+     "end_line": 2764,
+     "names": [
+      "APIRouter.frontend"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3309,
+     "end_line": 3400,
+     "names": [
+      "APIRouter.include_router"
+     ],
+     "score": 0.10531135531135531
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 58,
+     "end_line": 79,
+     "names": [
+      "test_iter_route_contexts_supports_nested_conflict_detection"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 697,
+     "end_line": 720,
+     "names": [
+      "test_included_starlette_mount_keeps_prefix_runtime_and_url_path_for"
+     ],
+     "score": 0.05668934240362812
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 723,
+     "end_line": 743,
+     "names": [
+      "test_included_starlette_host_keeps_prefix_runtime_and_url_path_for"
+     ],
+     "score": 0.08811188811188812
+    },
+    {
+     "path": "tests/test_router_include_context.py",
+     "start_line": 837,
+     "end_line": 854,
+     "names": [
+      "test_included_starlette_host_without_prefix_keeps_original_app"
+     ],
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 241,
+     "end_line": 300,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 799,
+     "end_line": 967,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1286,
+     "end_line": 1363,
+     "names": [
+      "FastAPI.frontend"
+     ],
+     "score": 0.046875
+    },
+    {
+     "path": "tests/test_custom_route_class.py",
+     "start_line": 42,
+     "end_line": 47,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_ws_dependencies.py",
+     "start_line": 48,
+     "end_line": 51,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_router_prefix_with_template.py",
+     "start_line": 1,
+     "end_line": 6,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.02857142857142857
+    },
+    {
+     "path": "tests/test_router_prefix_with_template.py",
+     "start_line": 14,
+     "end_line": 17,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_empty_router.py",
+     "start_line": 16,
+     "end_line": 19,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 49,
+     "end_line": 60,
+     "names": [
+      "test_apirouter_frontend_with_router_prefix_and_frontend_subpath"
+     ],
+     "score": 0.04540337711069419
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 313,
+     "end_line": 343,
+     "names": [
+      "test_apirouter_frontend_dependencies_protect_prefixed_frontend"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 873,
+     "end_line": 884,
+     "names": [
+      "test_apirouter_frontend_uses_include_prefix"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 46,
+     "end_line": 49,
+     "names": [
+      "_check_id_valid"
+     ],
+     "score": 0.03571428571428571
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 52,
+     "end_line": 146,
+     "names": [
+      "ServerSentEvent"
+     ],
+     "score": 0.04411764705882353
+    },
+    {
+     "path": "docs/en/docs/tutorial/bigger-applications.md",
+     "start_line": 415,
+     "end_line": 442,
+     "names": [
+      "Bigger Applications - Multiple Files > The main `FastAPI` > Include an `APIRouter` with a custom `prefix`, `tags`, `responses`, and `dependencies`"
+     ],
+     "score": 0.14090909090909093
+    },
+    {
+     "path": "docs/en/docs/tutorial/bigger-applications.md",
+     "start_line": 519,
+     "end_line": 525,
+     "names": [
+      "Bigger Applications - Multiple Files > Include the same router multiple times with different `prefix`"
+     ],
+     "score": 0.1396103896103896
+    },
+    {
+     "path": "docs/en/docs/tutorial/frontend.md",
+     "start_line": 123,
+     "end_line": 131,
+     "names": [
+      "Frontend > Use it with `APIRouter`"
+     ],
+     "score": 0.1369047619047619
+    },
+    {
+     "path": "docs/en/docs/advanced/behind-a-proxy.md",
+     "start_line": 331,
+     "end_line": 365,
+     "names": [
+      "Behind a Proxy > Testing locally with Traefik > Check the responses"
+     ],
+     "score": 0.10597826086956522
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "fastapi/routing.py:L3309-3400",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/routing.py:L3356-3360",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/routing.py:L1398-1399",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/tutorial/bigger-applications.md:L415-442",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "tests/test_ws_dependencies.py:L48-51",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "tests/test_frontend.py:L313-343",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers points 1 (prefix and dependencies at include_router), 2 (router not modified, via docs), and 3 (prefix applied to routes), but does not clearly state point 4 (settings affect only the included router so other code can use a different auth); it only implies it via the docs citation.",
+      "groundedness": "Claims about include_router params, the prefix assertions, the path concatenation, and the docs are in the context. The claim that dependencies are 'applied to a router's routes ... where the dependency check runs before the path is served' is a stretch from the frontend test, which shows a 401 response, and the 'before the path is served' part is an inference stated as fact. The answer does hedge on the auth details at the end.",
+      "citations": "Most claims are cited and the ranges match: L3309-3400 for include_router, L3356-3360 for the asserts, L1398-1399 for path_for, and the docs and tests ranges. The 'the prefix and dependencies are recorded on the include step' claim is loosely supported by L3376-3391, and it is not cited there."
+     },
+     "paid_usd": 0.00218875,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers points 1 (prefix and dependencies at include_router), 2 (router not modified, via docs), and 3 (prefix applied to routes), but does not clearly state point 4 that the settings affect only the router as included, so other code can use a different auth method; it only mentions the docs saying the original stays unmodified.",
+      "groundedness": "Claims about include_router signature, the assert, the prefix+path computation, and the docs are in context. The claim that the frontend test shows dependencies protecting routes is supported. The claim that the dependency check runs before the path is served is a mild extrapolation, and the answer does not claim anything else unsupported.",
+      "citations": "Citations mostly point at the right ranges: include_router L3309-3400, assert L3356-3360, _RouterIncludeContext L1398-1399, docs L415-442, test_ws_dependencies L48-51, and test_frontend L313-343. The path-plus-prefix citation to L1398-1399 is somewhat loose since that code is in a frontend-related context, not clearly the main effective-path computation."
+     },
+     "paid_usd": 0.00044134,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/tutorial/bigger-applications.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 5,
+   "identifiers_in_context": 4
+  },
+  {
+   "id": "d06",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Because a dependency's exit code must be able to run before its sub-dependencies' exit code. A dependency with `scope=\"function\"` closes right after the path operation returns, before the response is sent. A dependency with the default `scope=\"request\"` closes only after the response is sent. [docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L197-198]\n\nThe docs state the rule directly: a `\"request\"`-scoped dependency needs its sub-dependencies to also be `\"request\"`-scoped, while a `\"function\"`-scoped dependency can depend on both kinds. The reason given is that any dependency must run its exit code before its sub-dependencies, because the exit code may still use them. [docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L204-208]\n\nSo if your late-closing dependency relied on an early-closing one, the early one would already be closed when the late one's exit code runs, and that exit code could use a closed resource. The docs' sequence diagram shows the required order: the function-scoped dependency closes before the response is sent, and the request-scoped one closes last. [docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L218-229]",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.0021947650000000004,
+   "paid_usd": 0.0021947650000000004,
+   "seconds": 4.064716900000349,
+   "input_tokens": 14988,
+   "output_tokens": 808,
+   "context_tokens": 9398,
+   "blocks": [
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 1,
+     "end_line": 8,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.03636363636363637
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 38,
+     "end_line": 41,
+     "names": [
+      "broken_dep_session"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 85,
+     "end_line": 85,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.023529411764705882
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 103,
+     "end_line": 105,
+     "names": [
+      "test_broken_session_data"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 121,
+     "end_line": 130,
+     "names": [
+      "test_broken_session_stream_no_raise"
+     ],
+     "score": 0.09083333333333334
+    },
+    {
+     "path": "tests/test_dependency_after_yield_raise.py",
+     "start_line": 32,
+     "end_line": 34,
+     "names": [
+      "broken"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "tests/test_dependency_after_yield_raise.py",
+     "start_line": 51,
+     "end_line": 61,
+     "names": [
+      "test_broken_no_raise"
+     ],
+     "score": 0.08705882352941177
+    },
+    {
+     "path": "tests/test_dependency_after_yield_raise.py",
+     "start_line": 64,
+     "end_line": 68,
+     "names": [
+      "test_broken_return_finishes"
+     ],
+     "score": 0.0380952380952381
+    },
+    {
+     "path": "tests/test_dependency_after_yield_websockets.py",
+     "start_line": 23,
+     "end_line": 29,
+     "names": [
+      "acquire_session"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_dependency_after_yield_websockets.py",
+     "start_line": 37,
+     "end_line": 40,
+     "names": [
+      "broken_dep_session"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_dependency_after_yield_websockets.py",
+     "start_line": 56,
+     "end_line": 60,
+     "names": [
+      "websocket_endpoint_broken"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_dependency_after_yield_websockets.py",
+     "start_line": 76,
+     "end_line": 79,
+     "names": [
+      "test_websocket_dependency_after_yield_broken"
+     ],
+     "score": 0.07380952380952381
+    },
+    {
+     "path": "tests/test_response_dependency.py",
+     "start_line": 97,
+     "end_line": 121,
+     "names": [
+      "test_response_dependency_returns_different_response_instance"
+     ],
+     "score": 0.07282051282051283
+    },
+    {
+     "path": "tests/test_telemetry/test_http.py",
+     "start_line": 302,
+     "end_line": 328,
+     "names": [
+      "test_stream_completes_before_background_and_cleanup"
+     ],
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 20,
+     "end_line": 33,
+     "names": [
+      "EventSourceResponse"
+     ],
+     "score": 0.03571428571428571
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 52,
+     "end_line": 146,
+     "names": [
+      "ServerSentEvent"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/sse.py",
+     "start_line": 148,
+     "end_line": 156,
+     "names": [
+      "ServerSentEvent._check_data_exclusive"
+     ],
+     "score": 0.0375
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 42,
+     "end_line": 75,
+     "names": [
+      "_run_asgi_and_cancel"
+     ],
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 78,
+     "end_line": 83,
+     "names": [
+      "test_raw_stream_cancellation"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 86,
+     "end_line": 89,
+     "names": [
+      "test_jsonl_stream_cancellation"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 579,
+     "end_line": 650,
+     "names": [
+      "get_request_handler"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 1258,
+     "end_line": 1282,
+     "names": [
+      "APIRoute.get_route_handler"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_telemetry/conftest.py",
+     "start_line": 64,
+     "end_line": 69,
+     "names": [
+      "server_spans"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 57,
+     "end_line": 62,
+     "names": [
+      "sse_items_event"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 65,
+     "end_line": 70,
+     "names": [
+      "sse_items_mixed"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/dependencies/models.py",
+     "start_line": 223,
+     "end_line": 226,
+     "names": [
+      "_is_coroutine_callable"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 550,
+     "end_line": 593,
+     "names": [
+      "test_frontend_dependency_restores_existing_dependency_stacks"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/background.py",
+     "start_line": 41,
+     "end_line": 62,
+     "names": [
+      "BackgroundTasks.add_task"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "fastapi/middleware/asyncexitstack.py",
+     "start_line": 6,
+     "end_line": 8,
+     "names": [
+      "AsyncExitStackMiddleware"
+     ],
+     "score": 0.04029649595687332
+    },
+    {
+     "path": "fastapi/param_functions.py",
+     "start_line": 2283,
+     "end_line": 2369,
+     "names": [
+      "Depends"
+     ],
+     "score": 0.039473684210526314
+    },
+    {
+     "path": "tests/test_dependency_contextvars.py",
+     "start_line": 41,
+     "end_line": 52,
+     "names": [
+      "test_dependency_contextvars"
+     ],
+     "score": 0.03676767676767677
+    },
+    {
+     "path": "tests/test_openapi_model_description_trim_on_formfeed.py",
+     "start_line": 8,
+     "end_line": 13,
+     "names": [
+      "MyModel"
+     ],
+     "score": 0.03529411764705883
+    },
+    {
+     "path": "tests/test_dependency_yield_scope_websockets.py",
+     "start_line": 17,
+     "end_line": 22,
+     "names": [
+      "dep_session"
+     ],
+     "score": 0.034782608695652174
+    },
+    {
+     "path": "fastapi/dependencies/utils.py",
+     "start_line": 888,
+     "end_line": 909,
+     "names": [
+      "_should_embed_body_fields"
+     ],
+     "score": 0.03409090909090909
+    },
+    {
+     "path": "tests/test_stream_status_code.py",
+     "start_line": 89,
+     "end_line": 97,
+     "names": [
+      "raw_dependency"
+     ],
+     "score": 0.03333333333333333
+    },
+    {
+     "path": "tests/test_dependency_contextmanager.py",
+     "start_line": 327,
+     "end_line": 331,
+     "names": [
+      "test_sync_async_raise_other"
+     ],
+     "score": 0.032
+    },
+    {
+     "path": "tests/test_dependency_contextmanager.py",
+     "start_line": 334,
+     "end_line": 338,
+     "names": [
+      "test_sync_sync_raise_other"
+     ],
+     "score": 0.02857142857142857
+    },
+    {
+     "path": "tests/test_dependency_contextmanager.py",
+     "start_line": 384,
+     "end_line": 388,
+     "names": [
+      "test_sync_context_b_raise"
+     ],
+     "score": 0.03076923076923077
+    },
+    {
+     "path": "fastapi/telemetry/_api.py",
+     "start_line": 139,
+     "end_line": 148,
+     "names": [
+      "get_telemetry_data"
+     ],
+     "score": 0.03
+    },
+    {
+     "path": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md",
+     "start_line": 187,
+     "end_line": 200,
+     "names": [
+      "Dependencies with yield > Early exit and `scope`"
+     ],
+     "score": 0.14583333333333331
+    },
+    {
+     "path": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md",
+     "start_line": 202,
+     "end_line": 230,
+     "names": [
+      "Dependencies with yield > Early exit and `scope` > `scope` for sub-dependencies"
+     ],
+     "score": 0.1396103896103896
+    },
+    {
+     "path": "docs/en/docs/advanced/advanced-dependencies.md",
+     "start_line": 107,
+     "end_line": 137,
+     "names": [
+      "Advanced Dependencies > Dependencies with `yield`, `HTTPException`, `except` and Background Tasks > Dependencies with `yield` and `StreamingResponse`, Technical Details > Use Cases with Early Exit Code"
+     ],
+     "score": 0.13257575757575757
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L197-198",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L204-208",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md:L218-229",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers points 1 through 4: exit-code ordering, function scope closing before response, request scope closing after response, and the sub-dependency rule. It states them accurately with the reasoning given in the docs.",
+      "groundedness": "Every factual claim about scope timing, sub-dependency rules, and the reason for ordering is shown in the cited docs text (L197-198, L204-208, L218-229). The sentence about using a closed resource is a reasonable inference from the stated reason, and it is presented as a consequence rather than a doc quote.",
+      "citations": "Citations point to the dependencies-with-yield.md lines that state the scope definitions, the sub-dependency rule, and the sequence diagram. The ranges match the claims closely."
+     },
+     "paid_usd": 0.001997575,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers points 1, 2, 3 and 4: exit-code ordering, function scope closing before response, request scope closing after, and the sub-dependency rule. Explains the reason clearly, though it says the late dependency's exit code 'could use a closed resource' which is the implied consequence.",
+      "groundedness": "Claims about scope semantics, the sub-dependency rule, the reason for it, and the diagram order all appear in the cited docs text. The 'closed resource' consequence is a reasonable reading of the stated reason, not an invented fact.",
+      "citations": "Citations point to the dependencies-with-yield.md ranges that show the scope definitions (L197-198), the sub-dependency rule (L204-208) and the sequence diagram (L218-229), all matching the claims. The first sentence about exit code ordering is uncited but is backed by L208."
+     },
+     "paid_usd": 0.00038001,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 0,
+   "identifiers_in_context": 0
+  },
+  {
+   "id": "d07",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "No, a plain `def` endpoint that does blocking I/O does not stall the event loop, so other requests keep being served. FastAPI runs it in a threadpool and awaits the result. In `run_endpoint_function`, a non-coroutine endpoint goes through `run_in_threadpool` instead of being called directly [fastapi/routing.py:L358-364]. The docs say the same: a `def` path operation \"is run in an external threadpool that is then awaited, instead of being called directly (as it would block the server)\" [docs/en/docs/async.md:L418], and \"they will be run in a threadpool so they don't block the event loop\" [fastapi/.agents/skills/fastapi/SKILL.md:L247].\n\nThe opposite case does stall the server. Blocking code inside an `async def` runs on the event loop itself: \"The logic will work, but will damage performance heavily\" [fastapi/.agents/skills/fastapi/SKILL.md:L249].\n\nThe context does not show the threadpool's size or limits. Under heavy concurrent blocking load, requests can still queue up waiting for a free worker, so the claim holds only as long as the pool has capacity.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.0022689900000000002,
+   "paid_usd": 0.0022689900000000002,
+   "seconds": 3.394837200001348,
+   "input_tokens": 16064,
+   "output_tokens": 687,
+   "context_tokens": 9279,
+   "blocks": [
+    {
+     "path": "tests/test_dependency_wrapped.py",
+     "start_line": 320,
+     "end_line": 323,
+     "names": [
+      "get_async_wrapped_endpoint"
+     ],
+     "score": 0.07272727272727274
+    },
+    {
+     "path": "tests/test_dependency_wrapped.py",
+     "start_line": 398,
+     "end_line": 401,
+     "names": [
+      "get_wrapped_endpoint_async_wrapper"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_dependency_wrapped.py",
+     "start_line": 404,
+     "end_line": 407,
+     "names": [
+      "get_async_wrapped_endpoint_async_wrapper"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2083,
+     "end_line": 2155,
+     "names": [
+      "FastAPI.put"
+     ],
+     "score": 0.046875
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 2461,
+     "end_line": 2520,
+     "names": [
+      "FastAPI.post"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 3958,
+     "end_line": 4017,
+     "names": [
+      "FastAPI.patch"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "tests/test_telemetry/test_http.py",
+     "start_line": 302,
+     "end_line": 328,
+     "names": [
+      "test_stream_completes_before_background_and_cleanup"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 351,
+     "end_line": 364,
+     "names": [
+      "run_endpoint_function"
+     ],
+     "score": 0.045454545454545456
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 884,
+     "end_line": 885,
+     "names": [
+      "_frontend_dependency_endpoint"
+     ],
+     "score": 0.037037037037037035
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3053,
+     "end_line": 3113,
+     "names": [
+      "APIRouter.api_route"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3402,
+     "end_line": 3461,
+     "names": [
+      "APIRouter.get"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 3779,
+     "end_line": 3851,
+     "names": [
+      "APIRouter.put"
+     ],
+     "score": 0.04411764705882353
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4161,
+     "end_line": 4233,
+     "names": [
+      "APIRouter.post"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4543,
+     "end_line": 4602,
+     "names": [
+      "APIRouter.delete"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 4920,
+     "end_line": 4979,
+     "names": [
+      "APIRouter.options"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 24,
+     "end_line": 30,
+     "names": [
+      "stream_raw"
+     ],
+     "score": 0.03333333333333333
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 42,
+     "end_line": 75,
+     "names": [
+      "_run_asgi_and_cancel"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 78,
+     "end_line": 83,
+     "names": [
+      "test_raw_stream_cancellation"
+     ],
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_stream_cancellation.py",
+     "start_line": 86,
+     "end_line": 89,
+     "names": [
+      "test_jsonl_stream_cancellation"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 329,
+     "end_line": 335,
+     "names": [
+      "slow_async_stream"
+     ],
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_sse.py",
+     "start_line": 338,
+     "end_line": 342,
+     "names": [
+      "slow_sync_stream"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "tests/test_telemetry/conftest.py",
+     "start_line": 64,
+     "end_line": 69,
+     "names": [
+      "server_spans"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_dependency_after_yield_raise.py",
+     "start_line": 64,
+     "end_line": 68,
+     "names": [
+      "test_broken_return_finishes"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "tests/test_tutorial/test_advanced_middleware/test_tutorial003.py",
+     "start_line": 7,
+     "end_line": 9,
+     "names": [
+      "large"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "tests/test_dependency_after_yield_streaming.py",
+     "start_line": 121,
+     "end_line": 130,
+     "names": [
+      "test_broken_session_stream_no_raise"
+     ],
+     "score": 0.0380952380952381
+    },
+    {
+     "path": "tests/test_dependency_after_yield_websockets.py",
+     "start_line": 56,
+     "end_line": 60,
+     "names": [
+      "websocket_endpoint_broken"
+     ],
+     "score": 0.034782608695652174
+    },
+    {
+     "path": "tests/test_dependency_yield_scope.py",
+     "start_line": 209,
+     "end_line": 212,
+     "names": [
+      "test_router_level_dep_scope_function"
+     ],
+     "score": 0.02666666666666667
+    },
+    {
+     "path": "docs/en/docs/async.md",
+     "start_line": 404,
+     "end_line": 414,
+     "names": [
+      "Concurrency and async / await > Very Technical Details"
+     ],
+     "score": 0.10027472527472528
+    },
+    {
+     "path": "docs/en/docs/async.md",
+     "start_line": 416,
+     "end_line": 422,
+     "names": [
+      "Concurrency and async / await > Very Technical Details > Path operation functions"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/en/docs/async.md",
+     "start_line": 432,
+     "end_line": 444,
+     "names": [
+      "Concurrency and async / await > Very Technical Details > Other utility functions"
+     ],
+     "score": 0.10119047619047619
+    },
+    {
+     "path": "fastapi/.agents/skills/fastapi/SKILL.md",
+     "start_line": 225,
+     "end_line": 251,
+     "names": [
+      "FastAPI > Async vs Sync *path operations*"
+     ],
+     "score": 0.13942307692307693
+    },
+    {
+     "path": "docs/en/docs/advanced/stream-data.md",
+     "start_line": 85,
+     "end_line": 109,
+     "names": [
+      "Stream Data > A Custom `PNGStreamingResponse` > Files and Async"
+     ],
+     "score": 0.13333333333333333
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "fastapi/routing.py:L358-364",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/async.md:L418",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/.agents/skills/fastapi/SKILL.md:L247",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/.agents/skills/fastapi/SKILL.md:L249",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    false,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States reference point 1 (plain def runs in threadpool and is awaited, not blocking the server) and point 3 (async def only when no blocking I/O, via the SKILL.md warning). Does not state point 2 (recommended for libraries that do I/O without await), so it misses one of three points.",
+      "groundedness": "Claims about run_endpoint_function, the docs quote, and the SKILL.md quotes are all in the context. The statement that requests can queue under heavy load is hedged as a limit the context does not show, which is honest; the claim that the threadpool's size is not shown is true of the context.",
+      "citations": "Cites routing.py L358-364 for the branch that uses run_in_threadpool, async.md L418 for the quote, and SKILL.md L247 and L249 for the quoted text; all shown in the context. Citation for the threadpool quote used L418, which is correct, though the L-range format used in the answer is shorter than the context's ranges, which is acceptable."
+     },
+     "paid_usd": 0.0021614,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers reference points 1 (plain def runs in threadpool and is awaited, not blocking) and 3 (async def only when no blocking I/O, via the SKILL.md warning); it does not state reference point 2 (plain def recommended for I/O libraries without await).",
+      "groundedness": "Claims about run_endpoint_function, the docs quotes, and the SKILL.md quotes are all in the context; the threadpool capacity caveat is honestly marked as not shown in the context.",
+      "citations": "Citations match the shown lines: routing.py L358-364 shows the run_in_threadpool branch, async.md L418 and SKILL.md L247/L249 contain the quoted text. The first claim is cited to L358-364 and the code is at those lines."
+     },
+     "paid_usd": 0.00036506,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/async.md"
+   ],
+   "points_in_context": [
+    true,
+    false,
+    true
+   ],
+   "identifiers": 2,
+   "identifiers_in_context": 2
+  },
+  {
+   "id": "d08",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Mount a second **FastAPI** application inside the main one as a sub-application. Each app then keeps its own OpenAPI schema and docs UI. The docs describe this as a main app plus one or more mounted sub-applications, each with its own OpenAPI and docs UIs [docs/en/docs/advanced/sub-applications.md:L1-3]. In the example, the main app's docs are at `/docs` and show only its own path operations. The sub-application's docs are at `/subapi/docs`, under the `/subapi` prefix [docs/en/docs/advanced/sub-applications.md:L47-53].\n\nThe code that creates these docs routes is in `FastAPI.setup`. It registers an `openapi` route at `openapi_url`, a Swagger UI route at `docs_url`, and a ReDoc route at `redoc_url` on each app instance [fastapi/applications.py:L1143-1157], [fastapi/applications.py:L1158-1174], [fastapi/applications.py:L1186-1195]. Each app's `openapi()` builds its schema from its own routes [fastapi/applications.py:L1121-1138]. So a sub-application with its own `FastAPI` instance gets its own `/openapi.json` and docs, separate from the main app's.\n\nThe context does not include the `mount` call itself, so the exact mounting code is not shown. The sub-application page describes the result, but the blocks do not show how the mount is written.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.00240309,
+   "paid_usd": 0.00240309,
+   "seconds": 4.712260000000242,
+   "input_tokens": 16167,
+   "output_tokens": 929,
+   "context_tokens": 9371,
+   "blocks": [
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 48,
+     "end_line": 62,
+     "names": [
+      "FastAPI"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 241,
+     "end_line": 391,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 799,
+     "end_line": 881,
+     "names": [
+      "FastAPI.__init__"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1107,
+     "end_line": 1140,
+     "names": [
+      "FastAPI.openapi"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/applications.py",
+     "start_line": 1142,
+     "end_line": 1195,
+     "names": [
+      "FastAPI.setup"
+     ],
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "tests/test_openapi_servers.py",
+     "start_line": 1,
+     "end_line": 14,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 9,
+     "end_line": 19,
+     "names": [
+      "_html_safe_json"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "fastapi/openapi/docs.py",
+     "start_line": 123,
+     "end_line": 194,
+     "names": [
+      "get_swagger_ui_html"
+     ],
+     "score": 0.06630434782608696
+    },
+    {
+     "path": "tests/test_dependency_duplicates.py",
+     "start_line": 85,
+     "end_line": 160,
+     "names": [
+      "test_openapi_schema"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_additional_responses_union_duplicate_anyof.py",
+     "start_line": 44,
+     "end_line": 124,
+     "names": [
+      "test_openapi_schema"
+     ],
+     "score": 0.05714285714285714
+    },
+    {
+     "path": "tests/test_local_docs.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05333333333333334
+    },
+    {
+     "path": "tests/test_local_docs.py",
+     "start_line": 6,
+     "end_line": 15,
+     "names": [
+      "test_strings_in_generated_swagger"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_tutorial/test_configure_swagger_ui/test_tutorial002.py",
+     "start_line": 8,
+     "end_line": 38,
+     "names": [
+      "test_swagger_ui"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "tests/test_modules_same_name_body/app/main.py",
+     "start_line": 1,
+     "end_line": 8,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "fastapi/routing.py",
+     "start_line": 2302,
+     "end_line": 2327,
+     "names": [
+      "APIRouter"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_tutorial/test_header_param_models/test_tutorial003.py",
+     "start_line": 46,
+     "end_line": 82,
+     "names": [
+      "test_header_param_model_no_underscore"
+     ],
+     "score": 0.046153846153846156
+    },
+    {
+     "path": "tests/test_frontend.py",
+     "start_line": 887,
+     "end_line": 905,
+     "names": [
+      "test_global_priority_across_included_routers"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_tutorial/test_header_param_models/test_tutorial001.py",
+     "start_line": 25,
+     "end_line": 43,
+     "names": [
+      "test_header_param_model"
+     ],
+     "score": 0.04285714285714286
+    },
+    {
+     "path": "tests/test_modules_same_name_body/test_main.py",
+     "start_line": 29,
+     "end_line": 91,
+     "names": [
+      "test_openapi_schema"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "tests/test_tutorial/test_header_param_models/test_tutorial002.py",
+     "start_line": 25,
+     "end_line": 43,
+     "names": [
+      "test_header_param_model"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "fastapi/middleware/asyncexitstack.py",
+     "start_line": 6,
+     "end_line": 8,
+     "names": [
+      "AsyncExitStackMiddleware"
+     ],
+     "score": 0.039473684210526314
+    },
+    {
+     "path": "tests/test_tutorial/test_custom_docs_ui/test_tutorial002.py",
+     "start_line": 22,
+     "end_line": 27,
+     "names": [
+      "test_swagger_ui_html"
+     ],
+     "score": 0.024242424242424246
+    },
+    {
+     "path": "docs/en/docs/advanced/sub-applications.md",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "Sub Applications - Mounts"
+     ],
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "docs/en/docs/advanced/sub-applications.md",
+     "start_line": 31,
+     "end_line": 57,
+     "names": [
+      "Sub Applications - Mounts > Mounting a **FastAPI** application > Check the automatic API docs"
+     ],
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 359,
+     "end_line": 365,
+     "names": [
+      "FastAPI in Containers - Docker > Interactive API docs"
+     ],
+     "score": 0.09486607142857142
+    },
+    {
+     "path": "docs/en/docs/deployment/docker.md",
+     "start_line": 367,
+     "end_line": 373,
+     "names": [
+      "FastAPI in Containers - Docker > Alternative API docs"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "docs/en/docs/advanced/behind-a-proxy.md",
+     "start_line": 387,
+     "end_line": 452,
+     "names": [
+      "Behind a Proxy > Additional servers"
+     ],
+     "score": 0.07692307692307693
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/en/docs/advanced/sub-applications.md:L1-3",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/en/docs/advanced/sub-applications.md:L47-53",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/applications.py:L1143-1157",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/applications.py:L1158-1174",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/applications.py:L1186-1195",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "fastapi/applications.py:L1121-1138",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers point 1 (main app plus mounted sub-app) and point 3 (separate docs at /docs and /subapi/docs, main app showing only its own operations), but omits point 2's explicit mount at /subapi handling everything under that path and point 4 entirely (automatic root_path passing so the sub-app docs use the prefix). It explicitly admits the mount code is absent.",
+      "groundedness": "Claims about the docs page, setup routes, and openapi() building from its own routes are all in the context. The statement that a sub-app gets its own /openapi.json is a reasonable reading of setup(). Nothing stated as fact is invented.",
+      "citations": "Citations point at the right docs lines (L1-3, L47-53) and setup/openapi ranges (L1121-1138, L1143-1195), which show the claimed routes. The sub-application citation is slightly loose in that L47-53 covers the docs description, but it matches the claim."
+     },
+     "paid_usd": 0.0021848,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers point 1 (main app plus mounted sub-app) and point 3 (separate docs at /docs and /subapi/docs, each listing own operations). Misses point 2's explicit mount at /subapi handling everything under that path (it cites the prefix but not the mount-handling detail) and point 4 entirely: never says FastAPI passes the mount path as root_path to the sub-app.",
+      "groundedness": "Claims about the docs page, setup routes, and openapi() are shown in context. It correctly says the mount call is absent from the context. No unsupported factual claims stated as fact.",
+      "citations": "Citations generally match: sub-applications.md L1-3 and L47-53 for the docs layout, setup L1143-1195 for routes, openapi L1121-1138 for building from own routes. The claim about docs listing only own path operations is supported by L47-53."
+     },
+     "paid_usd": 0.00039858000000000005,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/en/docs/advanced/sub-applications.md"
+   ],
+   "points_in_context": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "identifiers": 5,
+   "identifiers_in_context": 5
+  },
+  {
+   "id": "d09",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "The fix is to bundle the package metadata into the Nuitka build, or to stop reading the version from metadata.\n\n1. **Add the distribution metadata to the build.** Add `--include-distribution-metadata=hello-cli` to the Nuitka command, using the name from `[project] name` in `pyproject.toml`. Use the distribution name (`hello-cli`), not the import name (`hello_cli`). [docs/standalone-apps-nuitka.md:L176-189]\n\n2. **Or pass the version explicitly.** Use `@click.version_option(version=\"0.0.1\")`. With `version` set, the decorator does not look up metadata. [docs/standalone-apps-nuitka.md:L191-196]\n\n**Why the error occurs:** When no `version` is given, the callback calls `importlib.metadata.version(package_name)`. If that raises `PackageNotFoundError`, Click tries `packages_distributions()` for the name. If that finds nothing, it raises `RuntimeError: '<name>' is not installed`. [src/click/decorators.py:L510-535] A compiled executable has no package metadata by default, so the lookup fails. [docs/standalone-apps-nuitka.md:L178-182]",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.00214729,
+   "paid_usd": 0.00214729,
+   "seconds": 3.655676799999128,
+   "input_tokens": 14936,
+   "output_tokens": 726,
+   "context_tokens": 9094,
+   "blocks": [
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 352,
+     "end_line": 377,
+     "names": [
+      "option"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 421,
+     "end_line": 480,
+     "names": [
+      "version_option"
+     ],
+     "score": 0.13484848484848483
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 482,
+     "end_line": 556,
+     "names": [
+      "version_option"
+     ],
+     "score": 0.13942307692307693
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 559,
+     "end_line": 598,
+     "names": [
+      "custom_version_option"
+     ],
+     "score": 0.08709273182957393
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 855,
+     "end_line": 882,
+     "names": [
+      "test_version_option_resolves_import_name_to_distribution"
+     ],
+     "score": 0.09464285714285714
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "names": [
+      "test_version_option_ambiguous_import_name_errors"
+     ],
+     "score": 0.10666666666666667
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 914,
+     "end_line": 931,
+     "names": [
+      "test_version_option_unknown_package_errors"
+     ],
+     "score": 0.1155844155844156
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 946,
+     "end_line": 954,
+     "names": [
+      "test_custom_version_option_receives_context"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "names": [
+      "_detect_program_name"
+     ],
+     "score": 0.10294117647058823
+    },
+    {
+     "path": "src/click/__init__.py",
+     "start_line": 76,
+     "end_line": 144,
+     "names": [
+      "__getattr__"
+     ],
+     "score": 0.07763157894736841
+    },
+    {
+     "path": "examples/repo/repo.py",
+     "start_line": 8,
+     "end_line": 8,
+     "names": [
+      "Repo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/repo/repo.py",
+     "start_line": 26,
+     "end_line": 57,
+     "names": [
+      "cli"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 388,
+     "end_line": 392,
+     "names": [
+      "BashComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 394,
+     "end_line": 425,
+     "names": [
+      "BashComplete._check_version"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 427,
+     "end_line": 429,
+     "names": [
+      "BashComplete.source"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1483,
+     "end_line": 1546,
+     "names": [
+      "Command.main"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2088,
+     "end_line": 2112,
+     "names": [
+      "Group.resolve_command"
+     ],
+     "score": 0.044329573934837094
+    },
+    {
+     "path": "tests/test_utils/test__detect_program_name.py",
+     "start_line": 1,
+     "end_line": 5,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_utils/test__detect_program_name.py",
+     "start_line": 15,
+     "end_line": 27,
+     "names": [
+      "test_detect_program_name"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/imagepipe/imagepipe.py",
+     "start_line": 23,
+     "end_line": 39,
+     "names": [
+      "process_commands"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 176,
+     "end_line": 191,
+     "names": [
+      "_find_binary_reader"
+     ],
+     "score": 0.0375
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 194,
+     "end_line": 209,
+     "names": [
+      "_find_binary_writer"
+     ],
+     "score": 0.03571428571428571
+    },
+    {
+     "path": "tests/typing/typing_version_option.py",
+     "start_line": 10,
+     "end_line": 13,
+     "names": [
+      "hello"
+     ],
+     "score": 0.03636363636363637
+    },
+    {
+     "path": "examples/naval/naval.py",
+     "start_line": 4,
+     "end_line": 12,
+     "names": [
+      "cli"
+     ],
+     "score": 0.036274509803921565
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 342,
+     "end_line": 346,
+     "names": [
+      "_patch_for_completion"
+     ],
+     "score": 0.034782608695652174
+    },
+    {
+     "path": "tests/test_utils/test__expand_args.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.02857142857142857
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 33,
+     "end_line": 95,
+     "names": [
+      "Standalone Application with Nuitka > Configuration"
+     ],
+     "score": 0.13461538461538464
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 97,
+     "end_line": 111,
+     "names": [
+      "Standalone Application with Nuitka > Entry Point"
+     ],
+     "score": 0.13020833333333331
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 176,
+     "end_line": 196,
+     "names": [
+      "Standalone Application with Nuitka > Package Metadata"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 198,
+     "end_line": 208,
+     "names": [
+      "Standalone Application with Nuitka > Lazily Loaded Subcommands"
+     ],
+     "score": 0.12142857142857143
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/standalone-apps-nuitka.md:L176-189",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L191-196",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/decorators.py:L510-535",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L178-182",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    false,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers points 1, 2, 3 and 5 (include-distribution-metadata with hello-cli, metadata cause, distribution name not import name, version= alternative). Point 4 (must pip install . in the build environment) is omitted, though the answer's 'bundle the metadata' framing implies it, so it misses one point.",
+      "groundedness": "Claims about the Nuitka flag, distribution name, and version= alternative are in the Nuitka doc excerpt. The explanation of the callback logic matches decorators.py lines 510-535. The claim 'If that finds nothing' is a correct reading of the else branch. No unsupported facts stated.",
+      "citations": "Citations point to the Nuitka doc lines 176-196 and 178-182, and to decorators.py 510-535, which show the claimed content. Ranges are accurate."
+     },
+     "paid_usd": 0.00201162,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers points 1, 2, 3 and 5 (the include flag with the distribution name, the missing metadata cause, and the explicit version alternative). Point 4, that the project must be installed with pip install . in the build environment, is missing from the answer.",
+      "groundedness": "Claims about the flag, the distribution name, the version parameter, and the callback's lookup flow all appear in the cited docs and decorators code. The answer does not add unsupported facts.",
+      "citations": "Citations point to the right docs sections (L176-196) and the callback lookup (L510-535), and the cited ranges show the stated claims. The 'pip install' requirement is not cited because the answer omits it."
+     },
+     "paid_usd": 0.00035392,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/standalone-apps-nuitka.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 4,
+   "identifiers_in_context": 4
+  },
+  {
+   "id": "d10",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "The slowdown comes from the `eval` setup. Using `eval` means the command runs and is evaluated every time a shell starts, which delays shell responsiveness [docs/shell-completion.md:L77]. The fix is to generate the completion script once, save it to a file, and source that file from the shell config [docs/shell-completion.md:L77-79].\n\nUsers can do this for each shell:\n\n- **Bash:** save the script with `_FOO_BAR_COMPLETE=bash_source foo-bar > ~/.foo-bar-complete.bash`, then source it from `~/.bashrc` with `. ~/.foo-bar-complete.bash` [docs/shell-completion.md:L90-96].\n- **Zsh:** save with `_FOO_BAR_COMPLETE=zsh_source foo-bar > ~/.foo-bar-complete.zsh`, then source it from `~/.zshrc` [docs/shell-completion.md:L104-110].\n- **Fish:** save directly to `~/.config/fish/completions/foo-bar.fish` [docs/shell-completion.md:L118].\n- **PowerShell:** save with `foo-bar | Out-File -Encoding utf8 ~/.foo-bar-complete.ps1`, then dot-source it from the profile [docs/shell-completion.md:L126-134].\n\nYou can also generate these files ahead of time and ship them with your program so users skip the generation step [docs/shell-completion.md:L78-79].",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.002262665,
+   "paid_usd": 0.002262665,
+   "seconds": 3.682653099998788,
+   "input_tokens": 15577,
+   "output_tokens": 796,
+   "context_tokens": 9322,
+   "blocks": [
+    {
+     "path": "src/click/core.py",
+     "start_line": 213,
+     "end_line": 264,
+     "names": [
+      "Context"
+     ],
+     "score": 0.04411764705882353
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 960,
+     "end_line": 1034,
+     "names": [
+      "Command"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1619,
+     "end_line": 1649,
+     "names": [
+      "Command._main_shell_completion"
+     ],
+     "score": 0.10561497326203209
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 19,
+     "end_line": 55,
+     "names": [
+      "shell_complete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 67,
+     "end_line": 86,
+     "names": [
+      "CompletionItem"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 104,
+     "end_line": 206,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 277,
+     "end_line": 304,
+     "names": [
+      "ShellComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 318,
+     "end_line": 324,
+     "names": [
+      "ShellComplete.func_name"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 388,
+     "end_line": 392,
+     "names": [
+      "BashComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 394,
+     "end_line": 425,
+     "names": [
+      "BashComplete._check_version"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 427,
+     "end_line": 429,
+     "names": [
+      "BashComplete.source"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 431,
+     "end_line": 441,
+     "names": [
+      "BashComplete.get_completion_args"
+     ],
+     "score": 0.03225806451612903
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 443,
+     "end_line": 444,
+     "names": [
+      "BashComplete.format_completion"
+     ],
+     "score": 0.038461538461538464
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 453,
+     "end_line": 463,
+     "names": [
+      "ZshComplete.get_completion_args"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 465,
+     "end_line": 476,
+     "names": [
+      "ZshComplete.format_completion"
+     ],
+     "score": 0.058823529411764705
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 479,
+     "end_line": 483,
+     "names": [
+      "FishComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 499,
+     "end_line": 513,
+     "names": [
+      "FishComplete.format_completion"
+     ],
+     "score": 0.10256410256410256
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 516,
+     "end_line": 523,
+     "names": [
+      "PowerShellComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 537,
+     "end_line": 547,
+     "names": [
+      "PowerShellComplete.format_completion"
+     ],
+     "score": 0.06857366771159874
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 550,
+     "end_line": 557,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.045454545454545456
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 580,
+     "end_line": 581,
+     "names": [
+      "get_completion_class"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 1,
+     "end_line": 4,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.05263157894736842
+    },
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 36,
+     "end_line": 47,
+     "names": [
+      "list_users"
+     ],
+     "score": 0.08542319749216301
+    },
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 50,
+     "end_line": 53,
+     "names": [
+      "select_user"
+     ],
+     "score": 0.05303030303030303
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 24,
+     "end_line": 26,
+     "names": [
+      "_get_completions"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 576,
+     "end_line": 596,
+     "names": [
+      "test_files_closed"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 599,
+     "end_line": 604,
+     "names": [
+      "test_fish_format_completion_escapes_help"
+     ],
+     "score": 0.08000000000000002
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 923,
+     "end_line": 949,
+     "names": [
+      "launch"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 993,
+     "end_line": 1024,
+     "names": [
+      "pause"
+     ],
+     "score": 0.03571428571428571
+    },
+    {
+     "path": "src/click/_termui_impl.py",
+     "start_line": 797,
+     "end_line": 864,
+     "names": [
+      "open_url"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/termui/termui.py",
+     "start_line": 103,
+     "end_line": 107,
+     "names": [
+      "open"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/types.py",
+     "start_line": 915,
+     "end_line": 952,
+     "names": [
+      "File"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_utils/test_open_file.py",
+     "start_line": 100,
+     "end_line": 117,
+     "names": [
+      "test_open_file_atomic_permissions_new_file"
+     ],
+     "score": 0.046153846153846156
+    },
+    {
+     "path": "docs/faqs.md",
+     "start_line": 160,
+     "end_line": 184,
+     "names": [
+      "Frequently Asked Questions > General > Tab completion during interactive prompts"
+     ],
+     "score": 0.14583333333333331
+    },
+    {
+     "path": "docs/shell-completion.md",
+     "start_line": 21,
+     "end_line": 137,
+     "names": [
+      "Shell Completion > Enabling Completion"
+     ],
+     "score": 0.1396103896103896
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/shell-completion.md:L77",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L77-79",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L90-96",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L104-110",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L118",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L126-134",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/shell-completion.md:L78-79",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States all four reference points: write the script to a file and source it instead of eval, the slowdown is from eval running every shell start, the Bash save-and-source-in-bashrc example, and shipping pre-generated files with the program.",
+      "groundedness": "Every claim matches docs/shell-completion.md lines 77-79, 90-96, 104-110, 118, and 126-134; the Fish and PowerShell details are shown there too. No invented facts.",
+      "citations": "Citations point at the correct docs/shell-completion.md ranges and the cited lines show the stated claims. The Zsh citation L104-110 covers the save and source lines, and the Fish citation L118 is accurate."
+     },
+     "paid_usd": 0.002068095,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers all four reference points: write script to file and source it instead of eval, eval runs the command each shell start, the Bash example with ~/.bashrc, and shipping pre-generated files with the program.",
+      "groundedness": "Every stated claim (eval runs every shell start, per-shell commands, Fish path, PowerShell Out-File and dot-sourcing, shipping files ahead of time) appears in docs/shell-completion.md as shown; nothing invented.",
+      "citations": "Citations point to the correct docs/shell-completion.md ranges: L77 for the eval slowdown, L77-79 for the file approach and pre-generation, L90-96 for Bash, L104-110 for Zsh, L118 for Fish, L126-134 for PowerShell. Minor looseness only in the Bash/Zsh/PowerShell ranges, which are accurate."
+     },
+     "paid_usd": 0.00039352999999999995,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/shell-completion.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 0,
+   "identifiers_in_context": 0
+  },
+  {
+   "id": "d11",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Package the app as an installable distribution with a console entry point, and let the installer create the command.\n\n1. **Describe the project in `pyproject.toml`.** The docs say to use this file to describe the project and how it is built into a package [docs/entry-points.md:L10-11]. The example declares the project name, version, and a `click` dependency, plus a `[build-system]` section [docs/standalone-apps-nuitka.md:L70-85].\n\n2. **Map the command name to a Python function.** Under `[project.scripts]`, the example sets `hello-cli = \"hello_cli.app:main\"` [docs/standalone-apps-nuitka.md:L79-80]. The name on the left becomes the command, and the right side points to the Click command in `app.py` [docs/standalone-apps-nuitka.md:L52-65].\n\n3. **Install the project.** Run `pip install .` in the project directory [docs/standalone-apps-nuitka.md:L89-90]. The installer then creates an executable script for the entry point. Installers generate these wrappers for Windows as well, so the command works there too [docs/quickstart.md:L184-185]. Entry point scripts also work in a virtualenv on Unix without activating it [docs/quickstart.md:L187-189].\n\nUsers then run `hello-cli` directly instead of `python hello.py`. The docs recommend this over telling users to run a script [docs/entry-points.md:L7-8].\n\nThe context shows only the example and the overview. It does not include the full entry-points reference, so details such as other script options or the exact installer behavior are not covered here.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.0023620900000000003,
+   "paid_usd": 0.0023620900000000003,
+   "seconds": 4.883490099999108,
+   "input_tokens": 15688,
+   "output_tokens": 967,
+   "context_tokens": 9427,
+   "blocks": [
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 430,
+     "end_line": 469,
+     "names": [
+      "format_filename"
+     ],
+     "score": 0.04411764705882353
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "names": [
+      "_detect_program_name"
+     ],
+     "score": 0.11818181818181818
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 605,
+     "end_line": 654,
+     "names": [
+      "_expand_args"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/complex/complex/cli.py",
+     "start_line": 1,
+     "end_line": 7,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04
+    },
+    {
+     "path": "examples/complex/complex/cli.py",
+     "start_line": 27,
+     "end_line": 28,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.09090909090909091
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 960,
+     "end_line": 1034,
+     "names": [
+      "Command"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1463,
+     "end_line": 1471,
+     "names": [
+      "Command.main"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1483,
+     "end_line": 1546,
+     "names": [
+      "Command.main"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1651,
+     "end_line": 1653,
+     "names": [
+      "Command.__call__"
+     ],
+     "score": 0.07692307692307693
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1821,
+     "end_line": 1860,
+     "names": [
+      "Group.command"
+     ],
+     "score": 0.038461538461538464
+    },
+    {
+     "path": "examples/complex/complex/commands/cmd_init.py",
+     "start_line": 1,
+     "end_line": 3,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_command_decorators.py",
+     "start_line": 6,
+     "end_line": 13,
+     "names": [
+      "test_command_no_parens"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_command_decorators.py",
+     "start_line": 16,
+     "end_line": 33,
+     "names": [
+      "test_custom_command_no_parens"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 136,
+     "end_line": 138,
+     "names": [
+      "command"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 993,
+     "end_line": 1024,
+     "names": [
+      "pause"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 434,
+     "end_line": 517,
+     "names": [
+      "test_no_state_leaks"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "examples/aliases/aliases.py",
+     "start_line": 1,
+     "end_line": 4,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "tests/test_utils/test__detect_program_name.py",
+     "start_line": 15,
+     "end_line": 27,
+     "names": [
+      "test_detect_program_name"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 540,
+     "end_line": 544,
+     "names": [
+      "isatty"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/termui/termui.py",
+     "start_line": 138,
+     "end_line": 141,
+     "names": [
+      "pause"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_commands.py",
+     "start_line": 329,
+     "end_line": 346,
+     "names": [
+      "test_aliased_command_canonical_name"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "tests/test_testing.py",
+     "start_line": 547,
+     "end_line": 564,
+     "names": [
+      "test_isolation_flushes_unflushed_stderr"
+     ],
+     "score": 0.04285714285714286
+    },
+    {
+     "path": "tests/test_normalization.py",
+     "start_line": 53,
+     "end_line": 63,
+     "names": [
+      "test_command_normalization"
+     ],
+     "score": 0.042105263157894736
+    },
+    {
+     "path": "src/click/_termui_impl.py",
+     "start_line": 423,
+     "end_line": 446,
+     "names": [
+      "_resolve_pager_command"
+     ],
+     "score": 0.041666666666666664
+    },
+    {
+     "path": "tests/test_termui.py",
+     "start_line": 687,
+     "end_line": 700,
+     "names": [
+      "_run_get_pager_file_with_real_pager"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "src/click/types.py",
+     "start_line": 65,
+     "end_line": 120,
+     "names": [
+      "ParamType"
+     ],
+     "score": 0.039473684210526314
+    },
+    {
+     "path": "examples/completion/completion.py",
+     "start_line": 56,
+     "end_line": 56,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.03571428571428571
+    },
+    {
+     "path": "docs/entry-points.md",
+     "start_line": 1,
+     "end_line": 18,
+     "names": [
+      "Packaging Entry Points"
+     ],
+     "score": 0.14583333333333331
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 33,
+     "end_line": 95,
+     "names": [
+      "Standalone Application with Nuitka > Configuration"
+     ],
+     "score": 0.1291208791208791
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 113,
+     "end_line": 148,
+     "names": [
+      "Standalone Application with Nuitka > Building"
+     ],
+     "score": 0.09967320261437909
+    },
+    {
+     "path": "docs/quickstart.md",
+     "start_line": 176,
+     "end_line": 195,
+     "names": [
+      "Quickstart > Switching to Entry Points"
+     ],
+     "score": 0.10817307692307693
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/entry-points.md:L10-11",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L70-85",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L79-80",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L52-65",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/standalone-apps-nuitka.md:L89-90",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/quickstart.md:L184-185",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/quickstart.md:L187-189",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/entry-points.md:L7-8",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    false,
+    false,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers the pyproject.toml entry point under [project.scripts] with the import-path mapping, the installer-created executable, and the build-system section. It omits the editable-install advice (`pip install -e .`) and does not name flit_core explicitly as the backend (it cites the build-system block without naming it), so it misses a couple of reference points.",
+      "groundedness": "Claims about the pyproject example, [project.scripts], pip install ., installer wrappers, and virtualenv behavior are all in the docs excerpts. The statement that the context lacks the full entry-points reference is true. Nothing stated as fact is invented.",
+      "citations": "Citations point to the right docs ranges: entry-points.md intro, the Nuitka pyproject and install blocks, and the quickstart entry-point paragraphs. The entry-points.md:L10-11 citation for the pyproject description is accurate. Citations are precise and show the claims."
+     },
+     "paid_usd": 0.0021264199999999995,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 3,
+      "groundedness": 4,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "Covers pyproject.toml, [project.scripts] entry point, installer creating executables, and [build-system]. Misses the 'module:function' explanation as a general rule (it does show hello_cli.app:main) and the pip install -e . development tip, and the build backend name flit_core is not explicitly named as such in the answer.",
+      "groundedness": "Claims are mostly drawn from the docs shown; the claim that the installer creates wrappers and that venv works without activation are in the quickstart text. The statement that the build section uses flit_core is not stated, so little beyond context is asserted. Minor: 'The docs recommend this over telling users to run a script' is roughly supported by the quickstart.",
+      "citations": "Most claims carry citations and the ranges shown match the content (e.g., L79-80 for scripts, L89-90 for pip install, L184-189 for wrappers). The entry-points.md:L10-11 citation is accurate; the L7-8 citation matches the recommendation text."
+     },
+     "paid_usd": 0.00041886,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/entry-points.md"
+   ],
+   "points_in_context": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "identifiers": 2,
+   "identifiers_in_context": 2
+  },
+  {
+   "id": "d12",
+   "type": "install",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "Prefer feature detection over checking the version number. The Click docs say that looking at the version is often more brittle and leads to more complicated code, and recommend using `if` or `try` blocks to choose between the new and old pattern [docs/support-multiple-versions.md:L15-17].\n\nIf you do need the version, read it with `importlib.metadata.version(\"click\")`. The docs name this as the standardized way to get the version of any installed package [docs/support-multiple-versions.md:L19-20]. Don't use `click.__version__`: Click deprecates that attribute and says it will be removed in Click 9.1 [src/click/__init__.py:L112-122].\n\nThe context does not show which Click release added which feature, so it cannot tell you which version numbers to branch on. Feature detection is the better choice here, since you would otherwise have to look up that mapping yourself.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.001969715,
+   "paid_usd": 0.001969715,
+   "seconds": 2.8745022999992216,
+   "input_tokens": 14453,
+   "output_tokens": 491,
+   "context_tokens": 9004,
+   "blocks": [
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 352,
+     "end_line": 377,
+     "names": [
+      "option"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 421,
+     "end_line": 480,
+     "names": [
+      "version_option"
+     ],
+     "score": 0.13068181818181818
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 482,
+     "end_line": 556,
+     "names": [
+      "version_option"
+     ],
+     "score": 0.12379807692307693
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 559,
+     "end_line": 598,
+     "names": [
+      "custom_version_option"
+     ],
+     "score": 0.07347826086956522
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 855,
+     "end_line": 882,
+     "names": [
+      "test_version_option_resolves_import_name_to_distribution"
+     ],
+     "score": 0.1
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 885,
+     "end_line": 911,
+     "names": [
+      "test_version_option_ambiguous_import_name_errors"
+     ],
+     "score": 0.12272727272727274
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 914,
+     "end_line": 931,
+     "names": [
+      "test_version_option_unknown_package_errors"
+     ],
+     "score": 0.09714285714285714
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 934,
+     "end_line": 943,
+     "names": [
+      "test_custom_version_option"
+     ],
+     "score": 0.03793103448275862
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 946,
+     "end_line": 954,
+     "names": [
+      "test_custom_version_option_receives_context"
+     ],
+     "score": 0.0380952380952381
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 338,
+     "end_line": 344,
+     "names": [
+      "ShellComplete.source"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 388,
+     "end_line": 392,
+     "names": [
+      "BashComplete"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 394,
+     "end_line": 425,
+     "names": [
+      "BashComplete._check_version"
+     ],
+     "score": 0.061758893280632415
+    },
+    {
+     "path": "src/click/shell_completion.py",
+     "start_line": 427,
+     "end_line": 429,
+     "names": [
+      "BashComplete.source"
+     ],
+     "score": 0.0673374613003096
+    },
+    {
+     "path": "src/click/__init__.py",
+     "start_line": 76,
+     "end_line": 144,
+     "names": [
+      "__getattr__"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 32,
+     "end_line": 33,
+     "names": [
+      "_posixify"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 472,
+     "end_line": 518,
+     "names": [
+      "get_app_dir"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 550,
+     "end_line": 602,
+     "names": [
+      "_detect_program_name"
+     ],
+     "score": 0.04252873563218391
+    },
+    {
+     "path": "src/click/_termui_impl.py",
+     "start_line": 423,
+     "end_line": 446,
+     "names": [
+      "_resolve_pager_command"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 1,
+     "end_line": 9,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "tests/test_deprecations.py",
+     "start_line": 12,
+     "end_line": 50,
+     "names": [
+      "test_attr_deprecated"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "tests/typing/typing_version_option.py",
+     "start_line": 1,
+     "end_line": 7,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_shell_completion.py",
+     "start_line": 342,
+     "end_line": 346,
+     "names": [
+      "_patch_for_completion"
+     ],
+     "score": 0.04350282485875706
+    },
+    {
+     "path": "examples/naval/naval.py",
+     "start_line": 4,
+     "end_line": 12,
+     "names": [
+      "cli"
+     ],
+     "score": 0.04093567251461988
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 503,
+     "end_line": 533,
+     "names": [
+      "__getattr__"
+     ],
+     "score": 0.038461538461538464
+    },
+    {
+     "path": "docs/support-multiple-versions.md",
+     "start_line": 1,
+     "end_line": 11,
+     "names": [
+      "Supporting Multiple Versions"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/support-multiple-versions.md",
+     "start_line": 13,
+     "end_line": 20,
+     "names": [
+      "Supporting Multiple Versions > Use Feature Detection"
+     ],
+     "score": 0.14102564102564102
+    },
+    {
+     "path": "docs/standalone-apps-nuitka.md",
+     "start_line": 176,
+     "end_line": 196,
+     "names": [
+      "Standalone Application with Nuitka > Package Metadata"
+     ],
+     "score": 0.12379807692307693
+    },
+    {
+     "path": "docs/faqs.md",
+     "start_line": 106,
+     "end_line": 129,
+     "names": [
+      "Frequently Asked Questions > General > `UnicodeEncodeError` on Windows > For library authors"
+     ],
+     "score": 0.10250000000000001
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/support-multiple-versions.md:L15-17",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/support-multiple-versions.md:L19-20",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/__init__.py:L112-122",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States all four reference points: prefer feature detection over version checks, version checks are brittle/complicated, use if/try blocks, and importlib.metadata.version for the version if needed.",
+      "groundedness": "Every claim about the docs (brittle, if/try, importlib.metadata.version standardized) matches docs/support-multiple-versions.md; the __version__ deprecation and Click 9.1 removal match __init__.py; the statement that the context lacks release-to-feature mapping is true.",
+      "citations": "Citations point to the correct lines: L15-17 for brittleness and if/try, L19-20 for importlib.metadata, and L112-122 for the __version__ deprecation. The 'Click 9.1' detail is in L116-117, which falls within the cited range."
+     },
+     "paid_usd": 0.001916445,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "States all four reference points: prefer feature detection over version checks, version checks are brittle/complicated, use if/try blocks, and use importlib.metadata.version if the version is needed.",
+      "groundedness": "The claims about the docs, importlib.metadata, and the __version__ deprecation (removal in 9.1) are all shown in the context; the statement that the context does not show which release added which feature is true.",
+      "citations": "Cited ranges match: L15-17 covers feature detection and if/try, L19-20 covers importlib.metadata.version, and L112-122 covers the __version__ deprecation. The citations are accurate."
+     },
+     "paid_usd": 0.00031540999999999996,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/support-multiple-versions.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 1,
+   "identifiers_in_context": 1
+  },
+  {
+   "id": "d13",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "A subcommand gets the plugin's object by default, not the root's. A child context inherits its parent's `obj` only when it is given none. Click therefore needs an explicit lookup to reach the root's object.\n\n- **Default inheritance:** In `Context.__init__`, `obj` is copied from the parent only when it is `None` [src/click/core.py:L383-387]. The plugin group's context sets its own `obj`, so its children inherit that object, not the root's [src/click/core.py:L383-387].\n- **Walking up to the root:** `find_root` follows `parent` links to the outermost context [src/click/core.py:L737-742]. Its `obj` is the root's object, provided the root set one.\n- **Finding a specific type:** `make_pass_decorator(Type)` looks up the object by type. It calls `ctx.find_object(object_type)` and raises if nothing is found [src/click/decorators.py:L81-91]. The docs describe this as searching for the last level whose object was of that type, so a `Repo` object is found past the plugin's context [docs/complex.md:L157-164]. The body of `find_object` is not in the context, so I cannot show its exact search order.\n- **Manual walk:** The docs also say `context.parent` can be used to reach a parent's context [docs/commands.md:L91-93].\n\nSo in the subcommand, either use `@click.make_pass_decorator(RootObjType)` to get the nearest object of that type, or walk `ctx.parent` (or call `ctx.find_root().obj`) to reach the root's object directly.",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.002377165,
+   "paid_usd": 0.002377165,
+   "seconds": 4.769193900001483,
+   "input_tokens": 15759,
+   "output_tokens": 980,
+   "context_tokens": 9356,
+   "blocks": [
+    {
+     "path": "src/click/core.py",
+     "start_line": 213,
+     "end_line": 264,
+     "names": [
+      "Context"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 345,
+     "end_line": 427,
+     "names": [
+      "Context.__init__"
+     ],
+     "score": 0.06291172595520422
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 737,
+     "end_line": 742,
+     "names": [
+      "Context.find_root"
+     ],
+     "score": 0.1047979797979798
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 845,
+     "end_line": 851,
+     "names": [
+      "Context._make_sub_context"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 861,
+     "end_line": 911,
+     "names": [
+      "Context.invoke"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1036,
+     "end_line": 1078,
+     "names": [
+      "Command.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1400,
+     "end_line": 1414,
+     "names": [
+      "Command.invoke"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1671,
+     "end_line": 1728,
+     "names": [
+      "Group"
+     ],
+     "score": 0.08035714285714285
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1730,
+     "end_line": 1783,
+     "names": [
+      "Group.__init__"
+     ],
+     "score": 0.06166150670794634
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1785,
+     "end_line": 1801,
+     "names": [
+      "Group.to_info_dict"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1959,
+     "end_line": 1963,
+     "names": [
+      "Group.get_command"
+     ],
+     "score": 0.08333333333333333
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2020,
+     "end_line": 2086,
+     "names": [
+      "Group.invoke"
+     ],
+     "score": 0.0925287356321839
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2088,
+     "end_line": 2112,
+     "names": [
+      "Group.resolve_command"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2159,
+     "end_line": 2167,
+     "names": [
+      "CommandCollection.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 137,
+     "end_line": 160,
+     "names": [
+      "test_basic_group"
+     ],
+     "score": 0.07954545454545454
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 163,
+     "end_line": 172,
+     "names": [
+      "test_group_commands_dict"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 175,
+     "end_line": 184,
+     "names": [
+      "test_group_from_list"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 39,
+     "end_line": 59,
+     "names": [
+      "test_get_context_objects"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 62,
+     "end_line": 82,
+     "names": [
+      "test_get_context_objects_no_ensuring"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "examples/aliases/aliases.py",
+     "start_line": 42,
+     "end_line": 68,
+     "names": [
+      "AliasedGroup.get_command"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/decorators.py",
+     "start_line": 51,
+     "end_line": 97,
+     "names": [
+      "make_pass_decorator"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "docs/complex.md",
+     "start_line": 70,
+     "end_line": 113,
+     "names": [
+      "Complex Applications > Building a Git Clone > The Root Command"
+     ],
+     "score": 0.1304945054945055
+    },
+    {
+     "path": "docs/complex.md",
+     "start_line": 143,
+     "end_line": 182,
+     "names": [
+      "Complex Applications > Building a Git Clone > Interleaved Commands"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/commands.md",
+     "start_line": 48,
+     "end_line": 97,
+     "names": [
+      "Advanced Groups and Context > Nested Handling and Contexts"
+     ],
+     "score": 0.14102564102564102
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "src/click/core.py:L383-387",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L383-387",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L737-742",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/decorators.py:L81-91",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/complex.md:L157-164",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/commands.md:L91-93",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers points 1 (make_pass_decorator instead of pass_obj), 2 (find_object search, though it only mentions it indirectly), and 3 (default obj inheritance means subcommand gets plugin's object). It omits point 4 (error raised unless ensure=True), though it mentions raising. It also suggests find_root().obj as an alternative, which is not a reference point but is consistent with the code.",
+      "groundedness": "Claims about __init__ obj inheritance, find_root, and make_pass_decorator raising are shown in context. The docs citation is grounded. The claim that find_root().obj gives the root's object 'provided the root set one' is reasoned from code. The answer explicitly says find_object's body is not in context, which is honest. The statement that make_pass_decorator 'raises if nothing is found' is shown (lines 86-91) but ensure behavior is only partly mentioned.",
+      "citations": "Citations mostly match: L383-387 shows obj inheritance, L737-742 find_root, decorators L81-91 for find_object and error, docs for the search description. The docs citation for 'context.parent' at L91-93 is accurate. The 'walking up to root' claim is cited to find_root correctly."
+     },
+     "paid_usd": 0.002183695,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers point 1 (make_pass_decorator instead of pass_obj), point 2 (find_object search up linked contexts, though it hedges on the body), and point 3 (default obj inheritance means the plugin object is received). It omits point 4 (error raised unless ensure=True) in the answer's prose, though it mentions 'raises if nothing is found' and the code shows ensure. Overall most points are stated without contradiction.",
+      "groundedness": "Claims about obj inheritance, find_root, and make_pass_decorator raising are shown in context. The claim that 'the docs describe this as searching for the last level' is supported. The claim that ctx.find_root().obj gives root's object is an inference from the shown code and marked as such only partly; the statement that the root's obj is 'the root's object, provided the root set one' is grounded. The claim that find_object searches upward is hedged as not shown, which is honest.",
+      "citations": "Citations mostly match: L383-387 shows obj inheritance, L737-742 find_root, decorators L81-91 shows ensure and find_object/raise, docs ranges match. The cite for 'raises if nothing is found' at L81-91 is accurate. The docs citation for context.parent is accurate (L91-93). Minor looseness: the complex.md cite is right region."
+     },
+     "paid_usd": 0.00047135000000000005,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/complex.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "identifiers": 5,
+   "identifiers_in_context": 5
+  },
+  {
+   "id": "d14",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "The first callback to run is the one for the eager option the user typed first. If no eager option was typed, it is the non-eager option the user typed first.\n\nThe order comes from `iter_params_for_processing`. It sorts the declared parameters by a key of `(not is_eager, index in invocation order)`. Eager parameters get `not is_eager == False`, so they sort ahead of non-eager ones. Within each group, the position in the user's typed order decides [src/click/core.py:L163-171]. Parameters the user never typed get `inf` as their index, so they fall to the end of their group, and Python's stable sort keeps them in declaration order [src/click/core.py:L163-171].\n\n`Command.parse_args` runs this sorted list and calls `handle_parse_result` on each parameter in turn [src/click/core.py:L1372-1375]. The context does not show the body of `handle_parse_result`, so the callback invocation itself is not confirmed here, only the order in which parameters are processed.\n\nExamples from the test table: with declared `-a, -c` (non-eager) and typed `-c` first, the order is `-c, -a`. With eager `-b, -d` and typed `-d` first, the order is `-d, -b` [tests/test_commands.py:L359-383]. The docs say the same: eager parameters run first in the order typed, and missing parameters fire last [docs/click-concepts.md:L37-40, L60-65].",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.002119815,
+   "paid_usd": 0.002119815,
+   "seconds": 4.701813899999252,
+   "input_tokens": 14193,
+   "output_tokens": 856,
+   "context_tokens": 9214,
+   "blocks": [
+    {
+     "path": "src/click/core.py",
+     "start_line": 147,
+     "end_line": 171,
+     "names": [
+      "iter_params_for_processing"
+     ],
+     "score": 0.1396103896103896
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1367,
+     "end_line": 1398,
+     "names": [
+      "Command.parse_args"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3264,
+     "end_line": 3323,
+     "names": [
+      "Option._parse_decls"
+     ],
+     "score": 0.07698412698412699
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3683,
+     "end_line": 3695,
+     "names": [
+      "Option.process_value"
+     ],
+     "score": 0.07870370370370369
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 1675,
+     "end_line": 1734,
+     "names": [
+      "test_default_dual_option_callback"
+     ],
+     "score": 0.10333333333333333
+    },
+    {
+     "path": "tests/test_defaults.py",
+     "start_line": 135,
+     "end_line": 167,
+     "names": [
+      "test_shared_param_prefers_first_default"
+     ],
+     "score": 0.09321266968325792
+    },
+    {
+     "path": "tests/test_commands.py",
+     "start_line": 359,
+     "end_line": 419,
+     "names": [
+      "test_iter_params_for_processing"
+     ],
+     "score": 0.08653846153846155
+    },
+    {
+     "path": "tests/test_commands.py",
+     "start_line": 469,
+     "end_line": 533,
+     "names": [
+      "test_help_param_priority"
+     ],
+     "score": 0.09285714285714286
+    },
+    {
+     "path": "tests/test_basic.py",
+     "start_line": 732,
+     "end_line": 772,
+     "names": [
+      "test_evaluation_order"
+     ],
+     "score": 0.09208211143695016
+    },
+    {
+     "path": "tests/test_context.py",
+     "start_line": 378,
+     "end_line": 431,
+     "names": [
+      "test_multiple_eager_callbacks"
+     ],
+     "score": 0.08888888888888889
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 111,
+     "end_line": 117,
+     "names": [
+      "_split_opt"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 120,
+     "end_line": 124,
+     "names": [
+      "_normalize_opt"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 224,
+     "end_line": 239,
+     "names": [
+      "_OptionParser"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 470,
+     "end_line": 500,
+     "names": [
+      "_OptionParser._process_opts"
+     ],
+     "score": 0.06217948717948718
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 780,
+     "end_line": 811,
+     "names": [
+      "secho"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/typing/typing_version_option.py",
+     "start_line": 1,
+     "end_line": 7,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.021621621621621623
+    },
+    {
+     "path": "docs/click-concepts.md",
+     "start_line": 14,
+     "end_line": 68,
+     "names": [
+      "Click Concepts > Callback Evaluation Order"
+     ],
+     "score": 0.1590909090909091
+    },
+    {
+     "path": "docs/options.md",
+     "start_line": 569,
+     "end_line": 573,
+     "names": [
+      "Options > Option value resolution"
+     ],
+     "score": 0.0971933471933472
+    },
+    {
+     "path": "docs/options.md",
+     "start_line": 630,
+     "end_line": 644,
+     "names": [
+      "Options > Option value resolution > Slot arbitration"
+     ],
+     "score": 0.14102564102564102
+    },
+    {
+     "path": "docs/commands.md",
+     "start_line": 16,
+     "end_line": 46,
+     "names": [
+      "Advanced Groups and Context > Callback Invocation"
+     ],
+     "score": 0.11011904761904762
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "src/click/core.py:L163-171",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L163-171",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L1372-1375",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "tests/test_commands.py:L359-383",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/click-concepts.md:L37-40",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/click-concepts.md:L60-65",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers the eager-first rule, command-line order within groups, missing parameters firing last, and the first-occurrence rule for the repeated option, though the repeated-option point is absent. It answers the core question correctly.",
+      "groundedness": "Claims about the sort key, inf for untyped params, stable sort, parse_args calling handle_parse_result, and the docs are all shown in the context; the answer honestly notes handle_parse_result's body is not shown. The statement that Python's stable sort keeps declaration order is a reasonable reading of the code.",
+      "citations": "Citations point at the sort_key lines (L163-171), parse_args (L1372-1375), the test table (L359-383), and the docs (L37-40, L60-65), which match the claims. The test range cited for eager/non-eager examples is accurate."
+     },
+     "paid_usd": 0.0019118450000000001,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 4,
+      "groundedness": 4,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers eager-first, command-line order within groups, and missing params last (reference 3 is stated), but it omits the repeated-option rule (reference 4) and is correct on the other points.",
+      "groundedness": "Claims about the sort key, inf for untyped params, handle_parse_result calls, and test examples are all shown in context; the answer explicitly hedges that the callback body is not shown. The statement that Python's sort is stable is general knowledge, a minor unsupported claim.",
+      "citations": "Citations point at the right ranges: L163-171 for the sort key, L1372-1375 for parse_args, test table L359-383, and docs L37-40 and L60-65 for eager and missing-parameter rules. The docs cite is accurate."
+     },
+     "paid_usd": 0.00035325,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/click-concepts.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 3,
+   "identifiers_in_context": 3
+  },
+  {
+   "id": "d15",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "The docs give several reasons, all in `docs/why.md`:\n\n- **Nesting:** `argparse` \"does not allow proper nesting of commands by design\" [docs/why.md:L20-22].\n- **POSIX handling:** it has \"deficiencies when it comes to POSIX compliant argument handling\" [docs/why.md:L21-22].\n- **Guessing argument vs. option:** `argparse` guesses whether a token is an argument or an option. With incomplete command lines this becomes unpredictable, which conflicts with Click's goal of dispatching to subparsers [docs/why.md:L41-43].\n- **Interspersed arguments:** `argparse` cannot disable interspersed arguments, so Click could not safely implement its nested parsing [docs/why.md:L44-45].\n- **Variadic arguments:** the trade-offs `argparse` makes for variadic arguments were, in the authors' view, \"critical enough that a system like Click cannot even be implemented on top of it\" [docs/why.md:L90-93].\n\nFor these reasons Click implements its own parsing, modelled on `optparse` rather than `argparse` [docs/why.md:L20-21]. The parser's own docstring says the same thing: it is \"modelled after optparse\" [src/click/parser.py:L224-227].",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.00214699,
+   "paid_usd": 0.00214699,
+   "seconds": 3.3379144000009546,
+   "input_tokens": 15125,
+   "output_tokens": 677,
+   "context_tokens": 9031,
+   "blocks": [
+    {
+     "path": "src/click/parser.py",
+     "start_line": 1,
+     "end_line": 48,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.09722222222222221
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 51,
+     "end_line": 108,
+     "names": [
+      "_unpack_args"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 185,
+     "end_line": 189,
+     "names": [
+      "_Argument",
+      "_Argument.__init__"
+     ],
+     "score": 0.045454545454545456
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 224,
+     "end_line": 239,
+     "names": [
+      "_OptionParser"
+     ],
+     "score": 0.14090909090909093
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 241,
+     "end_line": 263,
+     "names": [
+      "_OptionParser.__init__"
+     ],
+     "score": 0.07142857142857142
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 298,
+     "end_line": 314,
+     "names": [
+      "_OptionParser.parse_args"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 316,
+     "end_line": 325,
+     "names": [
+      "_OptionParser._process_args_for_args"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 327,
+     "end_line": 361,
+     "names": [
+      "_OptionParser._process_args_for_options"
+     ],
+     "score": 0.08382352941176471
+    },
+    {
+     "path": "src/click/parser.py",
+     "start_line": 470,
+     "end_line": 500,
+     "names": [
+      "_OptionParser._process_opts"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/termui.py",
+     "start_line": 602,
+     "end_line": 613,
+     "names": [
+      "clear"
+     ],
+     "score": 0.06818181818181818
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1,
+     "end_line": 60,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.043478260869565216
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 558,
+     "end_line": 570,
+     "names": [
+      "Context.__exit__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 610,
+     "end_line": 636,
+     "names": [
+      "Context.meta"
+     ],
+     "score": 0.046875
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 960,
+     "end_line": 1034,
+     "names": [
+      "Command"
+     ],
+     "score": 0.06780303030303031
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1227,
+     "end_line": 1232,
+     "names": [
+      "Command.make_parser"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1367,
+     "end_line": 1398,
+     "names": [
+      "Command.parse_args"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1483,
+     "end_line": 1546,
+     "names": [
+      "Command.main"
+     ],
+     "score": 0.05201863354037267
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1671,
+     "end_line": 1728,
+     "names": [
+      "Group"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 2006,
+     "end_line": 2018,
+     "names": [
+      "Group.parse_args"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 3800,
+     "end_line": 3801,
+     "names": [
+      "Argument.add_to_parser"
+     ],
+     "score": 0.05555555555555555
+    },
+    {
+     "path": "tests/test_parser.py",
+     "start_line": 1,
+     "end_line": 5,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.06153846153846154
+    },
+    {
+     "path": "tests/test_parser.py",
+     "start_line": 22,
+     "end_line": 24,
+     "names": [
+      "test_parser_default_prefixes"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/globals.py",
+     "start_line": 49,
+     "end_line": 51,
+     "names": [
+      "pop_context"
+     ],
+     "score": 0.057692307692307696
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 540,
+     "end_line": 544,
+     "names": [
+      "isatty"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "examples/termui/termui.py",
+     "start_line": 132,
+     "end_line": 135,
+     "names": [
+      "clear"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_arguments.py",
+     "start_line": 245,
+     "end_line": 281,
+     "names": [
+      "test_required_argument"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_arguments.py",
+     "start_line": 405,
+     "end_line": 417,
+     "names": [
+      "test_argument_get_help_record_never_none"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 332,
+     "end_line": 333,
+     "names": [
+      "NoArgsIsHelpError"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/_textwrap.py",
+     "start_line": 11,
+     "end_line": 35,
+     "names": [
+      "_truncate_visible"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 125,
+     "end_line": 145,
+     "names": [
+      "test_formatting_empty_help_lines"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "docs/why.md",
+     "start_line": 1,
+     "end_line": 33,
+     "names": [
+      "Why Click?"
+     ],
+     "score": 0.13942307692307693
+    },
+    {
+     "path": "docs/why.md",
+     "start_line": 35,
+     "end_line": 45,
+     "names": [
+      "Why Click? > Why not Argparse?"
+     ],
+     "score": 0.1486013986013986
+    },
+    {
+     "path": "docs/why.md",
+     "start_line": 84,
+     "end_line": 96,
+     "names": [
+      "Why Click? > Why Hardcoded Behaviors?"
+     ],
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "docs/why.md",
+     "start_line": 98,
+     "end_line": 106,
+     "names": [
+      "Why Click? > Why No Auto Correction?"
+     ],
+     "score": 0.10238095238095238
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "docs/why.md:L20-22",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/why.md:L21-22",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/why.md:L41-43",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/why.md:L44-45",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/why.md:L90-93",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/why.md:L20-21",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/parser.py:L224-227",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "The answer covers all four reference points: guessing argument vs option, no disabling of interspersed args, no proper nesting and POSIX deficiencies, and variadic tradeoffs being critical enough to block Click. Nothing contradicts them.",
+      "groundedness": "All claims about argparse's behavior are backed by the docs/why.md text shown in the context. The claim that Click's parser is 'modelled after optparse' is shown in the parser docstring. No invented facts.",
+      "citations": "Citations mostly point to the right passages, but line ranges are loose: the nesting/POSIX bullet cites L20-22 when the nesting text is at L20-21 and POSIX at L21-22 (fine), the variadic quote is at L90-93 (correct), and the guessing/interspersed bullets cite L41-45 (correct). The 'modelled after optparse' cite L224-227 is correct. Minor imprecision only."
+     },
+     "paid_usd": 0.00204932,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 4
+     },
+     "reasons": {
+      "correctness": "The answer covers all four reference points: guessing arg vs option, no disabling of interspersed args, nesting and POSIX deficiencies, and variadic tradeoffs that block a Click implementation on argparse. Nothing contradicts them.",
+      "groundedness": "The claims match the quoted docs/why.md text. The claim that the parser docstring says it is 'modelled after optparse' is shown in parser.py:L224-227. The claim that Click 'implements its own parsing' is in docs/why.md. Everything stated as fact is in the context.",
+      "citations": "Citations point to the right docs/why.md passages (L20-22, L41-45, L90-93) and the parser docstring (L224-227). The L20-22 range for the nesting and POSIX claims is slightly loose, since the POSIX phrase spans L21-22, which the answer also cites. The 'Why Hardcoded Behaviors' text sits at L90-93 and is cited correctly."
+     },
+     "paid_usd": 0.00040024,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/why.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 0,
+   "identifiers_in_context": 0
+  },
+  {
+   "id": "d16",
+   "type": "architecture",
+   "source": "source",
+   "status": "ANSWERED",
+   "answer": "`Command.main` turns the usage error into output and an exit status. `UsageError.show` renders the text, and `UsageError` supplies the exit code.\n\n1. A usage error is a `ClickException` subclass. `UsageError` sets its exit code to 2 [src/click/exceptions.py:L77], and its `show` method prints the usage line, a \"Try ... for help\" hint, and the \"Error: ...\" message via `echo` [src/click/exceptions.py:L87-111]. Code such as `Context.fail` raises it [src/click/core.py:L811-817].\n2. `Command.main` catches it in its `except ClickException` branch. In standalone mode it stores `e.show` as the report callback and `e.exit_code` as the exit code [src/click/core.py:L1597-1601]. With `standalone_mode=False` it re-raises instead [src/click/core.py:L1598-1599].\n3. After the `try`, `main` calls `report()`, which runs `UsageError.show`, and then `sys.exit(exit_code)` [src/click/core.py:L1609-1612].\n\nThe documentation table gives the same behaviour: a `ClickException` leads to calling `show` and exiting with `exit_code` in standalone mode [docs/exceptions.md:L33].",
+   "model": "claude-haiku-5-5",
+   "from_cache": false,
+   "stop_reason": "end_turn",
+   "cost_usd": 0.0022876400000000005,
+   "paid_usd": 0.0022876400000000005,
+   "seconds": 3.929431199998362,
+   "input_tokens": 15649,
+   "output_tokens": 828,
+   "context_tokens": 9356,
+   "blocks": [
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 26,
+     "end_line": 32,
+     "names": [
+      "_format_possibilities"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 35,
+     "end_line": 42,
+     "names": [
+      "ClickException"
+     ],
+     "score": 0.05263157894736842
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 44,
+     "end_line": 49,
+     "names": [
+      "ClickException.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 57,
+     "end_line": 65,
+     "names": [
+      "ClickException.show"
+     ],
+     "score": 0.047619047619047616
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 68,
+     "end_line": 80,
+     "names": [
+      "UsageError"
+     ],
+     "score": 0.13502673796791445
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 82,
+     "end_line": 85,
+     "names": [
+      "UsageError.__init__"
+     ],
+     "score": 0.06666666666666667
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 87,
+     "end_line": 111,
+     "names": [
+      "UsageError.show"
+     ],
+     "score": 0.09803921568627451
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 114,
+     "end_line": 133,
+     "names": [
+      "BadParameter"
+     ],
+     "score": 0.05357142857142857
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 135,
+     "end_line": 144,
+     "names": [
+      "BadParameter.__init__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 262,
+     "end_line": 265,
+     "names": [
+      "NoSuchOption.format_message"
+     ],
+     "score": 0.03333333333333333
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 268,
+     "end_line": 275,
+     "names": [
+      "NoSuchCommand"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 298,
+     "end_line": 301,
+     "names": [
+      "NoSuchCommand.format_message"
+     ],
+     "score": 0.0625
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 338,
+     "end_line": 339,
+     "names": [
+      "NoArgsIsHelpError.show"
+     ],
+     "score": 0.05
+    },
+    {
+     "path": "src/click/exceptions.py",
+     "start_line": 366,
+     "end_line": 375,
+     "names": [
+      "Exit"
+     ],
+     "score": 0.0673076923076923
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 102,
+     "end_line": 104,
+     "names": [
+      "_echo_aborted"
+     ],
+     "score": 0.043478260869565216
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 213,
+     "end_line": 264,
+     "names": [
+      "Context"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 811,
+     "end_line": 817,
+     "names": [
+      "Context.fail"
+     ],
+     "score": 0.10576923076923078
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 823,
+     "end_line": 831,
+     "names": [
+      "Context.exit"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 960,
+     "end_line": 1034,
+     "names": [
+      "Command"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1094,
+     "end_line": 1101,
+     "names": [
+      "Command.get_usage"
+     ],
+     "score": 0.07323232323232323
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1103,
+     "end_line": 1157,
+     "names": [
+      "Command.get_params"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1159,
+     "end_line": 1165,
+     "names": [
+      "Command.format_usage"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1167,
+     "end_line": 1176,
+     "names": [
+      "Command.collect_usage_pieces"
+     ],
+     "score": 0.05654761904761904
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1548,
+     "end_line": 1617,
+     "names": [
+      "Command.main"
+     ],
+     "score": 0.13392857142857142
+    },
+    {
+     "path": "src/click/core.py",
+     "start_line": 1651,
+     "end_line": 1653,
+     "names": [
+      "Command.__call__"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_types/test_Path.py",
+     "start_line": 14,
+     "end_line": 34,
+     "names": [
+      "test_path_dash_no_byteswarning"
+     ],
+     "score": 0.05454545454545454
+    },
+    {
+     "path": "src/click/_compat.py",
+     "start_line": 354,
+     "end_line": 358,
+     "names": [
+      "get_text_stderr"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "src/click/utils.py",
+     "start_line": 240,
+     "end_line": 334,
+     "names": [
+      "echo"
+     ],
+     "score": 0.0
+    },
+    {
+     "path": "tests/test_abort_interrupt.py",
+     "start_line": 1,
+     "end_line": 18,
+     "names": [
+      "<module>"
+     ],
+     "score": 0.04739130434782609
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 148,
+     "end_line": 161,
+     "names": [
+      "test_formatting_usage_error"
+     ],
+     "score": 0.044444444444444446
+    },
+    {
+     "path": "tests/test_formatting.py",
+     "start_line": 200,
+     "end_line": 217,
+     "names": [
+      "test_formatting_usage_error_nested"
+     ],
+     "score": 0.047058823529411764
+    },
+    {
+     "path": "src/click/_termui_impl.py",
+     "start_line": 423,
+     "end_line": 446,
+     "names": [
+      "_resolve_pager_command"
+     ],
+     "score": 0.046875
+    },
+    {
+     "path": "tests/test_options.py",
+     "start_line": 2076,
+     "end_line": 2141,
+     "names": [
+      "test_dual_options_custom_type_sentinel_flag_value"
+     ],
+     "score": 0.046153846153846156
+    },
+    {
+     "path": "tests/test_stream_lifecycle.py",
+     "start_line": 340,
+     "end_line": 357,
+     "names": [
+      "test_invoke_with_thread_pool_and_exit"
+     ],
+     "score": 0.04000000000000001
+    },
+    {
+     "path": "docs/exceptions.md",
+     "start_line": 3,
+     "end_line": 16,
+     "names": [
+      "Exception Handling and Exit Codes"
+     ],
+     "score": 0.13502673796791445
+    },
+    {
+     "path": "docs/exceptions.md",
+     "start_line": 18,
+     "end_line": 42,
+     "names": [
+      "Exception Handling and Exit Codes > Where are Errors Handled?"
+     ],
+     "score": 0.1515151515151515
+    },
+    {
+     "path": "docs/exceptions.md",
+     "start_line": 44,
+     "end_line": 88,
+     "names": [
+      "Exception Handling and Exit Codes > What if I Don't Want That?"
+     ],
+     "score": 0.125
+    },
+    {
+     "path": "docs/exceptions.md",
+     "start_line": 90,
+     "end_line": 112,
+     "names": [
+      "Exception Handling and Exit Codes > Which Exceptions Exist?"
+     ],
+     "score": 0.13942307692307693
+    }
+   ],
+   "expected_files_in_context": [
+    true
+   ],
+   "place_in_context": false,
+   "citations": [
+    {
+     "text": "src/click/exceptions.py:L77",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/exceptions.py:L87-111",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L811-817",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L1597-1601",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L1598-1599",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "src/click/core.py:L1609-1612",
+     "valid": true,
+     "reason": ""
+    },
+    {
+     "text": "docs/exceptions.md:L33",
+     "valid": true,
+     "reason": ""
+    }
+   ],
+   "uncited": false,
+   "points_mentioned": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "judgements": [
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 1,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "The answer covers all four points: Command.main handles ClickException subclasses, calls show and exits with exit_code in standalone mode, UsageError is a subclass, and standalone_mode=False re-raises. It adds accurate detail about UsageError's exit code of 2.",
+      "groundedness": "Every stated claim is in the shown code: UsageError exit_code 2, show printing usage/hint/Error via echo, Context.fail raising UsageError, the except ClickException branch, report() and sys.exit. The docs claim is also shown. The answer makes no unsupported facts.",
+      "citations": "Citations match the code: L77 shows exit_code=2, L87-111 is UsageError.show, L811-817 is Context.fail, L1597-1601 is the ClickException branch, L1598-1599 re-raise, L1609-1612 report and exit, and docs L33 is the ClickException row. One small issue: the answer says 'L1598-1599' for the non-standalone raise, which is correct."
+     },
+     "paid_usd": 0.00212227,
+     "from_cache": false
+    },
+    {
+     "judge": "claude-haiku-5-5",
+     "repeat": 2,
+     "scores": {
+      "correctness": 5,
+      "groundedness": 5,
+      "citations": 5
+     },
+     "reasons": {
+      "correctness": "Covers all four reference points: Command.main handles ClickException subclasses, standalone mode calls show and exits with exit_code, UsageError is a subclass, and standalone_mode=False re-raises. Adds a correct note that UsageError sets exit code 2.",
+      "groundedness": "Claims match the shown code: UsageError exit_code 2, show via echo, Context.fail raising UsageError, main's except branch, report call and sys.exit. The docs table claim is also shown. The claim that main stores e.show and e.exit_code is shown at L1601.",
+      "citations": "Citations point to the correct ranges: L77 for exit_code, L87-111 for show, L811-817 for fail, L1597-1601 and L1598-1599 for the handler, L1609-1612 for report and exit, and docs L33 for the table row."
+     },
+     "paid_usd": 0.00038104,
+     "from_cache": false
+    }
+   ],
+   "expected_files": [
+    "docs/exceptions.md"
+   ],
+   "points_in_context": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "identifiers": 8,
+   "identifiers_in_context": 8
+  }
+ ]
+}

@@ -40,6 +40,7 @@ def test_chunk_kinds_are_the_decided_set():
         "class_header",
         "method",
         "class_block",
+        "doc_section",
     ]
 
 
@@ -90,13 +91,20 @@ def test_invalid_part_is_rejected(part, count):
         make_chunk(part=part, part_count=count)
 
 
+def test_a_section_of_documentation_may_lack_a_name():
+    assert make_chunk(kind=ChunkKind.DOC_SECTION, qualname=None).qualname is None
+    assert make_chunk(kind=ChunkKind.DOC_SECTION, qualname="A > B").includes == ()
+
+
 def test_module_chunk_has_no_qualname():
     assert make_chunk(kind=ChunkKind.MODULE, qualname=None).qualname is None
     with pytest.raises(ValueError, match="qualname"):
         make_chunk(kind=ChunkKind.MODULE, qualname="f")
 
 
-@pytest.mark.parametrize("kind", [k for k in ChunkKind if k is not ChunkKind.MODULE])
+@pytest.mark.parametrize(
+    "kind", [k for k in ChunkKind if k not in (ChunkKind.MODULE, ChunkKind.DOC_SECTION)]
+)
 def test_other_chunks_need_a_qualname(kind):
     with pytest.raises(ValueError, match="qualname"):
         make_chunk(kind=kind, qualname=None)

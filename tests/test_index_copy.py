@@ -31,7 +31,7 @@ def indexed(monkeypatch, tmp_path):
     ):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(source)
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     return tmp_path
 
 
@@ -130,6 +130,25 @@ def test_the_command_copies_verifies_and_says_so(indexed, monkeypatch):
     assert first.exit_code == 0, first.output
     assert "The server holds the same index." in first.stdout
     assert again.exit_code == 0, again.output
+
+
+def test_the_command_copies_the_documentation_as_well(indexed, monkeypatch):
+    (indexed / "repo" / "README.md").write_bytes(b"# Guide\n\n## Install\n\nRun it.\n")
+    assert runner.invoke(app, ["index"]).exit_code == 0
+    opened = cli.connect
+
+    def connect(settings):
+        if settings.qdrant_url:  # the "server" of the test is another folder
+            return QdrantClient(path=str(indexed / "server"))
+        return opened(settings)
+
+    monkeypatch.setattr(cli, "connect", connect)
+    monkeypatch.setattr(cli.QdrantClient, "get_collections", lambda self: None, raising=False)
+
+    result = runner.invoke(app, ["copy-index"])
+
+    assert result.exit_code == 0, result.output
+    assert "(test_chunks)" in result.stdout and "(test_chunks_docs)" in result.stdout
 
 
 def test_the_command_needs_a_local_index_and_a_server_collection_to_verify(indexed, monkeypatch):

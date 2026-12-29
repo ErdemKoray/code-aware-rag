@@ -1,4 +1,5 @@
-// POST /query and its events.
+// POST /repos/{repo}/query and its events.
+import { endpoint } from "./repo.js";
 
 export class ServiceProblem extends Error {
   constructor(code, detail) {
@@ -11,7 +12,7 @@ export class ServiceProblem extends Error {
 export async function* ask(question, signal) {
   let response;
   try {
-    response = await fetch("/query", {
+    response = await fetch(endpoint("/query"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),

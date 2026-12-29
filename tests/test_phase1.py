@@ -206,7 +206,7 @@ def isolated_settings(monkeypatch):
 
 
 def test_the_command_prints_the_report(repo):
-    result = runner.invoke(app, ["phase1-report", "--no-timings", "--repo", str(repo)])
+    result = runner.invoke(app, ["phase1-report", "--no-timings"], env={"REPO_PATH": str(repo)})
 
     assert result.exit_code == 0
     assert result.output.startswith("# Phase 1 report")
@@ -217,7 +217,9 @@ def test_the_command_writes_the_report_to_a_file(repo, tmp_path):
     target = tmp_path / "out" / "phase1.md"
 
     result = runner.invoke(
-        app, ["phase1-report", "--no-timings", "--repo", str(repo), "--output", str(target)]
+        app,
+        ["phase1-report", "--no-timings", "--output", str(target)],
+        env={"REPO_PATH": str(repo)},
     )
 
     assert result.exit_code == 0
@@ -227,14 +229,14 @@ def test_the_command_writes_the_report_to_a_file(repo, tmp_path):
 
 
 def test_the_command_measures_timings_by_default(repo):
-    result = runner.invoke(app, ["phase1-report", "--repo", str(repo)])
+    result = runner.invoke(app, ["phase1-report"], env={"REPO_PATH": str(repo)})
 
     assert result.exit_code == 0
     assert "| scan |" in result.output
 
 
 def test_the_command_fails_for_a_missing_directory(tmp_path):
-    result = runner.invoke(app, ["phase1-report", "--repo", str(tmp_path / "nope")])
+    result = runner.invoke(app, ["phase1-report"], env={"REPO_PATH": str(tmp_path / "nope")})
 
     assert result.exit_code == 2
     assert "is not a directory" in result.output

@@ -124,7 +124,7 @@ def command_setup(monkeypatch, tmp_path):
         (repo / name).write_bytes(source)
     queries = tmp_path / "queries.txt"
     queries.write_text("read_items\nshout\n", encoding="utf-8")
-    runner.invoke(app, ["index", "--repo", str(repo)])
+    runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)})
     monkeypatch.setattr(cli, "make_embedder", no_embedder)
     return repo, queries
 

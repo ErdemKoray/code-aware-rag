@@ -84,8 +84,13 @@ def test_a_run_can_pay_nothing():
 
 
 def test_the_runs_cover_both_golden_sets_and_the_held_out_set(tmp_path: Path):
-    names = [name for name, _, _ in _commands(tmp_path)]
+    commands = _commands(tmp_path)
+    names = [name for name, _ in commands]
     assert names[-1] == "held-out"
+    for name, arguments in commands:  # every step names its repository
+        assert arguments[arguments.index("--repo") + 1] == (
+            "click" if "click" in name else "fastapi"
+        )
     for repo in ("fastapi", "click"):
         for part in ("golden dense", "golden sparse", "golden hybrid", "context recall"):
             assert f"{repo} {part}" in names

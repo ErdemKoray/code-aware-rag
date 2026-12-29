@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code-Aware RAG: ask how FastAPI works</title>
-<meta name="description" content="Ask how FastAPI works. Answers are written from its source code, with footnotes that open the lines they rest on.">
+<meta name="description" content="Ask how FastAPI works. Answers are written from its source code and documentation, with footnotes that open the lines they rest on.">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/stix.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
@@ -14,6 +14,7 @@
 <header class="top wrap">
   <strong>Code-Aware RAG</strong>
   <nav aria-label="Page">
+    <label id="repositories" class="repositories" hidden>Repository <select id="repo"></select></label>
     <a href="#how">How it works</a>
     <a href="https://github.com/ErdemKoray/code-aware-rag">GitHub</a>
   </nav>
@@ -22,7 +23,7 @@
 <main class="wrap">
   <section class="opening" aria-label="Ask">
     <div>
-      <h1>Ask how FastAPI works. The answer is written from its source code, with footnotes that open the lines it rests on.</h1>
+      <h1>Ask how FastAPI works. The answer is written from its source code and documentation, with footnotes that open the lines it rests on.</h1>
       <form id="ask">
         <label class="unseen" for="question">Your question about FastAPI’s code</label>
         <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about FastAPI’s code" spellcheck="false" enterkeyhint="go"></textarea>
@@ -80,8 +81,8 @@
         <ol class="line">
           <li><b>Search</b> Two rankings, by meaning and by exact words, are joined into one.</li>
           <li class="graph"><b>Follow</b> The graph adds what the best results depend on: the class of a method, a function it calls.</li>
-          <li><b>Pack</b> Whole pieces fill a budget of 8,000 tokens, the most important first.</li>
-          <li class="cite"><b>Answer and check</b> Claude answers from that code only. Every footnote is checked to lie inside it.</li>
+          <li><b>Pack</b> Whole pieces fill a budget of 8,000 tokens, the most important first. Up to 1,500 tokens of the documentation go on top.</li>
+          <li class="cite"><b>Answer and check</b> Claude answers from that text only. Every footnote is checked to lie inside it.</li>
         </ol>
       </div>
     </div>
@@ -91,7 +92,7 @@
       <div>
         <p>Each part was measured on questions with known answers, and the results are published as they came out, the disappointing ones too.</p>
         <p>What helps answers most is getting the right code to the model. Cutting along the syntax tree ranks that code higher, but did not by itself make the answers more correct.</p>
-        <p>The six questions above were chosen because they are answered well. Over 50 questions the average was 3.42 out of 5, measured before the token budget was filled and scored by a Claude model, not by people.</p>
+        <p data-recorded>The six questions above were chosen because they are answered well. Over 50 questions the average was 3.42 out of 5, measured before the token budget was filled and scored by a Claude model, not by people.</p>
       </div>
       <table>
         <thead><tr><th scope="col">What was added</th><th scope="col">Without</th><th scope="col">With</th></tr></thead>

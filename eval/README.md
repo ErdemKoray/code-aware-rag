@@ -36,6 +36,8 @@ A number seen once is no longer unseen, so every use is listed here:
 |---|---|---|
 | 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
 | 22 | is the Qdrant server with the copied index the same as the local index? (rule below) | yes: the held-out results are the same; one golden sparse score differs by one float32 step (1.09e-5) |
+| 23 | documentation in the context: the winner of the rule, `extra`, on the held-out contexts (step 4 of the rule below) | no expected file or symbol is lost (0 of 25) |
+| 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
 
 **Rule of sprint 22, committed before measuring.** The four configurations of the held-out
 evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything
@@ -69,9 +71,124 @@ instruction was that of `g01`-`g15` with these changes: two questions of each ty
 and settings a feature relies on (click has no `Depends`). `tests/test_click_set.py` checks every
 file, symbol, line range, quote and term against the clone.
 
+## The documentation set (`docs.jsonl`)
+
+16 questions, `d01`-`d16`, that the English Markdown of a repository answers: 8 about FastAPI and 8
+about click, of each 4 about installing and running (`install`) and 4 about how the pieces fit
+together (`architecture`). The fields are `id`, `repo`, `type`, `question`, `expected` (a list of
+`{file, heading}`: the section from that heading to the next one of any level answers it) and
+`note`. `tests/test_docs_set.py` checks every file and heading against the clones. The set is used
+to choose how documentation enters the context (below), so what it says about the chosen way
+flatters it.
+
+**Who wrote it (sprint 23).** A fresh subagent, told to read only the English documentation of the
+two clones (`docs/en/docs/` and `README.md` of FastAPI, `docs/` and `README.md` of click) and no
+release notes. Its report says it opened nothing else. It also says its session was not blank: the
+tool it runs in had put this project's `CLAUDE.md`, the recent commit titles and excerpts of the
+owner's messages, with the plan for this set, into its context. They hold no question, code or
+result, and it says it did not use them. That is its word; its tool calls were not read back. The
+16 lines are saved as it wrote them.
+
+**Key points** (`docs_notes.jsonl`, sprint 23, for the check of answers below). Same format as
+`answer_notes.jsonl`, but the lines are Markdown of the clones. A second fresh subagent wrote
+them from the two clones' English documentation and the questions with their expected sections,
+before any answer existed. All 62 points pass `verify_note`, and each was read beside its cited
+lines; none was changed. **It was not blind to the project:** the tool it runs in had put
+`CLAUDE.md`, the git status with recent commit titles and the owner's message that approves the
+check and asks for its rule into its context. It saw no result and says it used none of this; its
+tool calls were not read back.
+
+## The rule for documentation in the context (sprint 23, committed before measuring)
+
+Code and documentation are kept in separate collections. The documentation of a question is the
+first 5 results of the same hybrid search (same fusion settings) in the documentation collection of
+the repository; they may take at most 1,500 tokens, taken in the order of their rank, and a section
+that does not fit is skipped.
+
+Candidates:
+
+- **A, off.** The context of a question holds code only, as today. Documentation only when asked.
+- **B, gate.** When the best dense score (cosine) of the documentation is more than the best dense
+  score of the code plus a margin, the documentation takes its share of the 8,000 tokens and the
+  code is packed into the rest; otherwise as A. Every margin from -0.10 to 0.10 in steps of 0.01 is a
+  candidate.
+- **C, share.** As B with the gate always open.
+- **D, extra.** The code context of A, unchanged, and the documentation on top of the 8,000 tokens.
+
+Measures: for each of the 50 FastAPI golden and 10 click golden questions, which expected files and
+expected symbols are in the context (a symbol is when a block of its file overlaps its lines). For
+each of the 16 documentation questions, a **file hit** (a block of at least one expected file) and a
+**section hit** (a block overlaps an expected section).
+
+1. A candidate is dropped when any of the 60 code questions loses an expected file or symbol that A
+   has in its context.
+2. Of the others, the one with the most file hits wins; it must have at least 13 of 16. On a tie:
+   more section hits, then fewer code golden questions whose context text changes, then B before C
+   before D, and for B the larger margin.
+3. No candidate that fits: A.
+4. A winner other than A is then run once on the 25 held-out questions (contexts only). If any of
+   them loses an expected file or symbol that A has, the default is A.
+5. If the winner changes the context text of a golden code question, retrieval does not show that
+   the answers stay as good: it becomes the default only after a check of answers that the owner
+   approves with its estimate; without that, A.
+
+Retrieval of the documentation alone (dense, sparse, hybrid; Hit@5, Hit@10, MRR) is reported as
+well. It chooses nothing.
+
+**Result** ([reports/docs_context.md](../reports/docs_context.md)). Steps 1-3 choose `extra`: the
+code context unchanged and the documentation on top; no code question loses anything, 16 of 16 file
+hits and 14 of 16 section hits. Step 4: on the held-out set nothing is lost. Step 5: the context text
+of all 60 code questions changes, so the default stayed `off` until the owner approved the check of
+answers below.
+
+## The rule for making `extra` the default (sprint 23, committed before any answer of this check)
+
+This is the check of answers of step 5. It compares two arms on the same questions: **off** (the
+context of today) and **extra**. The answers are written by `claude-haiku-5-5` with the settings of
+`rag ask`; the judge is `claude-haiku-5-5` with the rubric `j2`, and judges every answer twice. A
+question's score in an arm is the mean of its two **correctness** scores, and its difference is
+extra minus off. Answers and judgements already in the caches are used as they are.
+
+Four sets: the FastAPI golden set (50), click (10), the held-out set (25) and the documentation set
+(16, with the key points of `docs_notes.jsonl`, written and checked before any answer).
+
+`extra` becomes the default only when **all** of these hold:
+
+1. **Code questions, mean.** The mean difference is at least -0.10 on the FastAPI golden set, at
+   least -0.20 on click (10 questions: one point on one question is already 0.10) and at least
+   -0.10 on the held-out set. Each set counts on its own.
+2. **Code questions, large drops.** At most **3** of the 85 questions of these three sets (taken
+   together) drop by 2 points or more.
+3. **Documentation questions.** The mean difference is at least +0.50.
+
+If one does not hold, the default stays `off`. Groundedness, citations, context size and cost are
+reported and decide nothing. The check is run once: no answer is made again to get another result,
+and no threshold is changed afterwards. A question with no readable judgement in an arm is left out
+of both and named; with more than two such questions in a set the rule does not hold.
+
+**Condition 2 was changed before any answer was made**, at the owner's request: it read "no
+question drops by more than 1 point", which the noise of writing and judging could fail on its own.
+The 3 comes from the noise measured on saved golden and click runs (no held-out run was opened):
+
+| Compared | Pairs | Differ by 1 | Differ by 2 or more |
+|---|---:|---:|---:|
+| one answer judged twice ([judge reliability](../reports/judge-reliability.md) and the click runs) | 120 | 20 | 0 |
+| the answer written again, from the same context or one sharing 80% of its blocks | 12 | 3 | 0 |
+
+Nothing of 2 points was seen in 132 pairs, which still allows a rate of up to 3/132 = 2.3% (95%),
+half of it downwards. At that rate, noise alone gives more than 2 such drops among 85 questions 7%
+of the time and more than 3 under 2% of the time: 3 is the smallest number that noise passes less
+than once in twenty. The weak point: only 12 of the pairs vary the writing of the answer, so the
+noise of writing may be larger than measured.
+
+**Result** ([reports/docs_answers.md](../reports/docs_answers.md), $0.79). Every condition holds:
+mean difference +0.11 on the FastAPI golden set, 0.00 on click, -0.02 on the held-out set, +1.78 on
+the documentation questions; no code question drops by 2 points or more. **`CONTEXT_DOCS` is
+`extra` by default** from here on.
+
 ## Schema
 
-One JSON object per line. Unknown fields are rejected.
+One JSON object per line of the golden and held-out sets. Unknown fields are rejected.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|

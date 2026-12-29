@@ -131,6 +131,7 @@ def test_the_api_key_never_shows_in_the_settings_text(monkeypatch):
 
 def test_graph_db_path_defaults_to_the_index_folder_and_can_be_set(monkeypatch):
     monkeypatch.delenv("GRAPH_DB_PATH", raising=False)
+    monkeypatch.delenv("INDEX_DIR", raising=False)
     assert Settings(_env_file=None).graph_db_path.as_posix() == "data/index/graph.sqlite"
 
     monkeypatch.setenv("GRAPH_DB_PATH", "elsewhere/g.sqlite")

@@ -26,7 +26,7 @@ from typing import Any
 from qdrant_client import QdrantClient, models
 from qdrant_client.local.qdrant_local import QdrantLocal
 
-from coderag.chunking.model import Chunk
+from coderag.chunking.model import Chunk, ChunkKind
 from coderag.config import Settings
 from coderag.index.sparse import DEFAULT_AVERAGE_LENGTH, SparseEncoder, SparseVec, document_text
 
@@ -92,7 +92,7 @@ class Hit:
 
 
 def payload_of(chunk: Chunk, fingerprint: str, model: str) -> dict[str, Any]:
-    return {
+    payload = {
         "chunk_id": chunk.id,
         "file_path": chunk.path,
         "qualified_name": chunk.qualname,
@@ -106,6 +106,9 @@ def payload_of(chunk: Chunk, fingerprint: str, model: str) -> dict[str, Any]:
         "text_hash": fingerprint,
         "embedding_model": model,
     }
+    if chunk.kind is ChunkKind.DOC_SECTION:  # code points keep the payload they have
+        payload |= {"language": "markdown", "includes": list(chunk.includes)}
+    return payload
 
 
 def payload_for(chunk: Chunk, embedding_text: str, model: str) -> dict[str, Any]:

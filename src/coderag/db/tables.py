@@ -1,7 +1,9 @@
-"""The tables of the database (S22): what happened (`events`) and what was spent (`spend`).
+"""The tables of the database: what happened (`events`) and what was spent (`spend`, S22), the
+registered repositories (`repos`) and what became of each of their files (`repo_files`, S23).
 
-Neither holds content: no question, no answer, no code. Counts, names of repositories and models,
-codes and money. The migrations in `db/migrations` make these tables; a test keeps the two equal.
+None holds content: no question, no answer, no code. Counts, names and paths of repositories,
+files and models, codes and money. The migrations in `db/migrations` make these tables; a test
+keeps the two equal.
 """
 
 from sqlalchemy import (
@@ -73,4 +75,32 @@ spend = Table(
     Column("source_key", String(64)),
     UniqueConstraint("source_key"),
     Index(None, "time"),
+)
+
+repos = Table(
+    "repos",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("root", String(1000), nullable=False),  # the source folder
+    Column("collection", String(200), nullable=False),  # of the code
+    Column("docs_collection", String(200), nullable=False),
+    Column("data_dir", String(1000), nullable=False),  # manifests, graph, caches
+    Column("created", DateTime(timezone=True), nullable=False),  # UTC
+    UniqueConstraint("collection"),
+    UniqueConstraint("docs_collection"),
+    UniqueConstraint("data_dir"),
+)
+
+repo_files = Table(
+    "repo_files",
+    metadata,
+    Column("repo", String(64), primary_key=True),
+    Column("path", String(1000), primary_key=True),
+    Column("tier", String(16), nullable=False),  # code, docs, excluded
+    Column("reason", String(32)),  # why it is excluded
+    Column("language", String(16)),
+    Column("adapter", String(32)),  # what reads it
+    Column("size_bytes", BigInteger),
+    Column("sha256", String(64)),  # of the indexed documentation files
+    Column("chunks", Integer, nullable=False),
 )

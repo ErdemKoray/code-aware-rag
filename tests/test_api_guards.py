@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from service_helpers import DIM, MODEL, index_it, make_engine, service_env
 
 from coderag.api.app import create_app
+from coderag.chunking.model import ChunkKind
 from coderag.config import Settings
 from coderag.embed.fake import FakeEmbedder
 from coderag.generate.fake import FakeGenerator
@@ -42,7 +43,7 @@ def public(settings):
     "body", [{}, {"recreate": True}, {"include_tests": False}, {"dry_run": True}]
 )
 def test_indexing_through_the_service_is_off_unless_asked_for(public, body):
-    response = public.post("/index", json=body)
+    response = public.post("/repos/repo/index", json=body)
 
     assert response.status_code == 403 and response.json()["code"] == "not_allowed"
     assert "API_INDEX_ENABLED" in response.json()["detail"]
@@ -60,7 +61,7 @@ def test_indexing_through_the_service_is_off_unless_asked_for(public, body):
     ],
 )
 def test_a_request_may_not_ask_for_more_than_the_settings_give(public, option):
-    response = public.post("/query", json={"question": "Where is read_items?", **option})
+    response = public.post("/repos/repo/query", json={"question": "Where is read_items?", **option})
 
     assert response.status_code == 403 and "API_ALLOW_COSTLY_OPTIONS" in response.json()["detail"]
 
@@ -68,8 +69,8 @@ def test_a_request_may_not_ask_for_more_than_the_settings_give(public, option):
 def test_a_request_may_ask_for_less(public):
     body = {"question": "Where is read_items?", "seeds": 2, "budget": 2000, "max_tokens": 500}
 
-    assert public.post("/query", json=body).status_code == 200
-    larger = public.post("/context", json={"query": "read_items", "budget": 20_000})
+    assert public.post("/repos/repo/query", json=body).status_code == 200
+    larger = public.post("/repos/repo/context", json={"query": "read_items", "budget": 20_000})
     assert larger.status_code == 403
 
 
@@ -92,10 +93,10 @@ def test_the_default_hosts_are_the_names_of_this_machine(settings):
 
 def test_an_unknown_kind_is_refused_and_a_known_one_filters(public):
     def search(kinds: list[str]):
-        return public.post("/search", json={"query": "read_items", "kinds": kinds})
+        return public.post("/repos/repo/search", json={"query": "read_items", "kinds": kinds})
 
     assert search(["x"]).status_code == 422
-    assert search(["function"] * 7).status_code == 422
+    assert search(["function"] * (len(ChunkKind) + 1)).status_code == 422
     hits = search(["function"]).json()["hits"]
     assert hits and {hit["kind"] for hit in hits} == {"function"}
 

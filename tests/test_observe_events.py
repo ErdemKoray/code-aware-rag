@@ -35,10 +35,10 @@ def kinds(settings):
 
 
 def test_a_search_a_context_and_an_answer_are_each_one_event(client, settings):
-    client.post("/search", json={"query": QUESTION})
-    client.post("/search", json={"query": QUESTION, "mode": "sparse"})
-    client.post("/context", json={"query": QUESTION})
-    client.post("/query", json={"question": QUESTION})
+    client.post("/repos/repo/search", json={"query": QUESTION})
+    client.post("/repos/repo/search", json={"query": QUESTION, "mode": "sparse"})
+    client.post("/repos/repo/context", json={"query": QUESTION})
+    client.post("/repos/repo/query", json={"question": QUESTION})
 
     assert kinds(settings) == [
         ("search", "api", "ok"),
@@ -66,7 +66,7 @@ def test_an_answer_that_is_refused_is_an_event_with_its_code(settings):
     )
     try:
         index_it(engine)
-        TestClient(create_app(engine)).post("/query", json={"question": QUESTION})
+        TestClient(create_app(engine)).post("/repos/repo/query", json={"question": QUESTION})
     finally:
         engine.close()
 
@@ -77,7 +77,7 @@ def test_a_search_that_fails_is_an_event_with_its_code(settings):
     engine = make_engine(settings, FakeGenerator())  # nothing was indexed
     try:
         client = TestClient(create_app(engine))
-        assert client.post("/search", json={"query": QUESTION}).status_code == 409
+        assert client.post("/repos/repo/search", json={"query": QUESTION}).status_code == 409
     finally:
         engine.close()
 

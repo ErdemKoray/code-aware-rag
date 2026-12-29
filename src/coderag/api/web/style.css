@@ -40,7 +40,8 @@ main { display: block; }
 /* --- top ------------------------------------------------------------------------------- */
 .top { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 18px; padding-top: 26px; white-space: nowrap; }
 .top strong { font-weight: 600; }
-.top nav { display: flex; gap: 28px; }
+.top nav { display: flex; gap: 28px; align-items: baseline; }
+.repositories select { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; }
 
 /* --- the question ------------------------------------------------------------------------- */
 .opening { display: grid; grid-template-columns: minmax(0, 1fr) 386px; gap: 0 72px; padding-top: 48px; align-items: start; }

@@ -79,6 +79,5 @@ def read_lines(
     if start > len(lines):
         raise ServiceError("invalid", f"the file has {len(lines)} lines")
     end = min(end, len(lines))
-    return SourceLines(
-        path, start, end, len(lines), lines[start - 1 : end], open_string(text, start)
-    )
+    inside = open_string(text, start) if path.endswith(".py") else None
+    return SourceLines(path, start, end, len(lines), lines[start - 1 : end], inside)

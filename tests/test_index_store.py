@@ -264,6 +264,7 @@ def test_search_in_an_empty_collection_finds_nothing(store):
 def test_the_default_connection_is_a_folder_under_data_index(monkeypatch):
     monkeypatch.delenv("QDRANT_URL", raising=False)
     monkeypatch.delenv("QDRANT_PATH", raising=False)
+    monkeypatch.delenv("INDEX_DIR", raising=False)
 
     settings = Settings(_env_file=None)
 

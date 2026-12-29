@@ -18,43 +18,95 @@ docker compose down                      # stop; the volumes (the data) are kept
 | Service | What it does | Published port |
 |---|---|---|
 | `postgres` | the events and the spend ledger | 5432 (`CODERAG_POSTGRES_PORT`) |
-| `qdrant` | the vector index (server mode) | 6333 (`CODERAG_QDRANT_PORT`) |
+| `qdrant` | the vector indexes (server mode) | 6333 (`CODERAG_QDRANT_PORT`) |
 | `migrate` | runs `rag db upgrade` and ends; the others wait for it | |
 | `api` | `rag serve`: the web page and the HTTP API | 8000 (`CODERAG_API_PORT`) |
 | `worker` | `rag worker` | |
 
 - **Settings and keys** come from `.env` at run time; none is in the image (`.dockerignore` lets only the package's own files into the build). The stack sets the addresses itself (`DATABASE_URL`, `QDRANT_URL`, the paths), whatever `.env` says. Set `POSTGRES_PASSWORD` (letters and digits) to something other than the default before the stack is reachable by anyone else.
-- **Data** is in named volumes: `coderag_postgres-data`, `coderag_qdrant-data`, and `coderag_app-data` (the symbol graph, the manifest and the caches). `docker compose down --volumes` deletes them, the spend ledger included.
-- **The repository** is not copied into anything: `./data/repos` (or `CODERAG_REPOS`) is mounted read-only, and `CODERAG_REPO` names the folder in it (default `fastapi`).
+- **Data** is in named volumes: `coderag_postgres-data`, `coderag_qdrant-data`, and `coderag_app-data` (per repository: the symbol graph, the manifests and the caches). `docker compose down --volumes` deletes them, the spend ledger included.
+- **The repositories** are not copied into anything: `./data/repos` (or `CODERAG_REPOS`) is mounted read-only. `CODERAG_REPO` names the folder in it that an empty stack registers by itself (default `fastapi`); others are added with `rag repo add` ([Repositories](#repositories)).
 
-**The index.** A new stack has an empty index. A local index is copied to the server as it is, without embedding anything, and the symbol graph is then made inside the stack:
+**The index.** A new stack has an empty index. A local index (code and documentation) is copied to the server as it is, without embedding anything, and the symbol graph and the file records are then made inside the stack:
 
 ```powershell
 uv run rag copy-index --url http://127.0.0.1:6333        # points, vectors, payloads; then checked
 docker compose run --rm api rag index --dry-run           # must say: 0 chunks to embed
-docker compose run --rm api rag graph-build               # the graph of the mounted repository
+docker compose run --rm api rag index --max-tokens 0      # graph and file records; embeds nothing
 ```
+
+Each further repository is copied with `copy-index --repo <id>`, registered in the stack under the same collection (`rag repo list` shows it on the host) and indexed there:
+
+```powershell
+uv run rag copy-index --repo click --url http://127.0.0.1:6333
+docker compose run --rm api rag repo add click data/repos/click --collection repo_click
+docker compose run --rm api rag index --repo click --max-tokens 0
+```
+
+**A stack made before sprint 23** is brought up to date with `docker compose up -d --build --wait` (the database is migrated) followed by the commands above. The repository it served is registered by itself, with its index as it is.
 
 Without a local index, `docker compose run --rm api rag index` builds one in the server (a full index costs Voyage tokens, see [Getting started](../README.md#getting-started)).
 
 **Windows.** Docker Desktop with the WSL 2 backend. It needs the Windows feature *Virtual Machine Platform* (and virtualization on in the firmware): without it images can be built and containers created, but none starts, so check `docker run --rm hello-world` first. A terminal (or editor) opened before Docker was installed does not have `docker` on its `PATH`: open a new one. A per-user installation is under `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`. The repository is mounted as the files are on disk, so the container chunks the same bytes (and line endings) as the host.
 
-**Smoke test.** `uv run python scripts/smoke.py` builds the stack as a project of its own (other ports, its own volumes, removed at the end), checks that `/health` is green, seeds a few chunks with the fake embedder, searches them, and reads the event and the logs back. It needs no key; CI runs it as a job of its own.
+**Smoke test.** `uv run python scripts/smoke.py` builds the stack as a project of its own (other ports, its own volumes, removed at the end), checks that `/health` is green and that the repository is registered, seeds a few chunks with the fake embedder, searches them, and reads the event and the logs back. It needs no key; CI runs it as a job of its own.
 
 **Commands on the host against the stack.** `QDRANT_URL=http://127.0.0.1:6333` points the host's commands at the server, and `DATABASE_URL=postgresql://coderag:coderag@127.0.0.1:5432/coderag` at its database, so that the host and the stack share one spend ledger. Without them the host keeps using the local folder and the SQLite file, with a ledger of its own. The stack cannot see the host's old cost logs: to take them into its database, run `rag db upgrade` on the host with that `DATABASE_URL`.
 
-## Another repository
+## Repositories
 
-Everything runs on the repository of `REPO_PATH` (default `data/repos/fastapi`; the older name `FASTAPI_REPO_PATH` works too). Give another repository an index folder of its own with `INDEX_DIR` (default `data/index`): the vector index, its manifest and the symbol graph move there together. Caches and the database are shared. In server mode every repository also needs a collection of its own (`QDRANT_COLLECTION`): `INDEX_DIR` does not separate them there. `rag index` refuses to bring an index made from one repository to another (that would remove everything in it) unless `--recreate` is given.
+Several repositories can be indexed side by side. Each is **registered** under an id (lower case letters, digits, `-` and `_`) and has two Qdrant collections (code and documentation) and a data folder (manifests, symbol graph, caches) of its own, so nothing of one can be found through another: not by search, not through the graph, not from a cache.
 
 ```powershell
-$env:REPO_PATH = "data/repos/click"; $env:INDEX_DIR = "data/index/click"
-uv run rag index
-uv run rag ask "What does the version option rely on?"
-Remove-Item Env:REPO_PATH, Env:INDEX_DIR
+uv run rag repo add click data/repos/click     # nothing is read or sent yet
+uv run rag index --repo click                  # index it
+uv run rag ask --repo click "What does the version option rely on?"
+uv run rag repo list
+uv run rag repo coverage click                 # what became of every file
+uv run rag repo remove click                   # asks first; --yes does not
 ```
 
+- **Which one:** every command that needs a repository takes `--repo ID`. Without it: `DEFAULT_REPO`, else the only registered one, else `fastapi`.
+- **The first repository needs no command.** While nothing is registered, the repository of `REPO_PATH` (default `data/repos/fastapi`; the older name `FASTAPI_REPO_PATH` works too) is registered by itself, with the index of `INDEX_DIR` if there is one, by `rag index`, `rag graph-build` and `rag serve`, and by the first command that finds its index. An index made before sprint 23 is taken over as it is.
+- **After that** `REPO_PATH`, `INDEX_DIR` and `QDRANT_COLLECTION` no longer choose a repository. A command without `--repo` whose setting disagrees with the registry stops with an error instead of quietly using another one.
+- **Names and places:** a repository added later gets the collections `repo_<id>` and `repo_<id>_docs` and the folder `data/index/repos/<id>`. `--collection` and `--data-dir` take over an index that exists already, without embedding it again. In local mode all collections share the folder `QDRANT_PATH`; the database is shared too.
+- **Removing** deletes the collections, manifests, graph, caches, file records and events of the repository. The source folder is not touched. What was spent stays on record (it names no repository, and the spend limits are counted from it). The cost logs of before sprint 22 (`data/index/*.jsonl`) are not split by repository and are left as they are. Stop `rag serve` first in local mode.
+
 In a `src` layout the code is found by its installed name (`src/click/core.py` is `click.core`). What the pipeline assumes about FastAPI-like repositories is listed in [reports/second-repo.md](../reports/second-repo.md).
+
+### Documentation
+
+`rag index` also indexes the Markdown files of the repository, one chunk per heading section, into the repository's documentation collection. Being a collection of its own, it never changes how code is ranked (in one collection the word statistics of the sparse search would shift).
+
+- A chunk's text is the lines of the file as they are, so a citation points at real lines. FastAPI's documentation includes code from `docs_src/` by a directive; the code is not pasted into the text, and the included paths are kept with the chunk (`includes` in its payload).
+- **English only.** Translations (`docs/<language>/` next to `docs/en/`) and changelogs (`release-notes.md`, `CHANGES.md` and the like) are left out, and recorded as such.
+- **Searching it:** `rag search --sources docs "..."`.
+- **In a question's context:** `rag context` and `rag ask` take `--sources auto|code|docs|all`. `all` adds documentation to the code; `docs` gives the documentation only. `code` gives the code only; `auto`, the default, does what `CONTEXT_DOCS` says.
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `CONTEXT_DOCS` | `extra` | `off`: code only. `share`: documentation takes its tokens out of the budget. `gate`: only when a section is nearer to the question than the code is (by `CONTEXT_DOCS_MARGIN`). `extra`: the code context unchanged, up to 1,500 tokens of documentation on top |
+| `CONTEXT_DOCS_MARGIN` | 0.0 | the margin of `gate`, in cosine similarity |
+
+`extra` is the default because it held two rules, each written before its measurement ([eval/README.md](../eval/README.md)):
+
+- **What reaches the context** ([reports/docs_context.md](../reports/docs_context.md), `uv run python -m coderag.eval.docs_context measure`): none of the 60 code questions and none of the 25 held-out ones lost an expected file, and of 16 installation and architecture questions 16 had an expected file in the context, 14 an expected section.
+- **What it does to answers** ([reports/docs_answers.md](../reports/docs_answers.md), `uv run python -m coderag.eval.docs_answers run --max-usd N`): correctness on the documentation questions rose from 2.38 to 4.16; on the FastAPI golden set it went 3.62 → 3.73, on click stayed 3.85, on the held-out set 4.30 → 4.28; no code question dropped by 2 points or more. The documentation set is small and its writer was not blind to the project.
+
+A question costs about 1,250 more tokens of context (about $0.0025 instead of $0.0022 with Haiku). A repository without Markdown gets the code context as before. Decisions: [notes/sprint-23.md](../notes/sprint-23.md).
+
+### Coverage
+
+Every index run records what became of every file: the tier it was processed in (`code`, `docs`) or why it was `excluded`. `rag repo coverage <id>` shows the counts, `--reason translation` the files left out for one reason, `--files` every file.
+
+| Reason | The file is |
+|---|---|
+| `tool_directory` | in a folder a tool made (`.git`, `.venv`, caches, `build`, `dist`); one record per folder |
+| `pruned_dir` | in a folder the scanner leaves out (`docs_src`, `scripts`) |
+| `symlink`, `gitignored`, `too_large`, `unreadable` | what the name says ([`rag scan`](#rag-scan-path)) |
+| `translation`, `changelog` | documentation left out, see above |
+| `unsupported_language` | neither Python nor Markdown |
+| `tests_left_out`, `not_indexed` | skipped by `--no-tests` or `--no-docs` |
 
 ## Commands
 
@@ -158,11 +210,11 @@ Scans, parses and chunks the target repository, compares the result with Python'
 uv run rag phase1-report --output reports/phase1.md
 ```
 
-`--no-timings` skips the timing run, `--repo PATH` measures another directory. A test fails when the committed report no longer matches what the command prints.
+`--no-timings` skips the timing run, `--repo ID` measures another registered repository. A test fails when the committed report no longer matches what the command prints.
 
 ### The symbol graph
 
-`rag graph-build` builds a SQLite graph (default `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed.
+`rag graph-build` builds a SQLite graph (`graph.sqlite` in the repository's data folder; for the first repository `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed.
 
 ```bash
 uv run rag graph-build
@@ -192,11 +244,11 @@ uv run rag callees fastapi/routing.py::APIRouter.add_api_route
 
 `coderag.index` keeps one point per chunk in a [Qdrant](https://qdrant.tech/) collection: two named vectors, a dense one (`dense`, cosine, the size of the embedder) and a sparse one (`sparse`, made on this machine from the same text), and a payload with `chunk_id`, `file_path`, `qualified_name`, `kind`, `start_line`, `end_line`, `is_test` and the chunk text. `file_path`, `kind` and `is_test` have payload indexes. The point id is a UUID made from the chunk id, so the same chunk is always the same point.
 
-- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); the collection is `QDRANT_COLLECTION` (default `chunks_hybrid`; the dense-only collection `chunks` of sprint 08 was dropped in sprint 10). To use a Qdrant server (for example the one of the [compose stack](#running-with-docker)) set one line in `.env`: `QDRANT_URL=http://127.0.0.1:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
+- **Where:** local mode, in the folder `QDRANT_PATH` (default `data/index/qdrant`, not committed); each [repository](#repositories) has its own collections: the first one `QDRANT_COLLECTION` (default `chunks_hybrid`; the dense-only collection `chunks` of sprint 08 was dropped in sprint 10) and `chunks_hybrid_docs` for its documentation. To use a Qdrant server (for example the one of the [compose stack](#running-with-docker)) set one line in `.env`: `QDRANT_URL=http://127.0.0.1:6333`. Local mode lets one process open the folder at a time, so nothing can search while `rag index` runs.
 - **A server ranks like the folder.** A server is asked for an exact search (local mode always is): its approximate HNSW search would not give the same results every time on the evaluation's questions. For words it is also asked to take the IDF from the points that are there now (`idf.corpus`, Qdrant 1.21): otherwise it counts superseded versions of updated points until its segments are optimised, and the scores drift. Equal scores are ordered by path and line: equal to six decimals, or so close (2e-7 of their size) that they differ only in how 32-bit floats were rounded.
-- `rag copy-index [--url URL] [--collection NAME] [--as NAME] [--recreate] [--samples N] [--verify-only]` copies the local index (`QDRANT_PATH`, whatever `QDRANT_URL` says) to a server: every point with its two vectors and payload as they are, so nothing is embedded. It then compares the two: the number of points and every payload, the vectors of a random sample (default 500), and searches in both channels. Exit code 1 when they differ. The server's address is `--url`, else `QDRANT_URL`, else `http://127.0.0.1:6333`.
-- `rag index [--repo PATH] [--no-tests] [--recreate] [--dry-run] [--no-graph] [--allow-removal]` brings the index to the state of the repository, embedding only what is new or changed (see below). It is resumable too: what was embedded is stored after every group of 64 chunks, so after an error, a rate limit or Ctrl+C the same command continues where it stopped. `--no-tests` leaves the test files out of the index (not out of the graph); `--recreate` starts over (the collection and the manifest), needed after a change of model or vector size. The summary shows what was stored, embedded, moved and removed, the tokens, requests, cost at list price and time. A run that would leave no chunks, or remove more than half of what is stored, is refused unless `--allow-removal` is given: that is more often a folder that is not checked out, or the wrong one, than code that was really deleted.
-- `rag search "<question>" [--dense-only | --sparse-only] [--debug] [--kind KIND ...] [--no-tests] [-n N]` prints the best chunks: rank, score, `file:start-end`, qualified name and kind. By default the search is **hybrid**: the dense and the sparse channel are both asked and their lists fused (see below). `--dense-only` and `--sparse-only` ask one channel (at most one may be given); `--sparse-only` needs no API key and sends nothing, the others embed the query (a request to the embedding service). `--debug` (hybrid only) adds the rank and the score each channel gave a result, next to the fused score. `--rerank` (hybrid only) lets the reranking model read the best `--candidates` fused results with the question and sort them again (see "Reranking"); with `--debug` the table shows the rerank score and the place each result had before.
+- `rag copy-index [--repo ID] [--url URL] [--collection NAME] [--as NAME] [--recreate] [--samples N] [--verify-only]` copies a repository's local index (`QDRANT_PATH`, whatever `QDRANT_URL` says), code and documentation, or the one collection of `--collection`, to a server: every point with its two vectors and payload as they are, so nothing is embedded. It then compares the two: the number of points and every payload, the vectors of a random sample (default 500), and searches in both channels. Exit code 1 when they differ. The server's address is `--url`, else `QDRANT_URL`, else `http://127.0.0.1:6333`.
+- `rag index [--repo ID] [--no-tests] [--no-docs] [--recreate] [--dry-run] [--no-graph] [--allow-removal] [--max-tokens N]` brings the indexes of the repository (code and [documentation](#documentation)) to its state, embedding only what is new or changed (see below). It is resumable too: what was embedded is stored after every group of 64 chunks, so after an error, a rate limit or Ctrl+C the same command continues where it stopped. `--no-tests` leaves the test files out of the index (not out of the graph); `--recreate` starts over (the collection and the manifest), needed after a change of model or vector size. The summary shows what was stored, embedded, moved and removed, the tokens, requests, cost at list price and time. A run that would leave no chunks, or remove more than half of what is stored, is refused unless `--allow-removal` is given: that is more often a folder that is not checked out, or the wrong one, than code that was really deleted. `--max-tokens` refuses, before anything is sent, a run that would embed more than that (code and documentation together).
+- `rag search "<question>" [--repo ID] [--sources code|docs] [--dense-only | --sparse-only] [--debug] [--kind KIND ...] [--no-tests] [-n N]` prints the best chunks: rank, score, `file:start-end`, qualified name and kind. By default the search is **hybrid**: the dense and the sparse channel are both asked and their lists fused (see below). `--dense-only` and `--sparse-only` ask one channel (at most one may be given); `--sparse-only` needs no API key and sends nothing, the others embed the query (a request to the embedding service). `--debug` (hybrid only) adds the rank and the score each channel gave a result, next to the fused score. `--rerank` (hybrid only) lets the reranking model read the best `--candidates` fused results with the question and sort them again (see "Reranking"); with `--debug` the table shows the rerank score and the place each result had before.
 
 ### Hybrid search
 
@@ -229,7 +281,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 
 ### Context: graph expansion and packing
 
-`rag context "<question>" [--budget N] [--seeds N] [--per-result N] [--fill N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
+`rag context "<question>" [--repo ID] [--sources auto|code|docs|all] [--budget N] [--seeds N] [--per-result N] [--fill N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
 
 1. **Search:** the first `--seeds` hybrid results. The context is not reranked (`RERANK_ENABLED` changes `rag search` and `rag eval` only).
 2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another.
@@ -239,20 +291,20 @@ The service counts tokens as the query's tokens times the number of candidates p
 |---|---:|---|
 | `CONTEXT_SEED_RESULTS` | 10 | search results put in the context |
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
-| `CONTEXT_TOKEN_BUDGET` | 8000 | the most the pack may hold (counted on the text that is printed) |
+| `CONTEXT_TOKEN_BUDGET` | 8000 | the most the code of the pack may hold (counted on the text that is printed); [documentation](#documentation) comes on top |
 | `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) below |
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](../reports/context-eval.md), decisions in [notes/sprint-14.md](../notes/sprint-14.md).
 
 ### Cited answers
 
-`rag ask "<question>"` answers a question about the code from the context of `rag context`, with a citation `[path:Lstart-end]` for every claim. It needs `ANTHROPIC_API_KEY` in `.env` (never printed or logged) and the Voyage key for the query vector.
+`rag ask "<question>"` (with the `--repo` and `--sources` of `rag context`) answers a question about the code from the context of `rag context`, with a citation `[path:Lstart-end]` for every claim. It needs `ANTHROPIC_API_KEY` in `.env` (never printed or logged) and the Voyage key for the query vector.
 
 - **The context** is the pack of the section above, written with the line number of the file before every line (the model cannot cite lines it cannot see), and the header of a block written as a citation is (`### path:L10-40`). `rag context` prints exactly this (`--no-numbered` leaves the numbers off; the token budget counts the text without them, which they enlarge by about 12-17%).
 - **The prompt** (`coderag.generate.prompt`, version `v2`) says: use only the context, cite lines inside one block, say so when the context does not answer (and do not guess), answer in the language of the question. The first line of a reply is `STATUS: ANSWERED` or `STATUS: NOT_FOUND`; it is taken off before the answer is shown. The answer streams to the output; the model, tokens (input, written to and read from the prompt cache, output), cost, status and citations go to the error output.
 - **Citations are checked** (`coderag.generate.citations`): each must fall inside one block of the context, same file, whole range. Invalid ones are listed with the reason (file not in the context, lines outside the blocks, a range over two blocks, no `L`); an answer that says it found something and cites nothing is flagged. `--strict` exits with 3 on either.
-- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0022 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.036 $ a question, estimated from the length of the filled context; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
-- **Caches:** the instructions and the context each end with a prompt-cache breakpoint (a second question reads the instructions from the cache; the same question again reads the whole prompt). A question asked before with the same model, prompt version, settings and context is answered from `data/index/answer_cache.sqlite` without a request (`--no-cache` asks again).
+- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0025 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.036 $ a question, estimated from the length of the filled context; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
+- **Caches:** the instructions and the context each end with a prompt-cache breakpoint (a second question reads the instructions from the cache; the same question again reads the whole prompt). A question asked before with the same model, prompt version, settings and context is answered from the repository's answer cache (`answer_cache.sqlite` in its data folder) without a request (`--no-cache` asks again).
 - **Cost and limits:** what every answer paid goes to the spend ledger in the [database](#events-and-the-database), and the answer is recorded as an event. See [Spend limits](#spend-limits).
 
 | Setting | Default | Meaning |
@@ -292,7 +344,7 @@ Every search, context and answer of the API and of `rag search`, `rag context` a
 | `DATABASE_URL` | unset | a PostgreSQL database (`postgresql://user:password@host:port/name`); the tables are made with `rag db upgrade` |
 | `DATABASE_PATH` | `data/index/coderag.sqlite` | without `DATABASE_URL`, a SQLite file; made and upgraded by itself |
 
-Tables: `events` and `spend` (the ledger of the [spend limits](#spend-limits)), made by the Alembic migrations in `src/coderag/db/migrations/`. **The cost logs of before** (`ANSWER_LOG_PATH`, `JUDGE_LOG_PATH`: `data/index/answer_log.jsonl`, `judge_log.jsonl`) are imported when the SQLite file is made, and by every `rag db upgrade`; a line is taken once, its question is not, and the files are left as they are.
+Tables: `repos` (the registry), `repo_files` (the [coverage](#coverage) records), `events` and `spend` (the ledger of the [spend limits](#spend-limits)), made by the Alembic migrations in `src/coderag/db/migrations/`. **The cost logs of before** (`ANSWER_LOG_PATH`, `JUDGE_LOG_PATH`: `data/index/answer_log.jsonl`, `judge_log.jsonl`) are imported when the SQLite file is made, and by every `rag db upgrade`; a line is taken once, its question is not, and the files are left as they are.
 
 ```powershell
 docker compose exec postgres psql -U coderag -d coderag -c "select kind, status, count(*), round(avg(latency_ms)) from events group by 1, 2 order by 1, 2"
@@ -304,43 +356,49 @@ docker compose exec postgres psql -U coderag -d coderag -c "select kind, status,
 
 `rag serve [--host H] [--port P]` runs the API and the [web page](#web-page) (uvicorn). It listens on **127.0.0.1:8000** only; any other address needs `--allow-remote` (there is no authentication, and every question can spend the Voyage and Anthropic budget). Interactive docs are at `/docs`. Every route calls the same functions as the CLI (`coderag.service`); the API layer only turns requests into calls and results into JSON.
 
+Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` for an id that is not registered). Repositories are added and removed with the CLI only, since there is no authentication.
+
 | Route | What it does |
 |---|---|
-| `POST /query` | The answer of `rag ask`, streamed as server-sent events |
-| `POST /search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
-| `POST /context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
-| `GET /symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
-| `POST /index` | Start a background index job (`202`), off unless `API_INDEX_ENABLED` is set; `GET /index` and `GET /index/{id}` give its state and progress |
-| `GET /code?path=&start=&end=` | Lines of an indexed file, at most 400 at once, to show what a citation points at |
-| `GET /examples`, `GET /examples/{slug}` | The example questions of the page and their recorded answers; they need no key, index or budget (the code of their footnotes comes from `/code`) |
-| `GET /health` | `status` (`ok`, `indexing`, or `degraded` when the index or the database cannot be reached), whether there is an index and a graph, how many points, the Qdrant mode, which keys are set (never the keys), what asking has spent today and this month |
+| `GET /repos` | The registered repositories and which is the default |
+| `GET /repos/{repo}` | Its state: indexing, whether there is an index and a graph, points of code and documentation, files per tier and reason |
+| `POST /repos/{repo}/query` | The answer of `rag ask`, streamed as server-sent events |
+| `POST /repos/{repo}/search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
+| `POST /repos/{repo}/context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
+| `GET /repos/{repo}/symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
+| `POST /repos/{repo}/index` | Start a background index job (`202`), off unless `API_INDEX_ENABLED` is set; `"docs": false` leaves the documentation as it is. `GET` on the same path and `.../index/{id}` give its state and progress |
+| `GET /repos/{repo}/code?path=&start=&end=` | Lines of an indexed file, at most 400 at once, to show what a citation points at |
+| `GET /repos/{repo}/examples`, `.../examples/{slug}` | The example questions of the page and their recorded answers (only `fastapi` has any); they need no key, index or budget |
+| `GET /health` | `status` (`ok`, `indexing`, or `degraded` when the index server or the database cannot be reached), the Qdrant mode, which keys are set (never the keys), what asking has spent today and this month |
+
+`query`, `context` and `search` take `sources`: `auto` (default), `code`, `docs` or `all`, as in [Documentation](#documentation). In a search `auto` means code, and `all` takes one result of each in turn (their scores come from different collections and are not compared).
 
 **The stream of `/query`** is `start` (model, blocks, tokens of the context), `trace` (how each block of the context was found: its place in the two searches, or the result the graph reached it from), many `delta` (a piece of the answer, in order), `sources` (every block of the context with file, lines, names, score and whether a valid citation falls in it, and every citation with its check) and `done` (status, model, tokens, cost, what was paid, spent today and this month with their limits). A failure after the first word ends the stream with an `error` event; one before it is an ordinary HTTP error with `{"code", "detail"}` (403 `not_allowed`, 404 nothing found, 409 no index, 429 spend limit, 502 upstream failure, 503 key not set or an index job running).
 
 ```bash
-curl -N -X POST http://127.0.0.1:8000/query -H "Content-Type: application/json" \
+curl -N -X POST http://127.0.0.1:8000/repos/fastapi/query -H "Content-Type: application/json" \
      -d '{"question": "How does OAuth2PasswordBearer read the token?"}'
 ```
 
-**`/code` reads nothing but the index's own files.** A path is served only if it is exactly the path of a file in the symbol graph; it must still lie in the repository after links are resolved, and still have the content that was indexed (`409 index_mismatch` otherwise, because its line numbers have moved). `inside` in the reply gives the closing quotes when the first line is in the middle of a string.
+**`code` reads nothing but the index's own files.** A path is served only if it is exactly the path of a file in the repository's symbol graph or of an indexed documentation file; it must still lie in the repository after links are resolved, and still have the content that was indexed (`409 index_mismatch` otherwise, because its line numbers have moved). `inside` in the reply gives the closing quotes when the first line is in the middle of a string.
 
 **What is off by default.** The service has no authentication, so what a stranger could do with it has to be asked for:
 
-- `POST /index` answers `403 not_allowed` unless `API_INDEX_ENABLED=true`.
+- `POST /repos/{repo}/index` answers `403 not_allowed` unless `API_INDEX_ENABLED=true`.
 - A request may not ask for the final model, skip the answer cache, or ask for more `max_tokens`, `seeds`, `per_result`, `budget` or `fill` than the settings give, unless `API_ALLOW_COSTLY_OPTIONS=true` (less is always allowed).
 - Only requests whose `Host` is in `API_ALLOWED_HOSTS` are answered, so a web page that points a name of its own at 127.0.0.1 is refused. `rag serve --host` adds the address it is given (not `0.0.0.0` or `::`: list the names then).
 
-There is no rate limit per client; the [spend limits](#spend-limits) bound what answers can cost, `/search` and `/context` embed their query without one.
+There is no rate limit per client; the [spend limits](#spend-limits) bound what answers can cost, `search` and `context` embed their query without one.
 
-A server or database that cannot be reached is `503 index_unavailable` or `503 ledger_unavailable`.
+A server or database that cannot be reached is `503 index_unavailable`, `503 ledger_unavailable` or `503 registry_unavailable`.
 
-**The index while the service runs.** (Local mode.) Local Qdrant allows one process at a time, so the service opens the index when it starts and keeps it: `rag index` in another terminal is refused ("in use by another process"). Stop the service first, or set `API_INDEX_ENABLED=true` and index through it (`POST /index`, which uses the same code as `rag index`). While a job writes, the read routes answer `503 indexing` with `Retry-After`; one job runs at a time. A job may embed at most `API_INDEX_MAX_TOKENS` tokens (it fails before sending anything otherwise): a full index is run with `rag index`.
+**The index while the service runs.** (Local mode.) Local Qdrant allows one process at a time, so the service opens the index when it starts and keeps it: `rag index` in another terminal is refused ("in use by another process"). Stop the service first, or set `API_INDEX_ENABLED=true` and index through it (`POST /repos/{repo}/index`, which uses the same code as `rag index`). While a job writes, the read routes of every repository answer `503 indexing` with `Retry-After` (local Qdrant has one client); one job runs at a time. A job may embed at most `API_INDEX_MAX_TOKENS` tokens (it fails before sending anything otherwise): a full index is run with `rag index`.
 
 | Setting | Default | Meaning |
 |---|---:|---|
 | `API_HOST`, `API_PORT` | `127.0.0.1`, 8000 | where `rag serve` listens |
 | `API_CORS_ORIGINS` | empty | allowed origins (comma-separated or a JSON list); empty adds no CORS headers |
-| `API_INDEX_ENABLED` | false | offer `POST /index` |
+| `API_INDEX_ENABLED` | false | offer `POST /repos/{repo}/index` |
 | `API_INDEX_MAX_TOKENS` | 100000 | the most one index job may embed |
 | `API_ALLOW_COSTLY_OPTIONS` | false | let a request ask for more than the settings give |
 | `API_ALLOWED_HOSTS` | `127.0.0.1,localhost,[::1]` | the host names answered (comma-separated or a JSON list) |
@@ -355,20 +413,20 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 - It opens on a recorded answer; `/?example=<slug>` opens a given one. The recorded answers keep working when the budget is used up, while the index is updated, and without any keys. Opening the code of a footnote reads the clone and the symbol graph; without them the note only links to GitHub.
 - A footnote opens the lines it cites. One that failed the citation check is red and says why.
 - "How this answer was made" draws the way from the question to the footnotes: which search found each block, what the call graph added, and what was cited. On a narrow screen it is a list.
-- The texts of the page are about FastAPI, the repository the recorded answers were made from.
+- With more than one repository the header has a selector; the choice stays in the address (`?repo=click`). The recorded answers and the links to GitHub are FastAPI's, the repository they were made from; for another one the page names it in its texts and starts empty.
 
 `rag record-examples [-o FILE] [--golden FILE]` answers the example questions again and writes `src/coderag/api/examples.json`. Run it after a change of the pinned repository, the prompt or the retrieval settings. Answers in the cache are free; the others cost about $0.002 each and count towards the spend limits. The questions are listed in `src/coderag/api/examples.py`.
 
 ### Incremental indexing
 
-`rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file, default `data/index/manifest.sqlite`, setting `MANIFEST_PATH`) that has one row per chunk: its id, content hash, embedding-text hash and place.
+`rag index` compares what the repository says now with what the index holds, through a **manifest** (a SQLite file in the repository's data folder, `manifest.sqlite` for code and `manifest_docs.sqlite` for documentation) that has one row per chunk: its id, content hash, embedding-text hash and place.
 
 - A chunk id is made from the code (path, name, kind and text), so an edited function has a new id and the old one goes. A chunk that is the same but stands on other lines (something was added above it) keeps its vector: only its payload is updated. A chunk whose embedding text changed, which includes its class header when a method was added, is embedded again. The line range and the part marker are not part of what decides this.
 - **Points of deleted files and chunks are removed** from Qdrant and from the manifest. The **symbol graph** is kept in step too: it is compared with the files (path and sha256) and, if they differ, built again into a new file that replaces the old one when it is complete (a call is resolved through other files, so rows cannot be cut out one file at a time; it takes a couple of seconds). `--no-graph` leaves it alone.
 - The sparse vector of a changed chunk is made again on this machine, and costs nothing. The weights depend on the average chunk length of the collection, which is kept in the collection and not changed by `rag index`; when the repository drifts more than 10 % from it the summary says so, and `rag reencode-sparse` brings them up to date.
 - The manifest is written after Qdrant, and Qdrant is the truth: before a run the two are made to agree (a row without a point is dropped, a point without a row is taken in from its payload), so an interruption between the two, or an index made before the manifest existed, costs nothing.
 - `rag index --dry-run` prints the files added, changed and deleted and the chunks to add, update, move and delete, with the tokens and cost that embedding them would take. It makes no embedder (no key is needed), sends nothing and writes nothing.
-- `rag reencode-sparse [--collection NAME] [--repo PATH] [--no-tests]` makes the sparse vectors of a collection again in place, without touching the dense vectors or the payloads, and checks that nothing else moved.
+- `rag reencode-sparse [--repo ID] [--collection NAME] [--no-tests]` makes the sparse vectors of a collection again in place, without touching the dense vectors or the payloads, and checks that nothing else moved.
 
 ### Measuring retrieval
 
@@ -379,12 +437,12 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 - **`rag eval-compare A B`** lists what run B won and lost against run A, question by question (a run is a path, a file name or the start of an id), with the difference of every measure; `-o FILE` writes it.
 - **The query vectors are cached.** A dense run embeds each question once; the vector is kept by model, vector size and text in `data/index/query_cache.sqlite` (`QUERY_CACHE_PATH`), so a question is never sent to the embedding service twice: a second run costs nothing, needs no key and gives exactly the same numbers. The cache never expires; delete the file to ask the service again.
 - **`rag eval-sweep [-o FILE]`** collects the dense and sparse candidates of every golden question once (the query vectors come from the cache) and scores a grid of fusion settings on them: no further request, whatever the grid.
-- **Another embedding model** is measured by building its index in a folder of its own, so the main index stays as it is (`voyage-4` was measured like this in sprint 13 and became the main model in sprint 14): `VOYAGE_MODEL=voyage-4 QDRANT_PATH=data/index/qdrant_voyage4 QDRANT_COLLECTION=chunks_voyage4 MANIFEST_PATH=data/index/manifest_voyage4.sqlite rag index --no-graph`, and the same variables in front of `rag eval`. Sprint 13 did this for `voyage-4`: the same 30 questions give the same results as with `voyage-code-3` (dense and hybrid, [reports/eval](../reports/eval/): `dense-code3-vs-voyage4.md`, `hybrid-code3-vs-voyage4.md`), at a third of the list price and inside the free tokens of the service ([notes/sprint-13.md](../notes/sprint-13.md)).
+- **Another embedding model** is measured by building its index in a folder of its own, so the main index stays as it is (`voyage-4` was measured like this in sprint 13 and became the main model in sprint 14): `VOYAGE_MODEL=voyage-4 QDRANT_PATH=data/index/qdrant_voyage4 MANIFEST_PATH=data/index/manifest_voyage4.sqlite rag index --repo fastapi --no-graph --no-docs`, and the same variables and `--repo fastapi` with `rag eval`. Sprint 13 did this for `voyage-4`: the same 30 questions give the same results as with `voyage-code-3` (dense and hybrid, [reports/eval](../reports/eval/): `dense-code3-vs-voyage4.md`, `hybrid-code3-vs-voyage4.md`), at a third of the list price and inside the free tokens of the service ([notes/sprint-13.md](../notes/sprint-13.md)).
 - Runs of the current state: [reports/eval/](../reports/eval/) (dense, sparse, hybrid and hybrid with rerank, with their comparisons: `dense-vs-sparse.md`, `dense-vs-hybrid.md`, `sparse-vs-hybrid.md`, `hybrid-vs-rerank50.md`, `rerank30-embedding-vs-text.md`).
 
 ### Measuring answers
 
-`rag eval --mode hybrid --answers` runs the retrieval measures above and, for every golden question, also answers it the way `rag ask` does and scores the answer. The 50 questions ([eval/README.md](../eval/README.md)) each have 3 to 5 **key points**, the facts a correct answer states (`eval/answer_notes.jsonl`, written by a subagent from the FastAPI clone alone and checked line by line against it).
+`rag eval --mode hybrid --answers` runs the retrieval measures above and, for every golden question, also answers it the way `rag ask` does, from the code only, and scores the answer. The evaluation commands do not add [documentation](#documentation), so their results stay comparable with earlier ones. The 50 questions ([eval/README.md](../eval/README.md)) each have 3 to 5 **key points**, the facts a correct answer states (`eval/answer_notes.jsonl`, written by a subagent from the FastAPI clone alone and checked line by line against it).
 
 - **The judge** (`coderag.eval.judge`, rubric version `j2`) is a language model that reads the context the answer was written from, the key points and the answer, and scores 1 to 5 with a short reason: **correctness** (the key points are stated, nothing is wrong), **groundedness** (every claim stated as fact is in the context) and **citations** (claims are cited and the cited lines show them). It is not shown the citation checker's verdict, so the two stay independent. Judgements are cached (`JUDGE_CACHE_PATH`, default `data/index/judge_cache.sqlite`; the key has the rubric version, the model, the context and the answer) and every paid call is a line of `JUDGE_LOG_PATH` (`data/index/judge_log.jsonl`); They count against the evaluation's [spend limits](#spend-limits).
 - **Runs:** development uses `ANSWER_MODEL` for the answers and the judge; `--final` uses `ANSWER_FINAL_MODEL` for both. `--judge-model M` changes the judge, `--judge-repeats N` scores every answer N times independently (the consistency check), `--also-judge M` (repeatable) lets another model score the same answers once, `--only g01,g07` limits the questions. The answer part of the record (`answers` in the run's JSON, a section "Answer quality" in its report) has the scores by question type and by where the answer is (`fastapi/`, `tests/`, both), the signals that need no model (the share of key points whose terms the answer names, expected files and places in the context, citations checked), a rule that says for a wrong answer whether the search or the generation failed, and every answer with the judge's reasons.
@@ -422,11 +480,17 @@ src/coderag/
   cli.py          # `rag` command-line interface
   config.py       # settings loaded from the environment and .env
   scan.py         # finds the .py files to index
+  coverage.py     # every file of a repository: its tier, or why it is left out
+  repos/
+    __init__.py   # the registry of repositories and the settings of each
+    remove.py     # everything made of a repository, deleted
   parsing/
     python.py     # tree-sitter parser and line ranges
+    markdown.py   # the heading sections of a Markdown file
   chunking/
     model.py      # the Chunk record (with Route and Dependency) and its ids
     chunker.py    # splits a file along its structure
+    markdown.py   # a Markdown file into one chunk per section
     split.py      # cuts oversized chunks into parts of similar size at syntax boundaries
     fixed.py      # the baseline of the ablation: fixed-size pieces cut at line ends
     definition.py # signature, decorators and docstring of a definition
@@ -476,6 +540,7 @@ src/coderag/
     expand.py     # the results plus what the graph adds, as prioritised pieces
     pack.py       # merges and orders the pieces within a token budget
     build.py      # search results in, the pack out (settings -> parameters)
+    docs.py       # how documentation enters the context of a question
   generate/
     base.py       # the Generator interface, the request, the usage of a call
     prompt.py     # the instructions of the answer and their version
@@ -492,6 +557,7 @@ src/coderag/
   service/
     retrieval.py  # search and context, the steps the CLI and the API share
     indexing.py   # bring the index and the graph up to date (the steps of `rag index`)
+    repository.py # the same for a repository: code, documentation and coverage
     engine.py     # what a running service holds: the index, the models, the lock, the jobs
     trace.py      # how every block of a context was found
     source.py     # lines of indexed files, and no others
@@ -500,7 +566,7 @@ src/coderag/
     errors.py     # the error codes a client can act on
     worker.py     # `rag worker`: the skeleton of the job worker
   db/
-    tables.py     # the events and spend tables
+    tables.py     # the registry, coverage, events and spend tables
     migrations/   # the Alembic migrations
     legacy.py     # imports the cost logs of before
   observe/
@@ -535,8 +601,11 @@ src/coderag/
     ablation_report.py # the ablation report from the runs of the configurations
     heldout.py    # the held-out evaluation: its configurations, its rule and its report
     parity.py     # the same measurements twice, from the caches, and compared
-eval/             # golden, held-out and click question sets (expected files and symbols, key points), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md); reports/eval/ holds the evaluation runs
+    docs_golden.py # loads and checks the documentation golden set
+    docs_context.py # measures how documentation should enter the context
+    docs_answers.py # answers with and without documentation, judged and compared
+eval/             # golden, held-out, click and documentation question sets (expected files and symbols, key points), identifier queries
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 docs/             # this reference
 notes/            # sprint notes and design decisions (in Turkish)

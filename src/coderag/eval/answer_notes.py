@@ -18,6 +18,10 @@ MIN_POINTS, MAX_POINTS = 3, 5
 MAX_SPAN = 40  # lines a point may cite
 MIN_QUOTE = 8  # characters
 ROOTS = ("fastapi/", "tests/")
+SUFFIXES = (".py",)
+# The points of the documentation questions cite the Markdown instead (S23).
+DOC_ROOTS = ("docs/", "README.md")
+DOC_SUFFIXES = (".md",)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,17 +97,23 @@ def load_notes(path: Path) -> dict[str, AnswerNote]:
     return notes
 
 
-def verify_point(point: KeyPoint, root: Path, roots: tuple[str, ...] = ROOTS) -> list[str]:
+def verify_point(
+    point: KeyPoint,
+    root: Path,
+    roots: tuple[str, ...] = ROOTS,
+    suffixes: tuple[str, ...] = SUFFIXES,
+) -> list[str]:
     """What is wrong with a point in the repository at `root`; empty when it checks out."""
     path = PurePosixPath(point.file)
     if (
         path.is_absolute()
         or ".." in path.parts
         or "\\" in point.file
-        or path.suffix != ".py"
+        or path.suffix not in suffixes
         or not point.file.startswith(roots)
     ):
-        return [f"{point.file!r} is not a .py file under {' or '.join(roots)}"]
+        kinds = " or ".join(suffixes)
+        return [f"{point.file!r} is not a {kinds} file under {' or '.join(roots)}"]
     target = root / point.file
     if not target.is_file():
         return [f"{point.file} does not exist"]
@@ -126,11 +136,16 @@ def verify_point(point: KeyPoint, root: Path, roots: tuple[str, ...] = ROOTS) ->
     return problems
 
 
-def verify_note(note: AnswerNote, root: Path, roots: tuple[str, ...] = ROOTS) -> list[str]:
+def verify_note(
+    note: AnswerNote,
+    root: Path,
+    roots: tuple[str, ...] = ROOTS,
+    suffixes: tuple[str, ...] = SUFFIXES,
+) -> list[str]:
     return [
         f"{note.id} point {number}: {problem}"
         for number, point in enumerate(note.points, start=1)
-        for problem in verify_point(point, root, roots)
+        for problem in verify_point(point, root, roots, suffixes)
     ]
 
 

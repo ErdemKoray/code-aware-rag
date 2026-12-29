@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated, NoReturn, cast, get_args
 
 import typer
 import uvicorn
@@ -31,8 +31,10 @@ from coderag.chunking.model import (
 )
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
+from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.coverage import summary as coverage_summary
 from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache
@@ -95,7 +97,13 @@ from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.graph.sync import GraphSync
-from coderag.index.copy import CopyError, copy_index, open_collection, verify_index
+from coderag.index.copy import (
+    CopyError,
+    Verification,
+    copy_index,
+    open_collection,
+    verify_index,
+)
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.manifest import ManifestError
 from coderag.index.migrate import MigrationError, migrate, open_source, verify_copy
@@ -106,6 +114,8 @@ from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.observe.events import Event, fill_answer, observed
 from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
+from coderag.repos import Registry, RepoError, new_repo, open_repo
+from coderag.repos.remove import remove_repo
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
 from coderag.rerank.documents import DocumentMode, document_reader
@@ -116,6 +126,13 @@ from coderag.scan import ScanResult, scan
 from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
+from coderag.service.repository import (
+    Sources,
+    docs_settings,
+    index_repository,
+    plan_repository,
+    read_sources,
+)
 from coderag.service.retrieval import retrieve_pack
 from coderag.service.worker import check as check_worker
 from coderag.service.worker import run as run_worker
@@ -124,6 +141,23 @@ app = typer.Typer(
     no_args_is_help=True,
     help="Code-aware RAG over Python repositories.",
 )
+
+
+RepoOption = Annotated[
+    str | None,
+    typer.Option(
+        "--repo",
+        help="Id of a registered repository (`rag repo list`); DEFAULT_REPO or the only one.",
+    ),
+]
+
+
+def _repo_settings(repo: str | None = None, *, register: bool = False) -> Settings:
+    """The settings of one repository (see `coderag.repos.open_repo`), or a one-line error."""
+    try:
+        return open_repo(Settings(), repo, register=register)
+    except RepoError as error:
+        _fail(str(error))
 
 
 def _format_dirs(label: str, dirs: tuple[str, ...]) -> str:
@@ -348,17 +382,14 @@ def phase1_report(
             "--output", "-o", help="Write the report to this file instead of printing it."
         ),
     ] = None,
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository to measure. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     timings: Annotated[
         bool, typer.Option("--timings/--no-timings", help="Measure times (takes longer).")
     ] = True,
 ) -> None:
     """Measure scanning, parsing and chunking, compare with Python's ast, and write the report."""
-    settings = Settings()
-    root = repo if repo is not None else settings.repo_path
+    settings = _repo_settings(repo)
+    root = settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -376,9 +407,9 @@ def phase1_report(
     typer.echo(f"Wrote {output.as_posix()}")
 
 
-def _open_graph(db: Path | None) -> sqlite3.Connection:
-    """The graph database, or a one-line error and exit code 2."""
-    path = db if db is not None else Settings().graph_db_path
+def _open_graph(db: Path | None, repo: str | None) -> sqlite3.Connection:
+    """The graph database of a repository, or a one-line error and exit code 2."""
+    path = db if db is not None else _repo_settings(repo).graph_db_path
     try:
         return open_graph(path)
     except FileNotFoundError as error:
@@ -402,15 +433,12 @@ LimitOption = Annotated[
 
 @app.command("graph-build")
 def graph_build(
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     db: DbOption = None,
 ) -> None:
     """Build the symbol graph (files, symbols, imports, calls, inheritance, dependencies)."""
-    settings = Settings()
-    root = repo if repo is not None else settings.repo_path
+    settings = _repo_settings(repo, register=True)
+    root = settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -427,10 +455,7 @@ def graph_build(
 
 @app.command("graph-report")
 def graph_report(
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     db: DbOption = None,
     output: Annotated[
         Path | None,
@@ -443,8 +468,8 @@ def graph_report(
     ] = True,
 ) -> None:
     """Build the symbol graph, measure it and write the report (reports/graph.md)."""
-    settings = Settings()
-    root = repo if repo is not None else settings.repo_path
+    settings = _repo_settings(repo)
+    root = settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -467,10 +492,7 @@ def graph_report(
 
 @app.command("embed-estimate")
 def embed_estimate(
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     output: Annotated[
         Path | None,
         typer.Option(
@@ -479,8 +501,8 @@ def embed_estimate(
     ] = None,
 ) -> None:
     """Estimate the tokens and the cost of embedding every chunk (no API call is made)."""
-    settings = Settings()
-    root = repo if repo is not None else settings.repo_path
+    settings = _repo_settings(repo)
+    root = settings.repo_path
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
@@ -509,9 +531,10 @@ def symbol_command(
     name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
     db: DbOption = None,
     limit: LimitOption = 50,
+    repo: RepoOption = None,
 ) -> None:
     """Show a symbol: where it is, its signature, bases, routes and dependencies."""
-    connection = _open_graph(db)
+    connection = _open_graph(db, repo)
     _answer(connection, format_symbol(connection, name, limit), name)
 
 
@@ -520,9 +543,10 @@ def callers_command(
     name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
     db: DbOption = None,
     limit: LimitOption = 50,
+    repo: RepoOption = None,
 ) -> None:
     """List what calls a symbol, resolved calls apart from candidates found by name only."""
-    connection = _open_graph(db)
+    connection = _open_graph(db, repo)
     _answer(connection, format_callers(connection, name, limit), name)
 
 
@@ -531,9 +555,10 @@ def callees_command(
     name: Annotated[str, typer.Argument(help="Name, Qualified.name or path.py::Qualified.name.")],
     db: DbOption = None,
     limit: LimitOption = 50,
+    repo: RepoOption = None,
 ) -> None:
     """List what a symbol calls, and what each call was resolved to."""
-    connection = _open_graph(db)
+    connection = _open_graph(db, repo)
     _answer(connection, format_callees(connection, name, limit), name)
 
 
@@ -602,29 +627,21 @@ def _plan_lines(plan: Plan) -> list[str]:
     ]
 
 
-def _dry_run(
-    settings: Settings, files: Sequence[SourceFile], chunks: Sequence[Chunk], recreate: bool
-) -> None:
+def _dry_run(settings: Settings, sources: Sources, recreate: bool) -> None:
     """Say what `rag index` would do. Nothing is sent, written or created."""
     client: QdrantClient | None = None
-    store: ChunkStore | None = None
     if not recreate and (settings.qdrant_url or settings.qdrant_path.is_dir()):
         client = _open_client(settings)
-        if client.collection_exists(settings.qdrant_collection):
-            store = ChunkStore(
-                client, settings.qdrant_collection, settings.embedding_dim, settings.voyage_model
-            )
-        else:
-            client.close()
-            client = None
     try:
-        report = plan_dry_run(settings, files, chunks, store, recreate)
+        planned = plan_repository(settings, sources, client, recreate=recreate)
     except (ManifestError, IndexMismatchError) as error:
         _fail(str(error))
     finally:
         if client is not None:
             client.close()
+    report = planned.code
     plan, reconciled = report.plan, report.reconciled
+    files, chunks = sources.files, sources.code
     typer.echo(f"Dry run: {len(chunks)} chunks from {len(files)} files; nothing was changed.")
     for line in _plan_lines(plan):
         typer.echo(line)
@@ -639,7 +656,25 @@ def _dry_run(
     typer.echo(
         f"  cost at list price: about {format_cost(estimate_cost(settings.voyage_model, tokens))}"
     )
-    typer.echo(_graph_line(report.graph, dry=True))
+    if report.graph is not None:
+        typer.echo(_graph_line(report.graph, dry=True))
+    if planned.documents is not None:
+        documents = planned.documents.plan
+        typer.echo(
+            f"  documentation: {len(sources.documents)} sections from "
+            f"{sources.document_files} files; {documents.added} to add, "
+            f"{documents.updated} to update, {documents.deleted} to delete, "
+            f"{documents.unchanged} unchanged"
+        )
+        typer.echo(
+            f"  to embed for the documentation: about {documents.estimated_tokens} tokens in "
+            f"{len(documents.embed)} sections"
+        )
+        total = planned.estimated_tokens
+        typer.echo(
+            f"  in all: about {total} tokens, "
+            f"{format_cost(estimate_cost(settings.voyage_model, total))} at list price"
+        )
 
 
 def _graph_line(difference: GraphSync, dry: bool) -> str:
@@ -655,10 +690,7 @@ def _graph_line(difference: GraphSync, dry: bool) -> str:
 
 @app.command()
 def index(
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository to read. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="Leave the test files out of the index.")
     ] = False,
@@ -683,26 +715,43 @@ def index(
             help="Let the run remove most of the index (refused without it).",
         ),
     ] = False,
+    no_docs: Annotated[
+        bool, typer.Option("--no-docs", help="Leave the documentation index as it is.")
+    ] = False,
+    max_tokens: Annotated[
+        int | None,
+        typer.Option(
+            "--max-tokens",
+            min=0,
+            help="Refuse, before anything is sent, a run that would embed more than this.",
+        ),
+    ] = None,
 ) -> None:
-    """Bring the vector index (and the symbol graph) to the state of the repository.
+    """Bring the vector indexes (and the symbol graph) to the state of the repository.
 
-    Only new and changed chunks are embedded; chunks of deleted code are removed. A run that
-    would remove more than half of the index, or all of it, is refused without --allow-removal.
+    Python code and Markdown documentation go into a collection each, and what became of every
+    file is recorded (`rag repo coverage`). Only new and changed chunks are embedded; chunks of
+    deleted code are removed. A run that would remove more than half of an index, or all of it,
+    is refused without --allow-removal.
     """
-    settings = Settings()
-    root = repo if repo is not None else settings.repo_path
+    settings = _repo_settings(repo, register=not dry_run)
+    root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
-    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
-    chunks = select_chunks(files, include_tests=not no_tests)
+    sources = read_sources(settings, include_tests=not no_tests, include_docs=not no_docs)
+    files, chunks = sources.files, sources.code
     if dry_run:
-        _dry_run(settings, files, chunks, recreate)
+        _dry_run(settings, sources, recreate)
         return
     embedder = _open_embedder(settings)
     typer.echo(
         f"{len(chunks)} chunks from {len(files)} files"
         f"{' (tests left out)' if no_tests else ''}; model {embedder.model}"
     )
+    if sources.documents:
+        typer.echo(
+            f"{len(sources.documents)} sections from {sources.document_files} documentation files"
+        )
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
 
@@ -710,15 +759,14 @@ def index(
         typer.echo(f"  {done}/{total} chunks stored")
 
     try:
-        outcome = run_index(
+        made = index_repository(
             settings,
+            sources,
             embedder,
             client,
-            files,
-            chunks,
-            root,
             recreate=recreate,
             with_graph=not no_graph,
+            max_tokens=max_tokens,
             allow_removal=allow_removal,
             on_progress=progress,
         )
@@ -738,6 +786,7 @@ def index(
         raise typer.Exit(code=130) from None
     finally:
         client.close()
+    outcome = made.code
     result = outcome.result
     typer.echo(f"Indexed {result.chunks} chunks into {settings.qdrant_collection!r}")
     typer.echo(f"  already stored: {result.already_done}")
@@ -758,6 +807,14 @@ def index(
         )
     if outcome.graph is not None:
         typer.echo(_graph_line(outcome.graph, dry=False))
+    if made.documents is not None:
+        documents = made.documents.result
+        typer.echo(
+            f"Indexed {documents.chunks} sections into {settings.docs_collection!r}: "
+            f"{documents.embedded} embedded now ({documents.tokens} tokens, "
+            f"{format_cost(estimate_cost(embedder.model, documents.tokens))}), "
+            f"{documents.deleted} removed"
+        )
 
 
 def format_hits(hits: Sequence[Hit]) -> str:
@@ -858,6 +915,10 @@ def search(
     limit: Annotated[int, typer.Option("--limit", "-n", help="How many results.")] = 10,
     rerank: RerankOption = None,
     candidates: CandidatesOption = None,
+    repo: RepoOption = None,
+    sources: Annotated[
+        str, typer.Option("--sources", help="code, or docs to search the documentation.")
+    ] = "code",
 ) -> None:
     """Search the index without generating an answer.
 
@@ -876,7 +937,11 @@ def search(
             _fail(f"unknown kind {item!r}; choose from {', '.join(sorted(known))}")
     if limit < 1:
         _fail("--limit must be at least 1")
-    settings = Settings()
+    if sources not in ("code", "docs"):
+        _fail("--sources must be code or docs")
+    settings = _repo_settings(repo)
+    if sources == "docs":
+        settings = docs_settings(settings)
     hybrid = not (dense_only or sparse_only)
     if rerank and not hybrid:
         _fail("--rerank reorders the hybrid search; leave out --dense-only/--sparse-only")
@@ -948,6 +1013,15 @@ def search(
         typer.echo(output)
 
 
+SourcesOption = Annotated[
+    str,
+    typer.Option(
+        "--sources",
+        help="code, docs (the documentation), all (both), or auto: what CONTEXT_DOCS says.",
+    ),
+]
+
+
 FillOption = Annotated[
     int | None,
     typer.Option(
@@ -990,6 +1064,8 @@ def context(
             help="The line number of the file before every line, as the model gets it (default).",
         ),
     ] = True,
+    repo: RepoOption = None,
+    sources: SourcesOption = "auto",
 ) -> None:
     """Print the context a language model would be given for a question.
 
@@ -1001,10 +1077,10 @@ def context(
     leaves them off, which is the text the token budget counts); what was packed is written to the
     error output.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     with observed(settings, "context", source="cli", mode="hybrid") as event:
-        pack = _search_pack(settings, query, chosen, no_tests)
+        pack = _search_pack(settings, query, chosen, no_tests, sources)
         _found(event, pack)
     typer.echo(pack.render(numbered=numbered))
     typer.echo(_pack_summary(pack), err=True)
@@ -1049,9 +1125,11 @@ def _found(event: Event, pack: Pack | None) -> None:
 
 
 def _search_pack(
-    settings: Settings, query: str, chosen: ContextParams, no_tests: bool
+    settings: Settings, query: str, chosen: ContextParams, no_tests: bool, sources: str
 ) -> Pack | None:
     """Search the index for the question and pack what it finds (None: nothing found)."""
+    if sources not in get_args(SourceChoice):
+        _fail(f"--sources must be one of {', '.join(get_args(SourceChoice))}")
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
     embedder = _open_embedder(settings)
@@ -1061,6 +1139,11 @@ def _search_pack(
         if not client.collection_exists(settings.qdrant_collection):
             _fail("there is no index yet; run `rag index` first")
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
+        documentation = None
+        if client.collection_exists(settings.docs_collection):
+            documentation = ChunkStore(
+                client, settings.docs_collection, embedder.dim, embedder.model
+            )
         pack = retrieve_pack(
             store,
             embedder,
@@ -1069,6 +1152,9 @@ def _search_pack(
             chosen,
             FusionParams.from_settings(settings),
             include_tests=not no_tests,
+            docs=documentation,
+            docs_mode=docs_mode(cast(SourceChoice, sources), settings.context_docs),
+            docs_margin=settings.context_docs_margin,
         )
     except EmbeddingError as error:
         _fail(str(error), code=1)
@@ -1134,6 +1220,8 @@ def ask(
             "--strict", help="Exit with 3 when a citation is not valid or an answer cites nothing."
         ),
     ] = False,
+    repo: RepoOption = None,
+    sources: SourcesOption = "auto",
 ) -> None:
     """Answer a question about the code, with a citation (file:Lx-y) for every claim.
 
@@ -1142,7 +1230,7 @@ def ask(
     context and the invalid ones are listed. An answer asked for before comes from the local
     cache and costs nothing. Tokens and cost go to the error output and to the answer log.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     chosen = _context_params(settings, seeds, per_result, budget, no_expand, fill)
     params = AnswerParams(
         max_tokens=max_tokens if max_tokens is not None else settings.answer_max_tokens,
@@ -1153,7 +1241,7 @@ def ask(
     chosen_model = model or (settings.answer_final_model if final else settings.answer_model)
     with observed(settings, "answer", source="cli", mode="hybrid") as event:
         event.model = chosen_model
-        pack = _search_pack(settings, question, chosen, no_tests)
+        pack = _search_pack(settings, question, chosen, no_tests, sources)
         _found(event, pack)
         typer.echo(_pack_summary(pack), err=True)
         if show_context:
@@ -1327,12 +1415,13 @@ def record_examples_command(
     golden: Annotated[
         Path, typer.Option("--golden", help="The golden questions (JSON lines).")
     ] = Path("eval/golden.jsonl"),
+    repo: RepoOption = None,
 ) -> None:
     """Answer the example questions of the web page again and keep the answers for it.
 
     An answer in the cache costs nothing; the others are asked, under the spend limits.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     questions = {q.id: (q.type, q.question) for q in load_golden(golden)}
     try:
         engine = Engine(settings, make_embedder, make_generator)
@@ -1381,15 +1470,17 @@ def copy_index_command(
     verify_only: Annotated[
         bool, typer.Option("--verify-only", help="Only compare the two; write nothing.")
     ] = False,
+    repo: RepoOption = None,
 ) -> None:
-    """Copy the local index to a Qdrant server without embedding anything, and check the copy.
+    """Copy a repository's local index to a Qdrant server without embedding anything, and check
+    the copy: its code and its documentation, or the one collection named with --collection.
 
     The source is the folder of local mode (QDRANT_PATH, so INDEX_DIR chooses the repository),
     whatever QDRANT_URL says. Points are written as they are. Then the two are compared: the
     number of points, every payload, the vectors of a random sample and a few searches in both
     channels. Exit code 1 when they differ.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     name = collection or settings.qdrant_collection
     address = url or settings.qdrant_url or "http://127.0.0.1:6333"
     if not settings.qdrant_path.is_dir():
@@ -1400,31 +1491,167 @@ def copy_index_command(
     def progress(done: int, total: int) -> None:
         typer.echo(f"  {done}/{total} points copied", err=True)
 
+    results: list[tuple[str, Verification]] = []
     try:
         server = _open_client(settings.model_copy(update={"qdrant_url": address}))
-        source = open_collection(local, name)
-        target = ChunkStore(server, target_name or name, source.dim, source.model)
-        if not verify_only:
-            copy_index(source, target, recreate=recreate, on_progress=progress)
-        elif not server.collection_exists(target.collection):
-            _fail(f"the server has no collection {target.collection!r}")
-        result = verify_index(source, target, samples=samples)
+        pairs = [(name, target_name or name)]
+        documentation = settings.docs_collection
+        if collection is None and target_name is None and local.collection_exists(documentation):
+            if local.count(documentation).count:
+                pairs.append((documentation, documentation))
+        for here, there in pairs:
+            source = open_collection(local, here)
+            target = ChunkStore(server, there, source.dim, source.model)
+            if not verify_only:
+                copy_index(source, target, recreate=recreate, on_progress=progress)
+            elif not server.collection_exists(there):
+                _fail(f"the server has no collection {there!r}")
+            results.append((there, verify_index(source, target, samples=samples)))
     except (CopyError, IndexMismatchError) as error:
         _fail(str(error))
     finally:
         local.close()
         if server is not None:
             server.close()
-    typer.echo(
-        f"Points: {result.source_points} local, {result.target_points} on the server "
-        f"({target.collection}). Vectors compared: {result.sampled} (largest dense difference "
-        f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
-    )
-    for problem in result.problems[:20]:
-        typer.echo(f"  {problem}")
-    if not result.ok:
-        _fail(f"the copy differs from the local index ({len(result.problems)} problems)", code=1)
+    for there, result in results:
+        typer.echo(
+            f"Points: {result.source_points} local, {result.target_points} on the server "
+            f"({there}). Vectors compared: {result.sampled} (largest dense difference "
+            f"{result.max_dense_difference:.1e}). Searches compared: {result.searches}."
+        )
+        for problem in result.problems[:20]:
+            typer.echo(f"  {problem}")
+    problems = sum(len(result.problems) for _, result in results)
+    if problems:
+        _fail(f"the copy differs from the local index ({problems} problems)", code=1)
     typer.echo("The server holds the same index.")
+
+
+repo_app = typer.Typer(no_args_is_help=True, help="The registered repositories.")
+app.add_typer(repo_app, name="repo")
+RepoArgument = Annotated[str, typer.Argument(help="Id of the repository.")]
+
+
+def _registry(settings: Settings) -> Registry:
+    try:
+        return Registry.from_settings(settings)
+    except RepoError as error:
+        _fail(str(error))
+
+
+@repo_app.command("add")
+def repo_add(
+    repo_id: RepoArgument,
+    path: Annotated[Path, typer.Argument(help="The folder of its source.")],
+    collection: Annotated[
+        str | None,
+        typer.Option("--collection", help="Qdrant collection of its code (default repo_<id>)."),
+    ] = None,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Folder of its manifests, graph and caches."),
+    ] = None,
+) -> None:
+    """Register a repository; `rag index --repo <id>` then indexes it.
+
+    Nothing is read, sent or changed in the source folder. --collection and --data-dir take over
+    an index made before the registry without embedding it again.
+    """
+    settings = Settings()
+    if not path.is_dir():
+        _fail(f"{path} is not a directory")
+    try:
+        open_repo(settings)  # an index from before the registry is taken in first
+    except RepoError:
+        pass  # the registry has repositories already, or the default is another one
+    registry = _registry(settings)
+    try:
+        repo = new_repo(settings, repo_id, path, collection=collection, data_dir=data_dir)
+        registry.add(repo)
+    except RepoError as error:
+        _fail(str(error))
+    typer.echo(f"Registered {repo.id!r}: {repo.root}")
+    typer.echo(f"  collections: {repo.collection}, {repo.docs_collection}")
+    typer.echo(f"  data:        {repo.data_dir}")
+    typer.echo(f"Index it with `rag index --repo {repo.id}`.")
+
+
+@repo_app.command("list")
+def repo_list() -> None:
+    """The registered repositories."""
+    try:
+        found = _registry(Settings()).all()
+    except RepoError as error:
+        _fail(str(error))
+    if not found:
+        typer.echo("No repository is registered (`rag repo add`).")
+    for repo in found:
+        typer.echo(f"{repo.id}  {repo.root}")
+        typer.echo(f"  collections: {repo.collection}, {repo.docs_collection}")
+        typer.echo(f"  data:        {repo.data_dir}")
+
+
+@repo_app.command("coverage")
+def repo_coverage(
+    repo_id: RepoArgument,
+    reason: Annotated[
+        str | None,
+        typer.Option(
+            "--reason", help="List the files left out for this reason (translation, ...)."
+        ),
+    ] = None,
+    files: Annotated[
+        bool, typer.Option("--files", help="List every file with its tier or reason.")
+    ] = False,
+) -> None:
+    """How every file of a repository was processed, or why it was left out (from the last
+    index run)."""
+    registry = _registry(Settings())
+    try:
+        registry.get(repo_id)
+    except RepoError as error:
+        _fail(str(error))
+    entries = registry.coverage(repo_id)
+    if not entries:
+        _fail(f"nothing is recorded yet; run `rag index --repo {repo_id}`", code=1)
+    if reason is not None or files:
+        for entry in entries:
+            if reason is None or (entry.reason is not None and entry.reason.value == reason):
+                label = entry.reason.value if entry.reason else entry.tier.value
+                typer.echo(f"{label:<22}{entry.path}")
+        return
+    for label, count in coverage_summary(entries).items():
+        typer.echo(f"{label:<32}{count}")
+
+
+@repo_app.command("remove")
+def repo_remove(
+    repo_id: RepoArgument,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation.")] = False,
+) -> None:
+    """Delete everything made of a repository: its collections, manifests, graph, caches,
+    coverage and events. The source folder is not touched; what was spent stays on record."""
+    settings = Settings()
+    try:
+        repo = _registry(settings).get(repo_id)
+    except RepoError as error:
+        _fail(str(error))
+    if not yes:
+        typer.confirm(
+            f"Remove {repo.id!r} with its index, graph and caches? (the source {repo.root} stays)",
+            abort=True,
+        )
+    client = _open_client(settings)
+    try:
+        removed = remove_repo(settings, repo_id, client)
+    except RepoError as error:
+        _fail(str(error))
+    finally:
+        client.close()
+    typer.echo(f"Removed {repo.id!r}.")
+    typer.echo(f"  collections: {', '.join(removed.collections) or 'none'}")
+    typer.echo(f"  files:       {len(removed.files)}")
+    typer.echo(f"  events:      {removed.events}")
 
 
 db_app = typer.Typer(no_args_is_help=True, help="The database of events and spending.")
@@ -1461,10 +1688,7 @@ def migrate_sparse(
         str | None,
         typer.Option("--target", help="The new collection. Defaults to the configured one."),
     ] = None,
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository the source was made from. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="The source was made without the test files.")
     ] = False,
@@ -1483,13 +1707,13 @@ def migrate_sparse(
     Nothing is embedded and nothing is sent to the embedding service: the dense vectors are read
     from the source collection and the sparse ones are made here from the text of the chunks.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     target_name = target if target is not None else settings.qdrant_collection
     if source == target_name:
         _fail("the source and the target are the same collection")
     if samples < 0:
         _fail("--samples must not be negative")
-    root = repo if repo is not None else settings.repo_path
+    root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
@@ -1532,10 +1756,7 @@ def reencode_sparse_command(
         str | None,
         typer.Option("--collection", help="The collection. Defaults to the configured one."),
     ] = None,
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository the index was made from. Defaults to REPO_PATH."),
-    ] = None,
+    repo: RepoOption = None,
     no_tests: Annotated[
         bool, typer.Option("--no-tests", help="The index was made without the test files.")
     ] = False,
@@ -1546,9 +1767,9 @@ def reencode_sparse_command(
     exactly the chunks of the repository. Afterwards the command checks that every dense vector
     and payload is unchanged and that every sparse vector is the one its chunk's text gives.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     name = collection if collection is not None else settings.qdrant_collection
-    root = repo if repo is not None else settings.repo_path
+    root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
@@ -1595,10 +1816,7 @@ RunsOption = Annotated[
 def eval_command(
     mode: Annotated[EvalMode, typer.Option("--mode", help="The search to measure.")],
     golden: GoldenOption = Path("eval/golden.jsonl"),
-    repo: Annotated[
-        Path | None,
-        typer.Option("--repo", help="Repository the index was made from (for the record)."),
-    ] = None,
+    repo: RepoOption = None,
     runs: RunsOption = Path("reports/eval"),
     no_save: Annotated[
         bool,
@@ -1650,7 +1868,7 @@ def eval_command(
     report. Answers and judgements are cached, so a second run costs nothing; both count against
     the evaluation's spend limits (EVAL_DAILY_LIMIT_USD, EVAL_MONTHLY_LIMIT_USD).
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     if answers and (mode is not EvalMode.HYBRID or rerank):
         _fail("--answers measures `rag ask`, which is the hybrid search without reranking")
     if rerank and mode is not EvalMode.HYBRID:
@@ -1681,7 +1899,7 @@ def eval_command(
         if missing:
             _fail(f"{notes} has no key points for {', '.join(missing)}")
     answer_section: AnswerSection | None = None
-    root = repo if repo is not None else settings.repo_path
+    root = settings.repo_path
     cache: QueryCache | None = None
     embedder: CachedQueryEmbedder | None = None
     rerank_cache: RerankCache | None = None
@@ -1937,6 +2155,7 @@ def eval_context(
     no_grids: Annotated[
         bool, typer.Option("--no-grids", help="Leave out the tables of other settings.")
     ] = False,
+    repo: RepoOption = None,
 ) -> None:
     """Measure how much of the answer the context holds, with and without the graph.
 
@@ -1947,7 +2166,7 @@ def eval_context(
     also lists the questions the graph helped, those it only added noise to, and the files that
     are still missing.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     if not golden.is_file():
         _fail(f"{golden} is not a file")
     try:
@@ -2017,6 +2236,7 @@ def eval_sweep(
     depth: Annotated[
         int, typer.Option("--depth", help="Results asked of each channel before fusing.")
     ] = 50,
+    repo: RepoOption = None,
 ) -> None:
     """Try a grid of fusion settings (k, sparse weight, test weight) on the golden questions.
 
@@ -2025,7 +2245,7 @@ def eval_sweep(
     shape of every axis and whether the best setting of one half of the questions also does well
     on the other.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     if not golden.is_file():
         _fail(f"{golden} is not a file")
     try:
@@ -2226,9 +2446,7 @@ def ablation_command(
     notes: Annotated[
         Path, typer.Option("--notes", help="The key points of the questions (JSON lines).")
     ] = Path("eval/answer_notes.jsonl"),
-    repo: Annotated[
-        Path | None, typer.Option("--repo", help="Repository the index was made from.")
-    ] = None,
+    repo: RepoOption = None,
     runs: Annotated[
         Path, typer.Option("--runs", help="The folder a run per configuration is written to.")
     ] = Path("reports/eval/ablation"),
@@ -2257,13 +2475,13 @@ def ablation_command(
     vectors, rerank calls, answers and judgements are cached, so a second run sends nothing and
     writes the same report. The evaluation's spend limits (EVAL_*_LIMIT_USD) hold for the answers.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     try:
         chosen = chosen_configs(configs)
     except ValueError as error:
         _fail(str(error))
     measured, embedder, cached_reranker = _measure_configs(
-        settings, chosen, golden, notes, repo, max_embed_tokens=max_embed_tokens
+        settings, chosen, golden, notes, max_embed_tokens=max_embed_tokens
     )
     _save_runs(measured, runs)
     text = commentary.read_text(encoding="utf-8") if commentary.is_file() else None
@@ -2280,9 +2498,7 @@ def heldout_command(
     notes: Annotated[
         Path, typer.Option("--notes", help="The key points of the questions (JSON lines).")
     ] = Path("eval/heldout_notes.jsonl"),
-    repo: Annotated[
-        Path | None, typer.Option("--repo", help="Repository the index was made from.")
-    ] = None,
+    repo: RepoOption = None,
     runs: Annotated[
         Path, typer.Option("--runs", help="The folder a run per configuration is written to.")
     ] = Path("reports/eval/heldout"),
@@ -2305,9 +2521,9 @@ def heldout_command(
     Answers, judgements, query vectors and rerank calls are cached, so a second run sends nothing
     and writes the same report.
     """
-    settings = Settings()
+    settings = _repo_settings(repo)
     measured, embedder, cached_reranker = _measure_configs(
-        settings, HELDOUT_CONFIGS, golden, notes, repo, judge_repeats=judge_repeats
+        settings, HELDOUT_CONFIGS, golden, notes, judge_repeats=judge_repeats
     )
     if cached_reranker is not None:
         # The numbers of one call, the same on a cached run; the counts of this run are not.
@@ -2336,7 +2552,6 @@ def _measure_configs(
     chosen: Sequence[AblationConfig],
     golden: Path,
     notes: Path,
-    repo: Path | None,
     *,
     max_embed_tokens: int = 0,
     judge_repeats: int = 1,
@@ -2352,7 +2567,7 @@ def _measure_configs(
         _fail(f"{notes} has no key points for {', '.join(missing)}")
     if not settings.graph_db_path.is_file():
         _fail(f"there is no graph at {settings.graph_db_path.as_posix()}; run `rag index` first")
-    root = repo if repo is not None else settings.repo_path
+    root = settings.repo_path
     fixed = settings.model_copy(
         update={
             "qdrant_path": settings.ablation_qdrant_path,
@@ -2538,6 +2753,7 @@ def compare_queries(
             "--output", "-o", help="Write the comparison to this file instead of printing it."
         ),
     ] = None,
+    repo: RepoOption = None,
 ) -> None:
     """Show the first results of the dense and the sparse search for each query, side by side.
 
@@ -2550,7 +2766,7 @@ def compare_queries(
     texts = read_queries(queries.read_text(encoding="utf-8"))
     if not texts:
         _fail(f"{queries} has no queries")
-    settings = Settings()
+    settings = _repo_settings(repo)
     embedder = _open_embedder(settings) if with_dense else None
     client = _open_client(settings)
     try:

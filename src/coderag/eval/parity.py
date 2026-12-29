@@ -9,6 +9,8 @@ answer that is not in the cache (because its context changed) stops the run inst
 asked for. That makes the answer cache a check of its own: a cached answer is found only when the
 context is byte for byte the same.
 
+The repositories are the registered ones named fastapi and click (`rag repo add`).
+
     python -m coderag.eval.parity run --out data/out/s22/before --qdrant local
     python -m coderag.eval.parity compare data/out/s22/before data/out/s22/after
 """
@@ -31,6 +33,7 @@ from coderag.eval.golden import load_golden
 from coderag.graph.schema import open_graph
 from coderag.index.fusion import FusionParams
 from coderag.index.store import ChunkStore, connect
+from coderag.repos import open_repo
 from coderag.service.retrieval import retrieve_pack
 
 # What differs between two runs of the same code on the same data: when and from which commit the
@@ -143,9 +146,9 @@ def compare(before: Path, after: Path) -> Comparison:
     return result
 
 
-def contexts(golden: Path, out: Path) -> None:
-    """The context `rag ask` would send for every question of a set, as one text."""
-    settings = Settings()
+def contexts(golden: Path, out: Path, repo: str) -> None:
+    """The context of the code for every question of a set, as one text."""
+    settings = open_repo(Settings(), repo)
     cache = QueryCache.open(settings.query_cache_path)
     embedder = CachedQueryEmbedder(
         cache,
@@ -176,49 +179,46 @@ CODERAG = ("-m", "coderag")
 PARITY = ("-m", "coderag.eval.parity")
 
 
-def _commands(out: Path) -> list[tuple[str, dict[str, str], list[str]]]:
-    """(name, environment on top of the offline one, arguments of the Python interpreter)."""
-    fastapi: dict[str, str] = {}
-    click = {"REPO_PATH": "data/repos/click", "INDEX_DIR": "data/index/click"}
-    commands: list[tuple[str, dict[str, str], list[str]]] = []
-    for repo, environment, golden, notes in (
-        ("fastapi", fastapi, "eval/golden.jsonl", "eval/answer_notes.jsonl"),
-        ("click", click, "eval/click.jsonl", "eval/click_notes.jsonl"),
+def _commands(out: Path) -> list[tuple[str, list[str]]]:
+    """(name, arguments of the Python interpreter)."""
+    commands: list[tuple[str, list[str]]] = []
+    for repo, golden, notes in (
+        ("fastapi", "eval/golden.jsonl", "eval/answer_notes.jsonl"),
+        ("click", "eval/click.jsonl", "eval/click_notes.jsonl"),
     ):
+        chosen = ["--repo", repo]
         for mode in ("dense", "sparse", "hybrid"):
             arguments = ["eval", "--mode", mode, "--golden", golden]
-            arguments += ["--runs", str(out / f"{repo}-{mode}")]
+            arguments += ["--runs", str(out / f"{repo}-{mode}"), *chosen]
             if mode == "hybrid" and repo == "click":  # click was measured with the default
                 arguments += ["--answers", "--judge-repeats", "2", "--notes", notes]
-            commands.append((f"{repo} golden {mode}", environment, [*CODERAG, *arguments]))
+            commands.append((f"{repo} golden {mode}", [*CODERAG, *arguments]))
         report = str(out / f"{repo}-context" / "context.md")
-        recall = ["eval-context", "--no-grids", "--golden", golden, "-o", report]
-        commands.append((f"{repo} context recall", environment, [*CODERAG, *recall]))
+        recall = ["eval-context", "--no-grids", "--golden", golden, "-o", report, *chosen]
+        commands.append((f"{repo} context recall", [*CODERAG, *recall]))
         text = str(out / f"{repo}-default" / "context.md")
-        packs = ["contexts", "--golden", golden, "--out", text]
-        commands.append((f"{repo} default contexts", environment, [*PARITY, *packs]))
+        packs = ["contexts", "--golden", golden, "--out", text, *chosen]
+        commands.append((f"{repo} default contexts", [*PARITY, *packs]))
     ablation = ["ablation", "--runs", str(out / "ablation")]
-    ablation += ["-o", str(out / "ablation" / "report.md")]
-    commands.append(("fastapi golden answers (ablation)", fastapi, [*CODERAG, *ablation]))
+    ablation += ["-o", str(out / "ablation" / "report.md"), "--repo", "fastapi"]
+    commands.append(("fastapi golden answers (ablation)", [*CODERAG, *ablation]))
     heldout = ["heldout", "--runs", str(out / "heldout")]
-    heldout += ["-o", str(out / "heldout" / "report.md")]
-    commands.append(("held-out", fastapi, [*CODERAG, *heldout]))
+    heldout += ["-o", str(out / "heldout" / "report.md"), "--repo", "fastapi"]
+    commands.append(("held-out", [*CODERAG, *heldout]))
     return commands
 
 
-def run(out: Path, qdrant: str, url: str, click_collection: str) -> int:
+def run(out: Path, qdrant: str, url: str) -> int:
     """Measure everything from the caches into `out`. `qdrant` is "local" or "server"."""
     if out.exists() and any(out.iterdir()):
         print(f"{out} is not empty", file=sys.stderr)
         return 2
     out.mkdir(parents=True, exist_ok=True)
     log = out / "parity.log"
-    for name, extra, arguments in _commands(out):
-        environment = {**os.environ, **OFFLINE, **extra}
-        if qdrant == "server":
+    for name, arguments in _commands(out):
+        environment = {**os.environ, **OFFLINE}
+        if qdrant == "server":  # each repository's collection is named by its record
             environment["QDRANT_URL"] = url
-            if "REPO_PATH" in extra:  # one server holds both repositories: a collection each
-                environment["QDRANT_COLLECTION"] = click_collection
         print(f"{name} ...", flush=True)
         done = subprocess.run(
             [sys.executable, *arguments],
@@ -257,18 +257,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     measure.add_argument("--out", type=Path, required=True)
     measure.add_argument("--qdrant", choices=("local", "server"), required=True)
     measure.add_argument("--url", default="http://127.0.0.1:6333")
-    measure.add_argument("--click-collection", default="chunks_click")
     packs = commands.add_parser("contexts", help="the default context of every question")
     packs.add_argument("--golden", type=Path, required=True)
     packs.add_argument("--out", type=Path, required=True)
+    packs.add_argument("--repo", required=True)
     both = commands.add_parser("compare", help="compare two measured folders")
     both.add_argument("before", type=Path)
     both.add_argument("after", type=Path)
     arguments = parser.parse_args(argv)
     if arguments.command == "run":
-        return run(arguments.out, arguments.qdrant, arguments.url, arguments.click_collection)
+        return run(arguments.out, arguments.qdrant, arguments.url)
     if arguments.command == "contexts":
-        contexts(arguments.golden, arguments.out)
+        contexts(arguments.golden, arguments.out, arguments.repo)
         return 0
     result = compare(arguments.before, arguments.after)
     for line in result.differences[:40]:

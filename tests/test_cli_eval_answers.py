@@ -86,7 +86,7 @@ def setup(monkeypatch, tmp_path):
     ):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(source)
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     golden = tmp_path / "golden.jsonl"
     golden.write_text("".join(json.dumps(q) + "\n" for q in QUESTIONS), encoding="utf-8")
     notes = tmp_path / "notes.jsonl"
@@ -101,8 +101,9 @@ def run_eval(setup, *options, mode="hybrid"):
     repo, golden, notes, runs, _ = setup
     return runner.invoke(
         app,
-        ["eval", "--mode", mode, "--golden", str(golden), "--repo", str(repo)]
+        ["eval", "--mode", mode, "--golden", str(golden)]
         + ["--runs", str(runs), "--notes", str(notes), *options],
+        env={"REPO_PATH": str(repo)},
     )
 
 

@@ -60,7 +60,7 @@ def setup(monkeypatch, tmp_path):
         (repo / name).write_bytes(source)
     golden = tmp_path / "golden.jsonl"
     golden.write_text("".join(json.dumps(q) + "\n" for q in QUESTIONS), encoding="utf-8")
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     return repo, golden, tmp_path / "runs", fake
 
 
@@ -68,8 +68,8 @@ def run_eval(setup, mode, *options):
     repo, golden, runs, _ = setup
     return runner.invoke(
         app,
-        ["eval", "--mode", mode, "--golden", str(golden), "--repo", str(repo)]
-        + ["--runs", str(runs), *options],
+        ["eval", "--mode", mode, "--golden", str(golden)] + ["--runs", str(runs), *options],
+        env={"REPO_PATH": str(repo)},
     )
 
 
@@ -203,9 +203,9 @@ def test_a_failing_embedding_service_stops_the_run_without_saving(setup, monkeyp
 
 def test_the_command_rejects_a_missing_index_golden_file_or_mode(setup, tmp_path, monkeypatch):
     repo, golden, runs, _ = setup
-    monkeypatch.setenv("QDRANT_COLLECTION", "nothing_here")
+    monkeypatch.setenv("QDRANT_PATH", str(tmp_path / "empty"))
     no_index = run_eval(setup, "sparse")
-    monkeypatch.setenv("QDRANT_COLLECTION", "test_chunks")
+    monkeypatch.setenv("QDRANT_PATH", str(tmp_path / "qdrant"))
     broken = tmp_path / "broken.jsonl"
     broken.write_text("{not json}\n", encoding="utf-8")
 

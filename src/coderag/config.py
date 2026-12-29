@@ -28,11 +28,15 @@ class Settings(BaseSettings):
         default=Path("data/repos/fastapi"),
         validation_alias=AliasChoices("repo_path", "fastapi_repo_path"),
     )
-    # The folder of what is made from the repository: the vector index, its manifest and the
-    # symbol graph. Give another repository a folder of its own. A path set on its own
-    # (QDRANT_PATH, MANIFEST_PATH, GRAPH_DB_PATH) wins over it. Caches and cost logs are not
-    # per repository and stay where their own settings say.
+    # The folder of the local index and, for the repository it belongs to, of what is made from
+    # that repository: manifests, symbol graph and caches. A path set on its own (QDRANT_PATH,
+    # GRAPH_DB_PATH and the like) wins over it. Cost logs stay where their own settings say.
     index_dir: Path = Path("data/index")
+    # Which registered repository is meant when none is named (`rag repo list`, S23). Unset, the
+    # only registered one, else this.
+    default_repo: str = "fastapi"
+    # The id of the repository these settings are of; set by the registry, not by hand.
+    repo_id: str | None = None
     # The pinned version of the default repository.
     fastapi_tag: str = "0.143.0"
     fastapi_sha: str = "f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007"
@@ -59,6 +63,10 @@ class Settings(BaseSettings):
     # `chunks_hybrid` holds the dense and the sparse vector of every chunk (sprint 09); the
     # dense-only `chunks` of sprint 08 is what `rag migrate-sparse` copies it from.
     qdrant_collection: str = "chunks_hybrid"
+    # The sections of the Markdown documentation, in a collection of their own, so they never
+    # change how code is ranked (S23). Unset: QDRANT_COLLECTION with `_docs`.
+    docs_collection: str = ""
+    docs_manifest_path: Path = Path("data/index/manifest_docs.sqlite")
     # What the index was made from, chunk by chunk (`rag index` compares with it, sprint 10).
     manifest_path: Path = Path("data/index/manifest.sqlite")
     # The index of the fixed-size chunks, which `rag ablation` compares with (sprint 18): a folder
@@ -104,6 +112,12 @@ class Settings(BaseSettings):
     # budget has left; 0 or a value up to CONTEXT_SEED_RESULTS adds nothing. On by the rule of the
     # held-out evaluation of sprint 19 (reports/heldout.md).
     context_fill_results: int = Field(default=50, ge=0)
+    # Documentation in the context of a question (sprint 23): how it enters when the request does
+    # not say (context/docs.py). "extra" (on top of the code) was chosen on the golden sets and
+    # held the rule for answers in eval/README.md. The margin is that of "gate": how much nearer
+    # to the question the documentation must be than the code (cosine).
+    context_docs: Literal["off", "share", "gate", "extra"] = "extra"
+    context_docs_margin: float = 0.0
 
     # Answers (sprint 15): Claude writes a cited answer from the packed context. Two tiers: the
     # small model for development (the default, cents for a whole sprint) and the model the final
@@ -154,9 +168,18 @@ class Settings(BaseSettings):
             ("qdrant_path", "qdrant"),
             ("manifest_path", "manifest.sqlite"),
             ("graph_db_path", "graph.sqlite"),
+            ("docs_manifest_path", "manifest_docs.sqlite"),
+            ("query_cache_path", "query_cache.sqlite"),
+            ("rerank_cache_path", "rerank_cache.sqlite"),
+            ("answer_cache_path", "answer_cache.sqlite"),
+            ("judge_cache_path", "judge_cache.sqlite"),
+            ("ablation_qdrant_path", "qdrant_fixed"),
+            ("ablation_manifest_path", "manifest_fixed.sqlite"),
         ):
             if name not in self.model_fields_set:
                 setattr(self, name, self.index_dir / file)
+        if not self.docs_collection:
+            self.docs_collection = f"{self.qdrant_collection}_docs"
         return self
 
     @property
@@ -175,9 +198,9 @@ class Settings(BaseSettings):
             return [item.strip() for item in text.split(",") if item.strip()]
         return value
 
-    # The database of events and spending (sprint 22): PostgreSQL when DATABASE_URL is set
-    # (postgresql://user:password@host:5432/name), else a SQLite file of its own. It is one for
-    # every repository, like the caches.
+    # The database of the repository registry, events and spending (sprint 22): PostgreSQL when
+    # DATABASE_URL is set (postgresql://user:password@host:5432/name), else a SQLite file of its
+    # own. It is one for every repository.
     database_url: SecretStr | None = None
     database_path: Path = Path("data/index/coderag.sqlite")
 

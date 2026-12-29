@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from coderag.chunking.model import ChunkKind
+from coderag.context.docs import SourceChoice
 
 Mode = Literal["hybrid", "dense", "sparse"]
 Tier = Literal["dev", "final"]
@@ -34,6 +35,10 @@ class ContextOptions(Request):
         description="Results up to this place fill the budget left (default: setting; 0: none).",
     )
     include_tests: bool = Field(True, description="False leaves the chunks of test files out.")
+    sources: SourceChoice = Field(
+        "auto",
+        description="code, docs, all (both), or auto: what CONTEXT_DOCS says.",
+    )
 
 
 def _not_blank(value: str) -> str:
@@ -63,6 +68,9 @@ class SearchRequest(Request):
     )
     include_tests: bool = True
     include_text: bool = Field(False, description="Put the text of each chunk in the result.")
+    sources: SourceChoice = Field(
+        "auto", description="code (also auto), docs, or all: both, one result of each in turn."
+    )
 
     _strip = field_validator("query")(_not_blank)
 
@@ -79,6 +87,7 @@ class IndexRequest(Request):
     recreate: bool = Field(False, description="Drop the collection first (after a model change).")
     dry_run: bool = Field(False, description="Plan only: send, write and change nothing.")
     graph: bool = Field(True, description="Bring the symbol graph up to date as well.")
+    docs: bool = Field(True, description="Bring the documentation index up to date as well.")
     max_tokens: int | None = Field(
         None, ge=1, description="Refuse a run that embeds more (capped by API_INDEX_MAX_TOKENS)."
     )
@@ -215,9 +224,6 @@ class SymbolResponse(Response):
 class HealthResponse(Response):
     status: Literal["ok", "indexing", "degraded"]
     indexing: bool
-    index_exists: bool
-    points: int | None
-    graph_exists: bool
     voyage_configured: bool
     anthropic_configured: bool
     embedding_model: str
@@ -229,6 +235,27 @@ class HealthResponse(Response):
     monthly_limit_usd: float
     database: bool
     qdrant: Literal["local", "server"]
+
+
+class RepoItem(Response):
+    id: str
+    default: bool = Field(description="The one that is meant when none is chosen.")
+
+
+class RepoList(Response):
+    repositories: list[RepoItem]
+
+
+class RepoResponse(Response):
+    id: str
+    indexing: bool
+    index_exists: bool
+    points: int | None = Field(description="Chunks of code; null while an index job runs.")
+    docs_points: int | None = Field(description="Sections of documentation; null as above.")
+    graph_exists: bool
+    files: dict[str, int] = Field(
+        description="Files by how they were taken: code, documentation, or why they were not."
+    )
 
 
 class JobResponse(BaseModel):
@@ -282,8 +309,9 @@ class TraceBlock(Response):
     start_line: int
     end_line: int
     names: list[str]
-    origin: Literal["search", "graph", "fill"] = Field(
-        description="A first search result, added by the symbol graph, or a further result."
+    origin: Literal["search", "graph", "fill", "docs"] = Field(
+        description="A first search result, added by the symbol graph, a further result, or a "
+        "section of the documentation."
     )
     result: int | None = Field(description="Its best place in the search; null: only the graph.")
     dense_rank: int | None

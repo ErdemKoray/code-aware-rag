@@ -48,7 +48,7 @@ def repo(tmp_path):
 
 
 def run_index(repo, *options):
-    return runner.invoke(app, ["index", "--repo", str(repo), *options])
+    return runner.invoke(app, ["index", *options], env={"REPO_PATH": str(repo)})
 
 
 def qdrant_paths(tmp_path) -> set[str]:

@@ -60,8 +60,8 @@ def test_each_request_is_one_line_with_its_route_and_not_its_path(logged, monkey
     try:
         index_it(engine)
         client = TestClient(create_app(engine))
-        client.get("/symbols/read_items")
-        client.post("/search", json={"query": "where is read_items?"})
+        client.get("/repos/repo/symbols/read_items")
+        client.post("/repos/repo/search", json={"query": "where is read_items?"})
         client.get("/health")
         client.get("/no/such/place")
     finally:
@@ -69,7 +69,11 @@ def test_each_request_is_one_line_with_its_route_and_not_its_path(logged, monkey
 
     lines = logged()
     requests = [(x["route"], x["status"]) for x in lines if x["message"] == "request"]
-    assert requests == [("/symbols/{name:path}", 200), ("/search", 200), ("(unmatched)", 404)]
+    assert requests == [
+        ("/repos/{repo_id}/symbols/{name:path}", 200),
+        ("/repos/{repo_id}/search", 200),
+        ("(unmatched)", 404),
+    ]
     events = [x for x in lines if x["message"] == "event"]
     assert [x["kind"] for x in events] == ["search"]
     assert "read_items" not in json.dumps(lines)

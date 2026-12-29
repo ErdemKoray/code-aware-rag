@@ -113,7 +113,8 @@ def observed(
     The block fills in what it learns. The embedding tokens used inside it (on this thread) are
     counted, and their list price is added to `cost_usd`.
     """
-    event = Event(kind, source, repo=repo_name(settings.repo_path), mode=mode)
+    repo = settings.repo_id or repo_name(settings.repo_path)
+    event = Event(kind, source, repo=repo, mode=mode)
     started = time.monotonic()
     with tally_tokens() as tally:
         try:

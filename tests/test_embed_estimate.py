@@ -160,7 +160,7 @@ def test_the_command_prints_the_report_without_any_request(tmp_path, monkeypatch
     root = write_repo(tmp_path / "repo")
     monkeypatch.setenv("VOYAGE_API_KEY", "")  # the command must not need a key
 
-    result = runner.invoke(app, ["embed-estimate", "--repo", str(root)])
+    result = runner.invoke(app, ["embed-estimate"], env={"REPO_PATH": str(root)})
 
     assert result.exit_code == 0
     assert result.output.startswith("# Embedding estimate")
@@ -171,7 +171,7 @@ def test_the_command_writes_a_file(tmp_path):
     root = write_repo(tmp_path / "repo")
     target = tmp_path / "out" / "embedding.md"
 
-    result = runner.invoke(app, ["embed-estimate", "--repo", str(root), "-o", str(target)])
+    result = runner.invoke(app, ["embed-estimate", "-o", str(target)], env={"REPO_PATH": str(root)})
 
     assert result.exit_code == 0 and "Wrote" in result.output
     written = target.read_text(encoding="utf-8")
@@ -179,7 +179,7 @@ def test_the_command_writes_a_file(tmp_path):
 
 
 def test_the_command_fails_for_a_missing_directory(tmp_path):
-    result = runner.invoke(app, ["embed-estimate", "--repo", str(tmp_path / "nope")])
+    result = runner.invoke(app, ["embed-estimate"], env={"REPO_PATH": str(tmp_path / "nope")})
 
     assert result.exit_code == 2 and "is not a directory" in result.output
 
