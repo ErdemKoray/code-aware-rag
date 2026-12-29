@@ -515,6 +515,18 @@ src/coderag/
   config.py       # settings loaded from the environment and .env
   scan.py         # finds the .py files to index
   coverage.py     # every file of a repository: its tier, or why it is left out
+  adapters/       # what understands a language or a framework (docs/adapters.md)
+    records.py    # what adapters give: symbols, references, endpoints, bindings, ...; ids
+    contract.py   # the interfaces of adapters and extractors, a file's reading, a project's links
+    registry.py   # which adapter reads a file; linking a whole repository
+    markdown.py   # `markdown-sections`: the documentation adapter
+    python/
+      adapter.py  # `python-ast`: chunks, symbols and names of a Python file
+      link.py     # ties the names of a project to definitions
+      resolve.py  # one name to its definition, through imports, bases and scopes
+      modules.py  # file path <-> module name, standard library check
+      syntax.py   # what the adapter and its extractors read off a file
+      fastapi.py  # the `fastapi` extractor: routes and Depends / Security dependencies
   repos/
     __init__.py   # the registry of repositories and the settings of each
     remove.py     # everything made of a repository, deleted
@@ -522,7 +534,7 @@ src/coderag/
     python.py     # tree-sitter parser and line ranges
     markdown.py   # the heading sections of a Markdown file
   chunking/
-    model.py      # the Chunk record (with Route and Dependency) and its ids
+    model.py      # the Chunk record, its ids, and its facts as FastAPI routes and dependencies
     chunker.py    # splits a file along its structure
     markdown.py   # a Markdown file into one chunk per section
     split.py      # cuts oversized chunks into parts of similar size at syntax boundaries
@@ -530,7 +542,6 @@ src/coderag/
     definition.py # signature, decorators and docstring of a definition
     imports.py    # which imports a piece of code uses
     calls.py      # the calls a piece of code makes, and how far they can be resolved
-    fastapi.py    # FastAPI routes and Depends / Security dependencies
   embed/
     text.py       # the text that goes to the embedding model for a chunk
     base.py       # the Embedder interface, its counters and EmbeddingError
@@ -562,10 +573,7 @@ src/coderag/
     summary.py    # tokens and latency of a run's rerank calls
   graph/
     schema.py     # the SQLite tables and the schema version
-    modules.py    # file path <-> module name, standard library check
-    model.py      # the Symbol record
-    resolve.py    # ties a name to a definition through the import map
-    build.py      # fills the tables from the chunks
+    build.py      # fills the tables from what the adapters read and linked
     query.py      # symbol, callers and callees queries and their output
     report.py     # measures the graph and renders the report
     sync.py       # keeps the graph in step with the repository
@@ -637,13 +645,14 @@ src/coderag/
     ablation_report.py # the ablation report from the runs of the configurations
     heldout.py    # the held-out evaluation: its configurations, its rule and its report
     parity.py     # the same measurements twice, from the caches, and compared
+    makers.py     # everything made of a repository, written out and compared
     docs_golden.py # loads and checks the documentation golden set
     docs_context.py # measures how documentation should enter the context
     docs_answers.py # answers with and without documentation, judged and compared
 eval/             # golden, held-out, click and documentation question sets (expected files and symbols, key points), identifier queries
 reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
-docs/             # this reference
+docs/             # this reference, the adapter contract, the roadmap
 notes/            # sprint notes and design decisions (in Turkish)
 data/repos/       # target repositories (not committed)
 data/out/         # temporary output (not committed)

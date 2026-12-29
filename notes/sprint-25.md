@@ -70,3 +70,88 @@ Kural ölçümden önce commit edildi (`6d70e29`). S24 görüntüsüne karşı 2
 Döküm aracı `coderag.eval.makers` (eski kodla, `data/out/s25/mb-*`): FastAPI 5.604 parça, 1.229 bölüm,
 3.183 dosya kaydı, 5.000 sembol, 10.675 çağrı, 985 route, 339 bağımlılık; click 1.513 parça, 274 bölüm,
 1.470 sembol, 4.008 çağrı. Repo başına en çok 13 sn sürdüğü için her adımdan sonra karşılaştırılır.
+
+## 3. Adımlar
+
+| Adım | Commit |
+|---|---|
+| Parite kuralı (ölçümden önce), plan ve kararlar | `6d70e29` |
+| Döküm ve karşılaştırma aracı (`coderag.eval.makers`) | `96f88ee` |
+| `docs/adapters.md`: sözleşme, üç örnek (ASP.NET, React, Spring) | `8c4f63a` |
+| Sözleşmenin kayıtları (`adapters/records.py`) | `7df52ab` |
+| Arayüzler, ortak sözleşme testleri, `markdown-sections` | `05d00d2` |
+| Python adaptörü, FastAPI çıkarıcısı, adaptör kaydı, dilden bağımsız graf kurucu | `d97ee09`, `3b71f91`, `0142d98` |
+| Python adaptörü sözleşme testlerinde; ikinci çıkarıcı; adaptörsüz dilin indekslenmesi | `058c6bf` |
+| Belgeler, parite sonucu ve sprint kapanışı | bu commit |
+
+## 4. Uygulama kararları
+
+**K13. Python'a özgü modüller taşındı.** `chunking/fastapi.py` ve `graph/` altındaki `modules.py`,
+`resolve.py`, `stdlib_names.py` artık `adapters/python/` altında; `graph/model.py` yerine sözleşmenin
+`Symbol` kaydı var. Parçalama kodu `chunking/`'de kaldı: Python adaptörü onu kullanır, taşımak bu
+sprintte kazanç sağlamadan farkı büyütürdü.
+
+**K14. `SourceFile` bir okuma (`FileReading`) taşır;** `.chunks` onun görünümüdür. `chunk_source` ince bir
+sarmalayıcı olarak kaldı, çünkü değerlendirme kodu ve testler yalnız parçaları ister.
+
+**K15. Takma ad sembolü framework adı bilmeden bulunur:** modül düzeyindeki bir `Annotated[...]` adı,
+satırlarında bir çıkarıcının bulduğu olgu varsa `alias` sembolü olur. Eski kod burada doğrudan
+`Depends` arıyordu; iki repoda sonuç aynı.
+
+**K16. `Chunk.dependencies` yalnız `fastapi.` mekanizmalı bağları gösterir.** Embedding metni ve payload bu
+görünümden yazılır; ileride başka bir framework'ün bağı bunları sessizce değiştirmesin.
+
+**K17. FastAPI olgularının güveni `medium`.** `@app.get("/x")` yazılışından tanınır, `app`'in ne olduğuna
+bakılmaz.
+
+**K18. 6., 7. ve 8. adımlar tek commit.** Planda ayrıydılar; `read`, `link` ve graf kurucu aynı kayıtları
+değiştirdiği için arada testleri geçen bir durum yoktu. Döküm karşılaştırması ara adımın yerini tuttu.
+
+**K19. Bilinen bir tuhaflık korundu.** Olgu taşıyan bir işlevin yerel adları, işlevin hemen üstünde yorum
+satırı varsa bulunmaz ve çözülemeyen ad `local` yerine `unknown` görünür. S06'dan beri böyle;
+düzeltmek graf satırlarını değiştirirdi, bu sprint ise hiçbir sonucu değiştirmemeli.
+
+## 5. Süreler
+
+`read_repository` ve `link_all`, üç ölçümün ortancası:
+
+| Repo | Dosya | Okuma | Bağlama | Bağlanan |
+|---|---|---|---|---|
+| FastAPI | 668 | 4,68 sn | 0,18 sn | 3.816 import, 10.990 başvuru, 1.327 olgu |
+| click | 91 | 1,34 sn | 0,04 sn | 675 import, 4.098 başvuru |
+
+Bağlama okumanın yaklaşık %4'ü. Bu yüzden değişen dosyadan sonra yalnız etkilenen kayıtları aramak
+yerine proje biriminin tamamı yeniden bağlanır ([docs/adapters.md](../docs/adapters.md)).
+
+## 6. Sonuçlar
+
+| Çıktı | Durum |
+|---|---|
+| `docs/adapters.md` | Sözleşme 1.0; ASP.NET, React ve Spring üzerinde kâğıt üstünde sınandı, zorlandığı yerler yazılı |
+| Ortak sözleşme testleri | `tests/adapter_contract.py`; bir adaptör yalnız örnek projesini verir |
+| Python adaptörü testlerden geçer | Evet; iki çıkarıcıyla (`fastapi` ve testteki `httpx`) da geçer |
+| `markdown-sections` testlerden geçer | Evet |
+| Yeni framework dil adaptörünü değiştirmez | Testli: ikinci çıkarıcı parçaları, sembolleri ve FastAPI olgularını değiştirmiyor |
+| Adaptörsüz dil temel indeksleme alabilir | Testli: yalnız parça veren okuyucu indekslenir, grafta dosya satırı olur |
+| `link` deterministik; kaynaklar ve açık uçlar korunur | Sözleşme testleri |
+| Golden ve held-out sonuçları birebir aynı | 0 fark (aşağıda) |
+
+- **Parite:** başta (S24'e karşı) ve sonda (başa karşı) 22 dosya, 126.531 değer, **0 fark**
+  ([eval/README.md](../eval/README.md)).
+- **Döküm:** FastAPI 31.816 satır, click 8.303 satır, **0 fark**. `rag index --dry-run` iki repoda da
+  0 embed, 0 taşıma, 0 silme; graf güncel.
+- **Testler:** Python 3.14 ve 3.12'de 2.304'er test geçti (6 `live` test seçilmedi); ruff temiz.
+- **Harcama:** Claude API **0 $**; Voyage **0 token** (sınır 50.000).
+
+## 7. Sahibinin bilmesi gerekenler
+
+- **Türetilen olgu gerçek repolarda hiç çıkmıyor.** Başka dosyadaki takma addan bağımlılık türetmeyi
+  yalnız testler çalıştırıyor; FastAPI'nin ve click'in kendi kodunda örneği yok. Parite bu yolu
+  sınamaz.
+- **Parite gibi döküm de yalnız Python ve Markdown'ı gördü.** Sözleşmenin ApiCall, DataAccess ve Mount
+  kayıtlarını henüz hiçbir adaptör üretmiyor; ilk gerçek sınavları S28 ve S29.
+- **Bir adaptörün sürümü grafta saklanmıyor.** Sürüm artarsa `rag graph-build` elle çalıştırılmalı.
+- **`depends` tablosu hâlâ yalnız FastAPI'nin.** Başka framework'lerin bağları ilk üreten adaptörle
+  kendi tablosunu alacak (K3).
+- **`.claude/settings.json`'daki değişiklik commit edilmedi;** bu sprintin işi değil.
+- `3b71f91` ruff'ın satır uzunluğu denetiminden geçmiyordu (tek satır); `0142d98` düzeltti.

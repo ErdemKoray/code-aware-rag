@@ -72,7 +72,7 @@ No adapter is ever given a file that may hold secrets (`.env` and the like).
 `read` looks at **one file** and gives a `FileReading`: chunks, symbols, imports, references, facts, and
 `notes`, what the adapter and its extractors want to find again when they link.
 
-- **It is pure.** The same bytes, path and options give an equal reading. The one thing outside the file
+- **It is pure.** The same bytes, path and options (`max_chunk_bytes`) give an equal reading. The one thing outside the file
   it may ask is whether another file exists (`ReadOptions.root`; the Markdown adapter needs it for the
   files a page includes). It never reads the content of another file.
 - **It never raises because of the content.** Broken syntax, an empty file or bytes that are not UTF-8
@@ -138,9 +138,9 @@ inside an `if` or a `try`.
 ### Import and Reference
 
 An `Import` is one name that an import statement binds (`name`, `module`, `imported`, `scope`, `line`);
-`link` fills `target_path`. A `Reference` is a name used by a symbol (`owner`): a `call`, or a `base`
-of a class. `hint` is what the file itself says about the name (a parameter, a builtin, ...), in words
-of the adapter's own.
+`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, or a
+`base` of a class, whose `position` is its place among the bases. `hint` is what the file itself says
+about the name (a parameter, a builtin, ...), in words of the adapter's own.
 
 ### Facts: the four concepts
 
@@ -229,7 +229,7 @@ Ids do not hold line numbers, so code that only moves keeps them.
 | Record | Id | Same name or text again |
 |---|---|---|
 | Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
-| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept, then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
 | Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
 
 An id is unique within a repository. Repositories are kept apart by the store.
