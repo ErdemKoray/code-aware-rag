@@ -4,10 +4,13 @@
 collection as before (`service.indexing`), the sections of the Markdown documentation into its
 documentation collection with a manifest of their own, and what became of every file is recorded
 in the registry. The settings are those of the one repository (`coderag.repos`).
+
+A repository over a size limit (`REPO_MAX_FILES`, `REPO_MAX_BYTES`, `REPO_MAX_TOKENS`, S24) is
+refused while it is read, before anything is sent.
 """
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -18,6 +21,8 @@ from coderag.chunking.model import Chunk
 from coderag.config import Settings
 from coderag.coverage import FileCoverage, Reason, Tier, cover
 from coderag.embed.base import Embedder
+from coderag.embed.text import embedding_text
+from coderag.embed.tokens import estimate_tokens
 from coderag.graph.build import SourceFile, read_repository
 from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore
@@ -26,6 +31,7 @@ from coderag.service.indexing import (
     DryRun,
     IndexOutcome,
     IndexRefused,
+    RepoTooLarge,
     plan_dry_run,
     run_index,
 )
@@ -81,8 +87,11 @@ def read_sources(
     include_tests: bool = True,
     include_docs: bool = True,
 ) -> Sources:
+    """What there is to index. `RepoTooLarge` when it is over a limit: the size is checked before
+    a file is parsed."""
     root = settings.repo_path if root is None else root
     entries = cover(root, settings.max_file_size_bytes)
+    _check_size(settings, entries, include_docs)
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
     code = select_chunks(files, include_tests=include_tests)
     documents: list[Chunk] = []
@@ -91,6 +100,7 @@ def read_sources(
             if entry.tier is Tier.DOCS:
                 data = (root / entry.path).read_bytes()
                 documents += chunk_markdown(data, entry.path, settings.max_chunk_bytes, root)
+    _check_estimate(settings, [*code, *documents])
     made = Counter(chunk.path for chunk in (*code, *documents))
     tests = set() if include_tests else {file.path for file in files if file.is_test}
     coverage = [
@@ -100,6 +110,31 @@ def read_sources(
         for entry in entries
     ]
     return Sources(root, files, code, documents, coverage, include_docs)
+
+
+def _check_size(settings: Settings, entries: Sequence[FileCoverage], include_docs: bool) -> None:
+    wanted = (Tier.CODE, Tier.DOCS) if include_docs else (Tier.CODE,)
+    read = [entry for entry in entries if entry.tier in wanted]
+    if len(read) > settings.repo_max_files:
+        raise RepoTooLarge(
+            f"the repository has {len(read)} files to index, more than the "
+            f"{settings.repo_max_files} allowed (REPO_MAX_FILES)"
+        )
+    size = sum(entry.size_bytes or 0 for entry in read)
+    if size > settings.repo_max_bytes:
+        raise RepoTooLarge(
+            f"the files to index hold {size} bytes, more than the {settings.repo_max_bytes} "
+            "allowed (REPO_MAX_BYTES)"
+        )
+
+
+def _check_estimate(settings: Settings, chunks: Sequence[Chunk]) -> None:
+    tokens = sum(estimate_tokens(embedding_text(chunk)) for chunk in chunks)
+    if tokens > settings.repo_max_tokens:
+        raise RepoTooLarge(
+            f"indexing the repository takes about {tokens} embedding tokens, more than the "
+            f"{settings.repo_max_tokens} allowed (REPO_MAX_TOKENS)"
+        )
 
 
 def _store(client: QdrantClient, settings: Settings, dim: int, model: str) -> ChunkStore | None:
@@ -122,12 +157,15 @@ def plan_repository(
     client: QdrantClient | None,
     *,
     recreate: bool = False,
+    recreated: Collection[str] = (),
 ) -> RepositoryPlan:
     """What a run would do. Nothing is sent, written or created. `client` is None when there is
-    no index to look at."""
+    no index to look at. `recreate` does not apply to the collections in `recreated`: an earlier
+    attempt of the same job has made them anew."""
     dim, model = settings.embedding_dim, settings.voyage_model
-    store = None if recreate or client is None else _store(client, settings, dim, model)
-    code = plan_dry_run(settings, sources.files, sources.code, store, recreate)
+    anew = recreate and settings.qdrant_collection not in recreated
+    store = None if anew or client is None else _store(client, settings, dim, model)
+    code = plan_dry_run(settings, sources.files, sources.code, store, anew)
     documents = None
     wanted = sources.include_docs and (
         bool(sources.documents)
@@ -135,8 +173,9 @@ def plan_repository(
     )
     if wanted:
         docs = docs_settings(settings)
-        store = None if recreate or client is None else _store(client, docs, dim, model)
-        documents = plan_dry_run(docs, [], sources.documents, store, recreate, graph=False)
+        anew = recreate and docs.qdrant_collection not in recreated
+        store = None if anew or client is None else _store(client, docs, dim, model)
+        documents = plan_dry_run(docs, [], sources.documents, store, anew, graph=False)
     return RepositoryPlan(code, documents)
 
 
@@ -151,19 +190,35 @@ def index_repository(
     max_tokens: int | None = None,
     allow_removal: bool = False,
     on_progress: Callable[[int, int], None] | None = None,
+    recreated: Collection[str] = (),
+    before_write: Callable[[], None] | None = None,
+    on_recreated: Callable[[str], None] | None = None,
 ) -> RepositoryOutcome:
     """Bring the code index, the graph and the documentation index to the state of `sources`.
 
     `max_tokens` caps what both together may embed; a run that needs more is refused before
     anything is sent. Raises what `run_index` raises.
+
+    The repository is marked incomplete before the first write and unmarked when both indexes are
+    brought up to date, so a run that stops halfway, however it stops, is known by it.
     """
     if max_tokens is not None:
-        planned = plan_repository(settings, sources, client, recreate=recreate).estimated_tokens
+        planned = plan_repository(
+            settings, sources, client, recreate=recreate, recreated=recreated
+        ).estimated_tokens
         if planned > max_tokens:
             raise IndexRefused(
                 f"the run would embed about {planned} tokens, more than the {max_tokens} allowed"
             )
     total = len(sources.code) + len(sources.documents)
+    registry = None if settings.repo_id is None else Registry.from_settings(settings)
+    repo_id = settings.repo_id or ""
+
+    def writing() -> None:
+        if before_write is not None:
+            before_write()
+        if registry is not None:
+            registry.mark_incomplete(repo_id)
 
     def report(offset: int) -> Callable[[int, int], None] | None:
         if on_progress is None:
@@ -177,10 +232,12 @@ def index_repository(
         sources.files,
         sources.code,
         sources.root,
-        recreate=recreate,
+        recreate=recreate and settings.qdrant_collection not in recreated,
         with_graph=with_graph,
         allow_removal=allow_removal,
         on_progress=report(0),
+        before_write=writing,
+        on_recreated=on_recreated,
     )
     documents = None
     if _has_documents(client, settings, sources):
@@ -191,13 +248,19 @@ def index_repository(
             [],
             sources.documents,
             sources.root,
-            recreate=recreate,
+            recreate=recreate and settings.docs_collection not in recreated,
             with_graph=False,
             allow_removal=allow_removal,
             on_progress=report(len(sources.code)),
+            before_write=writing,
+            on_recreated=on_recreated,
         )
         documents = IndexOutcome(sources.document_files, documents.chunks, documents.result, None)
     record_coverage(settings, sources)
+    # --no-docs leaves a documentation index as it is, so it cannot make that one whole again
+    left_out = not sources.include_docs and client.collection_exists(settings.docs_collection)
+    if registry is not None and not left_out:
+        registry.clear_incomplete(repo_id)
     return RepositoryOutcome(code, documents)
 
 

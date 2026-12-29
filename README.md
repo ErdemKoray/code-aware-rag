@@ -86,6 +86,7 @@ What the numbers say:
 - **The call graph has no types:** `client.get()` on an instance is not tied to a definition. Route and `Depends` enrichment only helps FastAPI-style code.
 - **Citations are checked for place, not for meaning:** a cited range is in the context, but may not support the sentence.
 - **The HTTP API has no authentication.** It listens on localhost, keeps indexing and costly options off unless asked, and has no rate limit per client. Do not expose it as it is.
+- **A repository has a size limit** (5,000 files, 20 MB, about 2 million embedding tokens), refused before anything is sent; all three can be changed.
 - **One process at a time** can open the local index; a [Qdrant server](docs/reference.md#running-with-docker) has no such limit.
 
 ## Getting started
@@ -131,7 +132,7 @@ uv run rag copy-index --url http://127.0.0.1:6333      # an existing local index
 docker compose run --rm api rag index --max-tokens 0   # the graph and the file records; embeds nothing
 ```
 
-Every search and answer is recorded without its text, and the spend limits are counted in the same database ([Docker](docs/reference.md#running-with-docker), [events](docs/reference.md#events-and-the-database)).
+Indexing can be queued for the worker (`docker compose run --rm api rag index --queue`), which runs several repositories at once, resumes after a crash and can be cancelled ([index jobs](docs/reference.md#index-jobs)). Every search and answer is recorded without its text, and the spend limits are counted in the same database ([Docker](docs/reference.md#running-with-docker), [events](docs/reference.md#events-and-the-database)).
 
 > **Windows Application Control:** if it blocks the launchers in `.venv\Scripts`, run `uv run python -m coderag` instead of `uv run rag`.
 

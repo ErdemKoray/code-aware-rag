@@ -13,7 +13,13 @@ from typing import Protocol, runtime_checkable
 
 
 class EmbeddingError(Exception):
-    """An embedding call failed for good (a message without secrets)."""
+    """An embedding call failed (a message without secrets). `transient` says that the cause may
+    pass (no answer, a 429 or a 5xx that outlasted the tries), so the work is worth another go
+    later; everything else (a bad key, a refused request) is not."""
+
+    def __init__(self, message: str, *, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
 
 
 @dataclass

@@ -32,6 +32,7 @@ class Started:
     blocks: int
     files: int
     context_tokens: int
+    warning: str | None = None  # the index lacks part of the repository
 
 
 @dataclass(frozen=True, slots=True)

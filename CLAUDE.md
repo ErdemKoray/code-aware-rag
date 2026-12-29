@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S23 — many repositories and documentation**. Sprint notes live in `notes/`.
+Current sprint: **S24 — job queue**. Sprint notes live in `notes/`.
 Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Phase 3 principles
@@ -37,11 +37,12 @@ Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
   under `data/out/` (gitignored).
 - In PowerShell, discard output with `| Out-Null` or `$null`.
   Never redirect to `/tmp`, `/dev/null` or any path outside the repository.
-- Voyage budget: up to 100,000 tokens of Voyage requests per sprint in total (a few cents) need no
-  question; keep count and write the total in the sprint notes. A full index run, or any job larger
-  than that, needs the owner's approval first. Never change the rate-limit settings.
-- Spending estimates (Claude API and Voyage) include a 25% margin. An approved amount is a hard
-  ceiling: if the estimate plus the margin would reach it, stop and ask before spending.
+- Budget envelope: at the start of a sprint give, with the plan, a spending estimate (Claude API and
+  Voyage, with a 25% margin). The amounts the owner approves are the hard limits of that sprint:
+  within them do not ask again; if the estimate plus the margin of what is left to do would reach
+  one, stop and ask before spending. Keep count and write the totals in the sprint notes.
+- Indexing a whole repository again always needs its own estimate and the owner's approval.
+  Never change the rate-limit settings.
 - Small fixes that are local, free and consistent with earlier decisions (an inconsistency in notes,
   reports or texts, for example): do not ask. Do them and say so in the summary.
 
@@ -58,9 +59,14 @@ You write, test and commit; the owner reviews at the end of each sprint.
   owner's approval.
 - After approval, write all the code, including core logic.
 - Work in small steps: one class, one function or one file per step.
-- After each step: run `uv run python -m pytest`, `uv run python -m ruff check .` and
-  `uv run python -m ruff format --check .`. If all pass, commit with a Conventional Commit
-  message and continue.
+- After each step: run only the tests of the modules that changed, on one Python version, then
+  `uv run python -m ruff check .` and `uv run python -m ruff format --check .`. If all pass, commit
+  with a Conventional Commit message, push and continue.
+- The full test suite runs locally only once, at the end of the sprint, on both Python versions
+  (3.12 and 3.14). CI runs the full suite on every push to a sprint branch. The limit of two test
+  processes at a time stays.
+- Parity comparison: in a sprint that does not change search, context or answer code, run it only
+  once, at the end of the sprint, from the caches.
 - Do not ask the owner questions. Take decisions consistently with earlier decisions and write each one,
   with its reason, in the sprint notes. Stop only if something would change the project's scope.
 - Keep a running log in `notes/sprint-XX.md`: each step, its commit, and every decision with its reason.

@@ -58,11 +58,21 @@ function busy(on) {
 
 // --- the answer -----------------------------------------------------------------------------
 
+/** Says, above an answer, that the index it came from lacks part of the repository. */
+function warn(incomplete) {
+  const warning = $("#incomplete");
+  warning.hidden = !incomplete;
+  warning.textContent = incomplete
+    ? "The index is incomplete: an index run did not finish, so this answer may miss part of the code."
+    : "";
+}
+
 function clear() {
   notes.clear();
   text.replaceChildren();
   say(null);
   made.hidden = true;
+  warn(false);
   page = { trace: null, sources: null, done: null, body: "", citations: [], recorded: false };
 }
 
@@ -214,7 +224,8 @@ async function askQuestion(question) {
   try {
     for await (const [name, data] of ask(question, mine.signal)) {
       if (mine !== running) return;
-      if (name === "trace") {
+      if (name === "start") warn(Boolean(data.warning));
+      else if (name === "trace") {
         page.trace = data;
         size = { pieces: data.pieces, source_pieces: data.source_pieces };
         drawField($("#field"), data);
@@ -331,6 +342,7 @@ async function checkHealth() {
   else if (health.spent_month_usd >= health.monthly_limit_usd) words = "This month’s budget for new questions is used up.";
   else if (health.spent_today_usd >= health.daily_limit_usd) words = `Today’s budget for new questions is used up. ${DAY_USED()}`;
   if (words && examples.length) words += " The ones below are answered already and still work.";
+  if (!words && held.warning) words = "The index is incomplete: an index run did not finish, so answers may miss code.";
   notice.hidden = !words;
   notice.textContent = words;
 }

@@ -38,6 +38,18 @@ A number seen once is no longer unseen, so every use is listed here:
 | 22 | is the Qdrant server with the copied index the same as the local index? (rule below) | yes: the held-out results are the same; one golden sparse score differs by one float32 step (1.09e-5) |
 | 23 | documentation in the context: the winner of the rule, `extra`, on the held-out contexts (step 4 of the rule below) | no expected file or symbol is lost (0 of 25) |
 | 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
+| 24 | did the job queue and the kept question vectors change any result? (parity, rule below) | no: 0 differences in 126,531 values, nothing sent or paid |
+
+**Rule of sprint 24, committed before measuring.** The sprint adds the job queue and keeps the vector
+of a question; it is not meant to change what search, context or answers give. Once, at its end,
+`python -m coderag.eval.parity run` measures the sprint's code from the caches (local index) and
+`compare` puts it next to the last snapshot of sprint 23 (`data/out/s23/after`), with the same
+meaning of *same* as the rule of sprint 22. *Same:* the sprint changed no result. *Any difference:*
+its cause is looked for on the golden sets only and the code is corrected or the difference is
+described; no setting is chosen or changed from these numbers.
+
+**Result of sprint 24.** 22 files, 126,531 values, no difference (largest score difference 0).
+No request was sent and nothing was paid.
 
 **Rule of sprint 22, committed before measuring.** The four configurations of the held-out
 evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything

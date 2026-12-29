@@ -34,6 +34,13 @@ uçtan uca akışı izleyen, kapalı betada çok kullanıcılı bir ürün olaca
 Her aşamanın başında bir planlama turu yapılır; sonraki aşamaların sprintleri öğrenilenlere göre gözden
 geçirilir.
 
+## Sonraki sprintlere notlar
+
+- **S44 (kullanıcı repoları ve webhook) — indekslerken eski indeksten okuma:** GitHub push ile artımlı
+  indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
+  okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi
+  S24'te uygulanmadı (sahibinin kararı).
+
 ## Faz 3 ilkeleri
 
 - FastAPI ve click golden set'leri ile tutma setinde gerileme yok.

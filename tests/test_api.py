@@ -251,7 +251,8 @@ def test_an_index_job_is_started_and_asked_about(engine, client):
 
     assert started.status_code == 202
     job = started.json()
-    assert job["state"] in {"running", "succeeded"} and job["options"]["dry_run"] is False
+    assert job["state"] in {"queued", "running", "succeeded"}
+    assert job["options"]["dry_run"] is False
     engine.jobs.wait(job["id"], timeout=60)
     done = client.get(f"/repos/repo/index/{job['id']}").json()
     assert done["state"] == "succeeded" and done["error"] is None
@@ -363,6 +364,7 @@ def test_the_docs_and_the_schema_are_served(client):
     paths = client.get("/openapi.json").json()["paths"]
     under = "/repos/{repo_id}"
     of_one = ("query", "search", "context", "symbols/{name}", "code", "index", "index/{job_id}")
+    of_one += ("index/{job_id}/cancel", "index/{job_id}/events")
     assert set(paths) >= {f"{under}/{name}" for name in of_one} | {under, "/repos", "/health"}
     for path in paths:  # nothing of a repository is reached without naming it
         assert path in ("/health", "/repos") or path.startswith(under), path

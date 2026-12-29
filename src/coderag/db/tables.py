@@ -1,5 +1,6 @@
 """The tables of the database: what happened (`events`) and what was spent (`spend`, S22), the
-registered repositories (`repos`) and what became of each of their files (`repo_files`, S23).
+registered repositories (`repos`) and what became of each of their files (`repo_files`, S23), and
+the index jobs (`jobs`, S24).
 
 None holds content: no question, no answer, no code. Counts, names and paths of repositories,
 files and models, codes and money. The migrations in `db/migrations` make these tables; a test
@@ -7,6 +8,7 @@ keeps the two equal.
 """
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
@@ -18,6 +20,7 @@ from sqlalchemy import (
     String,
     Table,
     UniqueConstraint,
+    text,
 )
 
 metadata = MetaData(
@@ -86,6 +89,8 @@ repos = Table(
     Column("docs_collection", String(200), nullable=False),
     Column("data_dir", String(1000), nullable=False),  # manifests, graph, caches
     Column("created", DateTime(timezone=True), nullable=False),  # UTC
+    # Since when the indexes lack part of the repository: a run began to write and did not finish.
+    Column("incomplete_since", DateTime(timezone=True)),
     UniqueConstraint("collection"),
     UniqueConstraint("docs_collection"),
     UniqueConstraint("data_dir"),
@@ -103,4 +108,37 @@ repo_files = Table(
     Column("size_bytes", BigInteger),
     Column("sha256", String(64)),  # of the indexed documentation files
     Column("chunks", Integer, nullable=False),
+)
+
+_ACTIVE = text("state IN ('queued', 'running')")
+
+jobs = Table(
+    "jobs",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("repo", String(64), nullable=False),  # "" when the settings name no repository
+    Column("runner", String(8), nullable=False),  # who runs it: worker, api or cli
+    Column("state", String(16), nullable=False),  # queued, running, succeeded, failed, cancelled
+    Column("options", JSON, nullable=False),
+    Column("phase", String(16)),  # of a running job: reading, code, docs
+    Column("done", Integer, nullable=False),  # chunks
+    Column("total", Integer, nullable=False),
+    Column("tokens", BigInteger, nullable=False),  # embedding tokens, over all attempts
+    Column("attempts", Integer, nullable=False),
+    Column("cancel_requested", Boolean, nullable=False),
+    Column("recreated", JSON, nullable=False),  # collections a --recreate job has made anew
+    Column("worker", String(100)),  # which thread of which process holds it
+    Column("heartbeat", DateTime(timezone=True)),  # UTC; the lease of the holder
+    Column("retry_at", DateTime(timezone=True)),  # not to be taken before
+    Column("error_code", String(32)),
+    Column("error_detail", String(2000)),
+    Column("result", JSON),  # counts
+    Column("created", DateTime(timezone=True), nullable=False),
+    Column("started", DateTime(timezone=True)),
+    Column("finished", DateTime(timezone=True)),
+    # one job of a repository at a time, waiting or running
+    Index(
+        "uq_jobs_active_repo", "repo", unique=True, sqlite_where=_ACTIVE, postgresql_where=_ACTIVE
+    ),
+    Index(None, "created"),
 )

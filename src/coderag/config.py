@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # Chunker: a chunk whose text is longer than this many UTF-8 bytes gets split.
     max_chunk_bytes: int = Field(default=4_000, gt=0)
 
+    # The most a repository may be to be indexed (S24), checked before anything is sent: its
+    # Python and documentation files, their bytes, and the embedding tokens of an index made from
+    # nothing. The FastAPI repository has about 830 files, 4.6 MB and 1.1 million tokens.
+    repo_max_files: int = Field(default=5_000, gt=0)
+    repo_max_bytes: int = Field(default=20_000_000, gt=0)
+    repo_max_tokens: int = Field(default=2_000_000, gt=0)
+
     # Embeddings (Voyage AI). The dimension is always sent, so it does not depend on the model's
     # default. The limits are those of an account without a payment method (3 requests and 10 000
     # tokens a minute, as the service states them); with one, raise them to 2 000 and 3 000 000.
@@ -207,6 +214,12 @@ class Settings(BaseSettings):
     # What the program writes about itself (sprint 22): `json` gives one JSON object per line.
     log_format: Literal["text", "json"] = "text"
     log_level: Literal["debug", "info", "warning", "error"] = "info"
+
+    # Index jobs (S24): how many the worker runs at once (they share the rate limit of the
+    # embedding service), and how long a job that failed for a reason that may pass waits before
+    # its second attempt; the wait doubles with every further one.
+    worker_concurrency: int = Field(default=3, ge=1, le=16)
+    job_retry_seconds: float = Field(default=30.0, ge=0)
 
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")

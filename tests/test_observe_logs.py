@@ -103,10 +103,12 @@ def test_the_worker_says_what_it_can_reach_and_stops_when_told(monkeypatch, tmp_
 
     monkeypatch.setattr(worker, "check", check)
     with caplog.at_level(logging.INFO):
-        worker.run(settings, stop, interval=0.001)
+        worker.run(settings, stop, lambda _: None, interval=0.001)  # no server: it only waits
 
     messages = [r.message for r in caplog.records if r.name == "coderag.service.worker"]
-    assert messages == ["worker started", "worker waiting", "worker ready", "worker stopped"]
+    local, *rest = messages[1:]
+    assert messages[0] == "worker started" and local.startswith("no QDRANT_URL")
+    assert rest == ["worker waiting", "worker ready", "worker stopped"]
 
 
 def test_the_worker_check_leaves_a_local_index_alone(monkeypatch, tmp_path):

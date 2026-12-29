@@ -87,7 +87,7 @@ services:
       start_period: 10s
     restart: unless-stopped
 
-  worker: # a skeleton until the job queue of S24
+  worker: # runs the queued index jobs, WORKER_CONCURRENCY of them at once
     <<: *app
     command: ["rag", "worker"]
     depends_on: *ready

@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from coderag.cli import app
 from coderag.db import MIGRATIONS, engine_for, upgrade
-from coderag.db.tables import events, metadata, repo_files, repos, spend
+from coderag.db.tables import events, jobs, metadata, repo_files, repos, spend
 
 
 def test_the_migrated_database_has_exactly_the_tables_of_the_code(tmp_path):
@@ -33,7 +33,7 @@ def test_upgrading_twice_changes_nothing(tmp_path):
         current = MigrationContext.configure(connection).get_current_revision()
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS))
-    assert current == ScriptDirectory.from_config(config).get_current_head() == "0002"
+    assert current == ScriptDirectory.from_config(config).get_current_head() == "0003"
 
 
 def test_the_tables_are_ones_postgresql_takes():
@@ -46,7 +46,7 @@ def test_the_tables_are_ones_postgresql_takes():
 
 
 def test_no_table_has_room_for_content():
-    tables = (events, spend, repos, repo_files)
+    tables = (events, spend, repos, repo_files, jobs)
     names = {column.name for table in tables for column in table.columns}
 
     assert not names & {"question", "query", "answer", "text", "context", "prompt"}

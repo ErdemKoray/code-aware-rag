@@ -104,7 +104,7 @@ def test_the_api_cannot_remove_most_of_the_index(settings):
 
         job = engine.jobs.wait(engine.start_index().id, timeout=60)
 
-        assert job.state == "failed" and job.error.code == "index_refused"
+        assert job.state == "failed" and job.error_code == "index_refused"
         assert engine.health().points == before
     finally:
         engine.close()

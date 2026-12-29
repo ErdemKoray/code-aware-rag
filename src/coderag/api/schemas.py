@@ -114,10 +114,14 @@ class SearchHit(Response):
     text: str | None = None
 
 
+WARNING = "Set when an index run did not finish: results may miss part of the repository."
+
+
 class SearchResponse(Response):
     query: str
     mode: Mode
     hits: list[SearchHit]
+    warning: str | None = Field(None, description=WARNING)
 
 
 class ContextBlock(Response):
@@ -133,6 +137,7 @@ class ContextResponse(Response):
     query: str
     text: str
     tokens: int
+    warning: str | None = Field(None, description=WARNING)
     budget: int
     files: list[str]
     blocks: list[ContextBlock]
@@ -256,18 +261,29 @@ class RepoResponse(Response):
     files: dict[str, int] = Field(
         description="Files by how they were taken: code, documentation, or why they were not."
     )
+    warning: str | None = Field(None, description=WARNING)
 
 
 class JobResponse(BaseModel):
+    """An index job: queued, then running, then succeeded, failed or cancelled."""
+
     id: str
-    state: Literal["running", "succeeded", "failed"]
+    repo: str
+    state: Literal["queued", "running", "succeeded", "failed", "cancelled"]
     options: dict[str, Any]
     created: float
+    started: float | None
     finished: float | None
-    done: int
+    phase: str | None = Field(description="Of a running job: reading, code or docs.")
+    done: int = Field(description="Chunks in the index so far, of `total`.")
     total: int
+    tokens: int = Field(description="Embedding tokens used, over all attempts.")
+    attempts: int
+    cancel_requested: bool
     result: dict[str, Any] | None
-    error: "ErrorBody | None"
+    error: "ErrorBody | None" = Field(
+        description="Why it failed; of a queued job, why its last attempt did."
+    )
 
 
 class ErrorBody(BaseModel):
@@ -296,6 +312,7 @@ class StartEvent(BaseModel):
     blocks: int
     files: int
     context_tokens: int
+    warning: str | None = Field(None, description=WARNING)
 
 
 class TraceLink(Response):
