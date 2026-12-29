@@ -1,0 +1,393 @@
+# The adapter contract
+
+Version **1.0** · code: `src/coderag/adapters/` · tests every adapter must pass:
+`tests/adapter_contract.py`
+
+An adapter is what makes the program understand one language, and the frameworks used in it. This page
+says what an adapter gives, in which form, and what it must never do. It is for whoever writes the next
+one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the reference.
+
+- [Core and adapter](#core-and-adapter)
+- [The parts of an adapter](#the-parts-of-an-adapter)
+- [Reading a file](#reading-a-file)
+- [Linking a project](#linking-a-project)
+- [Records](#records): symbols, references, the four concepts
+- [Ids](#ids) · [Confidence and resolution](#confidence-and-resolution) · [Versions](#versions)
+- [When a file changes](#when-a-file-changes)
+- [What the contract tests check](#what-the-contract-tests-check)
+- [Three adapters on paper](#three-adapters-on-paper): ASP.NET, React, Spring
+- [What is defined and not used yet](#what-is-defined-and-not-used-yet)
+
+## Core and adapter
+
+| | The core does it, for every language | An adapter adds it |
+|---|---|---|
+| Files | the walk, `.gitignore`, size limits, tiers, the record of every file | which files it reads (`claims`) |
+| Chunks | ids, embedding text, storage, search, context, citations | where a file is cut, names, signatures |
+| Symbols | *(S26)* definitions found by their syntax node | exact qualified names, kinds, aliases |
+| Calls | *(S26)* edges by name only | names resolved through imports, bases and scopes |
+| Concepts | nothing | endpoints, API calls, bindings, data access |
+
+**Only chunks are required.** A reading that holds nothing but chunks is valid: it can be indexed,
+searched and cited, and the graph has a row for the file and nothing else. That is how a language without
+an adapter gets its basic support: the universal core of S26 is one more reader behind the same contract.
+Until then such files are recorded as `unsupported_language`, as before.
+
+## The parts of an adapter
+
+**A language adapter reads a file; extractors recognise frameworks in it.** Exactly one language adapter
+reads a file and is the only one that makes its chunks and symbols. Any number of extractors plug into
+it, so FastAPI, SQLAlchemy and httpx can be recognised in the same file. An extractor makes facts only.
+A new framework is a new extractor in the adapter's list; the adapter itself does not change.
+
+```python
+class LanguageAdapter(Protocol):
+    name: str  # "python-ast"
+    version: int
+    contract: str  # the version of this contract it is written for
+    language: str  # "python"
+    extractors: tuple[Extractor, ...]
+
+    def claims(self, path: str) -> bool: ...
+    def read(self, source: bytes, path: str, options: ReadOptions) -> FileReading: ...
+    def link(self, project: Project) -> Links: ...
+
+
+class Extractor(Protocol):
+    name: str  # "fastapi": the `framework` of its facts
+    version: int
+    capabilities: frozenset[Concept]  # what it looks for
+
+    def extract(self, file: Any) -> Extraction: ...  # `file`: the adapter's parsed file
+    def link(self, linker: Linker) -> Iterable[Fact]: ...  # facts that need several files
+```
+
+`capabilities` tells "there is no data access here" from "nobody looked". An extractor never gives a fact
+of a concept it does not declare. What an adapter covers is what its extractors cover.
+
+No adapter is ever given a file that may hold secrets (`.env` and the like).
+
+## Reading a file
+
+`read` looks at **one file** and gives a `FileReading`: chunks, symbols, imports, references, facts, and
+`notes`, what the adapter and its extractors want to find again when they link.
+
+- **It is pure.** The same bytes, path and options (`max_chunk_bytes`) give an equal reading. The one thing outside the file
+  it may ask is whether another file exists (`ReadOptions.root`; the Markdown adapter needs it for the
+  files a page includes). It never reads the content of another file.
+- **It never raises because of the content.** Broken syntax, an empty file or bytes that are not UTF-8
+  give the best reading there is.
+- **It resolves nothing across files.** Names stay as they are written, in a `Ref`.
+
+## Linking a project
+
+`link` ties the names of the readings of one **project unit** to definitions, and gives `Links`: the
+imports, references and facts, resolved, and the facts that only several files together show.
+
+**The unit is a project, not a repository.** A name means something inside the package that a
+`pyproject.toml`, `package.json` or `.csproj` describes, and a repository can hold several of these.
+`Project` has a `root` (relative to the repository, empty for all of it), a `manifest` and its readings.
+In S25 every repository is one Python unit with an empty root; finding the units is work for S26 and
+later. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
+work but the linker's of S30 and S31, which reads the records described here.
+
+- **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
+  nothing between calls and does not change what it is given.
+- **Nothing is dropped silently.** Every import, reference and fact of a reading comes out of `link`. A
+  name that leads nowhere stays, as a `Ref` whose `resolution` says why.
+- **A derived fact names its sources.** A fact that follows from several records carries their ids in
+  `derived_from` (a symbol or a fact). When one link of such a chain cannot be resolved, the derived
+  fact is still given and the open end stays an unresolved `Ref`. A fact that is written in one place
+  has an empty `derived_from`.
+
+Example: `def read(db: SessionDep)` in one file, `SessionDep = Annotated[Session, Depends(get_session)]`
+in another. The first file alone shows no dependency. Linking follows the import to the alias and gives
+the binding *read requires get_session*, derived from the alias and from the binding written in it.
+
+## Records
+
+All records are frozen dataclasses in `coderag.adapters.records`. Paths are relative to the repository,
+`/` separated. Lines are 1-based and inclusive, as in a citation.
+
+### Ref
+
+A name as written, and where it leads.
+
+| Field | |
+|---|---|
+| `name` | as written: `get_db`, `users.router`, `IUserService` |
+| `resolution` | `None` until linked, then one of the list in [Resolution](#confidence-and-resolution) |
+| `target` | the id of a symbol; only, and always, when `resolution` is `symbol` |
+| `external` | the full name of something outside the repository: `fastapi.Depends` |
+
+### Symbol
+
+| Field | |
+|---|---|
+| `id` | see [Ids](#ids) |
+| `path`, `start_line`, `end_line` | decorators, attributes and annotations included |
+| `qualname`, `name` | `AuthController.Register`, `Register` |
+| `kind` | `module`, `function`, `method`, `class`, `interface`, `struct`, `enum`, `alias`, `conditional` |
+| `signature`, `docstring`, `decorators` | on one line; the text; decorators, attributes or annotations |
+| `chunk_id` | the chunk that shows it, if it has one |
+
+Every file of code has one `module` symbol, `<module>`, which owns what is not inside a definition. An
+`alias` is a module-level name that stands for a type with facts in it; a `conditional` is a definition
+inside an `if` or a `try`.
+
+### Import and Reference
+
+An `Import` is one name that an import statement binds (`name`, `module`, `imported`, `scope`, `line`);
+`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, or a
+`base` of a class, whose `position` is its place among the bases. `hint` is what the file itself says
+about the name (a parameter, a builtin, ...), in words of the adapter's own.
+
+### Facts: the four concepts
+
+Every fact has:
+
+| Field | |
+|---|---|
+| `id` | see [Ids](#ids) |
+| `location` | `path`, `start_line`, `end_line` of where it is written |
+| `owner` | the id of the symbol it is written in |
+| `framework` | the name of the extractor that found it |
+| `confidence` | `high`, `medium` or `low` |
+| `derived_from` | ids of its sources; empty when it is written in one place |
+
+**Endpoint**: something that answers requests.
+
+| Field | |
+|---|---|
+| `method` | upper case: `GET`, `POST`, ..., `WEBSOCKET`, or `ANY` |
+| `path` | a `UrlPath` |
+| `handler` | `Ref`: the function that answers |
+| `group` | `Ref?`: the router, app or controller it is registered on |
+| `prefix_complete` | whether `path` is the whole path; false when a prefix may be added in another file |
+| `request_type`, `response_type` | `Ref?`: the type of the body and of the answer |
+
+One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints.
+
+**ApiCall**: a request to an endpoint.
+
+| Field | |
+|---|---|
+| `method` | upper case; `None` when it cannot be read |
+| `path` | `UrlPath?`: `None` when the URL is computed |
+| `host` | `https://api.example.com` when it is written |
+| `base` | `Ref?`: the client object that may add a prefix, such as an axios instance |
+| `client` | `fetch`, `axios`, `httpx`, ... |
+| `request_type` | `Ref?`: the type of the body |
+
+**Binding**: who supplies what is asked for.
+
+| Field | |
+|---|---|
+| `role` | `require`: the owner asks for it; `provide`: it is registered as a supplier |
+| `key` | `Ref?`: what is asked for or registered: an interface, a type, a token |
+| `provider` | `Ref?`: what supplies it: a class, a function |
+| `mechanism` | `fastapi.Depends`, `aspnet.services`, `spring.component`, `constructor` |
+| `lifetime` | `singleton`, `scoped`, ... when it is written |
+| `via` | how it is written, in words of the extractor's own (FastAPI: `default`, `annotated`, ...) |
+
+FastAPI names the supplier where it is asked for: `Depends(get_db)` is a `require` with a `provider` and no
+`key`. A container works in two halves: a `require` with a `key` in one file, a `provide` that ties the same
+`key` to a `provider` in another.
+
+**DataAccess**: a use of a store.
+
+| Field | |
+|---|---|
+| `operation` | `read`, `write`, `delete`, `declare` or `unknown` |
+| `entity` | `Ref?`: the class of what is stored |
+| `collection` | the set or table as written: `Users`, `users` |
+| `store` | `Ref?`: the context, session or repository it goes through |
+
+`declare` says where a collection is tied to its entity (`DbSet<User> Users`); the code that uses `Users`
+is usually in another file and does not name the entity.
+
+**Mount** is not a concept of its own but a helper of the first two: a prefix that applies to everything
+on a group (`prefix`, `target`, `group`), such as `include_router(router, prefix="/users")`, `MapGroup("/api")`
+or `axios.create({baseURL: "/api"})`.
+
+### UrlPath
+
+Both ends of a request are compared by `template`, whatever the framework calls its variables.
+
+| Written | `template` | `params` |
+|---|---|---|
+| `/users/{user_id}` · `{id:int}` · `/users/${id}` | `/users/{}` | `user_id` · `id` · `id` |
+| `/files/{path:path}` · `{**path}` · `{*path}` | `/files/{**}` | `path` |
+| `items/` | `/items` | |
+
+`raw` keeps the text as written. The template starts with `/` and has no `/` at the end.
+
+## Ids
+
+Ids do not hold line numbers, so code that only moves keeps them.
+
+| Record | Id | Same name or text again |
+|---|---|---|
+| Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
+
+An id is unique within a repository. Repositories are kept apart by the store.
+
+## Confidence and resolution
+
+They answer different questions. **Confidence** is about finding the fact:
+
+| | |
+|---|---|
+| `high` | the syntax itself says so: an attribute, an annotation, a registration call on a known type |
+| `medium` | recognised by its spelling; the type behind it was not checked |
+| `low` | part of it is unknown: a computed URL, a write that names no entity |
+
+FastAPI's facts are `medium`: `@app.get("/x")` is read without checking what `app` is.
+
+**Resolution** is about where a name leads. `symbol`, `builtin`, `stdlib` and `external` are answers.
+The others say why there is none: `instance`, `local`, `variable`, `chained`, `other`, `unknown`, `self`,
+`super`, `import`, `expression`, `none` (each explained in `coderag.adapters.records`).
+
+## Versions
+
+- **The contract** has `MAJOR.MINOR`. A new optional field, kind or concept raises MINOR. Removing or
+  renaming something, or changing what it means, raises MAJOR. An adapter names the version it was
+  written for; another MAJOR is refused.
+- **An adapter and an extractor** have a whole number each. It goes up when the same file gives another
+  reading or other links than before.
+
+## When a file changes
+
+`read` depends on one file and `link` on all of them, and that decides what has to be done again:
+
+1. **Read the files that changed.** A reading stays valid while the content of its file, the read
+   options and the versions of the contract, the adapter and its extractors stay the same. For a reader
+   that asks for other files (`ReadOptions.root`), also while the same files exist.
+2. **Link the whole project unit again**, from the old and the new readings. Units none of whose files
+   changed are left alone.
+3. **Compare the records by id.** What is new is added, what is gone is removed, and what has the same
+   id with another content (a `Ref` that leads elsewhere now, other lines) is replaced.
+
+**Why not only what pointed into the changed file?** The records that point there can be found: by
+`Ref.target` and, for derived facts, through `derived_from`. But a change also affects records that point
+nowhere yet. A new function can be what an unresolved `Ref` was waiting for, a new re-export can lead an
+import elsewhere, and a new base class can supply an inherited method. None of these has an edge to the
+changed file to be found by. Linking is the cheap part (the numbers are in
+[notes/sprint-25.md](../notes/sprint-25.md)), so it is done whole, and is right by construction: the
+contract tests check that linking after a change equals linking from nothing.
+
+Today the graph is built again as a whole, read and link, when any file differs (`coderag.graph.sync`), and
+only the embedding is incremental. Keeping readings between runs is an optimisation the contract allows
+and nothing needs yet.
+
+## What the contract tests check
+
+`AdapterContract` in `tests/adapter_contract.py` is a set of tests that every adapter inherits, with a
+small sample project of its own:
+
+- the declaration: names, versions, a contract version that is understood;
+- **chunks**: the text is exactly the lines it names (citations rest on this), every line with content is
+  in one chunk, the size limit, unique ids, ids that survive moved lines;
+- **reading**: deterministic, and never an error: empty, broken, not UTF-8, Windows line ends;
+- **symbols and references**: ids, spans, owners that exist;
+- **facts**: only of declared concepts, every declared concept shown by the sample, a location inside the
+  file and inside the owner, ids that survive moved lines;
+- **linking**: the same result twice, from a new adapter and from readings in another order; the readings
+  are not changed; nothing is dropped; every `Ref` has a resolution and every target exists; a derived
+  fact names sources that exist, also when the end of the chain is not resolved;
+- **change**: linking after one file changed equals linking everything from nothing.
+
+## Three adapters on paper
+
+These are not written yet. They were used to try the contract on languages it was not made from.
+
+### ASP.NET with Entity Framework
+
+```csharp
+[Route("api/[controller]")]
+public class AuthController(IUserService users) : ControllerBase {
+    [HttpPost("register")]
+    public Task<ActionResult<UserDto>> Register(RegisterDto dto) => ...
+}
+builder.Services.AddScoped<IUserService, UserService>();      // Program.cs
+db.Users.Add(user); await db.SaveChangesAsync();              // UserService.cs
+public DbSet<User> Users { get; set; }                        // AppDbContext.cs
+```
+
+| Record | |
+|---|---|
+| Endpoint | `POST /api/auth/register`, handler `AuthController.Register`, request `RegisterDto`, response `UserDto`, high |
+| Binding | require, key `IUserService`, owner `AuthController`, mechanism `constructor` |
+| Binding | provide, key `IUserService`, provider `UserService`, lifetime `scoped`, mechanism `aspnet.services` |
+| DataAccess | write, collection `Users`, store `AppDbContext`, owner `UserService.Create` |
+| DataAccess | declare, entity `User`, collection `Users`, store `AppDbContext` |
+
+Three extractors (`aspnet`, `aspnet-di`, `efcore`) on one C# adapter. Where it strains:
+
+- `user.Name = name; await db.SaveChangesAsync();` writes something the line does not name: `entity` and
+  `collection` are empty and the confidence is `low`.
+- Services registered by scanning an assembly are not visible.
+- One interface can have several registrations; all of them are kept and the choice is left open.
+
+### React with fetch and axios
+
+```ts
+export const api = axios.create({ baseURL: env.API + "/api" });   // api.ts
+await api.post<UserDto>("/auth/register", form);                  // RegisterForm.tsx
+await fetch(`/api/users/${id}`, { method: "DELETE" });
+```
+
+| Record | |
+|---|---|
+| Mount | prefix `/api`, target `api` |
+| ApiCall | `POST /auth/register`, base `api`, client `axios`, medium |
+| ApiCall | `DELETE /api/users/{}`, client `fetch`, medium |
+
+Where it strains:
+
+- The prefix is in another file. That is why `base` is a `Ref`: it is followed through the import.
+- The value of `env.API` is not known: `host` stays empty.
+- A URL in a variable gives a call without a `path`, `low`.
+- A wrapper of the project's own, `request("/users")`, is not recognised by an extractor for axios.
+
+### Spring
+
+```java
+@RestController @RequestMapping("/api/auth")
+class AuthController {
+    AuthController(UserService users) { ... }
+    @PostMapping("/register") UserDto register(@RequestBody RegisterDto dto) { ... }
+}
+@Service class UserServiceImpl implements UserService { ... repo.save(user); }
+interface UserRepository extends JpaRepository<User, Long> {}
+```
+
+| Record | |
+|---|---|
+| Endpoint | `POST /api/auth/register`, handler `AuthController.register`, request `RegisterDto`, response `UserDto`, high |
+| Binding | require, key `UserService`, owner `AuthController`, mechanism `constructor` |
+| Binding | provide, key `UserService`, provider `UserServiceImpl`, mechanism `spring.component` |
+| DataAccess | write, store `UserRepository`, owner `UserServiceImpl.create` |
+| DataAccess | declare, entity `User`, store `UserRepository` |
+
+Where it strains:
+
+- `server.servlet.context-path` in `application.yml` adds a prefix to every path: `prefix_complete` is
+  false, and the adapter must be able to claim configuration files.
+- `repo.save(user)` does not say what is stored; that is in the type parameter of another file.
+- `findByEmail` is a query only by its name: `medium` at best.
+
+## What is defined and not used yet
+
+| | Used from |
+|---|---|
+| Endpoint and Binding, by `fastapi` | S25 |
+| Several project units in a repository; readers for languages without an adapter; file names of tests per language | S26 |
+| ApiCall and Mount; tables for them in the graph | S28 |
+| DataAccess; Binding with `provide`, `key` and `lifetime`; the kinds `interface`, `struct` and `enum` | S29 |
+| `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
+
+The graph keeps its schema of version 1: endpoints fill `routes` and FastAPI's bindings fill `depends`. The
+versions of the readers are not stored yet, so a new version of an adapter needs `rag graph-build`.

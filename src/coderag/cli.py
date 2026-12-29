@@ -18,6 +18,7 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 from sqlalchemy.exc import SQLAlchemyError
 from tree_sitter import Node
 
+from coderag.adapters.contract import FileReading
 from coderag.api.app import create_app
 from coderag.api.examples import EXAMPLES_PATH, record_examples
 from coderag.chunking.chunker import chunk_source
@@ -2535,7 +2536,11 @@ def _bring_fixed_index(
             found.path,
             (root / found.path).read_bytes(),
             found.is_test,
-            fixed_chunks((root / found.path).read_bytes(), found.path),
+            FileReading(
+                path=found.path,
+                adapter="fixed-size",
+                chunks=fixed_chunks((root / found.path).read_bytes(), found.path),
+            ),
         )
         for found in scan(root, settings.max_file_size_bytes).included
     ]

@@ -139,6 +139,7 @@ Indexing can be queued for the worker (`docker compose run --rm api rag index --
 ## Read more
 
 - [Reference](docs/reference.md): every command and setting, the HTTP API, how each part works, project structure.
+- [The adapter contract](docs/adapters.md): what a language or framework adapter gives, and how to write one.
 - [Roadmap](docs/roadmap.md): what comes next (in Turkish).
 - [reports/](reports/): the generated measurement reports.
 - [notes/](notes/): sprint notes with every design decision and its reason (in Turkish).

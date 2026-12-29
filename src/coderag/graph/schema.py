@@ -4,32 +4,18 @@ Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an 
 and meta. The database is built from scratch each time; there is no migration, a database of
 another schema version is refused.
 
-How a name was resolved is one of RESOLUTIONS. The first four are targets that are known:
-a definition of the repository, a builtin, the standard library, another library. The others
-say why a name could not be tied to a target.
+How a name was resolved is one of RESOLUTIONS (`coderag.adapters.records`): a definition of the
+repository, a builtin, the standard library, another library, or why there is no target.
 """
 
 import sqlite3
 from pathlib import Path
 
+from coderag.adapters.records import RESOLUTIONS
+
 SCHEMA_VERSION = 1
 
-RESOLVED = ("symbol", "builtin", "stdlib", "external")
-UNRESOLVED = (
-    "instance",  # response.json(): depends on what the variable is
-    "local",  # callback(x), or a nested function: a name of the enclosing function
-    "variable",  # handler(x): a module variable
-    "chained",  # a.b().c()
-    "other",  # x[0](), "text".join(x)
-    "unknown",  # a name that is nowhere in sight
-    "self",  # self.x or cls.x that the class and its bases do not define
-    "super",  # super().x that the bases do not define
-    "import",  # tied to the repository (an import of its modules, a member of its classes) but
-    # not defined there
-    "expression",  # a dependency target that is no name, such as partial(f, 1)
-    "none",  # nothing to resolve: a bare Depends() without an annotation
-)
-RESOLUTIONS = RESOLVED + UNRESOLVED
+# The kinds of symbols this version stores; the contract of adapters knows more.
 # alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
 # stands for dependencies. conditional: a definition inside an if or a try.
 SYMBOL_KINDS = ("module", "function", "method", "class", "alias", "conditional")

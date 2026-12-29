@@ -1,10 +1,9 @@
 from collections.abc import Iterator
 
 import pytest
-from index_helpers import APP, build_dense_only, chunks_of, source_files, texts_of
+from index_helpers import APP, build_dense_only, chunks_of, source_file, source_files, texts_of
 from qdrant_client import QdrantClient, models
 
-from coderag.chunking.chunker import chunk_source
 from coderag.index import migrate as migrate_module
 from coderag.index.migrate import (
     DENSE_TOLERANCE,
@@ -146,12 +145,7 @@ def test_a_source_with_a_point_no_chunk_wants_is_refused(source, target, chunks)
 
 
 def test_a_source_made_from_another_text_is_refused(source, target):
-    other = chunks_of(
-        [
-            type(f)(f.path, f.source, f.is_test, chunk_source(APP + b"\nX = 1\n", f.path, 4_000))
-            for f in source_files()
-        ]
-    )
+    other = chunks_of([source_file(f.path, APP + b"\nX = 1\n") for f in source_files()])
 
     with pytest.raises(MigrationError, match="made from another text"):
         check_source(source, other)

@@ -181,9 +181,9 @@ def test_calls_follow_ast_in_odd_code():
 
 def test_routes_catch_a_missing_route_and_a_foreign_one():
     chunks = chunk_source(SAMPLE, PATH)
-    none = [replace(c, routes=()) for c in chunks]
+    none = [replace(c, facts=()) for c in chunks]
     foreign = [
-        replace(c, routes=chunks[0].routes + tuple(r for d in chunks for r in d.routes))
+        replace(c, facts=tuple(fact for d in chunks for fact in d.facts))
         if c.qualname == "get_session"
         else c
         for c in chunks
@@ -197,7 +197,7 @@ def test_routes_catch_a_missing_route_and_a_foreign_one():
 
 
 def test_dependencies_catch_a_missing_dependency():
-    none = [replace(c, dependencies=()) for c in chunk_source(SAMPLE, PATH)]
+    none = [replace(c, facts=()) for c in chunk_source(SAMPLE, PATH)]
 
     _, problems = check("dependencies", chunks=none)
 

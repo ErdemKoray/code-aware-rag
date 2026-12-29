@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
+from coderag.adapters.registry import adapter_for
 from coderag.scan import PRUNED_DIR_NAMES, IncludedFile, load_gitignore, scan
 
 # Folders whose content a tool made: one entry each.
@@ -39,7 +40,6 @@ TRANSLATION_CODES: frozenset[str] = frozenset(
     "zh-tw".split()
 )
 CHANGELOG_STEMS: frozenset[str] = frozenset({"release-notes", "changelog", "changes", "history"})
-DOC_SUFFIXES: frozenset[str] = frozenset({".md"})
 
 
 class Tier(StrEnum):
@@ -51,13 +51,6 @@ class Tier(StrEnum):
 class Language(StrEnum):
     PYTHON = "python"
     MARKDOWN = "markdown"
-
-
-class Adapter(StrEnum):
-    """What reads a file of a language. The contract of adapters comes with S25."""
-
-    PYTHON_AST = "python-ast"
-    MARKDOWN_SECTIONS = "markdown-sections"
 
 
 class Reason(StrEnum):
@@ -80,7 +73,7 @@ class FileCoverage:
     tier: Tier
     reason: Reason | None = None  # only, and always, for an excluded file
     language: Language | None = None
-    adapter: Adapter | None = None
+    adapter: str | None = None  # the name of the adapter that reads it
     size_bytes: int | None = None
     sha256: str | None = None  # of the files of the docs tier: what was indexed
     chunks: int = 0
@@ -88,14 +81,6 @@ class FileCoverage:
     def __post_init__(self) -> None:
         if (self.tier is Tier.EXCLUDED) != (self.reason is not None):
             raise ValueError(f"{self.path}: excluded files, and only they, have a reason")
-
-
-def _language_of(name: str) -> Language | None:
-    if name.endswith(".py"):
-        return Language.PYTHON
-    if Path(name).suffix.lower() in DOC_SUFFIXES:
-        return Language.MARKDOWN
-    return None
 
 
 def is_translation(root: Path, path: str) -> bool:
@@ -125,7 +110,8 @@ def cover(root: Path, max_file_size_bytes: int) -> list[FileCoverage]:
     ]
 
     def judge(file: Path, relative: str, pruned: bool) -> FileCoverage:
-        language = _language_of(file.name)
+        adapter = adapter_for(relative)
+        language = Language(adapter.language) if adapter is not None else None
         excluded = FileCoverage(
             relative, Tier.EXCLUDED, Reason.UNSUPPORTED_LANGUAGE, language=language
         )
@@ -136,8 +122,8 @@ def cover(root: Path, max_file_size_bytes: int) -> list[FileCoverage]:
             return FileCoverage(
                 relative,
                 Tier.CODE,
-                language=Language.PYTHON,
-                adapter=Adapter.PYTHON_AST,
+                language=language,
+                adapter=adapter.name if adapter is not None else None,
                 size_bytes=found.size_bytes,
             )
         if relative in excluded_code:
@@ -146,7 +132,7 @@ def cover(root: Path, max_file_size_bytes: int) -> list[FileCoverage]:
             return replace(excluded, reason=Reason.SYMLINK)
         if gitignore.match_file(relative):
             return replace(excluded, reason=Reason.GITIGNORED)
-        if language is not Language.MARKDOWN:
+        if adapter is None or language is not Language.MARKDOWN:
             return excluded
         if is_translation(root, relative):
             return replace(excluded, reason=Reason.TRANSLATION)
@@ -162,8 +148,8 @@ def cover(root: Path, max_file_size_bytes: int) -> list[FileCoverage]:
         return FileCoverage(
             relative,
             Tier.DOCS,
-            language=Language.MARKDOWN,
-            adapter=Adapter.MARKDOWN_SECTIONS,
+            language=language,
+            adapter=adapter.name,
             size_bytes=size,
             sha256=hashlib.sha256(data).hexdigest(),
         )

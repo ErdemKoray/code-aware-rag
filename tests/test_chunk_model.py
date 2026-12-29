@@ -2,6 +2,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from coderag.adapters.records import Binding, Confidence, Endpoint, Location, Ref, Role, UrlPath
 from coderag.chunking.model import (
     Chunk,
     ChunkKind,
@@ -143,6 +144,26 @@ def test_metadata_defaults_are_empty():
     assert (chunk.routes, chunk.dependencies) == ((), ())
 
 
+def make_facts() -> tuple[Binding, Endpoint, Binding]:
+    place = {
+        "location": Location("pkg/mod.py", 3, 3),
+        "framework": "fastapi",
+        "confidence": Confidence.MEDIUM,
+    }
+    require = {**place, "role": Role.REQUIRE, "provider": Ref("get_db")}
+    return (
+        Binding(**require, mechanism="fastapi.Depends", via="default"),
+        Endpoint(
+            **place,
+            method="GET",
+            path=UrlPath.of("/items"),
+            handler=Ref("read_items"),
+            group=Ref("app"),
+        ),
+        Binding(**require, mechanism="spring.Autowired", via="field"),
+    )
+
+
 def test_metadata_is_stored_and_the_chunk_stays_hashable():
     chunk = make_chunk(
         signature="def f():",
@@ -150,12 +171,12 @@ def test_metadata_is_stored_and_the_chunk_stays_hashable():
         decorators=('app.get("/")',),
         imports=("from fastapi import Depends",),
         calls=("print",),
-        routes=(make_route(),),
-        dependencies=(make_dependency(),),
+        facts=make_facts(),
     )
 
-    assert chunk.routes[0].path == "/items"
-    assert chunk.dependencies[0].via is DependencyVia.DEFAULT
+    # The FastAPI view of the facts; what another framework declares is no FastAPI dependency.
+    assert chunk.routes == (make_route(),)
+    assert chunk.dependencies == (make_dependency(),)
     assert hash(chunk) == hash(chunk)
 
 

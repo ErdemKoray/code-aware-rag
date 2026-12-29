@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
+from coderag.adapters.python.modules import ModuleMap
 from coderag.graph.build import build_graph, read_repository
-from coderag.graph.modules import ModuleMap
 from coderag.graph.schema import open_graph
 
 FILES = {

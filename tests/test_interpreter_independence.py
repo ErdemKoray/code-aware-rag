@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from coderag.adapters.python.modules import is_stdlib
+from coderag.adapters.python.stdlib_names import STDLIB_MODULES
 from coderag.chunking.builtin_names import BUILTIN_NAMES
 from coderag.graph.build import build_graph, read_repository
-from coderag.graph.modules import is_stdlib
 from coderag.graph.report import measure_graph
-from coderag.graph.stdlib_names import STDLIB_MODULES
 
 SOURCE = """\
 import sys

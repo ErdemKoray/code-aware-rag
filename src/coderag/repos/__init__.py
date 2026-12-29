@@ -17,7 +17,7 @@ from sqlalchemy import Engine, delete, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from coderag.config import Settings
-from coderag.coverage import Adapter, FileCoverage, Language, Reason, Tier
+from coderag.coverage import FileCoverage, Language, Reason, Tier
 from coderag.db import engine_for
 from coderag.db.tables import events, jobs, repo_files, repos
 
@@ -204,7 +204,7 @@ class Registry:
                 "tier": entry.tier.value,
                 "reason": entry.reason.value if entry.reason else None,
                 "language": entry.language.value if entry.language else None,
-                "adapter": entry.adapter.value if entry.adapter else None,
+                "adapter": entry.adapter,
                 "size_bytes": entry.size_bytes,
                 "sha256": entry.sha256,
                 "chunks": entry.chunks,
@@ -227,7 +227,7 @@ class Registry:
                 Tier(row.tier),
                 Reason(row.reason) if row.reason else None,
                 Language(row.language) if row.language else None,
-                Adapter(row.adapter) if row.adapter else None,
+                row.adapter,
                 row.size_bytes,
                 row.sha256,
                 row.chunks,

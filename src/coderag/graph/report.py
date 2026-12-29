@@ -14,13 +14,13 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from coderag.adapters.python.modules import is_stdlib
+from coderag.adapters.records import RESOLVED, UNRESOLVED
 from coderag.eval.markdown import TIMINGS_END, TIMINGS_START
 from coderag.eval.markdown import number as _n
 from coderag.eval.markdown import percent as _pct
 from coderag.eval.markdown import table as _table
 from coderag.graph.build import build_graph, read_repository
-from coderag.graph.modules import is_stdlib
-from coderag.graph.schema import RESOLVED, UNRESOLVED
 
 _TABLES = ("files", "symbols", "imports", "calls", "inherits", "routes", "depends")
 _TOP = 8

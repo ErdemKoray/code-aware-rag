@@ -2,6 +2,8 @@ import hashlib
 from dataclasses import dataclass
 from enum import StrEnum
 
+from coderag.adapters.records import Binding, Endpoint, Fact
+
 
 class ChunkKind(StrEnum):
     MODULE = "module"  # module-level code that is not a function or class
@@ -25,9 +27,12 @@ class DependencyVia(StrEnum):
     ALIAS = "alias"  # x: SessionDep, where SessionDep = Annotated[T, Depends(f)] in the same file
 
 
-# Both records carry the source line they come from. A record whose line is outside the
-# chunk's own start_line..end_line was inherited from the unit the chunk is a part of
+# What FastAPI calls the facts of the adapter contract (`Chunk.facts`): a route is an `Endpoint`, a
+# dependency a `Binding`. Both carry the source line they come from. A fact whose line is outside
+# the chunk's own start_line..end_line was inherited from the unit the chunk is a part of
 # (its decorators and signature); one inside it comes from the chunk's own content.
+
+FASTAPI_MECHANISM = "fastapi."  # the mechanism of its bindings: "fastapi.Depends"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,6 +70,25 @@ class Dependency:
             raise ValueError("dependency target must not be empty")
         if self.line < 1:
             raise ValueError(f"invalid line {self.line}")
+
+
+def route_of(endpoint: Endpoint) -> Route:
+    return Route(
+        method=endpoint.method,
+        path=endpoint.path.raw,
+        handler=endpoint.handler.name,
+        receiver=endpoint.group.name if endpoint.group is not None else "",
+        line=endpoint.location.start_line,
+    )
+
+
+def dependency_of(binding: Binding) -> Dependency:
+    return Dependency(
+        kind=DependencyKind(binding.mechanism.removeprefix(FASTAPI_MECHANISM)),
+        target=binding.provider.name if binding.provider is not None else None,
+        via=DependencyVia(binding.via),
+        line=binding.location.start_line,
+    )
 
 
 def make_chunk_id(
@@ -110,10 +134,9 @@ class Chunk:
     # What the content of this chunk (this part) uses.
     imports: tuple[str, ...] = ()  # minimal import lines for the names used
     calls: tuple[str, ...] = ()  # callee names as written, once each, in order
-    # FastAPI enrichment: from the unit's own decorators and signature (every part) and
-    # from this part's own lines; see the note above Route.
-    routes: tuple[Route, ...] = ()
-    dependencies: tuple[Dependency, ...] = ()
+    # What the extractors of the adapter found: in the unit's own decorators and signature (every
+    # part) and in this part's own lines; see the note above Route.
+    facts: tuple[Fact, ...] = ()
     # Of documentation: the files of the repository the lines pull in, which are not in the text.
     includes: tuple[str, ...] = ()
 
@@ -135,6 +158,20 @@ class Chunk:
         undefined = (ChunkKind.MODULE, ChunkKind.CLASS_BLOCK, ChunkKind.DOC_SECTION)
         if self.kind in undefined and (self.signature is not None or self.decorators):
             raise ValueError("only definitions have a signature and decorators")
+
+    @property
+    def routes(self) -> tuple[Route, ...]:
+        """The endpoints among the facts, in the words of FastAPI."""
+        return tuple(route_of(fact) for fact in self.facts if isinstance(fact, Endpoint))
+
+    @property
+    def dependencies(self) -> tuple[Dependency, ...]:
+        """The bindings of FastAPI among the facts."""
+        return tuple(
+            dependency_of(fact)
+            for fact in self.facts
+            if isinstance(fact, Binding) and fact.mechanism.startswith(FASTAPI_MECHANISM)
+        )
 
     @property
     def size_bytes(self) -> int:

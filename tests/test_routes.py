@@ -2,10 +2,10 @@ from functools import partial
 
 import pytest
 
+from coderag.adapters.python.fastapi import find_routes
+from coderag.adapters.python.syntax import parse_file
 from coderag.chunking import chunker
-from coderag.chunking.fastapi import FileRoutes
-from coderag.chunking.model import ChunkKind, Route
-from coderag.parsing.python import parse
+from coderag.chunking.model import ChunkKind, Route, route_of
 
 chunk_source = partial(chunker.chunk_source, max_chunk_bytes=4_000)
 PATH = "pkg/mod.py"
@@ -13,8 +13,7 @@ PATH = "pkg/mod.py"
 
 def routes(source: str) -> list[Route]:
     """All routes of a file, in source order."""
-    root = parse(source.encode()).tree.root_node
-    return list(FileRoutes(root).in_part(1, source.count("\n") + 1))
+    return [route_of(found.fact) for found in find_routes(parse_file(source.encode(), PATH))]
 
 
 def summary(found: list[Route]) -> list[tuple[str, str, str]]:

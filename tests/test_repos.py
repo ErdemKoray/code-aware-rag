@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from coderag.config import Settings
-from coderag.coverage import Adapter, FileCoverage, Language, Reason, Tier
+from coderag.coverage import FileCoverage, Language, Reason, Tier
 from coderag.repos import (
     Registry,
     RepoError,
@@ -132,7 +132,7 @@ def test_coverage_is_kept_per_repository_and_replaced(base) -> None:
         "README.md",
         Tier.DOCS,
         language=Language.MARKDOWN,
-        adapter=Adapter.MARKDOWN_SECTIONS,
+        adapter="markdown-sections",
         size_bytes=3,
         sha256="a" * 64,
         chunks=2,

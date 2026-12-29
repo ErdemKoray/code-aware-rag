@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from coderag.graph.modules import ModuleMap, absolute_module, is_stdlib, module_name
+from coderag.adapters.python.modules import ModuleMap, absolute_module, is_stdlib, module_name
 from coderag.graph.schema import (
     RESOLUTIONS,
     SCHEMA_VERSION,

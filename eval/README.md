@@ -39,6 +39,26 @@ A number seen once is no longer unseen, so every use is listed here:
 | 23 | documentation in the context: the winner of the rule, `extra`, on the held-out contexts (step 4 of the rule below) | no expected file or symbol is lost (0 of 25) |
 | 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
 | 24 | did the job queue and the kept question vectors change any result? (parity, rule below) | no: 0 differences in 126,531 values, nothing sent or paid |
+| 25 | did the adapter contract change any result? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
+
+**Rule of sprint 25, committed before measuring.** The sprint moves the Python and Markdown code
+behind an adapter contract; it is not meant to change what search, context or answers give.
+`python -m coderag.eval.parity run` measures from the caches (local index) twice: at the start, with
+the code as sprint 24 left it, compared with the snapshot of sprint 24 (`data/out/s24/parity`); and
+at the end, with the sprint's code, compared with the start. *Same* means what it means in the rule
+of sprint 22. The parity run reads the stored index and graph and would not notice a change in how
+they are made, so the makers are compared as well, without any question: every chunk with all its
+fields, every embedding text, every row of the graph and the record of every file, of FastAPI and
+click, before and after, must be equal, and `rag index --dry-run` must have nothing to embed, move
+or remove. *All the same:* the sprint changed no result. *Any difference:* its cause is looked for in
+the makers and on the golden sets only and the code is corrected; the index is not made again to
+make a difference go away, and no setting is chosen or changed from these numbers.
+
+**Result of sprint 25.** At the start, against the snapshot of sprint 24, and at the end, against the
+start: 22 files, 126,531 values, no difference (largest score difference 0). The makers: 31,816 lines
+of FastAPI and 8,303 of click (chunks, embedding texts, payloads, documentation sections, file
+records, graph rows), no difference. `rag index --dry-run` had nothing to embed, move or remove in
+either repository. No request was sent and nothing was paid.
 
 **Rule of sprint 24, committed before measuring.** The sprint adds the job queue and keeps the vector
 of a question; it is not meant to change what search, context or answers give. Once, at its end,
