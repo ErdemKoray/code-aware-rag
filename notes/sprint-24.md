@@ -1,0 +1,68 @@
+# Sprint 24 — İş kuyruğu
+
+Branch: `sprint/s24-job-queue` · Başlangıç: 2026-12-29 ([yol haritası](../docs/roadmap.md))
+
+## 0. Plan ve bütçe (sahibi onayladı)
+
+Hedef: PostgreSQL üzerinde iş kuyruğu, çalışan süreç, ilerleme, iptal, boyut ve token sınırları.
+Çıktılar: üç indeksleme işi paralel; sınırı aşan repo Voyage'a istek atmadan reddedilir ve nedeni
+söylenir; çalışan çökünce iş baştan embed etmeden sürer (testli); API'den canlı ilerleme ve iptal.
+
+- **Claude API:** 0 $.
+- **Voyage:** kesin sınır **50.000 token** (tahmin: küçük fixture repo ve birkaç sorgu ≈ 10.000,
+  %25 payla 12.500). Testlerde sahte embedder.
+- Yığının S23'e yükseltilmesi ve CI'a `sprint/**` push tetikleyicisi onaya dahil.
+
+Sıra: (0) kurallar, CI, not; (1) yığını S23'e yükseltme ve duman testi; (2) sorgu embedding
+önbelleği; (3) `jobs` tablosu ve kuyruk; (4) sınırlar; (5) çalışan süreç; (6) API; (7) CLI;
+(8) ayrı bir Compose projesinde gerçek PostgreSQL ile uçtan uca test; (9) küçük fixture repo ile
+gerçek embedding; (10) ölçüm, belgeler, iki sürümde tam paket, parite.
+
+## 1. Kararlar
+
+**K1. Kuyruk veritabanında bir `jobs` tablosu.** PostgreSQL'de `FOR UPDATE SKIP LOCKED`, SQLite'ta
+aynı tablo. Yeni bağımlılık yok.
+
+**K2. İşi kim yapar.** `QDRANT_URL` varsa `rag worker`; yerel kipte API kendi içinde sırayla yapar
+(yerel Qdrant klasörünü tek süreç açabilir).
+
+**K3. Tek çalışan süreç, 3 iş parçacığı**, ortak hız sınırlayıcı, iş başına ayrı embedder; repo
+başına tek etkin iş. Gerçek embedding'de paralel hız Voyage hız sınırına bağlı.
+
+**K4. Çökme ve yeniden deneme.** Kalp atışı ve 60 sn kira; süresi dolan iş yeniden alınır. Parçalar
+64'lük gruplarla kaydedildiği için en çok yoldaki grup yeniden embed edilir; `recreate` işi yeniden
+denenirken koleksiyon bir daha silinmez. Sahibinin eklemesi: kalıcı hatalar (sınır reddi, geçersiz
+anahtar, 4xx) yeniden denenmez, iş gerekçesiyle hemen başarısız olur; yalnız geçici hatalar (ağ,
+429, 5xx) artan bekleme ile denenir; 3 denemeden sonra iş gerekçesiyle `failed` kalır (testli).
+
+**K5. İptal.** Kuyruktaki iş hemen, çalışan iş grup aralarında iptal edilir; yazılanlar kalır.
+Sahibinin eklemesi: iptal edilen ya da başarısız olan iş indeksi eksik bıraktıysa repo "eksik
+indeks" olarak işaretlenir; o repodaki arama ve cevap yanıtları bir uyarı alanı taşır (testli);
+başarılı bir iş işareti kaldırır.
+
+**K6. Okumalar.** Yalnız indekslenen repo 503 döner, diğerleri okunur; yerel kipte bugünkü gibi
+hepsi 503. Eski indeksten okumayı sürdüren alias yöntemi sonraya (yol haritasında S44 notu).
+
+**K7. Sınırlar.** 5.000 dosya, 20 MB, sıfırdan indekslemede 2.000.000 token; iş başına API sınırı
+100.000 token aynen. İlk Voyage isteğinden önce denetlenir (API işleri ve `rag index`). Ölçülen:
+FastAPI 832 dosya, 4,6 MB, ≈ 1,13M token; click 132 dosya, 1,2 MB, ≈ 0,34M.
+
+**K8. API ve CLI.** `.../index/{id}/events` (SSE) ve `.../cancel`; `rag index --queue` ve
+`rag jobs list/show/cancel`. Etkin işi olan repoda `rag index` ve `rag repo remove` reddedilir.
+
+**K9. Sorgu önbelleği.** `ask`, `search` ve `context` sorgu vektörünü reponun önbelleğinden alır.
+Kullanım satırlarında soru metni değil yalnız özeti tutulur, en çok 10.000 satır; ilk yazılan
+vektör kalır.
+
+**K10. Sahte embedder bir ayar değil;** testler çalışana dışarıdan verir.
+
+**K11. Ölçüm:** `reports/job_queue.md` (sıralı/paralel süre, çökme sonrası yeniden embed, reddedilen
+işte istek sayısı). Parite sprint sonunda bir kez, S23'ün son anlık görüntüsüne karşı.
+
+**K12. CI** `sprint/**` push'larında da çalışır; `main` dışındaki bir branch'e yeni push önceki
+çalışmayı iptal eder (sahibinin kararı).
+
+## 2. Adımlar
+
+| Adım | Commit |
+|---|---|
