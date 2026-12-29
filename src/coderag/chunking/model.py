@@ -2,6 +2,8 @@ import hashlib
 from dataclasses import dataclass
 from enum import StrEnum
 
+from coderag.adapters.records import Fact
+
 
 class ChunkKind(StrEnum):
     MODULE = "module"  # module-level code that is not a function or class
@@ -114,6 +116,7 @@ class Chunk:
     # from this part's own lines; see the note above Route.
     routes: tuple[Route, ...] = ()
     dependencies: tuple[Dependency, ...] = ()
+    facts: tuple[Fact, ...] = ()
     # Of documentation: the files of the repository the lines pull in, which are not in the text.
     includes: tuple[str, ...] = ()
 

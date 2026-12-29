@@ -7,6 +7,9 @@ import pytest
 
 from coderag.config import Settings
 
+# The tests of the adapter contract live in a module that is imported, not collected.
+pytest.register_assert_rewrite("adapter_contract")
+
 PRIVATE_FILES = {
     "QDRANT_PATH": "qdrant",
     "MANIFEST_PATH": "manifest.sqlite",
