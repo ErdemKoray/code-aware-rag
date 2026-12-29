@@ -74,10 +74,14 @@ segmentler temizlenene kadar IDF'ye katıyor: aynı noktalar ikinci kez yazıld�
 eski sürümler dururken skorlar yerel modla float32 hassasiyetinde aynı. Bu, S23+ artımlı indekslemede de
 gerekli.
 
-**K11. Beraberlik: 6 ondalığa yuvarlama yerine göreli tolerans (1e-6).** Yerelde eşit iki skor (24,934252)
-sunucuda 2e-6 farklı çıktı ve yuvarlama ikisini ayırdı. Artık birbirine toleranstan yakın skor dizisi bir
-beraberlik; yol ve satıra göre sıralanır. Yerel moddaki sıranın değişmediği taşıma sonrası karşılaştırmayla
-ölçülür. K10 ve K11 golden ya da tutma seti sorularıyla değil, kopya doğrulamasının aramalarıyla bulundu.
+**K11. Beraberlik: 6 ondalık kuralı kalır, float32 gürültüsü eklenir.** Yerelde eşit iki skor (24,934252)
+sunucuda 2e-6 farklı çıktı ve yuvarlama ikisini ayırdı. Artık 6 ondalıkta eşit olan **ya da** göreli farkı
+2e-7'den küçük olan skorlar beraberlik. İlk denediğim tek tolerans (1e-6) fazla genişti: gerçekten farklı
+dense skorları (0,4866126 ve 0,4866117) birleştirip yerel modda derin sıraları değiştirdi. Bunu taşıma
+sonrası ölçümün ablation adımı yakaladı (rerank adayları değiştiği için önbellekte kayıt bulunamadı;
+ödeme yok, tutma seti henüz ölçülmemişti). Kuralın son hali golden sorularında yerel sıralamayı 50.
+sıraya kadar eskisiyle aynı bırakıyor ve iki mod aynı adayları veriyor. Tolerans float32 hassasiyetinden
+gelir, golden sonuçlarına göre seçilmedi.
 
 **Açık kalanlar.** Cevap önbelleği soru metnini hâlâ tutuyor (S48). Eski `*.jsonl` günlükleri de
 soruları içeriyor; artık yalnız içe aktarma için okunuyorlar, silmek sahibinin kararı.
@@ -116,4 +120,19 @@ aramayla doğrulandı):
 | `data/index/qdrant_fixed` | `chunks_fixed` | 1695 |
 
 Arada bilgisayar yeniden başladı; yığın `restart: unless-stopped` ile kendiliğinden kalktı.
+
+**Yığın içinde kontrol.** `rag index --dry-run`: 5604 parça, embed edilecek 0 (konteynerin parçaları
+yereldekilerle aynı). `rag graph-build`: 668 dosya, 5000 sembol. `/health` yeşil (`qdrant: server`,
+`database: true`).
+
+**Duman testi** (`scripts/smoke.py`, ayrı proje): dokuz kontrol geçti; sonunda kendi projesi silindi.
+
+**Canlı kontrol** (yığının API'si, bir arama ve bir cevap): iki olay `events`'e, ödeme `spend`'e yazıldı;
+cevapta 9 atıf, 0 geçersiz; loglarda soru metni 0 satırda. Ödeme: Claude 0,0020 $, Voyage 24 token.
+
+**Eski günlüklerin yığına aktarımı.** Ana makineden `DATABASE_URL=… rag db upgrade`: 5101 satır, 1528
+harcama satırı, toplam 4,892232 $ (SQLite ile aynı). Konteyner ana makinenin günlüklerini göremediği için
+(volume'u ayrı) bu adım ana makineden çalıştırılır.
+
+**CI işi** yalnız `main`'e push ve PR'da çalışır; henüz GitHub'da koşmadı.
 

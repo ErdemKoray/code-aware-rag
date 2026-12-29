@@ -52,6 +52,9 @@ def test_scores_that_differ_more_than_that_keep_the_order_of_the_scores():
     hits = [hit("a.py", 24.9342), hit("b.py", 24.9343), hit("c.py", 0.51), hit("d.py", 0.50999)]
 
     assert [h.path for h in in_order(hits)] == ["b.py", "a.py", "c.py", "d.py"]
+    # Two different cosines, 9e-7 apart: more than the noise, on two sides of a rounding step.
+    close = [hit("a.py", 0.4866117), hit("b.py", 0.4866126)]
+    assert [h.path for h in in_order(close)] == ["b.py", "a.py"]
 
 
 def test_the_same_ties_give_the_same_ranking_whatever_order_the_index_returns_them_in():

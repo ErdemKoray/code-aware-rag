@@ -510,14 +510,17 @@ def _hit_of(point: models.ScoredPoint) -> Hit:
     )
 
 
-# Two scores closer than this, relative to their size, are a tie. The index computes in 32-bit
-# floats, so a local folder and a server can differ in the last digits of the same score.
-TIE_TOLERANCE = 1e-6
+SCORE_DIGITS = 6  # scores equal to this many decimals are a tie
+# So are scores this close, relative to their size: a few units in the last place of the 32-bit
+# floats the index computes in, which a local folder and a server round differently.
+SCORE_NOISE = 2e-7
 MAX_FETCH = 4096  # how far a tie at the cut may be followed
 
 
 def tied(a: float, b: float) -> bool:
-    return abs(a - b) <= TIE_TOLERANCE * max(1.0, abs(a), abs(b))
+    if round(a, SCORE_DIGITS) == round(b, SCORE_DIGITS):
+        return True
+    return abs(a - b) <= SCORE_NOISE * max(abs(a), abs(b))
 
 
 def in_order(hits: Sequence[Hit]) -> list[Hit]:
@@ -526,8 +529,8 @@ def in_order(hits: Sequence[Hit]) -> list[Hit]:
     The vector index returns equal scores in an order that depends on how its storage is laid
     out, so the same query could rank tied chunks differently after an unrelated change of the
     index. The path, the first line and the chunk id belong to the chunk alone. A tie is a run of
-    scores each within the tolerance of the one before it: rounding to a number of decimals would
-    part two equal scores that happen to lie on either side of a step.
+    scores each tied with the one before it: rounding alone would part two equal scores that
+    happen to lie on either side of a step.
     """
     ordered: list[Hit] = []
     run: list[Hit] = []
