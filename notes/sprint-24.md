@@ -114,4 +114,59 @@ kod birlikte); `scripts/smoke.py` geçti.
 | Çalışan süreç (`execute`, `worker`): paralel iş, kira, yeniden deneme, iptal, eksik indeks işareti | `6829d59` |
 | API kuyrukta: ilerleme akışı (SSE), iptal, uyarı alanı (web sayfasında da), sunucu kipinde yalnız o repo 503 | `0e450d8` |
 | CLI: `rag index --queue`, `rag jobs`, işin repoyu tutması, uyarılar | `3ffe95c` |
-| Duman testi: PostgreSQL ve Qdrant sunucusunda üç paralel iş, sınır reddi, iptal, öldürülen çalışan | aşağıdaki commit |
+| Duman testi: PostgreSQL ve Qdrant sunucusunda üç paralel iş, sınır reddi, iptal, öldürülen çalışan | `abcc122` |
+| Gerçek embedding ile uçtan uca (aşağıda, kod yok) | — |
+| Ölçüm betiği `scripts/measure_jobs.py` ve testi | `27c92bd` |
+| Parite kuralı (ölçümden önce) | `b614915` |
+| Belgeler ve `reports/job_queue.md` | `8fa2c78` |
+| Parite sonucu ve sprint kapanışı | bu commit |
+
+## 4. Gerçek embedding ile uçtan uca (adım 9)
+
+Ayrı bir Compose projesi (`coderag-s24`, kendi birimleri; Anthropic anahtarı sahte, harcama sınırı
+sıfıra yakın) ve üç uydurma fixture repo. İş başına tavan 5.000 token.
+
+- Üç iş aynı saniyede başladı, her biri 5,0 sn'de bitti (921 token).
+- Aynı arama iki kez: tek sorgu embedding isteği (7 token), aynı sonuçlar.
+- `REPO_MAX_TOKENS=10`: 50 ms'de `repo_too_large`, embedding isteği yok.
+- Sahte Voyage anahtarı: ilk denemede `failed`, repo "eksik indeks", aramada ve web sayfasında uyarı.
+- Doğru anahtarla aynı iş: yalnız yeni parça (43 token), işaret kalktı.
+
+Proje sonra birimleriyle silindi; sahibin yığını (S23 kodu, şema 0002) sağlıklı kaldı.
+
+## 5. Kesintiler (bilgisayar kapandı)
+
+Adım 10'da iki komut yarıda kaldı. Kontrol: push'lanmamış commit yoktu; `coderag-s24`'ten konteyner,
+birim ya da ağ kalmamıştı; sahibin yığını kendiliğinden açıldı, PostgreSQL kurtarmayı kendisi yaptı,
+nokta sayıları aynıydı; yığında ve yerel veritabanında `jobs` tablosu olmadığı için yarım iş ya da
+kira yoktu. Kalan geçici dosyalar silindi (yedek tutuldu) ve adım yeniden çalıştırıldı; ikinci
+kesintiden önceki commit ve push gerçekleşmişti.
+
+## 6. Sonuçlar
+
+| Çıktı | Durum |
+|---|---|
+| Üç indeksleme işi paralel | Sahte embedder ile 19,1 sn → 6,6 sn; gerçek embedding'de üçü birlikte başladı |
+| Sınırı aşan repo istek atmadan, nedeniyle reddedilir | Testli; gerçek yığında 50 ms, 0 istek |
+| Çöken çalışanın işi baştan embed etmeden sürer | Testli (öldürülen süreç ve konteyner); iki kez embed edilen parça 0 |
+| API'den canlı ilerleme ve iptal | Testli; duman testinde gerçek sunucularda |
+| Aynı soru → aynı vektör ve sıra | Testli; gerçek yığında tek istek |
+
+- **Testler:** Python 3.14 ve 3.12'de 2.187'şer test geçti (6 `live` test seçilmedi); ruff temiz; CI
+  push'larda yeşil.
+- **Parite:** S23'ün son anlık görüntüsüne karşı 22 dosya, 126.531 değer, **0 fark**
+  ([eval/README.md](../eval/README.md)).
+- **Harcama:** Claude API **0 $**; Voyage **971 token** (sınır 50.000).
+
+**K20. Ölçüm bir betikle yinelenebilir** (`scripts/measure_jobs.py`, anahtarsız); gerçek embedding
+ölçümleri bir kez elle yapıldı. Sıralı süre yalnız sahte embedder ile ölçüldü: üç küçük repoda gerçek
+serviste fark anlamlı olmazdı.
+
+## 7. Sahibinin bilmesi gerekenler
+
+- **Çalışan yığın hâlâ S23 kodunda,** ama `coderag:local` imajı artık S24 kodu: `docker compose up -d`
+  konteynerleri yeniden kurar ve veritabanını 0003'e taşır. İncelemeden sonra
+  `docker compose up -d --build --wait` yeterli. Yükseltme öncesi yedek `data/out/s24/backup/` altında.
+- **Yerel SQLite (`data/index/coderag.sqlite`) parite koşusunda 0003'e yükseltildi.** PR birleşmeden
+  `main`'e dönülürse komutlar bilinmeyen sürüm hatası verir.
+- **Paralel hız Voyage hız sınırına bağlı;** ödeme yöntemsiz hesapta kazanç olmaz.
