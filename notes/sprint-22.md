@@ -136,3 +136,14 @@ harcama satırı, toplam 4,892232 $ (SQLite ile aynı). Konteyner ana makinenin 
 
 **CI işi** yalnız `main`'e push ve PR'da çalışır; henüz GitHub'da koşmadı.
 
+## 5. Taşıma sonrası karşılaştırma
+
+`data/out/s22/after`, sunucu modu, sprintin kodu, yalnız önbellekten; ödeme yok. 22 koşu dosyasında
+126.531 değer karşılaştırıldı, **1 fark**: bir FastAPI golden sorusunda (sparse) bir sonucun skoru yerelde
+65,51155090, sunucuda 65,51154. Bu tek bir float32 adımı (bu büyüklükte 7,6e-6); ondalık yazım 1,09e-5
+gösteriyor, yani önceden yazılan 1e-5 sınırının hemen üstünde. Sınır değiştirilmedi.
+
+**Kuralın uygulanışı.** Fark golden'da ve nedeni belli; tutma setinde hiç fark yok. Kurala göre sunucu
+modu yerel moda **denk** kabul edildi. Sıralar, ölçüler, bağlamlar, cevaplar ve hakem puanları aynı.
+Tutma setinde yerel modda K10/K11 öncesi kodla alınan sonuçlar sunucu modunda yeni kodla birebir çıktı.
+
