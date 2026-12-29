@@ -153,5 +153,9 @@ yerine proje biriminin tamamı yeniden bağlanır ([docs/adapters.md](../docs/ad
 - **Bir adaptörün sürümü grafta saklanmıyor.** Sürüm artarsa `rag graph-build` elle çalıştırılmalı.
 - **`depends` tablosu hâlâ yalnız FastAPI'nin.** Başka framework'lerin bağları ilk üreten adaptörle
   kendi tablosunu alacak (K3).
-- **`.claude/settings.json`'daki değişiklik commit edilmedi;** bu sprintin işi değil.
+- **`.claude/settings.json` sahibinin isteğiyle güncellendi.** Sprint dalına push, `docker compose` ve
+  `coderag` sormadan çalışır; repo silme, tag ve merge sorar; `main`'e push, zorla push ve Docker verisini
+  silen komutlar yasak. İzinli kalıplar `git push origin sprint/x --force`, `sprint/x:main` ve
+  `docker compose down --volumes` gibi yazımlarla da eşleştiği için yasak listesi bunları da kapsar;
+  CLAUDE.md'ye aynı kurallar yazıldı.
 - `3b71f91` ruff'ın satır uzunluğu denetiminden geçmiyordu (tek satır); `0142d98` düzeltti.

@@ -31,7 +31,12 @@ Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
   that, then measure and follow it. Tune on the golden set. Record every use in `eval/README.md`.
 - Commit each step after tests and ruff pass, and push it to the branch of the current sprint
   without asking (`git push -u origin sprint/sNN-name`), so the work survives a crash. Only that
-  branch: never push to `main`, never merge and never tag unless asked.
+  branch: never push to `main` and never force a push. Never merge and never tag unless asked.
+- Permissions (`.claude/settings.json`): pushing a sprint branch, `docker compose` and
+  `uv run python -m coderag` run without asking; removing a repository (`repo remove`), tags and
+  merges ask; pushing to `main`, forced pushes and commands that delete Docker data (`down -v`,
+  `volume rm`, `volume prune`, `system prune`) are forbidden, in any spelling. That a command runs
+  without asking does not approve what it spends: the budget and indexing rules below still hold.
 - Never create, edit or delete files outside the repository. The only exceptions are tool caches
   (uv, ruff, pytest) and pytest's temporary directories. Put temporary scripts and their output
   under `data/out/` (gitignored).
