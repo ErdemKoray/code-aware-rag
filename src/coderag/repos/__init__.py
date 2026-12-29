@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, delete, insert, select
+from sqlalchemy import Engine, delete, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from coderag.config import Settings
 from coderag.coverage import Adapter, FileCoverage, Language, Reason, Tier
 from coderag.db import engine_for
-from coderag.db.tables import events, repo_files, repos
+from coderag.db.tables import events, jobs, repo_files, repos
 
 # Also the name of a folder and part of a URL, so nothing that could leave either.
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -161,15 +161,39 @@ class Registry:
             )
 
     def delete(self, repo_id: str) -> int:
-        """Forget a repository: its record, its coverage and its events; the number of events.
+        """Forget a repository: its record, coverage, jobs and events; the number of events.
 
         What was spent stays: it names no repository and the spend limits are counted from it.
         """
         with self._engine.begin() as connection:
             connection.execute(delete(repo_files).where(repo_files.c.repo == repo_id))
             gone = connection.execute(delete(events).where(events.c.repo == repo_id)).rowcount
+            connection.execute(delete(jobs).where(jobs.c.repo == repo_id))
             connection.execute(delete(repos).where(repos.c.id == repo_id))
         return int(gone)
+
+    def mark_incomplete(self, repo_id: str) -> None:
+        """Note that a run began to write the indexes; the time of the first such run stays."""
+        with self._engine.begin() as connection:
+            connection.execute(
+                update(repos)
+                .where(repos.c.id == repo_id, repos.c.incomplete_since.is_(None))
+                .values(incomplete_since=datetime.now(UTC))
+            )
+
+    def clear_incomplete(self, repo_id: str) -> None:
+        with self._engine.begin() as connection:
+            connection.execute(
+                update(repos).where(repos.c.id == repo_id).values(incomplete_since=None)
+            )
+
+    def incomplete_since(self, repo_id: str) -> datetime | None:
+        """Since when the indexes lack part of the repository; None when they are whole."""
+        with self._engine.begin() as connection:
+            found = connection.execute(
+                select(repos.c.incomplete_since).where(repos.c.id == repo_id)
+            ).scalar()
+        return None if found is None else found.replace(tzinfo=found.tzinfo or UTC)
 
     def save_coverage(self, repo_id: str, entries: list[FileCoverage]) -> None:
         """Replace what is recorded about the files of a repository."""

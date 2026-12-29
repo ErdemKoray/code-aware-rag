@@ -77,4 +77,5 @@ kod birlikte); `scripts/smoke.py` geçti.
 |---|---|
 | Sprint açılışı, kurallar, CI, yol haritası notu | `567f548` |
 | Yığının S23'e yükseltilmesi, duman testi (yukarıda, kod yok) | — |
-| Sorgu embedding önbelleği (`RememberingEmbedder`) | aşağıdaki commit |
+| Sorgu embedding önbelleği (`RememberingEmbedder`) | `48b89d1` |
+| `jobs` tablosu, kuyruk, "eksik indeks" işareti; `registry_unavailable` hata kodu eksikti, eklendi | aşağıdaki commit |

@@ -34,6 +34,8 @@ STATUS = {
     "index_unavailable": 503,
     "ledger_unavailable": 503,
     "registry_unavailable": 503,
+    "repo_too_large": 422,
+    "worker_lost": 500,
     "not_configured": 503,
     "embedding_failed": 502,
     "generation_failed": 502,
