@@ -78,8 +78,8 @@ def test_an_index_is_not_brought_to_another_repository_unless_asked(tmp_path, mo
 
         job = engine.jobs.wait(engine.start_index().id, timeout=60)
 
-        assert job.state == "failed" and job.error.code == "index_refused"
-        assert "INDEX_DIR" in job.error.detail
+        assert job.state == "failed" and job.error_code == "index_refused"
+        assert "INDEX_DIR" in job.error_detail
         assert engine.health().points == stored  # nothing was removed
 
         replaced = index_it(engine, recreate=True)

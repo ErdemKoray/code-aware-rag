@@ -1382,6 +1382,7 @@ def serve(
     except ServiceError as error:
         _fail(error.detail)
     configure_logs(settings.log_format, settings.log_level)
+    engine.jobs.resume()  # jobs a stopped service left behind (local index only)
     try:
         uvicorn.run(create_app(engine), host=chosen_host, port=chosen_port, log_config=None)
     finally:

@@ -3,23 +3,31 @@
 The Engine holds what a running service holds: the Qdrant client (local mode allows one process,
 so the service opens it at startup and keeps it, see below), the embedder and generator (made
 the first time a request needs them, so `/health` and a symbol lookup work without keys), and
-the index jobs. Every operation calls the same core functions the CLI calls.
+the queue of index jobs. Every operation calls the same core functions the CLI calls.
 
 Many repositories (S23)
 -----------------------
 Every operation names a repository and runs on that repository's settings (`settings_of`): its
-collections, graph, manifests and caches. The client, the lock, the embedder and the job runner are
+collections, graph, manifests and caches. The client, the lock, the embedder and the job queue are
 shared. Without a name an operation uses the Engine's own settings as they are.
 
-Qdrant local mode and the index
--------------------------------
-Only one process can open a local Qdrant folder. While the service runs it owns the folder, so
-`rag index` in another terminal is refused ("in use by another process"); indexing is done
-through the service (`POST /index`), with the client it already holds. The client is used by one
-thread at a time (`_lock`). An index job sets `_indexing` first and then takes the lock, so the
-reads that are running finish, the ones that arrive meanwhile are answered `indexing` (503), and
-nothing reads a half-written index. A dry run changes nothing, so it only takes the lock.
-Generation runs outside the lock; only the search and the context building are inside it.
+The index and its jobs (S24)
+----------------------------
+Index jobs are queued in the database (`service.queue`). The client is used by one thread at a
+time (`_lock`).
+
+With a local Qdrant folder only one process can open it: the service owns it, so `rag index` in
+another terminal is refused ("in use by another process") and the service runs the queued jobs
+itself (`service.jobs`). A job sets `_indexing` first and then takes the lock, so the reads that
+are running finish, the ones that arrive meanwhile are answered `indexing` (503), and nothing
+reads a half-written index. A dry run changes nothing, so it only takes the lock.
+
+With a Qdrant server the worker runs the jobs, and only the repository that is being written is
+answered `indexing`; the others are read as usual.
+
+A run that did not finish leaves the repository marked, and `warning` says so for every search and
+answer of it until a run succeeds. Generation runs outside the lock; only the search and the
+context building are inside it.
 """
 
 import sqlite3
@@ -32,6 +40,7 @@ from typing import Any, Literal
 
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException
+from sqlalchemy.exc import SQLAlchemyError
 
 from coderag.config import MissingSettingError, Settings
 from coderag.context.build import ContextParams
@@ -60,19 +69,14 @@ from coderag.repos import (
     RepoError,
     UnknownRepo,
     default_id,
+    index_warning,
     open_repo,
     settings_for,
 )
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import IndexRefused, RepoTooLarge
-from coderag.service.jobs import Job, JobRunner
-from coderag.service.repository import (
-    RepositoryOutcome,
-    Sources,
-    index_repository,
-    plan_repository,
-    read_sources,
-)
+from coderag.service.execute import run_job
+from coderag.service.jobs import Jobs
+from coderag.service.queue import Job, JobBusy, Queue
 from coderag.service.retrieval import (
     Found,
     Mode,
@@ -118,6 +122,7 @@ class RepoStatus:
     docs_points: int | None
     graph_exists: bool
     files: dict[str, int]  # how many files are code, documentation or excluded for each reason
+    warning: str | None = None  # set when a run did not finish
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,7 +173,7 @@ class Engine:
         self._indexing = False
         # {graph file: (its stamp, indexed files)}, see `_indexed_files`
         self._files: dict[Path, tuple[tuple[int, int] | None, dict[str, str]]] = {}
-        self.jobs = JobRunner()
+        self.jobs = Jobs(settings, None if settings.qdrant_url else self._execute)
         if settings.repo_id is None:
             # An installation from before the registry: its repository is taken in, so it can be
             # named. What is wrong with the registry is said by the requests that need it.
@@ -178,6 +183,7 @@ class Engine:
                 pass
 
     def close(self) -> None:
+        self.jobs.close()
         if self._owns_client:
             self._client.close()
 
@@ -221,10 +227,23 @@ class Engine:
                     raise ServiceError("not_configured", str(error)) from error
             return self._embedder
 
+    def _busy(self, repo: str | None) -> bool:
+        """Whether the worker is writing this repository (None: any). With a local folder the
+        service writes itself and `_indexing` says so."""
+        if self.jobs.runner != "worker":
+            return False
+        try:
+            return self.jobs.queue.running(repo)
+        except SQLAlchemyError:  # the database says itself that it is away, where it is needed
+            return False
+
     @contextmanager
-    def _reading(self) -> Iterator[None]:
-        """The Qdrant client for one read; refused while an index job writes."""
+    def _reading(self, settings: Settings | None = None) -> Iterator[None]:
+        """The Qdrant client for one read; refused while an index job writes what is read: the
+        repository of `settings` with a server, anything with a local folder."""
         refusal = ServiceError("indexing", "an index job is running; try again when it is done")
+        if settings is not None and settings.repo_id and self._busy(settings.repo_id):
+            raise refusal
         if self._indexing:
             raise refusal
         with self._lock:
@@ -310,7 +329,7 @@ class Engine:
         """The vector of a query, made without the lock: a slow or rate limited embedding service
         must not stall the requests that need no embedding. A question that was asked before
         keeps its vector (the query cache of the repository)."""
-        with self._reading():
+        with self._reading(settings):
             self._store(settings, embedder)  # an index to search, before anything is sent
         try:
             return RememberingEmbedder(embedder, settings.query_cache_path).embed_query(query)
@@ -321,7 +340,7 @@ class Engine:
 
     def status(self, repo_id: str) -> RepoStatus:
         settings = self.settings_of(repo_id)
-        indexing = self._indexing
+        indexing = self._indexing or self._busy(repo_id)
         exists, points, docs_points = False, None, None
         if not indexing:
             with self._reading():
@@ -340,13 +359,14 @@ class Engine:
             docs_points=docs_points,
             graph_exists=settings.graph_db_path.is_file(),
             files=files,
+            warning=self.warning(repo_id),
         )
 
     def health(self) -> Health:
         settings = self.settings
         indexing = self._indexing
         exists, points, reachable = False, None, True
-        if not indexing:
+        if not indexing:  # a server is read while the worker writes to it
             try:
                 with self._reading():
                     exists = self._client.collection_exists(settings.qdrant_collection)
@@ -356,6 +376,7 @@ class Engine:
                     reachable = False
                 else:
                     indexing = True  # a job started while this waited
+        indexing = indexing or self._busy(None)
         guard = use_guard(settings)
         try:
             spent = guard.spent()
@@ -381,6 +402,15 @@ class Engine:
             qdrant="server" if settings.qdrant_url else "local",
         )
 
+    def warning(self, repo: str | None = None) -> str | None:
+        """What a search or answer of a repository must say about its index (None: nothing). Ask
+        after reading, so a run that began meanwhile is told."""
+        settings = self.settings_of(repo)
+        try:
+            return index_warning(settings)
+        except SQLAlchemyError as error:
+            raise ServiceError("registry_unavailable", "the database cannot be reached") from error
+
     def search(
         self,
         query: str,
@@ -397,7 +427,7 @@ class Engine:
             embedder = None if mode == "sparse" else self.embedder()
             vector = None if embedder is None else self._embed_query(settings, embedder, query)
             try:
-                with self._reading():
+                with self._reading(settings):
 
                     def in_store(store: ChunkStore | None) -> list[FusedHit]:
                         if store is None:
@@ -463,7 +493,7 @@ class Engine:
         embedder = self.embedder()
         vector = self._embed_query(settings, embedder, query)
         try:
-            with self._reading():
+            with self._reading(settings):
                 store = self._store(settings, embedder)
                 graph = self._graph(settings)
                 try:
@@ -505,7 +535,7 @@ class Engine:
 
     def symbol(self, name: str, limit: int = 50, repo: str | None = None) -> SymbolLookup:
         settings = self.settings_of(repo)
-        with self._reading():
+        with self._reading(settings):
             connection = self._graph(settings)
             try:
                 found = find_symbols(connection, name)
@@ -597,7 +627,12 @@ class Engine:
                 event.context_tokens = pack.tokens
                 emit(
                     Started(
-                        generator.model, question, len(pack.parts), len(pack.files), pack.tokens
+                        generator.model,
+                        question,
+                        len(pack.parts),
+                        len(pack.files),
+                        pack.tokens,
+                        self.warning(repo),
                     )
                 )
                 emit(Traced(trace_of(pack, found.hits, chosen.expand.seeds, pieces)))
@@ -651,26 +686,19 @@ class Engine:
         max_tokens: int | None = None,
         repo: str | None = None,
     ) -> Job:
-        """Start a job that brings the indexes of a repository to the state of its source.
+        """Queue a job that brings the indexes of a repository to the state of its source.
 
         What it may embed is capped by `API_INDEX_MAX_TOKENS`: a larger run is refused before
         anything is sent (a full index is run from the CLI, with the owner's approval).
         """
-        settings = self.settings_of(repo)
-        if not settings.api_index_enabled:
-            raise ServiceError(
-                "not_allowed",
-                "indexing through the service is off; set API_INDEX_ENABLED=true, or stop the "
-                "service and run `rag index`",
-            )
-        root = settings.repo_path
-        if not root.is_dir():
+        settings = self._indexable(repo)
+        if not settings.repo_path.is_dir():
             raise ServiceError("invalid", "the configured repository is not a directory")
         ceiling = settings.api_index_max_tokens
         allowed = ceiling if max_tokens is None else min(max_tokens, ceiling)
-        embedder = None if dry_run else self.embedder()
+        if not dry_run and self.jobs.runner == "api":
+            self.embedder()  # a missing key is said now, not by the job
         options: dict[str, Any] = {
-            "repo": settings.repo_id,
             "include_tests": include_tests,
             "docs": include_docs,
             "recreate": recreate,
@@ -678,112 +706,69 @@ class Engine:
             "graph": with_graph,
             "max_tokens": allowed,
         }
+        try:
+            return self.jobs.submit(settings.repo_id or "", options)
+        except JobBusy as error:
+            raise ServiceError("index_busy", str(error)) from error
+        except SQLAlchemyError as error:
+            raise ServiceError("registry_unavailable", "the database cannot be reached") from error
 
-        def function(job: Job) -> dict[str, Any]:
-            try:
-                sources = read_sources(
-                    settings, include_tests=include_tests, include_docs=include_docs
-                )
-            except RepoTooLarge as error:
-                raise ServiceError("repo_too_large", str(error)) from error
-            if dry_run:
-                return self._dry_run(settings, sources, recreate)
-            assert embedder is not None
-            self._indexing = True
-            try:
-                with self._lock:
-                    outcome = index_repository(
-                        settings,
-                        sources,
-                        embedder,
-                        self._client,
-                        recreate=recreate,
-                        with_graph=with_graph,
-                        max_tokens=allowed,
-                        on_progress=job.progress,
-                    )
-            except IndexRefused as error:
-                raise ServiceError("index_refused", str(error)) from error
-            except (ManifestError, IndexMismatchError) as error:
-                raise ServiceError("index_mismatch", str(error)) from error
-            except EmbeddingError as error:
-                raise ServiceError(
-                    "embedding_failed", f"{error}; what was embedded is stored, run the job again"
-                ) from error
-            finally:
-                self._indexing = False
-            return _summary(outcome)
+    def cancel_index(self, job_id: str, repo: str | None = None) -> Job:
+        """Ask a job to stop; one that waits is cancelled at once, one that is over stays."""
+        job = self.index_job(job_id, repo)
+        self._indexable(repo)
+        if job.runner == "cli" and job.state == "running":
+            raise ServiceError("not_allowed", "a command runs this job; stop it where it runs")
+        cancelled = self.jobs.queue.cancel(job_id)
+        assert cancelled is not None
+        return cancelled
 
-        return self.jobs.start(options, function)
+    def index_job(self, job_id: str, repo: str | None = None) -> Job:
+        settings = self.settings_of(repo)
+        job = self.jobs.get(job_id)
+        if job is None or job.repo != (settings.repo_id or ""):
+            raise ServiceError("not_found", f"no index job {job_id!r}")
+        return job
 
-    def _dry_run(self, settings: Settings, sources: Sources, recreate: bool) -> dict[str, Any]:
-        with self._lock:
-            try:
-                planned = plan_repository(settings, sources, self._client, recreate=recreate)
-            except (ManifestError, IndexMismatchError) as error:
-                raise ServiceError("index_mismatch", str(error)) from error
-        report = planned.code
-        plan = report.plan
-        documents = None
-        if planned.documents is not None:
-            of_docs = planned.documents.plan
-            documents = {
-                "files": sources.document_files,
-                "sections": len(sources.documents),
-                "to_add": of_docs.added,
-                "to_update": of_docs.updated,
-                "to_delete": of_docs.deleted,
-                "unchanged": of_docs.unchanged,
-                "to_embed": len(of_docs.embed),
-                "estimated_tokens": of_docs.estimated_tokens,
-            }
-        return {
-            "dry_run": True,
-            "files": report.files,
-            "chunks": report.chunks,
-            "files_added": plan.files_added,
-            "files_changed": plan.files_changed,
-            "files_deleted": plan.files_deleted,
-            "to_add": plan.added,
-            "to_update": plan.updated,
-            "to_move": len(plan.moved),
-            "to_delete": plan.deleted,
-            "unchanged": plan.unchanged,
-            "to_embed": len(plan.embed),
-            "estimated_tokens": planned.estimated_tokens,  # of code and documentation
-            "graph": report.graph.status if report.graph is not None else None,
-            "documents": documents,
-        }
+    def latest_index_job(self, repo: str | None = None) -> Job:
+        settings = self.settings_of(repo)
+        job = self.jobs.latest(settings.repo_id or "")
+        if job is None:
+            raise ServiceError("not_found", "no index job has been started")
+        return job
 
+    def _indexable(self, repo: str | None) -> Settings:
+        settings = self.settings_of(repo)
+        if not settings.api_index_enabled:
+            raise ServiceError(
+                "not_allowed",
+                "indexing through the service is off; set API_INDEX_ENABLED=true, or stop the "
+                "service and run `rag index`",
+            )
+        return settings
 
-def _summary(made: RepositoryOutcome) -> dict[str, Any]:
-    outcome = made.code
-    result = outcome.result
-    documents = None
-    if made.documents is not None:
-        of_docs = made.documents.result
-        documents = {
-            "files": made.documents.files,
-            "sections": made.documents.chunks,
-            "embedded": of_docs.embedded,
-            "removed": of_docs.deleted,
-            "points_stored": of_docs.stored,
-            "tokens": of_docs.tokens,
-        }
-    return {
-        "dry_run": False,
-        "files": outcome.files,
-        "chunks": outcome.chunks,
-        "already_stored": result.already_done,
-        "embedded": result.embedded,
-        "added": result.added,
-        "updated": result.updated,
-        "moved": result.moved,
-        "removed": result.deleted,
-        "points_stored": result.stored,
-        "tokens": result.tokens,
-        "requests": result.requests,
-        "seconds": round(result.elapsed_seconds, 2),
-        "graph": outcome.graph.status if outcome.graph is not None else None,
-        "documents": documents,
-    }
+    @contextmanager
+    def _holding(self, writes: bool) -> Iterator[None]:
+        """The client for a job of this service; `_indexing` while it writes."""
+        if not writes:
+            with self._lock:
+                yield
+            return
+        self._indexing = True
+        try:
+            with self._lock:
+                yield
+        finally:
+            self._indexing = False
+
+    def _execute(self, queue: Queue, job: Job, stop: threading.Event) -> None:
+        run_job(
+            queue,
+            job,
+            self.settings,
+            embedder_factory=lambda _: self.embedder(),
+            client_factory=lambda _: self._client,
+            owns_client=False,
+            holding=self._holding,
+            stop=stop,
+        )

@@ -84,4 +84,4 @@ def test_a_job_over_a_limit_fails_with_the_reason_and_sends_nothing(
         engine.close()
 
     assert ended.state == "failed"
-    assert ended.error.code == "repo_too_large" and name in ended.error.detail
+    assert ended.error_code == "repo_too_large" and name in ended.error_detail

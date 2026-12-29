@@ -3,17 +3,24 @@
 Order of a stream: `start` and `trace`, then `delta` for every piece of the answer, then
 `sources` and `done`; a stream that fails after it started ends with `error` instead. Each event is
 `event: <name>\\ndata: <one line of JSON>\\n\\n`.
+
+The events of an index job (S24) are one kind, `job`, sent when something about the job changed.
 """
 
-from collections.abc import AsyncIterator, Iterator
+import asyncio
+from collections.abc import AsyncIterator, Callable, Iterator
 
 from pydantic import BaseModel
-from starlette.concurrency import iterate_in_threadpool
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from coderag.api import schemas
+from coderag.service.errors import ServiceError
 from coderag.service.stream import AnswerStream, Delta, Event, Failed, Finished, Started, Traced
 
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+JOB_POLL_SECONDS = 0.5
+KEEPALIVE_SECONDS = 15.0  # a comment line, so an idle connection is not taken for dead
+FINISHED = ("succeeded", "failed", "cancelled")
 
 
 def format_event(name: str, data: BaseModel) -> str:
@@ -31,6 +38,7 @@ def encode(event: Event) -> Iterator[str]:
                 blocks=event.blocks,
                 files=event.files,
                 context_tokens=event.context_tokens,
+                warning=event.warning,
             ),
         )
     elif isinstance(event, Traced):
@@ -85,3 +93,27 @@ async def stream_events(stream: AnswerStream) -> AsyncIterator[str]:
                 yield text
     finally:
         stream.cancel()
+
+
+async def job_events(
+    read: Callable[[], schemas.JobResponse], poll: float = JOB_POLL_SECONDS
+) -> AsyncIterator[str]:
+    """The job as `read` gives it, each time it differs, until it is over."""
+    sent, quiet = "", 0.0
+    while True:
+        try:
+            job = await run_in_threadpool(read)
+        except ServiceError as error:  # the repository was removed, or the database is away
+            yield format_event("error", schemas.ErrorEvent(code=error.code, detail=error.detail))
+            return
+        text = format_event("job", job)
+        if text != sent:
+            yield text
+            sent, quiet = text, 0.0
+        if job.state in FINISHED:
+            return
+        await asyncio.sleep(poll)
+        quiet += poll
+        if quiet >= KEEPALIVE_SECONDS:
+            yield ": waiting\n\n"
+            quiet = 0.0

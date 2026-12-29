@@ -27,6 +27,7 @@ from coderag.embed.base import Embedder, EmbeddingError
 from coderag.index.manifest import ManifestError
 from coderag.index.store import IndexMismatchError
 from coderag.repos import Registry, RegistryUnavailable, RepoError, UnknownRepo, settings_for
+from coderag.service.errors import ServiceError
 from coderag.service.indexing import IndexRefused, RepoTooLarge
 from coderag.service.queue import HEARTBEAT_SECONDS, Job, Lost, Queue
 from coderag.service.repository import (
@@ -80,6 +81,8 @@ def is_transient(error: BaseException) -> bool:
 def reason_of(error: BaseException) -> tuple[str, str]:
     """The code and the sentence a failed job says. Of an unexpected failure only its type is
     said: its message may quote a file or an address."""
+    if isinstance(error, ServiceError):
+        return error.code, error.detail
     if isinstance(error, RepoTooLarge):
         return "repo_too_large", str(error)
     if isinstance(error, IndexRefused):
@@ -110,6 +113,7 @@ def run_job(
     *,
     embedder_factory: EmbedderFactory,
     client_factory: ClientFactory,
+    owns_client: bool = True,
     holding: Holding = _nothing,
     stop: threading.Event | None = None,
     retry_seconds: float | None = None,
@@ -134,7 +138,9 @@ def run_job(
     thread.start()
     ended = "failed"
     try:
-        result = _work(queue, job, settings, embedder_factory, client_factory, holding, stop)
+        result = _work(
+            queue, job, settings, embedder_factory, client_factory, owns_client, holding, stop
+        )
     except Cancelled:
         queue.finish(job, "cancelled")
         ended = "cancelled"
@@ -175,6 +181,7 @@ def _work(
     base: Settings,
     embedder_factory: EmbedderFactory,
     client_factory: ClientFactory,
+    owns_client: bool,
     holding: Holding,
     stop: threading.Event | None,
 ) -> dict[str, Any]:
@@ -232,7 +239,8 @@ def _work(
             )
         return run_summary(outcome)
     finally:
-        client.close()
+        if owns_client:
+            client.close()
 
 
 def plan_summary(sources: Sources, planned: RepositoryPlan) -> dict[str, Any]:

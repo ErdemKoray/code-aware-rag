@@ -345,3 +345,17 @@ def open_repo(
     if repo_id is None:
         _check_environment(settings, repo)
     return settings_for(settings, repo)
+
+
+def index_warning(settings: Settings) -> str | None:
+    """What a search or an answer of this repository must say about its index: nothing, or that
+    it lacks part of the repository because a run did not finish."""
+    if not settings.repo_id:
+        return None
+    since = Registry.from_settings(settings).incomplete_since(settings.repo_id)
+    if since is None:
+        return None
+    return (
+        f"the index of {settings.repo_id!r} is incomplete: an index run did not finish (the first "
+        f"one began {since:%Y-%m-%d %H:%M} UTC), so results may miss code until a run succeeds"
+    )

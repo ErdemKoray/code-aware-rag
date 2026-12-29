@@ -12,11 +12,11 @@ from coderag.api import schemas
 from coderag.api.examples import find_example, load_examples
 from coderag.api.page import WEB, PageFiles
 from coderag.api.page import router as page_router
-from coderag.api.sse import HEADERS, stream_events
+from coderag.api.sse import HEADERS, job_events, stream_events
 from coderag.observe.logs import RequestLog
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
-from coderag.service.jobs import Job
+from coderag.service.queue import Job
 from coderag.service.stream import Failed
 
 STATUS = {
@@ -57,6 +57,14 @@ def get_engine(request: Request) -> Engine:
 EngineDep = Annotated[Engine, Depends(get_engine)]
 router = APIRouter()  # what belongs to no repository
 repo_router = APIRouter(prefix="/repos/{repo_id}")  # everything else names one
+
+JOB_EVENTS: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": "A server-sent event stream of `job` events (the fields of a job).",
+        "content": {"text/event-stream": {"schema": {"type": "string"}}},
+    },
+    **_errors(404, 503),
+}
 
 SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
@@ -138,6 +146,7 @@ def search(repo_id: str, body: schemas.SearchRequest, engine: EngineDep) -> sche
             )
             for rank, item in enumerate(found, start=1)
         ],
+        warning=engine.warning(repo_id),
     )
 
 
@@ -161,6 +170,7 @@ def context(
         budget=pack.budget,
         files=list(pack.files),
         blocks=[schemas.ContextBlock.model_validate(part) for part in pack.parts],
+        warning=engine.warning(repo_id),
     )
 
 
@@ -223,26 +233,33 @@ def example(repo_id: str, slug: str, engine: EngineDep) -> schemas.ExampleAnswer
 def _job(job: Job) -> schemas.JobResponse:
     return schemas.JobResponse(
         id=job.id,
+        repo=job.repo,
         state=job.state,
         options=job.options,
         created=job.created,
+        started=job.started,
         finished=job.finished,
+        phase=job.phase,
         done=job.done,
         total=job.total,
+        tokens=job.tokens,
+        attempts=job.attempts,
+        cancel_requested=job.cancel_requested,
         result=job.result,
-        error=schemas.ErrorBody(code=job.error.code, detail=job.error.detail)
-        if job.error
+        error=schemas.ErrorBody(code=job.error_code, detail=job.error_detail or "")
+        if job.error_code
         else None,
     )
 
 
 @repo_router.post("/index", status_code=202, responses=_errors(403, 404, 409, 422, 503))
 def start_index(repo_id: str, body: schemas.IndexRequest, engine: EngineDep) -> schemas.JobResponse:
-    """Start a background job that brings the indexes to the state of the repository's source.
+    """Queue a job that brings the indexes to the state of the repository's source.
 
-    Off unless API_INDEX_ENABLED is set. One job runs at a time. While one writes the index, the
-    read endpoints answer 503. What a job may embed is capped by `API_INDEX_MAX_TOKENS`; a
-    larger run is done with `rag index`.
+    Off unless API_INDEX_ENABLED is set. A repository has one job at a time; jobs of different
+    repositories run side by side in the worker (with a local index, one at a time here). While a
+    job writes a repository, its read endpoints answer 503. What a job may embed is capped by
+    `API_INDEX_MAX_TOKENS`; a larger run is done with `rag index`.
     """
     job = engine.start_index(
         include_tests=body.include_tests,
@@ -256,23 +273,36 @@ def start_index(repo_id: str, body: schemas.IndexRequest, engine: EngineDep) -> 
     return _job(job)
 
 
-@repo_router.get("/index", responses=_errors(404))
+@repo_router.get("/index", responses=_errors(404, 503))
 def latest_index_job(repo_id: str, engine: EngineDep) -> schemas.JobResponse:
-    """The job of this repository that was started last."""
-    engine.settings_of(repo_id)
-    job = engine.jobs.latest(repo_id)
-    if job is None:
-        raise ServiceError("not_found", "no index job has been started")
-    return _job(job)
+    """The job of this repository that was queued last."""
+    return _job(engine.latest_index_job(repo_id))
 
 
-@repo_router.get("/index/{job_id}", responses=_errors(404))
+@repo_router.get("/index/{job_id}", responses=_errors(404, 503))
 def index_job(repo_id: str, job_id: str, engine: EngineDep) -> schemas.JobResponse:
-    """The state and progress of one job (jobs are kept in memory, the last 20)."""
-    job = engine.jobs.get(job_id)
-    if job is None or job.options.get("repo") != repo_id:
-        raise ServiceError("not_found", f"no index job {job_id!r}")
-    return _job(job)
+    """The state and progress of one job."""
+    return _job(engine.index_job(job_id, repo_id))
+
+
+@repo_router.post("/index/{job_id}/cancel", responses=_errors(403, 404, 503))
+def cancel_index_job(repo_id: str, job_id: str, engine: EngineDep) -> schemas.JobResponse:
+    """Ask a job to stop. One that waits is cancelled at once; a running one stops after the group
+    of chunks in hand (`cancel_requested` until then). What was stored stays, and the repository
+    says it is incomplete until a later job succeeds."""
+    return _job(engine.cancel_index(job_id, repo_id))
+
+
+@repo_router.get("/index/{job_id}/events", responses=JOB_EVENTS, response_class=StreamingResponse)
+def index_job_events(repo_id: str, job_id: str, engine: EngineDep) -> StreamingResponse:
+    """The job as it goes, as server-sent events: a `job` event when something changed, the last
+    one when the job is over."""
+    engine.index_job(job_id, repo_id)  # unknown is a 404, not a broken stream
+
+    def read() -> schemas.JobResponse:
+        return _job(engine.index_job(job_id, repo_id))
+
+    return StreamingResponse(job_events(read), media_type="text/event-stream", headers=HEADERS)
 
 
 @router.get("/health")

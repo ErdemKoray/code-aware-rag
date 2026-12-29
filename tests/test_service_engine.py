@@ -67,7 +67,7 @@ def test_a_job_over_the_token_ceiling_fails_with_its_reason(engine):
     finished = engine.jobs.wait(job.id, timeout=30)
 
     assert finished is not None and finished.state == "failed"
-    assert finished.error is not None and finished.error.code == "index_refused"
+    assert finished.error_code == "index_refused"
     assert engine.health().points == 0
 
 
@@ -80,16 +80,15 @@ def test_a_request_cannot_raise_the_ceiling(engine):
     engine.jobs.wait(job.id, timeout=30)
 
 
-def test_only_one_job_runs_at_a_time(engine):
-    import threading
+def test_a_repository_has_one_job_at_a_time(engine):
+    held = engine.jobs.queue.submit("", {}, "worker")  # waits: this service runs "api" jobs
 
-    gate = threading.Event()
-    job = engine.jobs.start({}, lambda _job: (gate.wait(10), {})[1])
     with pytest.raises(ServiceError) as error:
         engine.start_index(dry_run=True)
+
     assert code_of(error) == "index_busy"
-    gate.set()
-    engine.jobs.wait(job.id)
+    engine.jobs.queue.cancel(held.id)
+    index_it(engine, dry_run=True)
 
 
 def test_search_finds_the_code_in_every_mode(indexed):
