@@ -110,6 +110,8 @@ def run_index(
     max_tokens: int | None = None,
     allow_removal: bool = False,
     on_progress: Callable[[int, int], None] | None = None,
+    before_write: Callable[[], None] | None = None,
+    on_recreated: Callable[[str], None] | None = None,
 ) -> IndexOutcome:
     """Index the chunks (only what changed is embedded) and bring the graph up to date.
 
@@ -119,12 +121,17 @@ def run_index(
     than `max_tokens` embedding tokens. Nothing is changed by a refused run. Raises
     `ManifestError` or `IndexMismatchError` when the stored index is of another model, and
     `EmbeddingError` when the embedding service fails (what was stored stays; run again).
+
+    `before_write` is called once, after every refusal and before the first write, when the run has
+    something to write; `on_recreated(collection)` when `recreate` has made the collection anew,
+    before anything is embedded into it.
     """
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     if recreate and max_tokens is not None:  # before the old manifest is replaced
         _check_tokens(_plan_from_nothing(settings, chunks), max_tokens)
     manifest = open_manifest(settings, embedder, recreate)
     try:
+        writes = True
         if not recreate:
             _check_repository(manifest, root)
             exists = client.collection_exists(settings.qdrant_collection)
@@ -132,16 +139,21 @@ def run_index(
                 plan, reconciled = plan_index(chunks, store, manifest)
                 if not allow_removal:
                     _check_removal(plan, len(reconciled.entries), len(chunks))
+                writes = not plan.nothing_to_do
             else:
                 plan = _plan_from_nothing(settings, chunks)
             if max_tokens is not None:
                 _check_tokens(plan, max_tokens)
+        if writes and before_write is not None:
+            before_write()
         store.ensure(
             recreate=recreate,
             average_length=average_length(embedding_text(chunk) for chunk in chunks),
         )
         if recreate:
             manifest.clear()
+            if on_recreated is not None:
+                on_recreated(settings.qdrant_collection)
         # written before the first chunk, so a run that stops halfway is still known by it
         manifest.set_meta(repository=root.resolve().name)
         result = index_chunks(chunks, embedder, store, manifest, on_progress=on_progress)

@@ -62,6 +62,17 @@ işte istek sayısı). Parite sprint sonunda bir kez, S23'ün son anlık görün
 **K12. CI** `sprint/**` push'larında da çalışır; `main` dışındaki bir branch'e yeni push önceki
 çalışmayı iptal eder (sahibinin kararı).
 
+**K13. Eksik indeks işareti işin sonunda değil, ilk yazmadan önce konur** ve iki indeks de güncel
+olunca kaldırılır (`rag index` dahil). Böylece iptal, hata, öldürülen süreç ve yarım kalan komut tek
+noktadan yakalanır. `--no-docs` belge indeksi olan bir repoda işareti kaldırmaz.
+
+**K14. Geçici hata** = ağ hatası, Voyage denemeleri tükenen 429/5xx, Qdrant'ın cevap vermemesi ya da
+429/5xx'i, veritabanının erişilemezliği. Bekleme `JOB_RETRY_SECONDS` (30 sn), her denemede iki katı.
+Beklenmeyen hata kalıcı sayılır ve yalnız tipi yazılır.
+
+**K15. Duran çalışan** (Ctrl+C, konteyner durdurma) elindeki grubu bitirip işi kuyruğa geri verir;
+deneme sayılmaz. Öldürülen çalışanın işi 60 sn sonra başka bir iş parçacığınca alınır.
+
 ## 2. Yığının S23'e yükseltilmesi (adım 1)
 
 Önce PostgreSQL dökümü ve uygulama verisi `data/out/s24/backup/` altına alındı. `docker compose up -d
@@ -79,4 +90,5 @@ kod birlikte); `scripts/smoke.py` geçti.
 | Yığının S23'e yükseltilmesi, duman testi (yukarıda, kod yok) | — |
 | Sorgu embedding önbelleği (`RememberingEmbedder`) | `48b89d1` |
 | `jobs` tablosu, kuyruk, "eksik indeks" işareti; `registry_unavailable` hata kodu eksikti, eklendi | `591e254` |
-| Boyut ve token sınırları (`REPO_MAX_*`) | aşağıdaki commit |
+| Boyut ve token sınırları (`REPO_MAX_*`) | `9d7e97a` |
+| Çalışan süreç (`execute`, `worker`): paralel iş, kira, yeniden deneme, iptal, eksik indeks işareti | aşağıdaki commit |

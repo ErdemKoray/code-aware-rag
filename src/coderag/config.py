@@ -215,6 +215,12 @@ class Settings(BaseSettings):
     log_format: Literal["text", "json"] = "text"
     log_level: Literal["debug", "info", "warning", "error"] = "info"
 
+    # Index jobs (S24): how many the worker runs at once (they share the rate limit of the
+    # embedding service), and how long a job that failed for a reason that may pass waits before
+    # its second attempt; the wait doubles with every further one.
+    worker_concurrency: int = Field(default=3, ge=1, le=16)
+    job_retry_seconds: float = Field(default=30.0, ge=0)
+
     # Symbol graph: the SQLite file `rag graph-build` writes and the graph commands read.
     graph_db_path: Path = Path("data/index/graph.sqlite")
 

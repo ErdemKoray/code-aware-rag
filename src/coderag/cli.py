@@ -39,6 +39,7 @@ from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import CachedQueryEmbedder, QueryCache, RememberingEmbedder
 from coderag.embed.estimate import measure_embedding, render_embedding_report
+from coderag.embed.limits import RateLimiter
 from coderag.embed.pricing import estimate_cost, format_cost
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import budget_tokens
@@ -562,9 +563,9 @@ def callees_command(
     _answer(connection, format_callees(connection, name, limit), name)
 
 
-def make_embedder(settings: Settings) -> Embedder:
+def make_embedder(settings: Settings, rate_limiter: RateLimiter | None = None) -> Embedder:
     """The embedder the index and search commands use (tests replace it with a fake)."""
-    return VoyageEmbedder.from_settings(settings)
+    return VoyageEmbedder.from_settings(settings, rate_limiter=rate_limiter)
 
 
 def make_generator(settings: Settings, model: str) -> Generator:
@@ -1396,10 +1397,11 @@ def worker(
         ),
     ] = False,
 ) -> None:
-    """Run the worker: it waits for the job queue, which comes in a later sprint.
+    """Run the worker: it takes index jobs from the queue, WORKER_CONCURRENCY at a time.
 
-    It logs whether it can reach the database and the Qdrant server, and stops on Ctrl+C or
-    when the container is stopped.
+    It needs a Qdrant server (QDRANT_URL); with a local index folder the API runs the jobs itself
+    and the worker only waits. It stops on Ctrl+C or when the container is stopped, and gives back
+    the jobs it was running.
     """
     settings = Settings()
     if once:
@@ -1412,7 +1414,9 @@ def worker(
     stop = threading.Event()
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, lambda *_: stop.set())
-    run_worker(settings, stop)
+    # one limiter for every job: what the account may send a minute is the same for all of them
+    limiter = RateLimiter(settings.voyage_requests_per_minute, settings.voyage_tokens_per_minute)
+    run_worker(settings, stop, lambda of: make_embedder(of, rate_limiter=limiter))
 
 
 @app.command("record-examples")

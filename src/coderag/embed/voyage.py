@@ -82,14 +82,14 @@ class VoyageEmbedder:
         """An embedder configured from the settings; fails clearly when the key is missing."""
         settings = settings or Settings()
         key = require(settings.voyage_api_key, "VOYAGE_API_KEY")
-        limiter = RateLimiter(
-            settings.voyage_requests_per_minute, settings.voyage_tokens_per_minute
-        )
+        if options.get("rate_limiter") is None:  # embedders that run side by side share one
+            options["rate_limiter"] = RateLimiter(
+                settings.voyage_requests_per_minute, settings.voyage_tokens_per_minute
+            )
         return cls(
             key,
             model=settings.voyage_model,
             dim=settings.embedding_dim,
-            rate_limiter=limiter,
             max_retries=settings.voyage_max_retries,
             **options,
         )
@@ -199,7 +199,7 @@ class VoyageEmbedder:
                         raise _Resize
             if attempt == self._max_retries:
                 tries = attempt + 1
-                raise EmbeddingError(f"{problem}; gave up after {tries} tries")
+                raise EmbeddingError(f"{problem}; gave up after {tries} tries", transient=True)
             delay = retry_after if retry_after is not None else backoff_delay(attempt)
             log.warning("%s; trying again in %.1f s", problem, delay)
             self._stats.retries += 1
