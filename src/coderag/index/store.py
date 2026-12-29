@@ -144,11 +144,18 @@ class ChunkStore:
     def close(self) -> None:
         self._client.close()
 
-    def _search_params(self) -> models.SearchParams | None:
-        """Exact search on a server; local mode is exact and warns when told so."""
+    def _search_params(self, using: str) -> models.SearchParams | None:
+        """How a server is asked so that it ranks like local mode, which is told nothing.
+
+        Exact search, because local mode is exact. For words also the IDF of the points that are
+        there now: without a corpus a server counts superseded versions of updated points until
+        its segments are optimised, and the scores drift. An empty filter is every point.
+        """
         if isinstance(getattr(self._client, "_client", None), QdrantLocal):
             return None
-        return models.SearchParams(exact=True)
+        if using != SPARSE_NAME:
+            return models.SearchParams(exact=True)
+        return models.SearchParams(exact=True, idf=models.IdfCorpusParams(corpus=models.Filter()))
 
     @property
     def encoder(self) -> SparseEncoder:
@@ -480,7 +487,7 @@ class ChunkStore:
                 using=using,
                 limit=count,
                 query_filter=models.Filter(must=must) if must else None,
-                search_params=self._search_params(),
+                search_params=self._search_params(using),
                 with_payload=True,
             ).points
             return [_hit_of(point) for point in found]
@@ -503,18 +510,38 @@ def _hit_of(point: models.ScoredPoint) -> Hit:
     )
 
 
-SCORE_DIGITS = 6  # scores equal to this many decimals are a tie
+# Two scores closer than this, relative to their size, are a tie. The index computes in 32-bit
+# floats, so a local folder and a server can differ in the last digits of the same score.
+TIE_TOLERANCE = 1e-6
 MAX_FETCH = 4096  # how far a tie at the cut may be followed
 
 
-def tie_key(hit: Hit) -> tuple[float, str, int, str]:
+def tied(a: float, b: float) -> bool:
+    return abs(a - b) <= TIE_TOLERANCE * max(1.0, abs(a), abs(b))
+
+
+def in_order(hits: Sequence[Hit]) -> list[Hit]:
     """The order of results: best score first, ties by path, line and chunk id (decision L2).
 
     The vector index returns equal scores in an order that depends on how its storage is laid
     out, so the same query could rank tied chunks differently after an unrelated change of the
-    index. The path, the first line and the chunk id belong to the chunk alone.
+    index. The path, the first line and the chunk id belong to the chunk alone. A tie is a run of
+    scores each within the tolerance of the one before it: rounding to a number of decimals would
+    part two equal scores that happen to lie on either side of a step.
     """
-    return (-round(hit.score, SCORE_DIGITS), hit.path, hit.start_line, hit.chunk_id)
+    ordered: list[Hit] = []
+    run: list[Hit] = []
+
+    def close() -> None:
+        ordered.extend(sorted(run, key=lambda hit: (hit.path, hit.start_line, hit.chunk_id)))
+        run.clear()
+
+    for hit in sorted(hits, key=lambda hit: -hit.score):
+        if run and not tied(run[-1].score, hit.score):
+            close()
+        run.append(hit)
+    close()
+    return ordered
 
 
 def ranked(fetch: Callable[[int], list[Hit]], limit: int) -> list[Hit]:
@@ -526,12 +553,12 @@ def ranked(fetch: Callable[[int], list[Hit]], limit: int) -> list[Hit]:
     count = limit + 1
     while True:
         found = fetch(count)
-        at_cut = round(found[limit - 1].score, SCORE_DIGITS) if len(found) >= limit else None
-        after = round(found[limit].score, SCORE_DIGITS) if len(found) > limit else None
-        if len(found) < count or at_cut != after or count >= MAX_FETCH:
+        if len(found) < count or count >= MAX_FETCH:
+            break
+        if not tied(found[limit - 1].score, found[limit].score):
             break
         count = min(count * 2, MAX_FETCH)
-    return sorted(found, key=tie_key)[:limit]
+    return in_order(found)[:limit]
 
 
 def _qdrant_sparse(vector: SparseVec) -> models.SparseVector:

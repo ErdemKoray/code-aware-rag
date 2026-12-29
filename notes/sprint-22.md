@@ -68,6 +68,17 @@ anında verilir. Repo salt okunur bağlanır; veriler adlı volume'larda.
 **K9. Duman testi ayrı bir compose projesi.** `scripts/smoke.py` başka portlar ve volume'larla çalışır ve
 yalnız kendi projesini siler; geliştirme yığınına dokunmaz. Anahtar istemez (fake embedder, sparse arama).
 
+**K10. Sunucuda IDF yalnız canlı noktalardan.** Qdrant sunucusu, güncellenen noktaların eski sürümlerini
+segmentler temizlenene kadar IDF'ye katıyor: aynı noktalar ikinci kez yazıldığında sparse skorlar yaklaşık
+%0,3 kaydı ve sıra değişti. Sparse sorgular artık `idf.corpus` (boş filtre = bütün noktalar) gönderiyor;
+eski sürümler dururken skorlar yerel modla float32 hassasiyetinde aynı. Bu, S23+ artımlı indekslemede de
+gerekli.
+
+**K11. Beraberlik: 6 ondalığa yuvarlama yerine göreli tolerans (1e-6).** Yerelde eşit iki skor (24,934252)
+sunucuda 2e-6 farklı çıktı ve yuvarlama ikisini ayırdı. Artık birbirine toleranstan yakın skor dizisi bir
+beraberlik; yol ve satıra göre sıralanır. Yerel moddaki sıranın değişmediği taşıma sonrası karşılaştırmayla
+ölçülür. K10 ve K11 golden ya da tutma seti sorularıyla değil, kopya doğrulamasının aramalarıyla bulundu.
+
 **Açık kalanlar.** Cevap önbelleği soru metnini hâlâ tutuyor (S48). Eski `*.jsonl` günlükleri de
 soruları içeriyor; artık yalnız içe aktarma için okunuyorlar, silmek sahibinin kararı.
 
@@ -85,15 +96,24 @@ soruları içeriyor; artık yalnız içe aktarma için okunuyorlar, silmek sahib
 
 **Taşıma öncesi ölçüm** (`data/out/s22/before`, yerel mod): 12 adımın hepsi önbellekten, ödeme yok.
 
-## 4. Compose yığını: yerel doğrulama bekliyor
+## 4. Compose yığını
 
-İmaj derlendi ve beş konteyner oluşturuldu, ama hiçbiri başlamadı. Sorun compose dosyasında değil:
-`docker run hello-world` da takılıyor. Docker Desktop boşta kapanmış motoru uyandırırken dosya paylaşım
-sunucusunu açamamış (`com.docker.backend.exe.log`: `starting grpcfuse fileserver: listening on vsock:4099`,
-"bir yuva işlemi cansız bir ağla karşılaştı"); başlatma istekleri host tarafında askıda kalıyor. Docker
-Desktop kullanıcının programı olduğu için yeniden başlatılmadı. Kopyalama, duman testi ve taşıma sonrası
-ölçüm bunu bekliyor.
+**İlk deneme (başlamadı).** İmaj derlendi, beş konteyner oluşturuldu, hiçbiri başlamadı;
+`docker run hello-world` da takılıyordu. Neden: Windows'ta Sanal Makine Platformu kapalıydı (sahibi açtı;
+WSL 2 çalışır oldu). Dosya paylaşım sunucusu günlüğündeki hatadan çıkardığım "boştan uyanma" tahmini
+yanlıştı. Referanstaki Windows notu bu koşulu artık söylüyor.
 
 Docker'sız yapılan kontrol: duman testinin adımları (parçaları ekleme, anahtarsız `/health` ve sparse
 `/search`, olay kaydı) yerel bir Qdrant klasörüyle süreç içinde çalıştı (136 nokta, 10 sonuç).
+
+**Kopyalama** (yeni embedding yok; her biri nokta sayısı, bütün payload'lar, 500 vektör ve iki kanalda 20
+aramayla doğrulandı):
+
+| Yerel indeks | Sunucudaki koleksiyon | Nokta |
+|---|---|---:|
+| `data/index/qdrant` | `chunks_hybrid` | 5604 |
+| `data/index/click/qdrant` | `chunks_click` | 1513 |
+| `data/index/qdrant_fixed` | `chunks_fixed` | 1695 |
+
+Arada bilgisayar yeniden başladı; yığın `restart: unless-stopped` ile kendiliğinden kalktı.
 

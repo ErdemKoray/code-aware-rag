@@ -101,11 +101,16 @@ def test_there_must_be_something_to_copy(tmp_path):
 def test_a_search_asks_a_server_for_exact_results_and_local_mode_for_nothing(indexed):
     source, _ = stores(indexed)
 
-    assert source._search_params() is None
+    assert source._search_params(VECTOR_NAME) is None
+    assert source._search_params(SPARSE_NAME) is None
     server = ChunkStore.reader(
         QdrantClient(url="http://127.0.0.1:1", check_compatibility=False), "x"
     )
-    assert server._search_params() == models.SearchParams(exact=True)
+    assert server._search_params(VECTOR_NAME) == models.SearchParams(exact=True)
+    # For words also the IDF of the live points, not of superseded versions.
+    assert server._search_params(SPARSE_NAME) == models.SearchParams(
+        exact=True, idf=models.IdfCorpusParams(corpus=models.Filter())
+    )
 
 
 def test_the_command_copies_verifies_and_says_so(indexed, monkeypatch):

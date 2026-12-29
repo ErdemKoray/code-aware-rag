@@ -2,7 +2,7 @@
 
 import random
 
-from coderag.index.store import Hit, ranked, tie_key
+from coderag.index.store import Hit, in_order, ranked
 
 
 def hit(path: str, score: float, start: int = 1, chunk_id: str | None = None) -> Hit:
@@ -29,7 +29,7 @@ def fetcher(everything: list[Hit], shuffle_seed: int | None = None):
 def test_hits_are_ordered_by_score_and_then_by_path_line_and_chunk_id():
     hits = [hit("b.py", 5.0), hit("a.py", 5.0, 20), hit("a.py", 5.0, 3), hit("z.py", 9.0)]
 
-    ordered = sorted(hits, key=tie_key)
+    ordered = in_order(hits)
 
     assert [(h.path, h.start_line) for h in ordered] == [
         ("z.py", 1),
@@ -39,10 +39,19 @@ def test_hits_are_ordered_by_score_and_then_by_path_line_and_chunk_id():
     ]
 
 
-def test_scores_that_differ_beyond_the_sixth_decimal_are_a_tie():
-    first, second = hit("b.py", 1.0000001), hit("a.py", 1.0000002)
+def test_scores_that_differ_by_the_noise_of_32_bit_floats_are_a_tie():
+    small = [hit("b.py", 1.0000002), hit("a.py", 1.0000001)]
+    # A server and a local folder gave these two equal scores; rounding to six decimals parted them.
+    large = [hit("b.py", 24.934252), hit("a.py", 24.934250)]
 
-    assert [h.path for h in sorted([first, second], key=tie_key)] == ["a.py", "b.py"]
+    assert [h.path for h in in_order(small)] == ["a.py", "b.py"]
+    assert [h.path for h in in_order(large)] == ["a.py", "b.py"]
+
+
+def test_scores_that_differ_more_than_that_keep_the_order_of_the_scores():
+    hits = [hit("a.py", 24.9342), hit("b.py", 24.9343), hit("c.py", 0.51), hit("d.py", 0.50999)]
+
+    assert [h.path for h in in_order(hits)] == ["b.py", "a.py", "c.py", "d.py"]
 
 
 def test_the_same_ties_give_the_same_ranking_whatever_order_the_index_returns_them_in():
