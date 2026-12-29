@@ -213,6 +213,17 @@ def test_removing_a_repository_leaves_nothing_of_it(two, tmp_path):
     assert "beta_core" in ok("symbol", "beta_render", "--repo", "beta")
 
 
+def test_removing_takes_an_old_local_index_of_the_repository_with_it(two, tmp_path):
+    old = tmp_path / "index" / "repos" / "alpha" / "qdrant"
+    (old / "collection").mkdir(parents=True)
+    (old / "meta.json").write_text("{}", encoding="utf-8")
+
+    ok("repo", "remove", "alpha", "--yes")
+
+    assert not old.parent.exists()
+    assert count(tmp_path, "repo_beta") > 0
+
+
 def test_removing_asks_first(two):
     result = runner.invoke(cli.app, ["repo", "remove", "alpha"], input="n\n")
 

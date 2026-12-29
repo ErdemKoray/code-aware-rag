@@ -1,9 +1,10 @@
 """Take every trace of a repository away (S23): `rag repo remove`.
 
-The collections, the files of its data folder (manifests, symbol graph, caches) and its rows of
-the database. The source folder is never touched. Only files this program makes are deleted, by
-name; the data folder itself goes when nothing is left in it. The record of the repository goes
-last, so a removal that stops halfway is run again.
+The collections, the files of its data folder (manifests, symbol graph, caches, a local index of
+its own from before the registry) and its rows of the database. The source folder is never
+touched. Only files this program makes are deleted, by name; the data folder itself goes when
+nothing is left in it. The record of the repository goes last, so a removal that stops halfway is
+run again.
 """
 
 import shutil
@@ -48,6 +49,12 @@ def remove_repo(settings: Settings, repo_id: str, client: QdrantClient) -> Remov
     chosen = settings_for(settings, repo)
     sources = [Path(other.root).resolve() for other in registry.all()]
     paths: list[Path] = [getattr(chosen, name) for name, _ in DATA_FILES]
+    folder = Path(repo.data_dir)
+    shared = folder.resolve() == settings.index_dir.resolve()
+    # Before the registry a repository with a folder of its own kept its local index in it. The
+    # general folder's `qdrant` is the one every repository is in, so it is never removed.
+    if not shared and (folder / "qdrant").resolve() != settings.qdrant_path.resolve():
+        paths.append(folder / "qdrant")
     for path in paths:
         if any(path.resolve().is_relative_to(source) for source in sources):
             raise RepoError(f"{path} lies inside a source folder; nothing was removed")
@@ -67,8 +74,7 @@ def remove_repo(settings: Settings, repo_id: str, client: QdrantClient) -> Remov
             continue
         files.append(path.as_posix())
 
-    folder = Path(repo.data_dir)
-    if folder.resolve() != settings.index_dir.resolve() and folder.is_dir():
+    if not shared and folder.is_dir():
         if not any(folder.iterdir()):
             folder.rmdir()
     return Removed(collections, tuple(files), registry.delete(repo_id))
