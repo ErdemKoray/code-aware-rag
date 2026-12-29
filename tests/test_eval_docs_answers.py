@@ -51,14 +51,21 @@ def test_each_code_set_has_its_own_limit_for_the_mean():
     assert failed(decide(scores(click=down_three))) == ["click: mean difference"]
 
 
-def test_no_code_question_may_drop_by_more_than_a_point():
-    found = {f"q{i}": (4.0, 5.0) for i in range(10)}
-    found["q0"] = (4.0, 2.5)
+def test_at_most_three_code_questions_may_drop_by_two_points_or_more():
+    def with_drops(prefix: str, count: int, size: float = 2.0):
+        found = {f"{prefix}{i}": (3.0, 5.0) for i in range(10)}
+        found.update({f"{prefix}{i}": (5.0, 5.0 - size) for i in range(count)})
+        return found
 
-    checks = decide(scores(golden=found))
+    name = "code questions: at most 3 drop by 2 points or more"
+    three = scores(golden=with_drops("g", 2), click=with_drops("c", 1))
+    four = scores(golden=with_drops("g", 2), heldout=with_drops("h", 2))
+    smaller = scores(golden=with_drops("g", 4, size=1.5))
 
-    assert failed(checks) == ["code questions: none drops by more than 1"]
-    assert "q0 (-1.5)" in checks[-1].detail
+    assert failed(decide(three)) == []
+    assert failed(decide(four)) == [name]
+    assert decide(four)[-1].detail.startswith("4: g0 (-2.0)")
+    assert failed(decide(smaller)) == []
 
 
 def test_the_documentation_questions_must_gain_half_a_point():

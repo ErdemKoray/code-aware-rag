@@ -57,7 +57,8 @@ CODE = ("golden", "click", "heldout")
 
 # The rule of eval/README.md.
 MEAN_DROP = {"golden": 0.10, "click": 0.20, "heldout": 0.10}
-QUESTION_DROP = 1.0  # no code question may drop by more
+BIG_DROP = 2.0  # a drop of a code question by this much or more is a large one
+BIG_DROPS = 3  # at most this many large drops, the three code sets together
 DOCS_GAIN = 0.50
 UNSCORED = 2  # per set; with more, the rule does not hold
 _EPSILON = 1e-9  # scores are halves; their means are not exact floats
@@ -134,13 +135,13 @@ def decide(scores: Scores) -> list[Check]:
         f"{question} ({difference:+.1f})"
         for name in CODE
         for question, difference in both(scores[name]).items()
-        if difference < -QUESTION_DROP - _EPSILON
+        if difference <= -BIG_DROP + _EPSILON
     ]
     checks.append(
         Check(
-            f"code questions: none drops by more than {QUESTION_DROP:g}",
-            not dropped,
-            ", ".join(dropped) or "none does",
+            f"code questions: at most {BIG_DROPS} drop by {BIG_DROP:g} points or more",
+            len(dropped) <= BIG_DROPS,
+            f"{len(dropped)}: {', '.join(dropped)}" if dropped else "0",
         )
     )
     return checks

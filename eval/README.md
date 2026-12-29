@@ -156,15 +156,29 @@ Four sets: the FastAPI golden set (50), click (10), the held-out set (25) and th
 1. **Code questions, mean.** The mean difference is at least -0.10 on the FastAPI golden set, at
    least -0.20 on click (10 questions: one point on one question is already 0.10) and at least
    -0.10 on the held-out set. Each set counts on its own.
-2. **Code questions, each one.** No question of these three sets drops by more than 1 point.
+2. **Code questions, large drops.** At most **3** of the 85 questions of these three sets (taken
+   together) drop by 2 points or more.
 3. **Documentation questions.** The mean difference is at least +0.50.
 
 If one does not hold, the default stays `off`. Groundedness, citations, context size and cost are
 reported and decide nothing. The check is run once: no answer is made again to get another result,
 and no threshold is changed afterwards. A question with no readable judgement in an arm is left out
-of both and named; with more than two such questions in a set the rule does not hold. Answers vary
-from one writing to the next, so a rule this strict can fail by chance alone; in doubt the default
-stays `off`.
+of both and named; with more than two such questions in a set the rule does not hold.
+
+**Condition 2 was changed before any answer was made**, at the owner's request: it read "no
+question drops by more than 1 point", which the noise of writing and judging could fail on its own.
+The 3 comes from the noise measured on saved golden and click runs (no held-out run was opened):
+
+| Compared | Pairs | Differ by 1 | Differ by 2 or more |
+|---|---:|---:|---:|
+| one answer judged twice ([judge reliability](../reports/judge-reliability.md) and the click runs) | 120 | 20 | 0 |
+| the answer written again, from the same context or one sharing 80% of its blocks | 12 | 3 | 0 |
+
+Nothing of 2 points was seen in 132 pairs, which still allows a rate of up to 3/132 = 2.3% (95%),
+half of it downwards. At that rate, noise alone gives more than 2 such drops among 85 questions 7%
+of the time and more than 3 under 2% of the time: 3 is the smallest number that noise passes less
+than once in twenty. The weak point: only 12 of the pairs vary the writing of the answer, so the
+noise of writing may be larger than measured.
 
 ## Schema
 

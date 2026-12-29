@@ -116,13 +116,12 @@ hepsi geçti, imaj ve proje silindi.
 doğruluk puanının ortalaması. `extra` ancak hepsi sağlanırsa varsayılan olur:
 1. Ortalama fark (extra − off): FastAPI golden ≥ −0,10, click ≥ −0,20 (10 soruda tek sorudaki 1
    puan zaten 0,10), tutma seti ≥ −0,10; her set ayrı.
-2. Bu üç setin hiçbir sorusu 1 puandan fazla düşmez.
+2. Bu üç setin toplam 85 sorusundan en fazla 3'ü 2 puan ya da daha fazla düşer (K23; ilk hâli
+   "hiçbir soru 1 puandan fazla düşmez" idi).
 3. 16 belge sorusunda ortalama fark ≥ +0,50.
 
 Sağlanmazsa `off` kalır; bir kez ölçülür, eşik sonradan değişmez. Gerekçe: eşikler küçük tutuldu,
-çünkü soru başına ek maliyet var ve kuşkuda eski davranış korunmalı. Cevaplar her üretimde
-değiştiği için kural yalnız rastlantıyla da tutmayabilir (judge tutarlılığı: aynı cevapta puanların
-%80–84'ü aynı, hepsi 1 puan içinde).
+çünkü soru başına ek maliyet var ve kuşkuda eski davranış korunmalı.
 
 **K21. Cevap kontrolü aracı** (`coderag.eval.docs_answers`): `rag eval`'ın cevap ve judge yolunu
 ve önbelleklerini kullanır, K20'yi koda döker (testli) ve `--max-usd`'yi kesin sınır olarak
@@ -135,6 +134,16 @@ FastAPI ve click'i (103 cevap) kapsıyordu; kural tutma setini ve belge sorular�
 puanları hazır. Önbellekteki gerçek kullanımla ≈ 0,34 $ cevap + 0,34 $ judge = **0,68 $**, %25
 payla **0,85 $** > 0,60 $. İlk tahminde judge maliyeti, bağlamın önbellekten okunduğu çağrıların
 ortalamasıyla alındığı için de düşüktü. CLAUDE.md gereği hiç harcama yapılmadan soruldu.
+
+**K23. Sınır 0,90 $ (kesin) ve 2. şartın değişmesi** (sahibinin kararı, hiçbir cevap üretilmeden).
+FastAPI golden 50 soru kaldı. "Tek soru 1 puandan fazla düşmez" şartı yalnız gürültüyle
+tutmayabilirdi; yerine "en fazla N soruda 2+ puan düşüş", N = **3**. Gerekçe: kayıtlı golden ve
+click koşularında aynı cevabın iki puanlaması 120 çiftte 20 kez 1 puan, 0 kez 2+ puan farklı;
+yeniden üretilen cevapta (aynı ya da %80 ortak bağlam) 12 çiftte 3 kez 1 puan, 0 kez 2+. 132
+çiftte hiç görülmeyen olayın %95 üst sınırı 3/132 = %2,3, düşüş yönü yarısı. Bu oranla 85 soruda
+yalnız gürültüden 2'den fazla düşüş olasılığı %7, 3'ten fazla %2'nin altında; 3, gürültünün yirmide
+birden az düşürdüğü en küçük sayı. Zayıf yanı: yalnız 12 çift cevabın yeniden üretimini ölçüyor.
+Tutma seti koşuları açılmadı.
 
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
@@ -168,9 +177,7 @@ sildi, `fastapi` olduğu gibi kaldı. Proje, volume'ları ve imajı sonra silind
 
 ## 3. Sahibinin kararını bekleyenler
 
-- **Cevap kontrolünün sınırı.** Onaylanan 0,60 $ yetmiyor (K22); 0,90 $'lık yeni bir kesin sınır
-  ya da kuralda FastAPI golden'ın 25 soruya indirilmesi (tahmin ≈ 0,47 $, %25 payla 0,59 $).
-  Karar verilmeden hiçbir cevap üretilmez; `CONTEXT_DOCS=off` kalır.
+- ~~Cevap kontrolünün sınırı~~: 0,90 $ onaylandı (K23).
 - **Eski `data/index/click/qdrant`** artık kullanılmıyor; silinebilir.
 
 ## 4. Adımlar
