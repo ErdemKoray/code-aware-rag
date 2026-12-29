@@ -160,13 +160,15 @@ def test_one_repository_never_shows_another(two):
     assert "alpha_core" in ok("symbol", "alpha_parse", "--repo", "alpha")
 
 
-def test_the_documentation_is_searched_and_put_in_a_context_on_request(two):
+def test_the_documentation_is_searched_and_comes_with_the_context_of_a_question(two):
     found = ok(
         "search", "pip install walrus", "--repo", "beta", "--sparse-only", "--sources", "docs"
     )
     assert "README.md" in found and "beta_core" not in found
-    code = ok("context", "beta_render", "--repo", "beta")
-    assert "lib/beta_core.py" in code and "README.md" not in code  # off unless asked
+    usual = ok("context", "beta_render", "--repo", "beta")
+    assert "lib/beta_core.py" in usual and "README.md" in usual  # on top, unless told not to
+    code = ok("context", "beta_render", "--repo", "beta", "--sources", "code")
+    assert "lib/beta_core.py" in code and "README.md" not in code
     both = ok("context", "beta_render", "--repo", "beta", "--sources", "all")
     assert "lib/beta_core.py" in both and "README.md" in both
     docs = ok("context", "beta_render", "--repo", "beta", "--sources", "docs")

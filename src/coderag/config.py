@@ -113,9 +113,10 @@ class Settings(BaseSettings):
     # held-out evaluation of sprint 19 (reports/heldout.md).
     context_fill_results: int = Field(default=50, ge=0)
     # Documentation in the context of a question (sprint 23): how it enters when the request does
-    # not say (context/docs.py), decided by the rule in eval/README.md. The margin is that of
-    # "gate": how much nearer to the question the documentation must be than the code (cosine).
-    context_docs: Literal["off", "share", "gate", "extra"] = "off"
+    # not say (context/docs.py). "extra" (on top of the code) was chosen on the golden sets and
+    # held the rule for answers in eval/README.md. The margin is that of "gate": how much nearer
+    # to the question the documentation must be than the code (cosine).
+    context_docs: Literal["off", "share", "gate", "extra"] = "extra"
     context_docs_margin: float = 0.0
 
     # Answers (sprint 15): Claude writes a cited answer from the packed context. Two tiers: the

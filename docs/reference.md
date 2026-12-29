@@ -81,14 +81,19 @@ In a `src` layout the code is found by its installed name (`src/click/core.py` i
 - A chunk's text is the lines of the file as they are, so a citation points at real lines. FastAPI's documentation includes code from `docs_src/` by a directive; the code is not pasted into the text, and the included paths are kept with the chunk (`includes` in its payload).
 - **English only.** Translations (`docs/<language>/` next to `docs/en/`) and changelogs (`release-notes.md`, `CHANGES.md` and the like) are left out, and recorded as such.
 - **Searching it:** `rag search --sources docs "..."`.
-- **In a question's context:** `rag context` and `rag ask` take `--sources auto|code|docs|all`. `all` adds documentation to the code; `docs` gives the documentation only. `auto`, the default, does what `CONTEXT_DOCS` says.
+- **In a question's context:** `rag context` and `rag ask` take `--sources auto|code|docs|all`. `all` adds documentation to the code; `docs` gives the documentation only. `code` gives the code only; `auto`, the default, does what `CONTEXT_DOCS` says.
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `CONTEXT_DOCS` | `off` | `off`: code only. `share`: documentation takes its tokens out of the budget. `gate`: only when a section is nearer to the question than the code is (by `CONTEXT_DOCS_MARGIN`). `extra`: the code context unchanged, up to 1,500 tokens of documentation on top |
+| `CONTEXT_DOCS` | `extra` | `off`: code only. `share`: documentation takes its tokens out of the budget. `gate`: only when a section is nearer to the question than the code is (by `CONTEXT_DOCS_MARGIN`). `extra`: the code context unchanged, up to 1,500 tokens of documentation on top |
 | `CONTEXT_DOCS_MARGIN` | 0.0 | the margin of `gate`, in cosine similarity |
 
-On 16 installation and architecture questions the expected file is in the first 5 documentation results for all of them. `extra` won the rule fixed before the measurement (none of the 60 code questions lost an expected file; the held-out set lost nothing either), but it changes the context of every question, so `off` stays the default until its effect on answers is measured: [reports/docs_context.md](../reports/docs_context.md), rule in [eval/README.md](../eval/README.md), decisions in [notes/sprint-23.md](../notes/sprint-23.md). The command: `uv run python -m coderag.eval.docs_context measure`.
+`extra` is the default because it held two rules, each written before its measurement ([eval/README.md](../eval/README.md)):
+
+- **What reaches the context** ([reports/docs_context.md](../reports/docs_context.md), `uv run python -m coderag.eval.docs_context measure`): none of the 60 code questions and none of the 25 held-out ones lost an expected file, and of 16 installation and architecture questions 16 had an expected file in the context, 14 an expected section.
+- **What it does to answers** ([reports/docs_answers.md](../reports/docs_answers.md), `uv run python -m coderag.eval.docs_answers run --max-usd N`): correctness on the documentation questions rose from 2.38 to 4.16; on the FastAPI golden set it went 3.62 → 3.73, on click stayed 3.85, on the held-out set 4.30 → 4.28; no code question dropped by 2 points or more. The documentation set is small and its writer was not blind to the project.
+
+A question costs about 1,250 more tokens of context (about $0.0025 instead of $0.0022 with Haiku). A repository without Markdown gets the code context as before. Decisions: [notes/sprint-23.md](../notes/sprint-23.md).
 
 ### Coverage
 
@@ -286,7 +291,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 |---|---:|---|
 | `CONTEXT_SEED_RESULTS` | 10 | search results put in the context |
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
-| `CONTEXT_TOKEN_BUDGET` | 8000 | the most the pack may hold (counted on the text that is printed) |
+| `CONTEXT_TOKEN_BUDGET` | 8000 | the most the code of the pack may hold (counted on the text that is printed); [documentation](#documentation) comes on top |
 | `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) below |
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](../reports/context-eval.md), decisions in [notes/sprint-14.md](../notes/sprint-14.md).
@@ -298,7 +303,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 - **The context** is the pack of the section above, written with the line number of the file before every line (the model cannot cite lines it cannot see), and the header of a block written as a citation is (`### path:L10-40`). `rag context` prints exactly this (`--no-numbered` leaves the numbers off; the token budget counts the text without them, which they enlarge by about 12-17%).
 - **The prompt** (`coderag.generate.prompt`, version `v2`) says: use only the context, cite lines inside one block, say so when the context does not answer (and do not guess), answer in the language of the question. The first line of a reply is `STATUS: ANSWERED` or `STATUS: NOT_FOUND`; it is taken off before the answer is shown. The answer streams to the output; the model, tokens (input, written to and read from the prompt cache, output), cost, status and citations go to the error output.
 - **Citations are checked** (`coderag.generate.citations`): each must fall inside one block of the context, same file, whole range. Invalid ones are listed with the reason (file not in the context, lines outside the blocks, a range over two blocks, no `L`); an answer that says it found something and cites nothing is flagged. `--strict` exits with 3 on either.
-- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0022 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.036 $ a question, estimated from the length of the filled context; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
+- **Two models:** `ANSWER_MODEL` (default `claude-haiku-5-5`, about 0.0025 $ a question) for development and `ANSWER_FINAL_MODEL` (`claude-sonnet-5-6`, about 0.036 $ a question, estimated from the length of the filled context; `rag ask --final`) for the final measurements. The list prices are in `coderag.generate.pricing` (checked against the pricing page on 2026-12-28); a model without a price gets no cost, never a guess.
 - **Caches:** the instructions and the context each end with a prompt-cache breakpoint (a second question reads the instructions from the cache; the same question again reads the whole prompt). A question asked before with the same model, prompt version, settings and context is answered from the repository's answer cache (`answer_cache.sqlite` in its data folder) without a request (`--no-cache` asks again).
 - **Cost and limits:** what every answer paid goes to the spend ledger in the [database](#events-and-the-database), and the answer is recorded as an event. See [Spend limits](#spend-limits).
 
@@ -437,7 +442,7 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 
 ### Measuring answers
 
-`rag eval --mode hybrid --answers` runs the retrieval measures above and, for every golden question, also answers it the way `rag ask` does and scores the answer. The 50 questions ([eval/README.md](../eval/README.md)) each have 3 to 5 **key points**, the facts a correct answer states (`eval/answer_notes.jsonl`, written by a subagent from the FastAPI clone alone and checked line by line against it).
+`rag eval --mode hybrid --answers` runs the retrieval measures above and, for every golden question, also answers it the way `rag ask` does, from the code only, and scores the answer. The evaluation commands do not add [documentation](#documentation), so their results stay comparable with earlier ones. The 50 questions ([eval/README.md](../eval/README.md)) each have 3 to 5 **key points**, the facts a correct answer states (`eval/answer_notes.jsonl`, written by a subagent from the FastAPI clone alone and checked line by line against it).
 
 - **The judge** (`coderag.eval.judge`, rubric version `j2`) is a language model that reads the context the answer was written from, the key points and the answer, and scores 1 to 5 with a short reason: **correctness** (the key points are stated, nothing is wrong), **groundedness** (every claim stated as fact is in the context) and **citations** (claims are cited and the cited lines show them). It is not shown the citation checker's verdict, so the two stay independent. Judgements are cached (`JUDGE_CACHE_PATH`, default `data/index/judge_cache.sqlite`; the key has the rubric version, the model, the context and the answer) and every paid call is a line of `JUDGE_LOG_PATH` (`data/index/judge_log.jsonl`); They count against the evaluation's [spend limits](#spend-limits).
 - **Runs:** development uses `ANSWER_MODEL` for the answers and the judge; `--final` uses `ANSWER_FINAL_MODEL` for both. `--judge-model M` changes the judge, `--judge-repeats N` scores every answer N times independently (the consistency check), `--also-judge M` (repeatable) lets another model score the same answers once, `--only g01,g07` limits the questions. The answer part of the record (`answers` in the run's JSON, a section "Answer quality" in its report) has the scores by question type and by where the answer is (`fastapi/`, `tests/`, both), the signals that need no model (the share of key points whose terms the answer names, expected files and places in the context, citations checked), a rule that says for a wrong answer whether the search or the generation failed, and every answer with the judge's reasons.
@@ -598,8 +603,9 @@ src/coderag/
     parity.py     # the same measurements twice, from the caches, and compared
     docs_golden.py # loads and checks the documentation golden set
     docs_context.py # measures how documentation should enter the context
+    docs_answers.py # answers with and without documentation, judged and compared
 eval/             # golden, held-out, click and documentation question sets (expected files and symbols, key points), identifier queries
-reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md); reports/eval/ holds the evaluation runs
+reports/          # generated reports (phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 docs/             # this reference
 notes/            # sprint notes and design decisions (in Turkish)

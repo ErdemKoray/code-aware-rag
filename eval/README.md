@@ -37,6 +37,7 @@ A number seen once is no longer unseen, so every use is listed here:
 | 19 | the defaults: fill the budget, rerank, both, or neither | [reports/heldout.md](../reports/heldout.md) |
 | 22 | is the Qdrant server with the copied index the same as the local index? (rule below) | yes: the held-out results are the same; one golden sparse score differs by one float32 step (1.09e-5) |
 | 23 | documentation in the context: the winner of the rule, `extra`, on the held-out contexts (step 4 of the rule below) | no expected file or symbol is lost (0 of 25) |
+| 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
 
 **Rule of sprint 22, committed before measuring.** The four configurations of the held-out
 evaluation are run from the caches twice with `python -m coderag.eval.parity`: before anything
@@ -137,8 +138,8 @@ well. It chooses nothing.
 **Result** ([reports/docs_context.md](../reports/docs_context.md)). Steps 1-3 choose `extra`: the
 code context unchanged and the documentation on top; no code question loses anything, 16 of 16 file
 hits and 14 of 16 section hits. Step 4: on the held-out set nothing is lost. Step 5: the context text
-of all 60 code questions changes, so the default stays `off` until the owner approves a check of
-answers.
+of all 60 code questions changes, so the default stayed `off` until the owner approved the check of
+answers below.
 
 ## The rule for making `extra` the default (sprint 23, committed before any answer of this check)
 
@@ -179,6 +180,11 @@ half of it downwards. At that rate, noise alone gives more than 2 such drops amo
 of the time and more than 3 under 2% of the time: 3 is the smallest number that noise passes less
 than once in twenty. The weak point: only 12 of the pairs vary the writing of the answer, so the
 noise of writing may be larger than measured.
+
+**Result** ([reports/docs_answers.md](../reports/docs_answers.md), $0.79). Every condition holds:
+mean difference +0.11 on the FastAPI golden set, 0.00 on click, -0.02 on the held-out set, +1.78 on
+the documentation questions; no code question drops by 2 points or more. **`CONTEXT_DOCS` is
+`extra` by default** from here on.
 
 ## Schema
 

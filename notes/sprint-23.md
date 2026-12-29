@@ -145,6 +145,27 @@ yalnız gürültüden 2'den fazla düşüş olasılığı %7, 3'ten fazla %2'nin
 birden az düşürdüğü en küçük sayı. Zayıf yanı: yalnız 12 çift cevabın yeniden üretimini ölçüyor.
 Tutma seti koşuları açılmadı.
 
+**K24. Sonuç: kural tuttu, `CONTEXT_DOCS` varsayılanı `extra`** ([reports/docs_answers.md](../reports/docs_answers.md)).
+Ortalama doğruluk farkı: belge soruları **+1,78** (2,38 → 4,16), FastAPI golden +0,11, click 0,00,
+tutma seti −0,02; 2+ puan düşen kod sorusu yok (eski "1 puandan fazla" şartı da tutardı). Gerçek
+harcama **0,7932 $** (sınır 0,90 $; tahmin 0,68 $ idi, %16 düşük, %25 payın içinde).
+
+**K25. Değerlendirme komutları yalnız kodla kalıyor.** `rag eval --answers`, `heldout`,
+`ablation`, `eval-context` ve parity belge eklemez; böylece önceki sonuç serileriyle
+karşılaştırılabilir ve önbellekten yeniden üretilebilir kalırlar. Belgelerin etkisi
+`docs_answers` ile ölçülür.
+
+**K26. Kayıtlı örnek cevaplar yeni bağlamla yenilendi, 0 $.** `rag ask` ve servis soruyu her
+seferinde yeniden embed ediyor; ölçüm ise sorgu önbelleğindeki vektörü kullanıyor. Bu fark g22'de
+iki arama sonucunun sırasını değiştirdi (8↔9), bağlam metni ve dolayısıyla cevap önbelleği
+anahtarı farklı çıktı. Yeni bir cevap ürettirmek onaylanan işin dışında harcama olacağı için
+örnekler önbellekteki vektörlerle, harcama sınırı 0 iken kaydedildi (`data/out/s23/record_cached.py`);
+altısı da ölçülen cevaplar. Yeniden embed davranışı bu sprintten önce de vardı, değiştirilmedi.
+
+**K27. Sayfada iki düzeltme** (belge bloklarıyla başsız Edge'de bakarken): belgeden gelen dipnot
+"yalnız graf sayesinde" diye sayılıyordu; Markdown için GitHub bağlantısına satır görünsün diye
+`?plain=1` eklendi.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -205,7 +226,13 @@ sildi, `fastapi` olduğu gibi kaldı. Proje, volume'ları ve imajı sonra silind
 | Ölçüm, tutma seti doğrulaması, rapor | `9498bff` |
 | `copy-index` belge koleksiyonunu da kopyalar | `6f1802d` |
 | Duman testi repo yollarıyla | `591b7de` |
-| Compose kontrolü, belgeler | bu commit |
+| Compose kontrolü, belgeler | `c2340a4` |
+| Varsayılan için karar kuralı, sınırlama | `de2b03b` |
+| Cevap kontrolü aracı, belge anahtar noktaları | `4cecf66` |
+| Kuralda 2. şart: en fazla 3 büyük düşüş | `0fd692d` |
+| Ölçüm sonucu | `8b14a22` |
+| `extra` varsayılan; örnekler, sayfa, belgeler | bu commit |
 
 **Bütçe.** Voyage: belge embedding'i 299.684 token (fastapi 239.211 + click 60.473; onaylı sınır
-400.000), belge sorularının embedding'i ≈ 360 token. Claude API: 0 $.
+400.000), belge sorularının embedding'i ≈ 360, örnek kaydı ve kontrolündeki soru embedding'leri
+≈ 200 token. Claude API: cevap kontrolü **0,7932 $** (onaylı kesin sınır 0,90 $).

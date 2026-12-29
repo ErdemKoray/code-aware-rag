@@ -20,7 +20,6 @@ The first part of a real answer (Claude Haiku 5.5, $0.0022):
 3. If the header is missing or the scheme is not `bearer` (compared case-insensitively), it either raises the 401 error when `auto_error` is true, or returns `None` when it is false [fastapi/security/oauth2.py:L539-543].
 4. Otherwise it returns the parameter, which is the token [fastapi/security/oauth2.py:L544].
 ...
-[37 blocks from 13 files, 7986 of 8000 tokens (9273 with line numbers), 17 chunks left out]
 [status ANSWERED, stopped on end_turn; 9 citations, 0 invalid]
 ```
 
@@ -45,7 +44,7 @@ flowchart TB
     subgraph asking["rag ask and the HTTP API: for every question"]
         question["question"] --> search["hybrid search<br/>(both rankings fused)"]
         search --> expand["add related code:<br/>class, dependencies,<br/>callees, callers"]
-        expand --> pack["fill a budget<br/>of 8,000 tokens"]
+        expand --> pack["fill a budget<br/>of 8,000 tokens,<br/>documentation on top"]
         pack --> claude["Claude"]
         claude --> answer["answer with<br/>checked citations"]
     end
@@ -57,7 +56,7 @@ flowchart TB
 - **Hybrid search** fuses meaning (Voyage embeddings) with exact words, so identifiers are not lost.
 - **The symbol graph** pulls in code the search did not rank: the class of a method, the dependencies of an endpoint, what a function calls.
 - **A reranker** (Voyage) is available with `--rerank` and off by default.
-- **Documentation** (Markdown, English) is split by heading section into a collection of its own, so it never changes how code is ranked. `rag search --sources docs` searches it; `rag ask --sources all` adds it to the code of a question ([how](docs/reference.md#documentation)).
+- **Documentation** (Markdown, English) is split by heading section into a collection of its own, so it never changes how code is ranked. A question gets up to 1,500 tokens of it on top of the code (`--sources code` leaves it out; `rag search --sources docs` searches it alone) ([how](docs/reference.md#documentation)).
 - **Repositories are kept apart:** each has its own collections, symbol graph and caches, and removing one removes all of them ([how](docs/reference.md#repositories)).
 
 ## Results
@@ -72,7 +71,7 @@ Retrieval on a hand-built question set; answers by Claude Haiku 5.5 unless noted
 | **Ablation** against fixed-size chunks (50 questions) | fixed-size + dense: MRR 0.72, expected files in context 0.78; this pipeline: **MRR 0.86, 0.90**; correctness 3.42 for both | [ablation](reports/ablation.md) |
 | **Held-out** choice of the default (25 questions, rule fixed beforehand) | filling the token budget with more results: **3.98 → 4.30** (+0.32, 95% interval +0.04 to +0.62) | [held-out](reports/heldout.md) |
 | **Another repository**, [click](https://github.com/pallets/click) (10 questions, same settings) | hybrid Hit@10 10/10, correctness 3.8–4.0 | [second repository](reports/second-repo.md) |
-| **Documentation** (16 installation and architecture questions, FastAPI and click) | documentation search: expected file in the top 5 for **16/16**, MRR 0.94; added on top of the code: 16/16 files, 14/16 sections, and none of the 60 code questions lost a file | [documentation](reports/docs_context.md) |
+| **Documentation** (16 installation and architecture questions, FastAPI and click) | documentation search: expected file in the top 5 for **16/16**, MRR 0.94; added on top of the code, correctness on these questions **2.38 → 4.16**, and no worse on the 85 code and held-out questions | [search](reports/docs_context.md), [answers](reports/docs_answers.md) |
 
 What the numbers say:
 
@@ -82,7 +81,7 @@ What the numbers say:
 ## Limits
 
 - **Python code only**, with its Markdown documentation in English. Settings were tuned on one repository; one other was checked, with 10 questions.
-- **Documentation is not in the context of a question unless asked for** (`--sources`): whether it makes answers better has not been measured yet.
+- **The documentation result rests on 16 questions** whose writer was not blind to the project, so it flatters the method.
 - **Small samples, no human scoring.** Questions, key points and judgements come from Claude models ([how far the judge can be trusted](reports/judge-reliability.md)).
 - **The call graph has no types:** `client.get()` on an instance is not tied to a definition. Route and `Depends` enrichment only helps FastAPI-style code.
 - **Citations are checked for place, not for meaning:** a cited range is in the context, but may not support the sentence.

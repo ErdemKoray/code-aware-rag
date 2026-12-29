@@ -12,13 +12,13 @@
    "label": "How is an OAuth2 token read?",
    "type": "how_it_works",
    "question": "How does OAuth2PasswordBearer pull the token out of a request, and what does it do when the Authorization header is missing or is not a bearer one?",
-   "text": "`OAuth2PasswordBearer` gets the token in its `__call__` method. It reads the `Authorization` header, splits it into scheme and parameter with `get_authorization_scheme_param`, and returns the parameter if the scheme is `bearer` (case-insensitive) [fastapi/security/oauth2.py:L536-544] [fastapi/security/utils.py:L1-7]. The helper returns `(\"\", \"\")` for a missing header; otherwise it splits on the first space and strips the rest [fastapi/security/utils.py:L4-7].\n\nWhen the header is missing, or the scheme is not `bearer`, the behavior depends on `auto_error`, which defaults to `True`:\n- If `auto_error` is true, it raises the error from `make_not_authenticated_error()`: HTTP 401 with detail \"Not authenticated\" and a `WWW-Authenticate: Bearer` header [fastapi/security/oauth2.py:L539-541] [fastapi/security/oauth2.py:L417-421].\n- If `auto_error` is false, it returns `None` instead [fastapi/security/oauth2.py:L542-543].\n\nThe tests match this. A request with no header gets 401 with that detail and challenge [tests/test_security_oauth2.py:L57-61]. With `auto_error=False`, the endpoint receives `None` when no token is sent and the token string when a bearer token is sent [tests/test_security_oauth2_password_bearer_optional.py:L11-15] [tests/test_security_oauth2_password_bearer_optional.py:L27-30]. A header such as `Bearer  testtoken ` yields `testtoken` after stripping [tests/test_security_oauth2_authorization_code_bearer.py:L39-42], though that test targets `OAuth2AuthorizationCodeBearer`, which uses the same parsing logic [fastapi/security/oauth2.py:L642-650].",
+   "text": "`OAuth2PasswordBearer.__call__` reads the `Authorization` header from the request, splits it into scheme and parameter, and returns the parameter (the token) when the scheme is `bearer`.\n\nSteps, in the order the code runs:\n\n1. It gets the raw value with `request.headers.get(\"Authorization\")` [fastapi/security/oauth2.py:L537].\n2. It calls `get_authorization_scheme_param(authorization)`, which returns `(\"\", \"\")` for an empty value, and otherwise uses `partition(\" \")` to split on the first space and strips the rest as the parameter [fastapi/security/utils.py:L4-7].\n3. If the header is missing/empty, or the scheme lowercased is not `\"bearer\"`, the check at L539 is true [fastapi/security/oauth2.py:L538-539].\n   - With `auto_error` True (the default), it raises `self.make_not_authenticated_error()` [fastapi/security/oauth2.py:L540-541].\n   - With `auto_error` False, it returns `None` [fastapi/security/oauth2.py:L542-543].\n4. Otherwise it returns `param`, the token string [fastapi/security/oauth2.py:L544].\n\nThe error from `make_not_authenticated_error` is an `HTTPException` with status 401, detail \"Not authenticated\", and a `WWW-Authenticate: Bearer` header [fastapi/security/oauth2.py:L417-420]. The tests confirm this response for a request without the header [tests/test_security_oauth2.py:L57-61].\n\nThe optional behaviour is shown in tests where `auto_error=False` and the endpoint receives `None` when no token is given [tests/test_security_oauth2_password_bearer_optional.py:L8, L11-15].",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "How does OAuth2PasswordBearer pull the token out of a request, and what does it do when the Authorization header is missing or is not a bearer one?",
-    "blocks": 33,
-    "files": 12,
-    "context_tokens": 7940
+    "blocks": 36,
+    "files": 14,
+    "context_tokens": 9278
    },
    "trace": {
     "blocks": [
@@ -605,12 +605,54 @@
       "pieces": [
        3588
       ]
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/first-steps.md",
+      "start_line": 115,
+      "end_line": 167,
+      "names": [
+       "Security - First Steps > **FastAPI**'s `OAuth2PasswordBearer`"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/first-steps.md",
+      "start_line": 187,
+      "end_line": 199,
+      "names": [
+       "Security - First Steps > What it does"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/oauth2-jwt.md",
+      "start_line": 201,
+      "end_line": 245,
+      "names": [
+       "OAuth2 with Password (and hashing), Bearer with JWT tokens > Check it"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7940,
-    "budget": 8000,
-    "left_out": 19,
+    "tokens": 9278,
+    "budget": 9500,
+    "left_out": 21,
     "pieces": 5604,
     "source_pieces": 678
    },
@@ -783,7 +825,7 @@
        "search result 3"
       ],
       "score": 0.1016260162601626,
-      "cited": true
+      "cited": false
      },
      {
       "path": "tests/test_security_oauth2_password_bearer_optional.py",
@@ -796,7 +838,7 @@
        "search result 7"
       ],
       "score": 0.06524064171122994,
-      "cited": false
+      "cited": true
      },
      {
       "path": "tests/test_security_oauth2_password_bearer_optional.py",
@@ -822,7 +864,7 @@
        "search result 5"
       ],
       "score": 0.07353846153846154,
-      "cited": true
+      "cited": false
      },
      {
       "path": "tests/test_security_oauth2.py",
@@ -1043,23 +1085,54 @@
        "search result 30"
       ],
       "score": 0.03076923076923077,
-      "cited": true
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/first-steps.md",
+      "start_line": 115,
+      "end_line": 167,
+      "names": [
+       "Security - First Steps > **FastAPI**'s `OAuth2PasswordBearer`"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.12916666666666665,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/first-steps.md",
+      "start_line": 187,
+      "end_line": 199,
+      "names": [
+       "Security - First Steps > What it does"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.1590909090909091,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/security/oauth2-jwt.md",
+      "start_line": 201,
+      "end_line": 245,
+      "names": [
+       "OAuth2 with Password (and hashing), Bearer with JWT tokens > Check it"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.11309523809523808,
+      "cited": false
      }
     ],
     "citations": [
      {
-      "text": "fastapi/security/oauth2.py:L536-544",
+      "text": "fastapi/security/oauth2.py:L537",
       "path": "fastapi/security/oauth2.py",
-      "start_line": 536,
-      "end_line": 544,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/security/utils.py:L1-7",
-      "path": "fastapi/security/utils.py",
-      "start_line": 1,
-      "end_line": 7,
+      "start_line": 537,
+      "end_line": 537,
       "valid": true,
       "reason": ""
      },
@@ -1072,18 +1145,18 @@
       "reason": ""
      },
      {
-      "text": "fastapi/security/oauth2.py:L539-541",
+      "text": "fastapi/security/oauth2.py:L538-539",
       "path": "fastapi/security/oauth2.py",
-      "start_line": 539,
-      "end_line": 541,
+      "start_line": 538,
+      "end_line": 539,
       "valid": true,
       "reason": ""
      },
      {
-      "text": "fastapi/security/oauth2.py:L417-421",
+      "text": "fastapi/security/oauth2.py:L540-541",
       "path": "fastapi/security/oauth2.py",
-      "start_line": 417,
-      "end_line": 421,
+      "start_line": 540,
+      "end_line": 541,
       "valid": true,
       "reason": ""
      },
@@ -1096,6 +1169,22 @@
       "reason": ""
      },
      {
+      "text": "fastapi/security/oauth2.py:L544",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 544,
+      "end_line": 544,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/security/oauth2.py:L417-420",
+      "path": "fastapi/security/oauth2.py",
+      "start_line": 417,
+      "end_line": 420,
+      "valid": true,
+      "reason": ""
+     },
+     {
       "text": "tests/test_security_oauth2.py:L57-61",
       "path": "tests/test_security_oauth2.py",
       "start_line": 57,
@@ -1104,34 +1193,18 @@
       "reason": ""
      },
      {
+      "text": "tests/test_security_oauth2_password_bearer_optional.py:L8",
+      "path": "tests/test_security_oauth2_password_bearer_optional.py",
+      "start_line": 8,
+      "end_line": 8,
+      "valid": true,
+      "reason": ""
+     },
+     {
       "text": "tests/test_security_oauth2_password_bearer_optional.py:L11-15",
       "path": "tests/test_security_oauth2_password_bearer_optional.py",
       "start_line": 11,
       "end_line": 15,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "tests/test_security_oauth2_password_bearer_optional.py:L27-30",
-      "path": "tests/test_security_oauth2_password_bearer_optional.py",
-      "start_line": 27,
-      "end_line": 30,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "tests/test_security_oauth2_authorization_code_bearer.py:L39-42",
-      "path": "tests/test_security_oauth2_authorization_code_bearer.py",
-      "start_line": 39,
-      "end_line": 42,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/security/oauth2.py:L642-650",
-      "path": "fastapi/security/oauth2.py",
-      "start_line": 642,
-      "end_line": 650,
       "valid": true,
       "reason": ""
      }
@@ -1145,12 +1218,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 54,
-     "output_tokens": 646,
-     "cache_write_tokens": 13350,
+     "output_tokens": 599,
+     "cache_write_tokens": 15318,
      "cache_read_tokens": 709
     },
-    "cost_usd": 0.00200424,
-    "seconds": 3.3187416000000667
+    "cost_usd": 0.00222674,
+    "seconds": 3.062278299999889
    }
   },
   {
@@ -1159,13 +1232,13 @@
    "label": "Which status codes can’t have a body?",
    "type": "definition",
    "question": "Which helper decides whether a response with a given status code is allowed to carry a body, and which codes does it rule out?",
-   "text": "The helper is `is_body_allowed_for_status_code` in `fastapi/utils.py`. It returns `True` when the status code is `None`, or one of the OpenAPI patterned values `\"default\"`, `\"1XX\"`, `\"2XX\"`, `\"3XX\"`, `\"4XX\"`, `\"5XX\"` [fastapi/utils.py:L26-38]. For any other code it converts the value to `int` and returns `False` when the code is below 200 or is one of 204, 205, or 304 [fastapi/utils.py:L39-40].\n\nSo the codes it rules out are all codes under 200 (the 1xx informational range), plus 204 (No Content), 205 (Reset Content), and 304 (Not Modified) [fastapi/utils.py:L39-40].\n\nIt is used in these places:\n- `http_exception_handler` skips the JSON body and returns an empty `Response` when the check fails [fastapi/exception_handlers.py:L13-14]. The tests `test_no_body_status_code_exception_handlers` and `test_no_body_status_code_with_detail_exception_handlers` check that a 204 `HTTPException` returns an empty body [tests/test_starlette_exception.py:L68-77].\n- `get_request_handler` calls it in routing [fastapi/routing.py:L385-436], though the shown lines do not include the call itself.\n- `_populate_api_route_state` asserts the check for `additional_status_code` when a response has a `model`, and for the route's `status_code` when there is a `response_model` [fastapi/routing.py:L1072-1078, L1136-1139].\n- `get_openapi_path` calls it in the OpenAPI generation path [fastapi/openapi/utils.py:L311-376], again without the call line itself shown in the excerpt.",
+   "text": "The helper is `is_body_allowed_for_status_code` in `fastapi/utils.py`. It takes a status code (`int | str | None`) and returns a bool [fastapi/utils.py:L26].\n\nHow it decides, in order:\n- `None` is allowed, returning `True` [fastapi/utils.py:L27-28].\n- The OpenAPI pattern strings `\"default\"`, `\"1XX\"`, `\"2XX\"`, `\"3XX\"`, `\"4XX\"` and `\"5XX\"` are allowed [fastapi/utils.py:L30-38].\n- Otherwise the code is converted to `int`, and it returns `False` for codes below 200 and for `204`, `205` and `304` [fastapi/utils.py:L39-40].\n\nSo the codes ruled out are all 1xx codes (below 200), plus 204 (No Content), 205 (Reset Content) and 304 (Not Modified).\n\nIt is used in several places:\n- `http_exception_handler` sends a bodiless `Response` when the check fails, instead of a `JSONResponse` with the detail [fastapi/exception_handlers.py:L13-17].\n- `_populate_api_route_state` asserts the check for additional response models and for the route's `status_code` when a response model is set [fastapi/routing.py:L1076-1078, L1137-1139].\n- `get_openapi_path` calls it when building OpenAPI docs [fastapi/openapi/utils.py:L311-376]. The snippet shows only the function signature and setup, not the exact call site.\n\nThe tests confirm the 204 behaviour: a 204 `HTTPException` returns an empty body [tests/test_starlette_exception.py:L68-77], and a route with `status_code=204` returns no content [tests/test_response_code_no_body.py:L41-45].",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "Which helper decides whether a response with a given status code is allowed to carry a body, and which codes does it rule out?",
-    "blocks": 25,
-    "files": 8,
-    "context_tokens": 7997
+    "blocks": 29,
+    "files": 11,
+    "context_tokens": 9203
    },
    "trace": {
     "blocks": [
@@ -1613,12 +1686,68 @@
       "pieces": [
        3304
       ]
+     },
+     {
+      "path": "docs/en/docs/tutorial/response-status-code.md",
+      "start_line": 1,
+      "end_line": 40,
+      "names": [
+       "Response Status Code"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/response-status-code.md",
+      "start_line": 42,
+      "end_line": 71,
+      "names": [
+       "Response Status Code > About HTTP status codes"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/reference/status.md",
+      "start_line": 1,
+      "end_line": 21,
+      "names": [
+       "Status Codes"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/additional-status-codes.md",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "Additional Status Codes"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7997,
-    "budget": 8000,
-    "left_out": 30,
+    "tokens": 9203,
+    "budget": 9500,
+    "left_out": 31,
     "pieces": 5604,
     "source_pieces": 678
    },
@@ -1817,7 +1946,7 @@
        "search result 10"
       ],
       "score": 0.05333333333333334,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/routing.py",
@@ -1830,7 +1959,7 @@
        "caller of fastapi/utils.py::is_body_allowed_for_status_code (result 1)"
       ],
       "score": 0.0,
-      "cited": true
+      "cited": false
      },
      {
       "path": "fastapi/routing.py",
@@ -1948,13 +2077,81 @@
       ],
       "score": 0.05,
       "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/response-status-code.md",
+      "start_line": 1,
+      "end_line": 40,
+      "names": [
+       "Response Status Code"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.14583333333333331,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/response-status-code.md",
+      "start_line": 42,
+      "end_line": 71,
+      "names": [
+       "Response Status Code > About HTTP status codes"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.1590909090909091,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/reference/status.md",
+      "start_line": 1,
+      "end_line": 21,
+      "names": [
+       "Status Codes"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.1201923076923077,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/additional-status-codes.md",
+      "start_line": 1,
+      "end_line": 5,
+      "names": [
+       "Additional Status Codes"
+      ],
+      "reasons": [
+       "documentation result 4"
+      ],
+      "score": 0.11666666666666667,
+      "cited": false
      }
     ],
     "citations": [
      {
-      "text": "fastapi/utils.py:L26-38",
+      "text": "fastapi/utils.py:L26",
       "path": "fastapi/utils.py",
       "start_line": 26,
+      "end_line": 26,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/utils.py:L27-28",
+      "path": "fastapi/utils.py",
+      "start_line": 27,
+      "end_line": 28,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/utils.py:L30-38",
+      "path": "fastapi/utils.py",
+      "start_line": 30,
       "end_line": 38,
       "valid": true,
       "reason": ""
@@ -1968,18 +2165,34 @@
       "reason": ""
      },
      {
-      "text": "fastapi/utils.py:L39-40",
-      "path": "fastapi/utils.py",
-      "start_line": 39,
-      "end_line": 40,
+      "text": "fastapi/exception_handlers.py:L13-17",
+      "path": "fastapi/exception_handlers.py",
+      "start_line": 13,
+      "end_line": 17,
       "valid": true,
       "reason": ""
      },
      {
-      "text": "fastapi/exception_handlers.py:L13-14",
-      "path": "fastapi/exception_handlers.py",
-      "start_line": 13,
-      "end_line": 14,
+      "text": "fastapi/routing.py:L1076-1078",
+      "path": "fastapi/routing.py",
+      "start_line": 1076,
+      "end_line": 1078,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L1137-1139",
+      "path": "fastapi/routing.py",
+      "start_line": 1137,
+      "end_line": 1139,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/utils.py:L311-376",
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 311,
+      "end_line": 376,
       "valid": true,
       "reason": ""
      },
@@ -1992,34 +2205,10 @@
       "reason": "the lines are not inside one block of the file (22-24, 27-29, 68-71, 74-77)"
      },
      {
-      "text": "fastapi/routing.py:L385-436",
-      "path": "fastapi/routing.py",
-      "start_line": 385,
-      "end_line": 436,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/routing.py:L1072-1078",
-      "path": "fastapi/routing.py",
-      "start_line": 1072,
-      "end_line": 1078,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/routing.py:L1136-1139",
-      "path": "fastapi/routing.py",
-      "start_line": 1136,
-      "end_line": 1139,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/openapi/utils.py:L311-376",
-      "path": "fastapi/openapi/utils.py",
-      "start_line": 311,
-      "end_line": 376,
+      "text": "tests/test_response_code_no_body.py:L41-45",
+      "path": "tests/test_response_code_no_body.py",
+      "start_line": 41,
+      "end_line": 45,
       "valid": true,
       "reason": ""
      }
@@ -2033,12 +2222,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 42,
-     "output_tokens": 601,
-     "cache_write_tokens": 13857,
-     "cache_read_tokens": 0
+     "output_tokens": 606,
+     "cache_write_tokens": 14909,
+     "cache_read_tokens": 709
     },
-    "cost_usd": 0.002036825,
-    "seconds": 3.4613985999999386
+    "cost_usd": 0.002177915,
+    "seconds": 3.1078445999992255
    }
   },
   {
@@ -2047,13 +2236,13 @@
    "label": "How is the /docs page built?",
    "type": "flow",
    "question": "When a browser requests the interactive API docs page, how is the HTML for it built from the app's OpenAPI URL and Swagger settings, and how is the schema that page loads produced and cached on first access?",
-   "text": "The `/docs` page is built per request by a route handler, and the schema it points to is generated lazily and cached on the app.\n\n**Docs page (per request):**\n1. `FastAPI.setup` registers the docs route only if both `openapi_url` and `docs_url` are set. The handler reads the request's `root_path`, prefixes `openapi_url` and the OAuth2 redirect URL with it, and calls `get_swagger_ui_html` with the app's `swagger_ui_init_oauth` and `swagger_ui_parameters` [fastapi/applications.py:L1158-1172].\n2. `get_swagger_ui_html` starts from `swagger_ui_default_parameters` and merges in any user parameters [fastapi/openapi/docs.py:L148-150].\n3. It fills an f-string template with the CSS, favicon, title and `openapi_url` [fastapi/openapi/docs.py:L152-168].\n4. Each merged Swagger parameter is appended as a JS key/value, with the value passed through `jsonable_encoder` and then `_html_safe_json` [fastapi/openapi/docs.py:L171-172].\n5. If an OAuth2 redirect URL is set, an `oauth2RedirectUrl` line is added [fastapi/openapi/docs.py:L174-175]. The presets are appended [fastapi/openapi/docs.py:L177-182], and `init_oauth` is added through `ui.initOAuth` when given [fastapi/openapi/docs.py:L184-187].\n6. The result is returned as an `HTMLResponse` [fastapi/openapi/docs.py:L194].\n\n`_html_safe_json` serializes with `json.dumps` and then replaces `<`, `>` and `&` with `\\u003c`, `\\u003e` and `\\u0026`, so embedded values cannot close the `<script>` tag [fastapi/openapi/docs.py:L14-19]. The test confirms that an `init_oauth` payload containing `</script>` comes out escaped [tests/test_swagger_ui_escape.py:L11-14].\n\n**Schema (built on first access, then cached):**\n1. The OpenAPI route is registered at `openapi_url` only if that URL is set. Its handler calls `self.openapi()` [fastapi/applications.py:L1143-1157].\n2. `FastAPI.openapi` compares the cached `openapi_schema` with the router's current routes version. It regenerates the schema only when there is no cache or the version has changed, by calling `get_openapi` with the app's title, version, routes, webhooks, tags, servers and related settings [fastapi/applications.py:L1121-1139]. It then stores the result in `self.openapi_schema` and records the routes version [fastapi/applications.py:L1139-1140].\n3. Back in the route handler, if the request has a `root_path`, `root_path_in_servers` is set and that path is not already a server URL, a copy of the schema is returned with `{\"url\": root_path}` prepended to `servers` [fastapi/applications.py:L1146-1155].\n\nThe context does not include the body of `get_openapi` (only its signature, in `fastapi/openapi/utils.py:L585-601`), so how the schema itself is assembled from the routes is not shown.",
+   "text": "**Serving the docs page.** `FastAPI.setup` registers the `/docs` route only when both `openapi_url` and `docs_url` are set [fastapi/applications.py:L1158-1158]. When a browser requests it, the handler `swagger_ui_html` reads `root_path` from the request scope and builds the schema URL as `root_path + self.openapi_url`. It also prefixes the OAuth2 redirect URL with `root_path` when one is configured. It then calls `get_swagger_ui_html` with that URL, a title of `\"{self.title} - Swagger UI\"`, the redirect URL, `self.swagger_ui_init_oauth`, and `self.swagger_ui_parameters` [fastapi/applications.py:L1160-1172].\n\n**Building the HTML.** `get_swagger_ui_html` starts from a copy of `swagger_ui_default_parameters` and updates it with any user-supplied parameters [fastapi/openapi/docs.py:L148-150]. It then fills an HTML template with the CSS URL, favicon URL, title, and the `openapi_url` as the Swagger `url` [fastapi/openapi/docs.py:L152-169]. Each Swagger parameter is appended as a JavaScript key/value pair, where the key and value are passed through `_html_safe_json` and the value is first run through `jsonable_encoder` [fastapi/openapi/docs.py:L171-172]. If an OAuth2 redirect URL is set, it is added as `oauth2RedirectUrl: window.location.origin + ...` [fastapi/openapi/docs.py:L174-175]. If `init_oauth` is set, `ui.initOAuth(...)` is appended with the same escaping [fastapi/openapi/docs.py:L184-187]. The function returns the result as an `HTMLResponse` [fastapi/openapi/docs.py:L194].\n\n`_html_safe_json` serializes with `json.dumps` and then replaces `<`, `>`, and `&` with `\\u003c`, `\\u003e`, and `\\u0026`. This keeps the JSON from breaking out of the `<script>` tag [fastapi/openapi/docs.py:L14-19]. A test checks that a `</script><script>` payload in `init_oauth` comes out escaped [tests/test_swagger_ui_escape.py:L4-14].\n\n**Producing the schema.** The page's `url` points at the OpenAPI route. `setup` registers that route at `self.openapi_url` with `include_in_schema=False` [fastapi/applications.py:L1143-1157]. The handler calls `self.openapi()` and, if the request has a `root_path` that is not already in the servers list and `root_path_in_servers` is enabled, it returns a copy of the schema with `{\"url\": root_path}` prepended to `servers` [fastapi/applications.py:L1145-1155].\n\n**Caching.** `FastAPI.openapi` compares `self.router._get_routes_version()` against the cached state. If `openapi_schema` is empty or the routes version has changed, it calls `get_openapi(...)` with the app's title, version, routes, webhooks, tags, servers, and related settings, stores the result in `self.openapi_schema`, and records the routes version in `_openapi_routes_version` [fastapi/applications.py:L1121-1139]. Otherwise it returns the cached schema [fastapi/applications.py:L1140-1140]. The docs say this is a cache so the schema is generated once and reused on later requests [docs/en/docs/how-to/extending-openapi.md:L68-74].\n\n**Gaps.** The context shows only the signature of `get_openapi` [fastapi/openapi/utils.py:L585-601], not its body, so how it assembles the schema is not visible. The context also does not show how `swagger_ui_default_parameters` is defined.",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "When a browser requests the interactive API docs page, how is the HTML for it built from the app's OpenAPI URL and Swagger settings, and how is the schema that page loads produced and cached on first access?",
-    "blocks": 19,
-    "files": 9,
-    "context_tokens": 7979
+    "blocks": 24,
+    "files": 13,
+    "context_tokens": 9321
    },
    "trace": {
     "blocks": [
@@ -2178,8 +2367,8 @@
        "FastAPI.__init__"
       ],
       "origin": "search",
-      "result": 9,
-      "dense_rank": 35,
+      "result": 8,
+      "dense_rank": 34,
       "sparse_rank": 14,
       "links": [
        {
@@ -2201,7 +2390,7 @@
        "FastAPI.__init__"
       ],
       "origin": "search",
-      "result": 8,
+      "result": 9,
       "dense_rank": null,
       "sparse_rank": 4,
       "links": [],
@@ -2303,7 +2492,7 @@
        "test_strings_in_custom_redoc"
       ],
       "origin": "graph",
-      "result": 34,
+      "result": 35,
       "dense_rank": 20,
       "sparse_rank": null,
       "links": [
@@ -2433,18 +2622,88 @@
        "test_swagger_ui"
       ],
       "origin": "fill",
-      "result": 22,
-      "dense_rank": 13,
+      "result": 21,
+      "dense_rank": 12,
       "sparse_rank": null,
       "links": [],
       "pieces": [
        882
       ]
+     },
+     {
+      "path": "docs/en/docs/how-to/custom-docs-ui-assets.md",
+      "start_line": 23,
+      "end_line": 47,
+      "names": [
+       "Custom Docs UI Static Assets (Self-Hosting) > Custom CDN for JavaScript and CSS > Include the custom docs"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/how-to/custom-docs-ui-assets.md",
+      "start_line": 149,
+      "end_line": 173,
+      "names": [
+       "Custom Docs UI Static Assets (Self-Hosting) > Self-hosting JavaScript and CSS for docs > Include the custom docs for static files"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/how-to/extending-openapi.md",
+      "start_line": 68,
+      "end_line": 76,
+      "names": [
+       "Extending OpenAPI > Overriding the defaults > Cache the OpenAPI schema"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/first-steps.md",
+      "start_line": 144,
+      "end_line": 150,
+      "names": [
+       "First Steps > OpenAPI > What is OpenAPI for"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/metadata.md",
+      "start_line": 95,
+      "end_line": 105,
+      "names": [
+       "Metadata and Docs URLs > OpenAPI URL"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7979,
-    "budget": 8000,
+    "tokens": 9321,
+    "budget": 9500,
     "left_out": 34,
     "pieces": 5604,
     "source_pieces": 678
@@ -2525,10 +2784,10 @@
        "FastAPI.__init__"
       ],
       "reasons": [
-       "search result 9",
+       "search result 8",
        "caller of fastapi/applications.py::FastAPI.setup (result 4)"
       ],
-      "score": 0.05347222222222223,
+      "score": 0.05397727272727273,
       "cited": false
      },
      {
@@ -2539,7 +2798,7 @@
        "FastAPI.__init__"
       ],
       "reasons": [
-       "search result 8"
+       "search result 9"
       ],
       "score": 0.05357142857142857,
       "cited": false
@@ -2617,7 +2876,7 @@
        "test_strings_in_custom_redoc"
       ],
       "reasons": [
-       "caller of fastapi/openapi/docs.py::get_redoc_html (result 3); search result 34"
+       "caller of fastapi/openapi/docs.py::get_redoc_html (result 3); search result 35"
       ],
       "score": 0.0,
       "cited": false
@@ -2695,17 +2954,90 @@
        "test_swagger_ui"
       ],
       "reasons": [
-       "search result 22"
+       "search result 21"
       ],
-      "score": 0.034782608695652174,
+      "score": 0.03636363636363637,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/how-to/custom-docs-ui-assets.md",
+      "start_line": 23,
+      "end_line": 47,
+      "names": [
+       "Custom Docs UI Static Assets (Self-Hosting) > Custom CDN for JavaScript and CSS > Include the custom docs"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.13942307692307693,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/how-to/custom-docs-ui-assets.md",
+      "start_line": 149,
+      "end_line": 173,
+      "names": [
+       "Custom Docs UI Static Assets (Self-Hosting) > Self-hosting JavaScript and CSS for docs > Include the custom docs for static files"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.1515151515151515,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/how-to/extending-openapi.md",
+      "start_line": 68,
+      "end_line": 76,
+      "names": [
+       "Extending OpenAPI > Overriding the defaults > Cache the OpenAPI schema"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.14090909090909093,
+      "cited": true
+     },
+     {
+      "path": "docs/en/docs/tutorial/first-steps.md",
+      "start_line": 144,
+      "end_line": 150,
+      "names": [
+       "First Steps > OpenAPI > What is OpenAPI for"
+      ],
+      "reasons": [
+       "documentation result 4"
+      ],
+      "score": 0.09935897435897437,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/metadata.md",
+      "start_line": 95,
+      "end_line": 105,
+      "names": [
+       "Metadata and Docs URLs > OpenAPI URL"
+      ],
+      "reasons": [
+       "documentation result 5"
+      ],
+      "score": 0.0888235294117647,
       "cited": false
      }
     ],
     "citations": [
      {
-      "text": "fastapi/applications.py:L1158-1172",
+      "text": "fastapi/applications.py:L1158-1158",
       "path": "fastapi/applications.py",
       "start_line": 1158,
+      "end_line": 1158,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1160-1172",
+      "path": "fastapi/applications.py",
+      "start_line": 1160,
       "end_line": 1172,
       "valid": true,
       "reason": ""
@@ -2719,10 +3051,10 @@
       "reason": ""
      },
      {
-      "text": "fastapi/openapi/docs.py:L152-168",
+      "text": "fastapi/openapi/docs.py:L152-169",
       "path": "fastapi/openapi/docs.py",
       "start_line": 152,
-      "end_line": 168,
+      "end_line": 169,
       "valid": true,
       "reason": ""
      },
@@ -2739,14 +3071,6 @@
       "path": "fastapi/openapi/docs.py",
       "start_line": 174,
       "end_line": 175,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/openapi/docs.py:L177-182",
-      "path": "fastapi/openapi/docs.py",
-      "start_line": 177,
-      "end_line": 182,
       "valid": true,
       "reason": ""
      },
@@ -2775,9 +3099,9 @@
       "reason": ""
      },
      {
-      "text": "tests/test_swagger_ui_escape.py:L11-14",
+      "text": "tests/test_swagger_ui_escape.py:L4-14",
       "path": "tests/test_swagger_ui_escape.py",
-      "start_line": 11,
+      "start_line": 4,
       "end_line": 14,
       "valid": true,
       "reason": ""
@@ -2791,6 +3115,14 @@
       "reason": ""
      },
      {
+      "text": "fastapi/applications.py:L1145-1155",
+      "path": "fastapi/applications.py",
+      "start_line": 1145,
+      "end_line": 1155,
+      "valid": true,
+      "reason": ""
+     },
+     {
       "text": "fastapi/applications.py:L1121-1139",
       "path": "fastapi/applications.py",
       "start_line": 1121,
@@ -2799,18 +3131,18 @@
       "reason": ""
      },
      {
-      "text": "fastapi/applications.py:L1139-1140",
+      "text": "fastapi/applications.py:L1140-1140",
       "path": "fastapi/applications.py",
-      "start_line": 1139,
+      "start_line": 1140,
       "end_line": 1140,
       "valid": true,
       "reason": ""
      },
      {
-      "text": "fastapi/applications.py:L1146-1155",
-      "path": "fastapi/applications.py",
-      "start_line": 1146,
-      "end_line": 1155,
+      "text": "docs/en/docs/how-to/extending-openapi.md:L68-74",
+      "path": "docs/en/docs/how-to/extending-openapi.md",
+      "start_line": 68,
+      "end_line": 74,
       "valid": true,
       "reason": ""
      },
@@ -2832,12 +3164,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 70,
-     "output_tokens": 1692,
-     "cache_write_tokens": 13964,
+     "output_tokens": 1799,
+     "cache_write_tokens": 16036,
      "cache_read_tokens": 709
     },
-    "cost_usd": 0.00260559,
-    "seconds": 7.576507200000037
+    "cost_usd": 0.0029180900000000004,
+    "seconds": 7.672708099998999
    }
   },
   {
@@ -2846,13 +3178,13 @@
    "label": "In what order do WebSocket dependencies run?",
    "type": "dependencies",
    "question": "For a WebSocket route on an APIRouter that is included in the app with its own dependencies, in which order do the app-level, include-level, router-level and route-level dependencies run?",
-   "text": "The order is app, then include, then router, then route. The app-level position comes from the test's expected output, because the blocks do not show where the app's dependencies are merged into the router.\n\n1. **Dependency list assembly.** The `APIRouter` copies its own dependencies and appends the route's dependencies in `add_api_websocket_route` [fastapi/routing.py:L3123-3131]. When the route is re-created under an include, `_build_effective_context` puts the include's dependencies before the route's own [fastapi/routing.py:L1715-1724]. The include-level dependencies therefore come before the route-level ones, and the router-level ones are already in the route's list.\n\n2. **Ordering into the dependant.** `_build_dependant_with_parameterless_dependencies` walks the list in reverse and inserts each item at index 0, which keeps the original order: the first item in the list is the first to run [fastapi/routing.py:L895-899].\n\n3. **Execution.** `get_websocket_app` resolves that dependant with `solve_dependencies` before calling the endpoint [fastapi/routing.py:L809-829].\n\n4. **Observed result.** The test for `/router` expects `[\"app\", \"router2\", \"router\", \"routerindex\"]` [tests/test_ws_dependencies.py:L61-65]. Here `router2` is the `include_router` dependency, `router` is the router's own dependency, and `routerindex` is the route's dependency. The `/prefix/` test follows the same pattern with `prefix_router2` before `prefix_router` [tests/test_ws_dependencies.py:L68-72].\n\nMissing from the context: the code that prepends the app-level `FastAPI(dependencies=...)` list. The `FastAPI.__init__` block shown does not include that logic, so the app-first position rests only on the test's expected output.",
+   "text": "The order is app, then include-level, then router-level, then route-level. The test asserts this for a router-level WebSocket route: `[\"app\", \"router2\", \"router\", \"routerindex\"]` [tests/test_ws_dependencies.py:L61-65]. For a prefixed router it is `[\"app\", \"prefix_router2\", \"prefix_router\", \"routerprefixindex\"]` [tests/test_ws_dependencies.py:L68-72].\n\nThe declarations match that order. The app gets `create_dependency(\"app\")`, the router gets `\"router\"`, and the route gets `\"routerindex\"` [tests/test_ws_dependencies.py:L22-24, L34]. The include call adds `\"router2\"` [tests/test_ws_dependencies.py:L48].\n\nThe code shows how the lists are combined:\n\n- **Router and route level:** `add_api_websocket_route` copies the router's `self.dependencies` and then extends them with the decorator's `dependencies`, so router-level comes before route-level [fastapi/routing.py:L3123-3125]. The decorator passes its `dependencies` through [fastapi/routing.py:L3196-3199].\n- **Building the dependant:** `_build_dependant_with_parameterless_dependencies` inserts each dependency at index 0 while iterating in reverse, which keeps the list in declared order [fastapi/routing.py:L894-899].\n- **Include level:** when a router is included, `_build_effective_context` creates the route with `dependencies=[*self.include_context.dependencies, *route.dependencies]`, so include-level dependencies come before the route's own [fastapi/routing.py:L1715-1724].\n\nThe context does not show how the app-level dependencies are attached to the app's routes. Their first position comes from the test's expected output, not from code I can see here.",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "For a WebSocket route on an APIRouter that is included in the app with its own dependencies, in which order do the app-level, include-level, router-level and route-level dependencies run?",
-    "blocks": 25,
-    "files": 6,
-    "context_tokens": 7991
+    "blocks": 30,
+    "files": 10,
+    "context_tokens": 9442
    },
    "trace": {
     "blocks": [
@@ -3323,11 +3655,81 @@
       "pieces": [
        5594
       ]
+     },
+     {
+      "path": "docs/en/docs/tutorial/frontend.md",
+      "start_line": 133,
+      "end_line": 139,
+      "names": [
+       "Frontend > Dependencies and Middleware"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "fastapi/.agents/skills/fastapi/references/path-operations.md",
+      "start_line": 1,
+      "end_line": 46,
+      "names": [
+       "Path Operations and Routing > Including Routers"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/websockets.md",
+      "start_line": 122,
+      "end_line": 151,
+      "names": [
+       "WebSockets > Using `Depends` and others > Try the WebSockets with dependencies"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/bigger-applications.md",
+      "start_line": 203,
+      "end_line": 211,
+      "names": [
+       "Bigger Applications - Multiple Files > Another module with `APIRouter` > Import the dependencies"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/tutorial/bigger-applications.md",
+      "start_line": 415,
+      "end_line": 442,
+      "names": [
+       "Bigger Applications - Multiple Files > The main `FastAPI` > Include an `APIRouter` with a custom `prefix`, `tags`, `responses`, and `dependencies`"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7991,
-    "budget": 8000,
+    "tokens": 9442,
+    "budget": 9500,
     "left_out": 32,
     "pieces": 5604,
     "source_pieces": 678
@@ -3345,7 +3747,7 @@
        "search result 14"
       ],
       "score": 0.05263157894736842,
-      "cited": true
+      "cited": false
      },
      {
       "path": "fastapi/routing.py",
@@ -3503,7 +3905,7 @@
        "search result 1"
       ],
       "score": 0.0952088452088452,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/routing.py",
@@ -3543,7 +3945,7 @@
        "search result 13"
       ],
       "score": 0.05333333333333334,
-      "cited": false
+      "cited": true
      },
      {
       "path": "tests/test_ws_dependencies.py",
@@ -3556,7 +3958,7 @@
        "search result 7"
       ],
       "score": 0.06153846153846154,
-      "cited": false
+      "cited": true
      },
      {
       "path": "tests/test_ws_dependencies.py",
@@ -3582,7 +3984,7 @@
        "search result 3"
       ],
       "score": 0.07272727272727274,
-      "cited": false
+      "cited": true
      },
      {
       "path": "tests/test_ws_dependencies.py",
@@ -3661,41 +4063,74 @@
       ],
       "score": 0.047058823529411764,
       "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/frontend.md",
+      "start_line": 133,
+      "end_line": 139,
+      "names": [
+       "Frontend > Dependencies and Middleware"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.11858974358974358,
+      "cited": false
+     },
+     {
+      "path": "fastapi/.agents/skills/fastapi/references/path-operations.md",
+      "start_line": 1,
+      "end_line": 46,
+      "names": [
+       "Path Operations and Routing > Including Routers"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.1165158371040724,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/websockets.md",
+      "start_line": 122,
+      "end_line": 151,
+      "names": [
+       "WebSockets > Using `Depends` and others > Try the WebSockets with dependencies"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.11333333333333333,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/bigger-applications.md",
+      "start_line": 203,
+      "end_line": 211,
+      "names": [
+       "Bigger Applications - Multiple Files > Another module with `APIRouter` > Import the dependencies"
+      ],
+      "reasons": [
+       "documentation result 5"
+      ],
+      "score": 0.10653409090909091,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/tutorial/bigger-applications.md",
+      "start_line": 415,
+      "end_line": 442,
+      "names": [
+       "Bigger Applications - Multiple Files > The main `FastAPI` > Include an `APIRouter` with a custom `prefix`, `tags`, `responses`, and `dependencies`"
+      ],
+      "reasons": [
+       "documentation result 4"
+      ],
+      "score": 0.10912698412698413,
+      "cited": false
      }
     ],
     "citations": [
-     {
-      "text": "fastapi/routing.py:L3123-3131",
-      "path": "fastapi/routing.py",
-      "start_line": 3123,
-      "end_line": 3131,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/routing.py:L1715-1724",
-      "path": "fastapi/routing.py",
-      "start_line": 1715,
-      "end_line": 1724,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/routing.py:L895-899",
-      "path": "fastapi/routing.py",
-      "start_line": 895,
-      "end_line": 899,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/routing.py:L809-829",
-      "path": "fastapi/routing.py",
-      "start_line": 809,
-      "end_line": 829,
-      "valid": true,
-      "reason": ""
-     },
      {
       "text": "tests/test_ws_dependencies.py:L61-65",
       "path": "tests/test_ws_dependencies.py",
@@ -3711,6 +4146,62 @@
       "end_line": 72,
       "valid": true,
       "reason": ""
+     },
+     {
+      "text": "tests/test_ws_dependencies.py:L22-24",
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 22,
+      "end_line": 24,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_ws_dependencies.py:L34",
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 34,
+      "end_line": 34,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_ws_dependencies.py:L48",
+      "path": "tests/test_ws_dependencies.py",
+      "start_line": 48,
+      "end_line": 48,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L3123-3125",
+      "path": "fastapi/routing.py",
+      "start_line": 3123,
+      "end_line": 3125,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L3196-3199",
+      "path": "fastapi/routing.py",
+      "start_line": 3196,
+      "end_line": 3199,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L894-899",
+      "path": "fastapi/routing.py",
+      "start_line": 894,
+      "end_line": 899,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/routing.py:L1715-1724",
+      "path": "fastapi/routing.py",
+      "start_line": 1715,
+      "end_line": 1724,
+      "valid": true,
+      "reason": ""
      }
     ],
     "invalid_citations": 0,
@@ -3722,12 +4213,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 62,
-     "output_tokens": 1154,
-     "cache_write_tokens": 13749,
+     "output_tokens": 1128,
+     "cache_write_tokens": 15926,
      "cache_read_tokens": 709
     },
-    "cost_usd": 0.002308915,
-    "seconds": 5.863079800000037
+    "cost_usd": 0.00256804,
+    "seconds": 5.864605400000073
    }
   },
   {
@@ -3736,13 +4227,13 @@
    "label": "Why can one dependency run twice?",
    "type": "multi_file",
    "question": "Why can the same dependency run twice in one request when it is reached with different OAuth2 scopes, and where is the cache key computed?",
-   "text": "The same dependency can run more than once because its cache key includes the OAuth2 scopes it was reached with. A different scope set gives a different key, so the cache lookup misses and the dependency is called again.\n\n**Where the key is computed:** `_get_cache_key` in `fastapi/dependencies/models.py` returns a tuple of `(dependant.call, scopes_for_cache, computed_scope)` [fastapi/dependencies/models.py:L82-96]. The scopes part is the sorted, de-duplicated set of `_get_oauth_scopes(...)`, but only when `_uses_scopes(...)` is true; otherwise it is `()` [fastapi/dependencies/models.py:L87-91].\n\n**Scopes come from two places:** `_get_oauth_scopes` combines the parent's scopes with the dependant's own scopes [fastapi/dependencies/models.py:L71-79]. `get_dependant` sets these up: for a `Security(...)` sub-dependency, `sub_own_oauth_scopes` is taken from `scopes`, and the parent's scopes are passed down as `parent_oauth_scopes` [fastapi/dependencies/utils.py:L318-330].\n\n**Why scopes sometimes don't matter:** `_uses_scopes` is true only if the dependant has own scopes, a `SecurityScopes` parameter, is a security scheme, or a sub-dependency uses scopes [fastapi/dependencies/models.py:L108-118]. If none of these hold, the scopes are left out of the key.\n\n**Where the cache is checked:** In `solve_dependencies`, each sub-dependant's key is computed with `_get_cache_key` [fastapi/dependencies/utils.py:L656-659]. The cached value is reused only if `use_cache` is set and the key is already present [fastapi/dependencies/utils.py:L660-661]. Otherwise the dependency is run, and the result is stored under that key [fastapi/dependencies/utils.py:L679-680]. Two uses with different scope sets therefore produce different keys, and the dependency runs twice.\n\n**Example:** `get_scope_counter` declares `Security(dep_counter)` and also `Security(dep_counter, scopes=[\"scope\"])` twice [tests/test_dependency_cache.py:L38-48]. The scoped uses have a different key from the unscoped one. The context does not show the test's assertions, so I cannot confirm the exact call counts it expects.",
+   "text": "The same callable is cached under different keys when it is reached with different OAuth2 scopes, so the cache misses and the dependency runs again. The key is built in `_get_cache_key`, which returns a tuple of the callable, the scopes, and the computed scope. The scopes are included only when the dependency uses scopes [fastapi/dependencies/models.py:L87-96].\n\n- **Scopes enter the key only when they matter.** `_get_cache_key` uses the sorted, de-duplicated OAuth scopes only if `_uses_scopes` is true. Otherwise it uses an empty tuple [fastapi/dependencies/models.py:L87-91]. `_uses_scopes` is true if the dependant has its own scopes, declares a `SecurityScopes` parameter, is a security scheme, or has a sub-dependency that does any of these [fastapi/dependencies/models.py:L108-118].\n- **The scopes are the merged set.** `_get_oauth_scopes` combines the parent scopes with the dependant's own scopes, keeping order and skipping duplicates [fastapi/dependencies/models.py:L72-79].\n- **Where it is computed and checked.** In `solve_dependencies`, the key is computed for each sub-dependant [fastapi/dependencies/utils.py:L656-659]. It is looked up in `dependency_cache` when `use_cache` is set, and the result is stored under that key after the call [fastapi/dependencies/utils.py:L660, L679-680]. The same key function is also used when flattening parameters and building OpenAPI data [fastapi/dependencies/utils.py:L179-182; fastapi/openapi/utils.py:L106-109].\n\nThe test `test_derived_values_follow_dependency_state` shows this. The key changes from `(sync_dependency, (), \"\")` to `(sync_dependency, (\"own\", \"parent\"), \"\")` once the child uses `SecurityScopes` and the dependant gets its own scopes [tests/test_dependency_models.py:L173-184].\n\nThe docs describe the same behaviour: `SecurityScopes` gives each path operation its own list of scopes, so `get_current_user` can receive different scope lists for different routes [docs/en/docs/advanced/security/oauth2-scopes.md:L212-216].\n\nThe context does not show where the per-request `dependency_cache` dict is created, beyond the default in `solve_dependencies` [fastapi/dependencies/utils.py:L615-616].",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "Why can the same dependency run twice in one request when it is reached with different OAuth2 scopes, and where is the cache key computed?",
-    "blocks": 24,
-    "files": 12,
-    "context_tokens": 7941
+    "blocks": 27,
+    "files": 13,
+    "context_tokens": 9030
    },
    "trace": {
     "blocks": [
@@ -4223,12 +4714,54 @@
       "pieces": [
        1085
       ]
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 139,
+      "end_line": 153,
+      "names": [
+       "OAuth2 scopes > Use `SecurityScopes`"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 193,
+      "end_line": 224,
+      "names": [
+       "OAuth2 scopes > Dependency tree and scopes"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 226,
+      "end_line": 234,
+      "names": [
+       "OAuth2 scopes > More details about `SecurityScopes`"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7941,
-    "budget": 8000,
-    "left_out": 36,
+    "tokens": 9030,
+    "budget": 9500,
+    "left_out": 38,
     "pieces": 5604,
     "source_pieces": 678
    },
@@ -4388,7 +4921,7 @@
        "search result 7"
       ],
       "score": 0.06666666666666667,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/openapi/utils.py",
@@ -4414,7 +4947,7 @@
        "search result 6"
       ],
       "score": 0.08234126984126984,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/openapi/utils.py",
@@ -4440,7 +4973,7 @@
        "caller of fastapi/dependencies/models.py::_get_cache_key (result 1)"
       ],
       "score": 0.0,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/dependencies/utils.py",
@@ -4453,7 +4986,7 @@
        "callee of fastapi/dependencies/utils.py::solve_dependencies (result 8); search result 11"
       ],
       "score": 0.0,
-      "cited": true
+      "cited": false
      },
      {
       "path": "fastapi/dependencies/utils.py",
@@ -4545,14 +5078,53 @@
        "search result 14"
       ],
       "score": 0.05333333333333334,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 139,
+      "end_line": 153,
+      "names": [
+       "OAuth2 scopes > Use `SecurityScopes`"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.13484848484848483,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 193,
+      "end_line": 224,
+      "names": [
+       "OAuth2 scopes > Dependency tree and scopes"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.12745098039215685,
       "cited": true
+     },
+     {
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 226,
+      "end_line": 234,
+      "names": [
+       "OAuth2 scopes > More details about `SecurityScopes`"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.14090909090909093,
+      "cited": false
      }
     ],
     "citations": [
      {
-      "text": "fastapi/dependencies/models.py:L82-96",
+      "text": "fastapi/dependencies/models.py:L87-96",
       "path": "fastapi/dependencies/models.py",
-      "start_line": 82,
+      "start_line": 87,
       "end_line": 96,
       "valid": true,
       "reason": ""
@@ -4566,26 +5138,18 @@
       "reason": ""
      },
      {
-      "text": "fastapi/dependencies/models.py:L71-79",
-      "path": "fastapi/dependencies/models.py",
-      "start_line": 71,
-      "end_line": 79,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/dependencies/utils.py:L318-330",
-      "path": "fastapi/dependencies/utils.py",
-      "start_line": 318,
-      "end_line": 330,
-      "valid": true,
-      "reason": ""
-     },
-     {
       "text": "fastapi/dependencies/models.py:L108-118",
       "path": "fastapi/dependencies/models.py",
       "start_line": 108,
       "end_line": 118,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/models.py:L72-79",
+      "path": "fastapi/dependencies/models.py",
+      "start_line": 72,
+      "end_line": 79,
       "valid": true,
       "reason": ""
      },
@@ -4598,10 +5162,10 @@
       "reason": ""
      },
      {
-      "text": "fastapi/dependencies/utils.py:L660-661",
+      "text": "fastapi/dependencies/utils.py:L660",
       "path": "fastapi/dependencies/utils.py",
       "start_line": 660,
-      "end_line": 661,
+      "end_line": 660,
       "valid": true,
       "reason": ""
      },
@@ -4614,10 +5178,42 @@
       "reason": ""
      },
      {
-      "text": "tests/test_dependency_cache.py:L38-48",
-      "path": "tests/test_dependency_cache.py",
-      "start_line": 38,
-      "end_line": 48,
+      "text": "fastapi/dependencies/utils.py:L179-182",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 179,
+      "end_line": 182,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/openapi/utils.py:L106-109",
+      "path": "fastapi/openapi/utils.py",
+      "start_line": 106,
+      "end_line": 109,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "tests/test_dependency_models.py:L173-184",
+      "path": "tests/test_dependency_models.py",
+      "start_line": 173,
+      "end_line": 184,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "docs/en/docs/advanced/security/oauth2-scopes.md:L212-216",
+      "path": "docs/en/docs/advanced/security/oauth2-scopes.md",
+      "start_line": 212,
+      "end_line": 216,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/dependencies/utils.py:L615-616",
+      "path": "fastapi/dependencies/utils.py",
+      "start_line": 615,
+      "end_line": 616,
       "valid": true,
       "reason": ""
      }
@@ -4631,12 +5227,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 48,
-     "output_tokens": 1251,
-     "cache_write_tokens": 12346,
+     "output_tokens": 1386,
+     "cache_write_tokens": 13865,
      "cache_read_tokens": 709
     },
-    "cost_usd": 0.00218064,
-    "seconds": 5.886431299994001
+    "cost_usd": 0.0024380150000000004,
+    "seconds": 6.286525899999106
    }
   },
   {
@@ -4645,13 +5241,13 @@
    "label": "How does root_path reach openapi.json?",
    "type": "multi_file",
    "question": "How is /openapi.json served so that a per-request root_path shows up in servers without being stored in the cached schema, and which tests check this?",
-   "text": "The cache holds the schema without any request's `root_path`. The per-request value is added in the `/openapi.json` handler, on a copy.\n\n1. The handler `openapi` is registered in `FastAPI.setup` and reads `root_path` from the request scope, stripped of trailing slashes [fastapi/applications.py:L1145-1146]. It calls `self.openapi()` to get the schema [fastapi/applications.py:L1147].\n2. `FastAPI.openapi` reuses `self.openapi_schema` and regenerates it only if `self.openapi_schema` is empty or the router's routes version changed [fastapi/applications.py:L1121-1124]. Generation passes `servers=self.servers`, the configured list [fastapi/applications.py:L1135], and the result is stored in `self.openapi_schema` [fastapi/applications.py:L1123-1140].\n3. Back in the handler, if `root_path` is set and `root_path_in_servers` is enabled, it checks whether that URL is already in the servers. If not, it does `schema = dict(schema)` and assigns a new `servers` list with `{\"url\": root_path}` prepended [fastapi/applications.py:L1148-1154]. The cached dict is never written to, and the configured list is not modified, because the new list is built by concatenation.\n4. The response is `JSONResponse(schema)` [fastapi/applications.py:L1155].\n\nTests that check this:\n\n- `tests/test_openapi_cache_root_path.py`:\n  - `test_root_path_does_not_persist_across_requests` (L5-23): a request with `root_path=\"/evil-api\"` shows it in servers, and a following clean request does not.\n  - `test_multiple_different_root_paths_do_not_accumulate` (L26-45): several prefixes are used, and a clean request contains none of them.\n  - `test_legitimate_root_path_still_appears` (L48-59): `root_path=\"/api/v1\"` appears in servers.\n  - `test_configured_servers_not_mutated` (L62-75): the list passed as `servers=` is unchanged after a request with a rogue `root_path`.\n- `tests/test_openapi_cache_updates_after_live_route_addition` in `tests/test_router_include_context.py` (L249-263) covers the cache's invalidation: a route added later appears in the schema.\n- `tests/test_deprecated_openapi_prefix.py::test_openapi` (L22-45) expects `servers: [{\"url\": \"/api/v1\"}]` from `root_path`, and `tests/test_tutorial/test_behind_a_proxy/test_tutorial003.py` (L15-48) expects the root path first in a list of configured servers.",
+   "text": "The per-request `root_path` is added in the `/openapi.json` route handler, on a copy of the cached schema, so it never reaches the stored schema.\n\n1. `FastAPI.setup` registers the `openapi` handler at `self.openapi_url`. It reads `root_path` from `req.scope` and strips trailing slashes [fastapi/applications.py:L1145-1146].\n2. The handler calls `self.openapi()`, which returns the cached `self.openapi_schema`. It regenerates only when `self.openapi_schema` is unset or `_openapi_routes_version` differs from the router's routes version [fastapi/applications.py:L1121-1140]. The `root_path` is not part of this cache key.\n3. Back in the handler, if `root_path` is set, `root_path_in_servers` is true, and no existing server has that URL, it runs `schema = dict(schema)`. It then sets `schema[\"servers\"]` to `[{\"url\": root_path}]` followed by the existing servers list [fastapi/applications.py:L1147-1154]. The new list is built by concatenation, and the shallow copy means the cached dict is not changed.\n4. The response is `JSONResponse(schema)` [fastapi/applications.py:L1155].\n\nThe `servers` passed in at construction are stored as `self.servers` and passed to `get_openapi` [fastapi/applications.py:L908, L1135]. The handler never writes into that list, which is why configured servers stay untouched.\n\nTests that check this are in `tests/test_openapi_cache_root_path.py`:\n- `test_root_path_does_not_persist_across_requests` (L5-23): a request with `root_path=\"/evil-api\"` shows that URL in `servers`, and a later clean request does not.\n- `test_multiple_different_root_paths_do_not_accumulate` (L26-45): three different prefixes leave no trace in a clean request.\n- `test_legitimate_root_path_still_appears` (L48-59): a `root_path` of `/api/v1` appears in `servers`.\n- `test_configured_servers_not_mutated` (L62-75): the list passed to `FastAPI(servers=...)` is unchanged after a request with a rogue `root_path`.\n\nRelated checks in the context: `tests/test_deprecated_openapi_prefix.py` (L22-45) expects `servers: [{\"url\": \"/api/v1\"}]`, `tests/test_tutorial/test_behind_a_proxy/test_tutorial003.py` (L15-48) expects the `root_path` server inserted before the configured ones, and `tests/test_router_include_context.py` (L249-263) covers cache refresh when a route is added.",
    "start": {
     "model": "claude-haiku-5-5",
     "question": "How is /openapi.json served so that a per-request root_path shows up in servers without being stored in the cached schema, and which tests check this?",
-    "blocks": 22,
-    "files": 10,
-    "context_tokens": 7930
+    "blocks": 25,
+    "files": 11,
+    "context_tokens": 9424
    },
    "trace": {
     "blocks": [
@@ -5070,12 +5666,54 @@
       "pieces": [
        1666
       ]
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 100,
+      "end_line": 164,
+      "names": [
+       "Behind a Proxy > Proxy with a stripped path prefix"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 387,
+      "end_line": 452,
+      "names": [
+       "Behind a Proxy > Additional servers"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 454,
+      "end_line": 460,
+      "names": [
+       "Behind a Proxy > Additional servers > Disable automatic server from `root_path`"
+      ],
+      "origin": "docs",
+      "result": null,
+      "dense_rank": null,
+      "sparse_rank": null,
+      "links": [],
+      "pieces": []
      }
     ],
     "seeds": 10,
-    "tokens": 7930,
-    "budget": 8000,
-    "left_out": 29,
+    "tokens": 9424,
+    "budget": 9500,
+    "left_out": 31,
     "pieces": 5604,
     "source_pieces": 678
    },
@@ -5197,7 +5835,7 @@
        "search result 15"
       ],
       "score": 0.06818181818181818,
-      "cited": false
+      "cited": true
      },
      {
       "path": "fastapi/applications.py",
@@ -5367,6 +6005,45 @@
       ],
       "score": 0.03076923076923077,
       "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 100,
+      "end_line": 164,
+      "names": [
+       "Behind a Proxy > Proxy with a stripped path prefix"
+      ],
+      "reasons": [
+       "documentation result 1"
+      ],
+      "score": 0.1515151515151515,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 387,
+      "end_line": 452,
+      "names": [
+       "Behind a Proxy > Additional servers"
+      ],
+      "reasons": [
+       "documentation result 3"
+      ],
+      "score": 0.13942307692307693,
+      "cited": false
+     },
+     {
+      "path": "docs/en/docs/advanced/behind-a-proxy.md",
+      "start_line": 454,
+      "end_line": 460,
+      "names": [
+       "Behind a Proxy > Additional servers > Disable automatic server from `root_path`"
+      ],
+      "reasons": [
+       "documentation result 2"
+      ],
+      "score": 0.1444805194805195,
+      "cited": false
      }
     ],
     "citations": [
@@ -5379,41 +6056,17 @@
       "reason": ""
      },
      {
-      "text": "fastapi/applications.py:L1147",
-      "path": "fastapi/applications.py",
-      "start_line": 1147,
-      "end_line": 1147,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/applications.py:L1121-1124",
+      "text": "fastapi/applications.py:L1121-1140",
       "path": "fastapi/applications.py",
       "start_line": 1121,
-      "end_line": 1124,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/applications.py:L1135",
-      "path": "fastapi/applications.py",
-      "start_line": 1135,
-      "end_line": 1135,
-      "valid": true,
-      "reason": ""
-     },
-     {
-      "text": "fastapi/applications.py:L1123-1140",
-      "path": "fastapi/applications.py",
-      "start_line": 1123,
       "end_line": 1140,
       "valid": true,
       "reason": ""
      },
      {
-      "text": "fastapi/applications.py:L1148-1154",
+      "text": "fastapi/applications.py:L1147-1154",
       "path": "fastapi/applications.py",
-      "start_line": 1148,
+      "start_line": 1147,
       "end_line": 1154,
       "valid": true,
       "reason": ""
@@ -5423,6 +6076,22 @@
       "path": "fastapi/applications.py",
       "start_line": 1155,
       "end_line": 1155,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L908",
+      "path": "fastapi/applications.py",
+      "start_line": 908,
+      "end_line": 908,
+      "valid": true,
+      "reason": ""
+     },
+     {
+      "text": "fastapi/applications.py:L1135",
+      "path": "fastapi/applications.py",
+      "start_line": 1135,
+      "end_line": 1135,
       "valid": true,
       "reason": ""
      }
@@ -5436,12 +6105,12 @@
     "stop_reason": "end_turn",
     "usage": {
      "input_tokens": 49,
-     "output_tokens": 1539,
-     "cache_write_tokens": 13311,
+     "output_tokens": 1430,
+     "cache_write_tokens": 15608,
      "cache_read_tokens": 709
     },
-    "cost_usd": 0.002445365,
-    "seconds": 7.1012316000000055
+    "cost_usd": 0.0026779900000000003,
+    "seconds": 5.912337699999625
    }
   }
  ]

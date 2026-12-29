@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code-Aware RAG: ask how FastAPI works</title>
-<meta name="description" content="Ask how FastAPI works. Answers are written from its source code, with footnotes that open the lines they rest on.">
+<meta name="description" content="Ask how FastAPI works. Answers are written from its source code and documentation, with footnotes that open the lines they rest on.">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/stix.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
@@ -23,7 +23,7 @@
 <main class="wrap">
   <section class="opening" aria-label="Ask">
     <div>
-      <h1>Ask how FastAPI works. The answer is written from its source code, with footnotes that open the lines it rests on.</h1>
+      <h1>Ask how FastAPI works. The answer is written from its source code and documentation, with footnotes that open the lines it rests on.</h1>
       <form id="ask">
         <label class="unseen" for="question">Your question about FastAPI’s code</label>
         <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about FastAPI’s code" spellcheck="false" enterkeyhint="go"></textarea>
@@ -81,8 +81,8 @@
         <ol class="line">
           <li><b>Search</b> Two rankings, by meaning and by exact words, are joined into one.</li>
           <li class="graph"><b>Follow</b> The graph adds what the best results depend on: the class of a method, a function it calls.</li>
-          <li><b>Pack</b> Whole pieces fill a budget of 8,000 tokens, the most important first.</li>
-          <li class="cite"><b>Answer and check</b> Claude answers from that code only. Every footnote is checked to lie inside it.</li>
+          <li><b>Pack</b> Whole pieces fill a budget of 8,000 tokens, the most important first. Up to 1,500 tokens of the documentation go on top.</li>
+          <li class="cite"><b>Answer and check</b> Claude answers from that text only. Every footnote is checked to lie inside it.</li>
         </ol>
       </div>
     </div>

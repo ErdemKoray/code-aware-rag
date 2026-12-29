@@ -79,7 +79,10 @@ function show(final) {
 }
 
 const githubLink = ({ path, start, end }) =>
-  revision && repo() === RECORDED ? `${FASTAPI}/${revision}/${path}#L${start}${end > start ? `-L${end}` : ""}` : null;
+  revision && repo() === RECORDED
+    ? // GitHub has line numbers for a Markdown file only in its plain view.
+      `${FASTAPI}/${revision}/${path}${path.endsWith(".md") ? "?plain=1" : ""}#L${start}${end > start ? `-L${end}` : ""}`
+    : null;
 
 /** Everything that is known only when the answer is whole. */
 function explain() {
@@ -98,7 +101,7 @@ function story(cites, cited) {
   const { trace, done } = page;
   const graph = trace.blocks.filter((block) => block.origin === "graph");
   const docs = trace.blocks.filter((block) => block.origin === "docs");
-  const only = cites.filter(({ block }) => block >= 0 && trace.blocks[block].result === null).map(({ n }) => n);
+  const only = cites.filter(({ block }) => trace.blocks[block]?.origin === "graph").map(({ n }) => n);
   const listed = only.length > 1 ? `${only.slice(0, -1).join(", ")} and ${only.at(-1)}` : only[0];
   $("#made-search").textContent = [
     trace.pieces ? `The question was matched against ${number(trace.pieces)} pieces of code, by meaning and by exact words.` : "The question was matched against the code by meaning and by exact words.",
@@ -113,8 +116,8 @@ function story(cites, cited) {
   const check = !total
     ? "The answer has no footnotes, so nothing in it can be checked against the code."
     : failed
-      ? `${total - failed} of ${plural(total, "footnote")} passed the check: their lines are in the code the model read. ${failed === 1 ? "One failed and is" : `${failed} failed and are`} marked in red.`
-      : `${total === 1 ? "The footnote" : `All ${total} footnotes`} passed the check: the lines are in the code the model read.`;
+      ? `${total - failed} of ${plural(total, "footnote")} passed the check: their lines are in what the model read. ${failed === 1 ? "One failed and is" : `${failed} failed and are`} marked in red.`
+      : `${total === 1 ? "The footnote" : `All ${total} footnotes`} passed the check: the lines are in what the model read.`;
   const model = done && modelName(done.model);
   const price = done?.cost_usd === null || !done ? "" : ` for $${done.cost_usd.toFixed(4)}`;
   $("#made-check").textContent = [
@@ -346,7 +349,7 @@ function aboutRepository(listed) {
   if (repo() === RECORDED) return;
   const name = repoName();
   document.title = `Code-Aware RAG: ask how ${name} works`;
-  $("h1").textContent = `Ask how ${name} works. The answer is written from its source code, with footnotes that open the lines it rests on.`;
+  $("h1").textContent = `Ask how ${name} works. The answer is written from its source code and documentation, with footnotes that open the lines it rests on.`;
   $("label[for=question]").textContent = `Your question about ${name}’s code`;
   field.placeholder = `Ask about ${name}’s code`;
   $("footer p").textContent = `Answers are about the repository ${name}. They are written by a language model and can be wrong: open the footnotes.`;
