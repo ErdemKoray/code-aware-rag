@@ -88,6 +88,15 @@ owner's messages, with the plan for this set, into its context. They hold no que
 result, and it says it did not use them. That is its word; its tool calls were not read back. The
 16 lines are saved as it wrote them.
 
+**Key points** (`docs_notes.jsonl`, sprint 23, for the check of answers below). Same format as
+`answer_notes.jsonl`, but the lines are Markdown of the clones. A second fresh subagent wrote
+them from the two clones' English documentation and the questions with their expected sections,
+before any answer existed. All 62 points pass `verify_note`, and each was read beside its cited
+lines; none was changed. **It was not blind to the project:** the tool it runs in had put
+`CLAUDE.md`, the git status with recent commit titles and the owner's message that approves the
+check and asks for its rule into its context. It saw no result and says it used none of this; its
+tool calls were not read back.
+
 ## The rule for documentation in the context (sprint 23, committed before measuring)
 
 Code and documentation are kept in separate collections. The documentation of a question is the

@@ -3,6 +3,8 @@ import json
 import pytest
 
 from coderag.eval.answer_notes import (
+    DOC_ROOTS,
+    DOC_SUFFIXES,
     AnswerNote,
     KeyPoint,
     coverage,
@@ -156,3 +158,13 @@ def test_every_golden_question_has_key_points_that_are_in_the_clone():
     problems = [problem for note in notes.values() for problem in verify_note(note, clone)]
 
     assert problems == []
+
+
+def test_a_point_may_cite_markdown_only_where_markdown_is_asked_for(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "why.md").write_text("# Why\nIt nests commands.\n", encoding="utf-8")
+    data = note(file="docs/why.md", start=2, end=2, quote="It nests commands.", terms=["nests"])
+    parsed = parse_note(data)
+
+    assert verify_note(parsed, tmp_path, DOC_ROOTS, DOC_SUFFIXES) == []
+    assert "is not a .py file" in verify_note(parsed, tmp_path)[0]

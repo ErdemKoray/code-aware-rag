@@ -16,11 +16,12 @@ was not in the context (a search failure) or was there and the answer is still w
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from enum import StrEnum
+from typing import Any, Protocol
 
 from coderag.context.pack import Pack
 from coderag.eval.answer_notes import AnswerNote, points_mentioned
-from coderag.eval.golden import GoldenQuestion
+from coderag.eval.golden import GoldenQuestion, LineRange
 from coderag.eval.judge import CRITERIA, DEFAULT_PROJECT, JudgeItem, Judgement, judge_answer
 from coderag.eval.metrics import answer_source
 from coderag.generate.answer import AnswerParams, SpendLimitError, answer_question
@@ -37,6 +38,24 @@ _DISTINCT = re.compile(
 PackFor = Callable[[str], Pack | None]  # a question in, its context out (None: nothing found)
 LOW = 3  # a score at or under this is "went wrong" when finding the cause
 COVERED = 0.5  # a key point's code is "in the context" when this share of its lines is
+
+
+class Answerable(Protocol):
+    """What answering and judging a question needs of it: a golden question, or one of the
+    documentation set (`eval.docs_answers`)."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def question(self) -> str: ...
+    @property
+    def type(self) -> StrEnum: ...
+    @property
+    def expected_files(self) -> tuple[str, ...]: ...
+    @property
+    def expected_symbols(self) -> tuple[str, ...]: ...
+    @property
+    def expected_lines(self) -> tuple[LineRange, ...]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,7 +299,7 @@ def _judge_once(item: JudgeItem, spec: JudgeSpec, repeat: int, tools: Tools) -> 
 
 
 def evaluate_answers(
-    questions: Sequence[GoldenQuestion],
+    questions: Sequence[Answerable],
     notes: dict[str, AnswerNote],
     pack_for: PackFor,
     generator: Generator,

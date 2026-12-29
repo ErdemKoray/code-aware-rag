@@ -124,6 +124,18 @@ Sağlanmazsa `off` kalır; bir kez ölçülür, eşik sonradan değişmez. Gerek
 değiştiği için kural yalnız rastlantıyla da tutmayabilir (judge tutarlılığı: aynı cevapta puanların
 %80–84'ü aynı, hepsi 1 puan içinde).
 
+**K21. Cevap kontrolü aracı** (`coderag.eval.docs_answers`): `rag eval`'ın cevap ve judge yolunu
+ve önbelleklerini kullanır, K20'yi koda döker (testli) ve `--max-usd`'yi kesin sınır olarak
+uygular (hiçbir çağrı, en kötü maliyetiyle birlikte onu aşamaz).
+
+**K22. Üretim başlatılmadı: tahmin onaylanan sınırı aşıyor.** 0,46 $'lık ilk tahmin yalnız
+FastAPI ve click'i (103 cevap) kapsıyordu; kural tutma setini ve belge sorularını da istiyor.
+Önbellek sayımı (istek göndermeden): 160 yeni cevap (FastAPI `off` 43, belge `off` 16, `extra`
+101) ve 167 cevaba ikişer puan (334 judge çağrısı). Click ve tutma setinin `off` cevapları ve
+puanları hazır. Önbellekteki gerçek kullanımla ≈ 0,34 $ cevap + 0,34 $ judge = **0,68 $**, %25
+payla **0,85 $** > 0,60 $. İlk tahminde judge maliyeti, bağlamın önbellekten okunduğu çağrıların
+ortalamasıyla alındığı için de düşüktü. CLAUDE.md gereği hiç harcama yapılmadan soruldu.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -135,6 +147,11 @@ yollarını da geçici klasöre veriyor.
   ya da sonuç yoktu ve ajan bunları kullanmadığını söyledi; bu onun beyanı, araç çağrıları
   transkriptten kontrol edilmedi. Belge sorularındaki sonuçlar (16/16 dosya, 14/16 bölüm ve cevap
   kontrolündeki kazanç) bu yüzden bağımsız bir setinki kadar güvenilir sayılmamalı.
+- **Anahtar noktaların yazarı da kör değildi.** `eval/docs_notes.jsonl`'i yazan ikinci alt ajanın
+  oturumunda `CLAUDE.md`, git durumu (commit başlıkları) ve sahibinin kontrolü onaylayıp kuralı
+  isteyen mesajı vardı. Sonuç görmedi ve bunları kullanmadığını söyledi; araç çağrıları
+  transkriptten kontrol edilmedi. 62 noktanın hepsi satır denetiminden geçti, hepsi satırlarıyla
+  okundu, hiçbiri değiştirilmedi.
 - Belge seti küçük (16 soru) ve `extra` bu sette seçildi; setin kendi sonucu yöntemi olduğundan
   iyi gösterir.
 
@@ -151,10 +168,9 @@ sildi, `fastapi` olduğu gibi kaldı. Proje, volume'ları ve imajı sonra silind
 
 ## 3. Sahibinin kararını bekleyenler
 
-- **Cevap kontrolü (kuralın 5. adımı).** `extra`'nın varsayılan olması için 103 Haiku cevabı
-  (önbellekte olmayan 43 taban FastAPI cevabı + 60 `extra` cevabı) ve yaklaşık 206 judge çağrısı.
-  Tahmin ≈ 0,46 $ (0,22 cevap + 0,25 judge), %25 payla ≈ 0,58 $; istenen kesin sınır 0,60 $.
-  Onaylanmadan `CONTEXT_DOCS=off` kalır.
+- **Cevap kontrolünün sınırı.** Onaylanan 0,60 $ yetmiyor (K22); 0,90 $'lık yeni bir kesin sınır
+  ya da kuralda FastAPI golden'ın 25 soruya indirilmesi (tahmin ≈ 0,47 $, %25 payla 0,59 $).
+  Karar verilmeden hiçbir cevap üretilmez; `CONTEXT_DOCS=off` kalır.
 - **Eski `data/index/click/qdrant`** artık kullanılmıyor; silinebilir.
 
 ## 4. Adımlar
