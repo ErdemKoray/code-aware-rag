@@ -1,0 +1,9 @@
+# Nothing goes to the build unless it is named here, so no .env, key, index or clone can.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src
+**/__pycache__
+**/*.py[cod]

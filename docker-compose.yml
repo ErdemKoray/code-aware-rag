@@ -1,0 +1,106 @@
+# The stack of this machine (S22): PostgreSQL, a Qdrant server, the API and the worker.
+#
+#   docker compose up -d --build --wait
+#
+# Keys and settings come from .env (when there is one), at run time only. Every port is published
+# on 127.0.0.1: the API has no authentication. An HTTPS proxy comes with the deployment (S52).
+
+name: coderag
+
+x-app: &app
+  image: coderag:local
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # These win over .env: inside the stack the services are reached by their names.
+    DATABASE_URL: postgresql://coderag:${POSTGRES_PASSWORD:-coderag}@postgres:5432/coderag
+    QDRANT_URL: http://qdrant:6333
+    QDRANT_COLLECTION: ${QDRANT_COLLECTION:-chunks_hybrid}
+    REPO_PATH: /app/data/repos/${CODERAG_REPO:-fastapi}
+    INDEX_DIR: /app/data/index
+    API_PORT: "8000"
+    LOG_FORMAT: json
+  volumes:
+    - app-data:/app/data/index # the symbol graph, the manifest and the caches
+    - ${CODERAG_REPOS:-./data/repos}:/app/data/repos:ro # the repositories are only ever read
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: coderag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coderag}
+      POSTGRES_DB: coderag
+    ports:
+      - "127.0.0.1:${CODERAG_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "coderag", "-d", "coderag"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${CODERAG_QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck: # the image has no curl: bash opens the port itself
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  migrate: # brings the tables up to date, then ends; the services wait for it
+    <<: *app
+    command: ["rag", "db", "upgrade"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${CODERAG_API_PORT:-8000}:8000"
+    depends_on: &ready
+      migrate:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json,urllib.request as u; assert json.load(u.urlopen('http://localhost:8000/health'))['status'] != 'degraded'"
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  worker: # a skeleton until the job queue of S24
+    <<: *app
+    command: ["rag", "worker"]
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD", "rag", "worker", "--check"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  qdrant-data:
+  app-data:

@@ -1,0 +1,140 @@
+"""Smoke test of the compose stack (S22): the services come up, /health is green and a search
+returns results.
+
+    uv run python scripts/smoke.py
+
+It needs Docker, no key and no clone, and sends nothing to any paid service: the few chunks it
+searches are made from this project's own code with the fake embedder, and the search is by
+words. It runs as a compose project of its own (`coderag-smoke`), on ports and volumes of its
+own, so a stack that is running for development is not touched; that project and its volumes are
+removed at the end.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from qdrant_client import QdrantClient
+
+from coderag.config import Settings
+from coderag.embed.fake import FakeEmbedder
+from coderag.embed.text import embedding_text
+from coderag.graph.build import read_repository
+from coderag.index.pipeline import select_chunks
+from coderag.index.sparse import average_length
+from coderag.index.store import ChunkStore
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = "coderag-smoke"
+COLLECTION = "smoke_chunks"
+API = "http://127.0.0.1:18000"
+QDRANT = "http://127.0.0.1:16333"
+ENVIRONMENT = {
+    "CODERAG_API_PORT": "18000",
+    "CODERAG_QDRANT_PORT": "16333",
+    "CODERAG_POSTGRES_PORT": "15432",
+    "QDRANT_COLLECTION": COLLECTION,
+}
+
+
+def compose(*arguments: str, capture: bool = False) -> str:
+    done = subprocess.run(
+        ["docker", "compose", "-p", PROJECT, *arguments],
+        cwd=ROOT,
+        env={**os.environ, **ENVIRONMENT},
+        capture_output=capture,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    return done.stdout or ""
+
+
+def call(path: str, body: dict[str, Any] | None = None) -> Any:
+    request = urllib.request.Request(
+        API + path,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def seed() -> int:
+    """Put the chunks of this package into the server's collection, without any service."""
+    files = read_repository(ROOT / "src" / "coderag" / "index", 500_000, 4_000)
+    chunks = select_chunks(files)
+    texts = [embedding_text(chunk) for chunk in chunks]
+    embedder = FakeEmbedder(dim=Settings(_env_file=None).embedding_dim, model="smoke")
+    client = QdrantClient(url=QDRANT)
+    try:
+        store = ChunkStore(client, COLLECTION, embedder.dim, embedder.model)
+        store.ensure(average_length=average_length(texts))
+        store.upsert(chunks, texts, embedder.embed_documents(texts))
+        return store.count()
+    finally:
+        client.close()
+
+
+def expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+    print(f"ok: {message}", flush=True)
+
+
+def check() -> None:
+    health = call("/health")
+    expect(health["status"] == "ok", "/health is green")
+    expect(health["database"] and health["qdrant"] == "server", "it uses PostgreSQL and a server")
+
+    points = seed()
+    health = call("/health")
+    expect(health["index_exists"] and health["points"] == points, f"the index holds {points}")
+
+    found = call("/search", {"query": "reciprocal rank fusion", "mode": "sparse"})
+    expect(len(found["hits"]) > 0, f"a search returns results ({len(found['hits'])})")
+
+    query = "select kind, source, status, results from events"
+    events = compose(
+        "exec", "-T", "postgres", "psql", "-U", "coderag", "-d", "coderag", "-tAc", query,
+        capture=True,
+    )  # fmt: skip
+    expect("search|api|ok|" in events, "the search is an event in PostgreSQL")
+
+    logs = compose("logs", "--no-log-prefix", "api", capture=True)
+    lines = [json.loads(line) for line in logs.splitlines() if line.startswith("{")]
+    routes = [line.get("route") for line in lines if line.get("message") == "request"]
+    expect("/search" in routes, "the API logs JSON lines")
+    expect("reciprocal" not in logs, "the query is in no log line")
+
+    compose("exec", "-T", "worker", "rag", "worker", "--check", capture=True)
+    expect(True, "the worker reaches the database and Qdrant")
+    compose("exec", "-T", "api", "sh", "-c", "test ! -e /app/.env", capture=True)
+    expect(True, "there is no .env in the image")
+
+
+def main() -> int:
+    try:
+        compose("up", "-d", "--build", "--wait", "--wait-timeout", "300")
+        check()
+    except Exception as error:
+        print(f"the smoke test failed: {type(error).__name__}: {error}", file=sys.stderr)
+        subprocess.run(
+            ["docker", "compose", "-p", PROJECT, "logs", "--tail", "60"],
+            cwd=ROOT,
+            env={**os.environ, **ENVIRONMENT},
+            check=False,
+        )
+        return 1
+    finally:
+        compose("down", "--volumes", "--remove-orphans")
+    print("The compose stack works.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
