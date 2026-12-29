@@ -3,11 +3,11 @@ returns results.
 
     uv run python scripts/smoke.py
 
-It needs Docker, no key and no clone, and sends nothing to any paid service: the few chunks it
-searches are made from this project's own code with the fake embedder, and the search is by
-words. It runs as a compose project of its own (`coderag-smoke`), on ports and volumes of its
-own, so a stack that is running for development is not touched; that project and its volumes are
-removed at the end.
+It needs Docker, no key and no clone, and sends nothing to any paid service: the repository of the
+stack is this project's own `src/coderag` (mounted read only), the few chunks it searches are made
+from it with the fake embedder, and the search is by words. It runs as a compose project of its own
+(`coderag-smoke`), on ports and volumes of its own, so a stack that is running for development is
+not touched; that project and its volumes are removed at the end.
 """
 
 import json
@@ -30,6 +30,7 @@ from coderag.index.store import ChunkStore
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = "coderag-smoke"
+REPO = "coderag"  # the folder in CODERAG_REPOS, which the service registers under this id
 COLLECTION = "smoke_chunks"
 API = "http://127.0.0.1:18000"
 QDRANT = "http://127.0.0.1:16333"
@@ -38,6 +39,8 @@ ENVIRONMENT = {
     "CODERAG_QDRANT_PORT": "16333",
     "CODERAG_POSTGRES_PORT": "15432",
     "QDRANT_COLLECTION": COLLECTION,
+    "CODERAG_REPOS": str(ROOT / "src"),
+    "CODERAG_REPO": REPO,
 }
 
 
@@ -91,11 +94,14 @@ def check() -> None:
     expect(health["status"] == "ok", "/health is green")
     expect(health["database"] and health["qdrant"] == "server", "it uses PostgreSQL and a server")
 
-    points = seed()
-    health = call("/health")
-    expect(health["index_exists"] and health["points"] == points, f"the index holds {points}")
+    listed = call("/repos")["repositories"]
+    expect([item["id"] for item in listed] == [REPO], "the repository of the stack is registered")
 
-    found = call("/search", {"query": "reciprocal rank fusion", "mode": "sparse"})
+    points = seed()
+    held = call(f"/repos/{REPO}")
+    expect(held["index_exists"] and held["points"] == points, f"the index holds {points}")
+
+    found = call(f"/repos/{REPO}/search", {"query": "reciprocal rank fusion", "mode": "sparse"})
     expect(len(found["hits"]) > 0, f"a search returns results ({len(found['hits'])})")
 
     query = "select kind, source, status, results from events"
@@ -108,7 +114,7 @@ def check() -> None:
     logs = compose("logs", "--no-log-prefix", "api", capture=True)
     lines = [json.loads(line) for line in logs.splitlines() if line.startswith("{")]
     routes = [line.get("route") for line in lines if line.get("message") == "request"]
-    expect("/search" in routes, "the API logs JSON lines")
+    expect("/repos/{repo_id}/search" in routes, "the API logs JSON lines")
     expect("reciprocal" not in logs, "the query is in no log line")
 
     compose("exec", "-T", "worker", "rag", "worker", "--check", capture=True)
