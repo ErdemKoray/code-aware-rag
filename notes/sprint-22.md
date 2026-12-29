@@ -33,3 +33,67 @@ yalnız bağlamı doğrulamıştı). Harcama sınırı 0 olduğu için hiçbir i
 ve denklik için bir şey eklemezdi. Yerine: (a) FastAPI golden cevapları için önbellekteki sekiz
 `rag ablation` konfigürasyonu, (b) bugünkü varsayılan için her golden sorunun bağlam metninin birebir
 karşılaştırılması. click cevapları varsayılanla zaten önbellekte.
+
+## 2. Kararlar
+
+**K1. Veritabanı: PostgreSQL, yoksa SQLite dosyası.** `DATABASE_URL` varsa PostgreSQL; yoksa
+`data/index/coderag.sqlite` kendiliğinden kurulur ve taşınır (Alembic). Qdrant'ın yerel/sunucu ikiliğinin
+aynısı: testler ve CLI Docker olmadan çalışır. PostgreSQL tabloları `rag db upgrade` ile kurulur
+(compose'da `migrate` servisi).
+
+**K2. Harcama sınırı defterde rezervasyonla.** Her çağrı, kontrolle aynı işlem içinde en kötü maliyetini
+ayırır (PostgreSQL advisory lock, SQLite `BEGIN IMMEDIATE`); sonra gerçek maliyet yazılır. API, worker ve
+CLI aynı veritabanını kullanırken sınır birlikte aşılamaz. Süreç ölürse rezervasyon en kötü maliyetle
+sayılır (güvenli taraf). Veritabanına ulaşılamazsa çağrı yapılmaz (`503 ledger_unavailable`).
+
+**K3. Eski maliyet günlükleri içe aktarılır, silinmez.** SQLite dosyası kurulurken ve her
+`rag db upgrade`'de; satır bir kez alınır, soru metni alınmaz. Bu makinede 5101 satır alındı; toplam
+günlükte 4,892232 $, defterde 4,892232 $.
+
+**K4. Olay ve log kaydında içerik yok.** Soru, cevap ve kod yazılmaz; istisnanın yalnız türü ve satır
+yerleri yazılır (mesajı soru ya da kod taşıyabilir). Olay yazılamazsa istek düşmez, uyarı yazılır.
+
+**K5. Sunucu modunda tam arama (`exact=True`).** Yerel mod zaten tam arar; HNSW yaklaşık sonucu
+değerlendirmeyi tekrarlanamaz yapardı. İndeks küçük, maliyeti önemsiz.
+
+**K6. İndeks kopyalanır, embed edilmez.** `rag copy-index` noktaları iki vektörü ve payload'ıyla taşır,
+sonra sayı, payload'lar, örneklem vektörleri (tolerans 1e-6) ve iki kanalda aramayla doğrular.
+
+**K7. Portlar yalnız 127.0.0.1'de.** API'de kimlik doğrulama yok; HTTPS vekil S52'de. İmaja yalnız
+paketin kendi dosyaları girer (`.dockerignore` her şeyi dışlar, sonra tek tek alır); `.env` çalışma
+anında verilir. Repo salt okunur bağlanır; veriler adlı volume'larda.
+
+**K8. Repo başına koleksiyon S23'te.** click şimdilik kendi koleksiyonuyla (`chunks_click`) kopyalanır.
+
+**K9. Duman testi ayrı bir compose projesi.** `scripts/smoke.py` başka portlar ve volume'larla çalışır ve
+yalnız kendi projesini siler; geliştirme yığınına dokunmaz. Anahtar istemez (fake embedder, sparse arama).
+
+**Açık kalanlar.** Cevap önbelleği soru metnini hâlâ tutuyor (S48). Eski `*.jsonl` günlükleri de
+soruları içeriyor; artık yalnız içe aktarma için okunuyorlar, silmek sahibinin kararı.
+
+## 3. Adımlar
+
+| Adım | Commit |
+|---|---|
+| Yol haritası, Faz 3 ilkeleri, sprint satırı | `56e1373` |
+| Parite aracı ve ölçümden önce yazılan kural | `3e96d48` |
+| Golden cevapları ve varsayılan bağlam önbellekten | `fd4bbb5` |
+| Harcama ve olaylar veritabanında | `17907b6` |
+| Yapılandırılmış log, worker iskeleti | `0b19c83` |
+| İndeksi Qdrant sunucusuna kopyalama ve doğrulama | `3e94685` |
+| Sunucusuz istemcilerin uyarısı testlerde susturuldu | `8a4cbb9` |
+
+**Taşıma öncesi ölçüm** (`data/out/s22/before`, yerel mod): 12 adımın hepsi önbellekten, ödeme yok.
+
+## 4. Compose yığını: yerel doğrulama bekliyor
+
+İmaj derlendi ve beş konteyner oluşturuldu, ama hiçbiri başlamadı. Sorun compose dosyasında değil:
+`docker run hello-world` da takılıyor. Docker Desktop boşta kapanmış motoru uyandırırken dosya paylaşım
+sunucusunu açamamış (`com.docker.backend.exe.log`: `starting grpcfuse fileserver: listening on vsock:4099`,
+"bir yuva işlemi cansız bir ağla karşılaştı"); başlatma istekleri host tarafında askıda kalıyor. Docker
+Desktop kullanıcının programı olduğu için yeniden başlatılmadı. Kopyalama, duman testi ve taşıma sonrası
+ölçüm bunu bekliyor.
+
+Docker'sız yapılan kontrol: duman testinin adımları (parçaları ekleme, anahtarsız `/health` ve sparse
+`/search`, olay kaydı) yerel bir Qdrant klasörüyle süreç içinde çalıştı (136 nokta, 10 sonuç).
+

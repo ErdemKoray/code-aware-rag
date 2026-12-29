@@ -83,7 +83,7 @@ What the numbers say:
 - **The call graph has no types:** `client.get()` on an instance is not tied to a definition. Route and `Depends` enrichment only helps FastAPI-style code.
 - **Citations are checked for place, not for meaning:** a cited range is in the context, but may not support the sentence.
 - **The HTTP API has no authentication.** It listens on localhost, keeps indexing and costly options off unless asked, and has no rate limit per client. Do not expose it as it is.
-- **One process at a time** can open the local index.
+- **One process at a time** can open the local index; a [Qdrant server](docs/reference.md#running-with-docker) has no such limit.
 
 ## Getting started
 
@@ -112,11 +112,24 @@ uv run rag serve                                            # web page and HTTP 
 
 Claude spending is capped by default: $0.50 a day and $5 a month for `ask` and the API, counted apart from evaluation runs ([spend limits](docs/reference.md#spend-limits)). Another repository is chosen with `REPO_PATH` and `INDEX_DIR` ([how](docs/reference.md#another-repository)).
 
+### With Docker
+
+PostgreSQL, a Qdrant server, the API and a worker, on 127.0.0.1 only (Docker Desktop on Windows, or Docker with Compose elsewhere):
+
+```bash
+docker compose up -d --build --wait                    # settings and keys from .env
+uv run rag copy-index --url http://127.0.0.1:6333      # an existing local index, without embedding again
+docker compose run --rm api rag graph-build
+```
+
+Every search and answer is recorded without its text, and the spend limits are counted in the same database ([Docker](docs/reference.md#running-with-docker), [events](docs/reference.md#events-and-the-database)).
+
 > **Windows Application Control:** if it blocks the launchers in `.venv\Scripts`, run `uv run python -m coderag` instead of `uv run rag`.
 
 ## Read more
 
 - [Reference](docs/reference.md): every command and setting, the HTTP API, how each part works, project structure.
+- [Roadmap](docs/roadmap.md): what comes next (in Turkish).
 - [reports/](reports/): the generated measurement reports.
 - [notes/](notes/): sprint notes with every design decision and its reason (in Turkish).
 - [eval/README.md](eval/README.md): the question sets and the rules for using them.
