@@ -14,6 +14,7 @@
 <header class="top wrap">
   <strong>Code-Aware RAG</strong>
   <nav aria-label="Page">
+    <label id="repositories" class="repositories" hidden>Repository <select id="repo"></select></label>
     <a href="#how">How it works</a>
     <a href="https://github.com/ErdemKoray/code-aware-rag">GitHub</a>
   </nav>
@@ -91,7 +92,7 @@
       <div>
         <p>Each part was measured on questions with known answers, and the results are published as they came out, the disappointing ones too.</p>
         <p>What helps answers most is getting the right code to the model. Cutting along the syntax tree ranks that code higher, but did not by itself make the answers more correct.</p>
-        <p>The six questions above were chosen because they are answered well. Over 50 questions the average was 3.42 out of 5, measured before the token budget was filled and scored by a Claude model, not by people.</p>
+        <p data-recorded>The six questions above were chosen because they are answered well. Over 50 questions the average was 3.42 out of 5, measured before the token budget was filled and scored by a Claude model, not by people.</p>
       </div>
       <table>
         <thead><tr><th scope="col">What was added</th><th scope="col">Without</th><th scope="col">With</th></tr></thead>

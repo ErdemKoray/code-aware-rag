@@ -4,6 +4,7 @@ import { render, settled } from "./answer.js";
 import { drawField } from "./field.js";
 import { fillPack, RouteMap } from "./map.js";
 import { Notes } from "./notes.js";
+import { address, chooseRepo, endpoint, RECORDED, repo, repoName } from "./repo.js";
 import { ask, ServiceProblem } from "./stream.js";
 
 const FASTAPI = "https://github.com/fastapi/fastapi/blob";
@@ -14,6 +15,7 @@ const text = $("#text");
 const message = $("#message");
 const made = $("#made");
 
+let chosen = null; // resolves when the repository is settled
 let examples = [];
 let revision = null; // the commit the recorded answers, and the index, were made from
 let running = null; // AbortController of the question being answered
@@ -77,7 +79,7 @@ function show(final) {
 }
 
 const githubLink = ({ path, start, end }) =>
-  revision ? `${FASTAPI}/${revision}/${path}#L${start}${end > start ? `-L${end}` : ""}` : null;
+  revision && repo() === RECORDED ? `${FASTAPI}/${revision}/${path}#L${start}${end > start ? `-L${end}` : ""}` : null;
 
 /** Everything that is known only when the answer is whole. */
 function explain() {
@@ -148,7 +150,7 @@ function say(title, body = "", { retry = false, offer = false, tone = "problem" 
   message.replaceChildren(
     h("p", {}, h("strong", {}, title), body ? ` ${body}` : ""),
     ...(retry ? [h("button", { type: "button", onclick: () => form.requestSubmit() }, "Try again")] : []),
-    ...(offer
+    ...(offer && examples.length
       ? [h("p", {}, `The ${examples.length} questions above are answered already and still work.`)]
       : []),
   );
@@ -169,7 +171,7 @@ function explainProblem({ code, message: detail }) {
       ? ["This month’s budget for new questions is used up.", "It is refilled on the first of next month.", { offer: true }]
       : ["Today’s budget for new questions is used up.", DAY_USED(), { offer: true }],
     indexing: ["The index is being updated.", "New questions work again when that is done, usually within a few minutes.", { retry: true, offer: true }],
-    no_results: ["The search found no code for this question.", "Try naming a function, a class or a behaviour of FastAPI."],
+    no_results: ["The search found no code for this question.", `Try naming a function, a class or a behaviour of ${repoName()}.`],
     invalid: ["The question could not be read.", "It may have at most 4,000 characters."],
     embedding_failed: ["The search service did not answer.", "This is usually over in a moment.", { retry: true, offer: true }],
     generation_failed: ["The language model did not answer.", "This is usually over in a moment.", { retry: true, offer: true }],
@@ -195,11 +197,13 @@ async function askQuestion(question) {
   running?.abort();
   const mine = (running = new AbortController());
   current(null);
-  if (location.search) history.pushState(null, "", "/");
+  await chosen;
+  if (mine !== running) return;
+  if (`${location.pathname}${location.search}` !== address()) history.pushState(null, "", address());
   clear();
   drawField($("#field"), { ...size, blocks: [] });
   busy(true);
-  say("Searching FastAPI’s code and reading the best matches.", "", { tone: "wait" });
+  say(`Searching ${repoName()}’s code and reading the best matches.`, "", { tone: "wait" });
   let frame = 0;
   let whole = false;
   try {
@@ -264,12 +268,12 @@ function exampleLink({ slug, label }) {
   return h(
     "a",
     {
-      href: `/?example=${slug}`,
+      href: address({ example: slug }),
       "data-slug": slug,
       onclick: (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
         event.preventDefault();
-        history.pushState(null, "", `/?example=${slug}`);
+        history.pushState(null, "", address({ example: slug }));
         openExample(slug).then(() => {
           if (scrollY > form.offsetTop) form.scrollIntoView();
         });
@@ -286,7 +290,7 @@ async function openExample(slug) {
   current(slug);
   let answer;
   try {
-    const response = await fetch(`/examples/${encodeURIComponent(slug)}`);
+    const response = await fetch(endpoint(`/examples/${encodeURIComponent(slug)}`));
     if (!response.ok) throw new Error(response.status);
     answer = await response.json();
   } catch {
@@ -307,20 +311,44 @@ async function openExample(slug) {
 
 async function checkHealth() {
   const notice = $("#notice");
-  let health;
+  let health, held;
   try {
     health = await (await fetch("/health")).json();
+    const response = await fetch(endpoint());
+    held = response.ok ? await response.json() : { index_exists: false };
   } catch {
     return;
   }
   let words = "";
-  if (health.indexing) words = "The index is being updated, so new questions have to wait a few minutes. The ones below are answered already and still work.";
-  else if (!health.anthropic_configured || !health.voyage_configured || !health.index_exists)
-    words = "New questions are not set up on this server. The ones below are answered already and still work.";
-  else if (health.spent_month_usd >= health.monthly_limit_usd) words = "This month’s budget for new questions is used up. The ones below are answered already and still work.";
-  else if (health.spent_today_usd >= health.daily_limit_usd) words = `Today’s budget for new questions is used up. ${DAY_USED()} The ones below are answered already and still work.`;
+  if (health.indexing) words = "The index is being updated, so new questions have to wait a few minutes.";
+  else if (!health.anthropic_configured || !health.voyage_configured || !held.index_exists)
+    words = "New questions are not set up on this server.";
+  else if (health.spent_month_usd >= health.monthly_limit_usd) words = "This month’s budget for new questions is used up.";
+  else if (health.spent_today_usd >= health.daily_limit_usd) words = `Today’s budget for new questions is used up. ${DAY_USED()}`;
+  if (words && examples.length) words += " The ones below are answered already and still work.";
   notice.hidden = !words;
   notice.textContent = words;
+}
+
+// --- the repository -------------------------------------------------------------------------
+
+/** The page's words are about the recorded repository; for another one they name it instead. */
+function aboutRepository(listed) {
+  if (listed.length > 1) {
+    const select = $("#repo");
+    select.append(...listed.map(({ id }) => h("option", { value: id }, id)));
+    select.value = repo();
+    select.addEventListener("change", () => location.assign(select.value === listed.find((item) => item.default)?.id ? "/" : `/?repo=${encodeURIComponent(select.value)}`));
+    $("#repositories").hidden = false;
+  }
+  if (repo() === RECORDED) return;
+  const name = repoName();
+  document.title = `Code-Aware RAG: ask how ${name} works`;
+  $("h1").textContent = `Ask how ${name} works. The answer is written from its source code, with footnotes that open the lines it rests on.`;
+  $("label[for=question]").textContent = `Your question about ${name}’s code`;
+  field.placeholder = `Ask about ${name}’s code`;
+  $("footer p").textContent = `Answers are about the repository ${name}. They are written by a language model and can be wrong: open the footnotes.`;
+  for (const element of document.querySelectorAll("[data-recorded]")) element.hidden = true;
 }
 
 // --- the page begins ------------------------------------------------------------------------
@@ -352,11 +380,14 @@ function fromAddress() {
   if (slug) openExample(slug);
 }
 
+chosen = chooseRepo().then(aboutRepository);
 try {
-  const listed = await (await fetch("/examples")).json();
+  await chosen;
+  const listed = await (await fetch(endpoint("/examples"))).json();
   examples = listed.examples;
-  revision = listed.source.revision.split("@")[1] ?? null;
+  revision = listed.source.revision?.split("@")[1] ?? null;
   $("#examples ul").append(...examples.map((example) => h("li", {}, exampleLink(example))));
+  $("#examples").hidden = !examples.length;
   fromAddress();
 } catch {
   say("The page could not be loaded.", "The server cannot be reached.");

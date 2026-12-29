@@ -1,5 +1,6 @@
 // Every piece of the repository as one small square; the ones an answer used stand out.
 import { h, number, plural } from "./dom.js";
+import { repoName } from "./repo.js";
 
 const COLUMNS = 96;
 const PITCH = 4;
@@ -48,7 +49,7 @@ export function drawField(figure, trace, cited = new Set()) {
         pen.fillRect(x, y, 3, 3);
       }
     }
-  const caption = `Every square is a piece of FastAPI, ${number(trace.pieces)} in all: its code above, its tests below.${read.size ? ` The model read ${number(read.size)}.` : ""}`;
+  const caption = `Every square is a piece of ${repoName()}, ${number(trace.pieces)} in all: its code above, its tests below.${read.size ? ` The model read ${number(read.size)}.` : ""}`;
   canvas.setAttribute("aria-label", caption);
   figure.querySelector("figcaption").replaceChildren(
     caption,

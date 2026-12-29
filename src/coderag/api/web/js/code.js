@@ -1,5 +1,6 @@
 // Lines of the repository, as a note shows them.
 import { h } from "./dom.js";
+import { endpoint } from "./repo.js";
 
 const KEYWORDS =
   "async|await|def|class|return|if|else|elif|not|or|and|raise|import|from|assert|None|True|False|for|in|is|with|as|yield|try|except|finally|while|lambda|pass|break|continue|global|nonlocal|del";
@@ -49,7 +50,7 @@ export async function fetchCode(path, start, end) {
   const key = `${path}:${start}-${end}`;
   if (!kept.has(key)) {
     const query = new URLSearchParams({ path, start, end });
-    const asked = fetch(`/code?${query}`).then(async (response) => {
+    const asked = fetch(endpoint(`/code?${query}`)).then(async (response) => {
       if (response.ok) return response.json();
       const { code } = await response.json().catch(() => ({}));
       throw new Error(

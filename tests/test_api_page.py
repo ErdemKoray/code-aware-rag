@@ -80,6 +80,21 @@ def test_what_a_file_refers_to_is_there_and_is_ours(name):
         assert "style=" not in text and not re.search(r"<script(?! type=\"module\" src=\"/)", text)
 
 
+def test_the_page_asks_about_a_repository_and_never_without_one():
+    asked = {
+        found
+        for name in FILES
+        if name.endswith(".js")
+        for found in re.findall(
+            r"""fetch\(\s*([^,)]+(?:\([^)]*\))?)""", (WEB / name).read_text("utf-8")
+        )
+    }
+
+    assert asked and all(
+        found.startswith("endpoint(") or found in ('"/health"', '"/repos"') for found in asked
+    ), asked
+
+
 def test_each_font_comes_with_its_licence():
     licences = " ".join(p.read_text(encoding="utf-8") for p in (WEB / "fonts").glob("LICENSE*"))
 

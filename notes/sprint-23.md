@@ -80,6 +80,12 @@ bunlar `GET /repos/{id}`'de. Sunucu kayıtlı repo yoksa `REPO_PATH`'i kendiliğ
 örnek cevaplar yalnız kaydedildikleri repoda (`fastapi`) görünür; o repo için kayıt, indeks ya da klon
 gerekmez (eskisi gibi). `GET /repos` kök klasör yollarını vermez.
 
+**K15. Web sayfası.** Üstte repo seçici (birden fazla repo varsa), `?repo=` adreste kalır, varsayılan
+`GET /repos`'taki. Başka repoda sayfa metinleri o repoyu adlandırır; örnek cevaplar, GitHub
+bağlantıları ve "altı soru" paragrafı yalnız `fastapi`'de. Node kurulu olmadığı için JavaScript
+başsız Edge ile, geçici bir sunucuda (`data/out/s23/web`, sahte anahtar, harcama sınırı 0) iki repo
+için yüklenip kontrol edildi.
+
 **Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
 yollarını da geçici klasöre veriyor.
 
@@ -96,6 +102,7 @@ yollarını da geçici klasöre veriyor.
 | Repo kaydı ve silme | `a159fce` |
 | Belge araması ve paketleme | `4a5afa4` |
 | CLI: repo kimliği, `rag repo`, belge indeksleme | `0164378` |
-| API: `/repos/{repo}/...` | bu commit |
+| API: `/repos/{repo}/...` | `4b211f1` |
+| Web sayfasında repo seçimi | bu commit |
 
 Voyage: şimdiye kadar 0 token. Claude API: 0 $.
