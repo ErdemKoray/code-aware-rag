@@ -54,3 +54,19 @@ taşır; çözülemeyen halka çözülmemiş `Ref` olarak kalır (sözleşme tes
 **K10. Parite tek başına yetmez.** `coderag.eval.parity` kayıtlı indeksi ve grafı okur; bu sprint
 onları yapan kodu değiştirir. Bu yüzden iki reponun bütün parçaları, embedding metinleri, graf
 satırları ve dosya kayıtları önce ve sonra dökülüp karşılaştırılır.
+
+**K11. Kaynak konumu `location` altında.** Taslakta her olgunun `path` alanı dosya yoluydu; Endpoint'in
+`path`'i URL olduğu için ikisi çakışıyordu. Dosya yolu ve satırlar `location` kaydına alındı.
+
+**K12. `read` saftır, tek istisnası dosyanın var olup olmadığını sormaktır.** Markdown sayfalarının
+içerdiği dosyalar (`Chunk.includes`, S23) payload'da durur ve hangi dosyanın var olduğuna bağlıdır;
+başka bir dosyanın içeriği hiç okunmaz.
+
+## 2. Başlangıç ölçümü
+
+Kural ölçümden önce commit edildi (`6d70e29`). S24 görüntüsüne karşı 22 dosya, 126.531 değer,
+**0 fark**; istek yok, 0 $. `rag index --dry-run` iki repoda da 0 embed, 0 taşıma, 0 silme.
+
+Döküm aracı `coderag.eval.makers` (eski kodla, `data/out/s25/mb-*`): FastAPI 5.604 parça, 1.229 bölüm,
+3.183 dosya kaydı, 5.000 sembol, 10.675 çağrı, 985 route, 339 bağımlılık; click 1.513 parça, 274 bölüm,
+1.470 sembol, 4.008 çağrı. Repo başına en çok 13 sn sürdüğü için her adımdan sonra karşılaştırılır.
