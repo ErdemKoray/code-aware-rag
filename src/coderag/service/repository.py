@@ -1,0 +1,222 @@
+"""Index everything of one repository: code, graph, documentation and the record of its files (S23).
+
+`rag index` and `POST /index` both come through here. The code goes into the repository's code
+collection as before (`service.indexing`), the sections of the Markdown documentation into its
+documentation collection with a manifest of their own, and what became of every file is recorded
+in the registry. The settings are those of the one repository (`coderag.repos`).
+"""
+
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from qdrant_client import QdrantClient
+
+from coderag.chunking.markdown import chunk_markdown
+from coderag.chunking.model import Chunk
+from coderag.config import Settings
+from coderag.coverage import FileCoverage, Reason, Tier, cover
+from coderag.embed.base import Embedder
+from coderag.graph.build import SourceFile, read_repository
+from coderag.index.pipeline import select_chunks
+from coderag.index.store import ChunkStore
+from coderag.repos import Registry
+from coderag.service.indexing import (
+    DryRun,
+    IndexOutcome,
+    IndexRefused,
+    plan_dry_run,
+    run_index,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Sources:
+    """What is read from the repository."""
+
+    root: Path
+    files: list[SourceFile]  # the Python files
+    code: list[Chunk]
+    documents: list[Chunk]  # the sections of the documentation
+    coverage: list[FileCoverage]  # every file, with the number of chunks made of it
+    include_docs: bool = True
+
+    @property
+    def document_files(self) -> int:
+        return sum(1 for entry in self.coverage if entry.tier is Tier.DOCS)
+
+
+@dataclass(frozen=True, slots=True)
+class RepositoryPlan:
+    code: DryRun
+    documents: DryRun | None  # None: the documentation is left as it is, or there is none
+
+    @property
+    def estimated_tokens(self) -> int:
+        documents = self.documents.plan.estimated_tokens if self.documents else 0
+        return self.code.plan.estimated_tokens + documents
+
+
+@dataclass(frozen=True, slots=True)
+class RepositoryOutcome:
+    code: IndexOutcome
+    documents: IndexOutcome | None
+
+
+def docs_settings(settings: Settings) -> Settings:
+    """The same repository with its documentation where code usually is."""
+    return settings.model_copy(
+        update={
+            "qdrant_collection": settings.docs_collection,
+            "manifest_path": settings.docs_manifest_path,
+        }
+    )
+
+
+def read_sources(
+    settings: Settings,
+    root: Path | None = None,
+    *,
+    include_tests: bool = True,
+    include_docs: bool = True,
+) -> Sources:
+    root = settings.repo_path if root is None else root
+    entries = cover(root, settings.max_file_size_bytes)
+    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    code = select_chunks(files, include_tests=include_tests)
+    documents: list[Chunk] = []
+    if include_docs:
+        for entry in entries:
+            if entry.tier is Tier.DOCS:
+                data = (root / entry.path).read_bytes()
+                documents += chunk_markdown(data, entry.path, settings.max_chunk_bytes, root)
+    made = Counter(chunk.path for chunk in (*code, *documents))
+    tests = set() if include_tests else {file.path for file in files if file.is_test}
+    coverage = [
+        replace(entry, tier=Tier.EXCLUDED, reason=Reason.TESTS_LEFT_OUT, adapter=None)
+        if entry.path in tests
+        else replace(entry, chunks=made[entry.path])
+        for entry in entries
+    ]
+    return Sources(root, files, code, documents, coverage, include_docs)
+
+
+def _store(client: QdrantClient, settings: Settings, dim: int, model: str) -> ChunkStore | None:
+    if not client.collection_exists(settings.qdrant_collection):
+        return None
+    return ChunkStore(client, settings.qdrant_collection, dim, model)
+
+
+def _has_documents(client: QdrantClient, settings: Settings, sources: Sources) -> bool:
+    """Whether the documentation collection has anything to do: a repository without Markdown
+    gets none."""
+    return sources.include_docs and bool(
+        sources.documents or client.collection_exists(settings.docs_collection)
+    )
+
+
+def plan_repository(
+    settings: Settings,
+    sources: Sources,
+    client: QdrantClient | None,
+    *,
+    recreate: bool = False,
+) -> RepositoryPlan:
+    """What a run would do. Nothing is sent, written or created. `client` is None when there is
+    no index to look at."""
+    dim, model = settings.embedding_dim, settings.voyage_model
+    store = None if recreate or client is None else _store(client, settings, dim, model)
+    code = plan_dry_run(settings, sources.files, sources.code, store, recreate)
+    documents = None
+    wanted = sources.include_docs and (
+        bool(sources.documents)
+        or (client is not None and client.collection_exists(settings.docs_collection))
+    )
+    if wanted:
+        docs = docs_settings(settings)
+        store = None if recreate or client is None else _store(client, docs, dim, model)
+        documents = plan_dry_run(docs, [], sources.documents, store, recreate, graph=False)
+    return RepositoryPlan(code, documents)
+
+
+def index_repository(
+    settings: Settings,
+    sources: Sources,
+    embedder: Embedder,
+    client: QdrantClient,
+    *,
+    recreate: bool = False,
+    with_graph: bool = True,
+    max_tokens: int | None = None,
+    allow_removal: bool = False,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> RepositoryOutcome:
+    """Bring the code index, the graph and the documentation index to the state of `sources`.
+
+    `max_tokens` caps what both together may embed; a run that needs more is refused before
+    anything is sent. Raises what `run_index` raises.
+    """
+    if max_tokens is not None:
+        planned = plan_repository(settings, sources, client, recreate=recreate).estimated_tokens
+        if planned > max_tokens:
+            raise IndexRefused(
+                f"the run would embed about {planned} tokens, more than the {max_tokens} allowed"
+            )
+    total = len(sources.code) + len(sources.documents)
+
+    def report(offset: int) -> Callable[[int, int], None] | None:
+        if on_progress is None:
+            return None
+        return lambda done, _: on_progress(offset + done, total)
+
+    code = run_index(
+        settings,
+        embedder,
+        client,
+        sources.files,
+        sources.code,
+        sources.root,
+        recreate=recreate,
+        with_graph=with_graph,
+        allow_removal=allow_removal,
+        on_progress=report(0),
+    )
+    documents = None
+    if _has_documents(client, settings, sources):
+        documents = run_index(
+            docs_settings(settings),
+            embedder,
+            client,
+            [],
+            sources.documents,
+            sources.root,
+            recreate=recreate,
+            with_graph=False,
+            allow_removal=allow_removal,
+            on_progress=report(len(sources.code)),
+        )
+        documents = IndexOutcome(sources.document_files, documents.chunks, documents.result, None)
+    record_coverage(settings, sources)
+    return RepositoryOutcome(code, documents)
+
+
+def record_coverage(settings: Settings, sources: Sources) -> None:
+    """Keep what became of every file. When the documentation was left as it is, what is recorded
+    about it stays: that is what the documentation index holds."""
+    if settings.repo_id is None:
+        return
+    registry = Registry.from_settings(settings)
+    entries: Sequence[FileCoverage] = sources.coverage
+    if not sources.include_docs:
+        before = {e.path: e for e in registry.coverage(settings.repo_id) if e.tier is Tier.DOCS}
+        entries = [
+            entry
+            if entry.tier is not Tier.DOCS
+            else before.get(
+                entry.path,
+                replace(entry, tier=Tier.EXCLUDED, reason=Reason.NOT_INDEXED, adapter=None),
+            )
+            for entry in entries
+        ]
+    registry.save_coverage(settings.repo_id, list(entries))

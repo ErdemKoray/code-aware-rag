@@ -44,7 +44,7 @@ def repo(tmp_path):
 
 @pytest.fixture
 def indexed(repo):
-    result = runner.invoke(app, ["index", "--repo", str(repo)])
+    result = runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)})
     assert result.exit_code == 0, result.output
 
 
@@ -129,7 +129,7 @@ def old(tmp_path, monkeypatch):
 
 
 def migrate(repo, *options):
-    return runner.invoke(app, ["migrate-sparse", "--repo", str(repo), *options])
+    return runner.invoke(app, ["migrate-sparse", *options], env={"REPO_PATH": str(repo)})
 
 
 def test_migrate_copies_checks_and_never_touches_the_embedder(old, repo):
@@ -207,6 +207,6 @@ def test_migrate_needs_two_different_collections(old, repo):
 
 
 def test_migrate_needs_a_repository(old, tmp_path):
-    result = runner.invoke(app, ["migrate-sparse", "--repo", str(tmp_path / "none")])
+    result = runner.invoke(app, ["migrate-sparse"], env={"REPO_PATH": str(tmp_path / "none")})
 
     assert result.exit_code == 2 and "not a directory" in result.output

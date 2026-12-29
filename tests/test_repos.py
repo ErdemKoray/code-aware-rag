@@ -103,6 +103,17 @@ def test_the_environment_cannot_quietly_mean_another_repository(
     assert open_repo(settings, "first").repo_path.name == "first"  # named: no doubt
 
 
+def test_a_collection_that_is_not_the_one_of_the_repository_is_refused(
+    tmp_path, base, monkeypatch
+) -> None:
+    open_repo(base.model_copy(update={"repo_path": _folder(tmp_path, "first")}), register=True)
+    monkeypatch.setenv("QDRANT_COLLECTION", "another")
+    settings = Settings(_env_file=None, index_dir=base.index_dir)
+
+    with pytest.raises(RepoError, match="QDRANT_COLLECTION"):
+        open_repo(settings)
+
+
 def test_the_default_is_the_only_repository_or_the_one_named(tmp_path, base) -> None:
     registry = Registry.from_settings(base)
     registry.add(new_repo(base, "one", _folder(tmp_path, "one")))

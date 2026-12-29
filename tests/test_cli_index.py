@@ -55,7 +55,7 @@ def stored(tmp_path) -> int:
 
 
 def run_index(repo, *options):
-    return runner.invoke(app, ["index", "--repo", str(repo), *options])
+    return runner.invoke(app, ["index", *options], env={"REPO_PATH": str(repo)})
 
 
 def test_index_stores_every_chunk_and_reports_the_run(repo, tmp_path):

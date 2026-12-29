@@ -36,7 +36,7 @@ class DryRun:
     chunks: int
     plan: Plan
     reconciled: Reconciliation
-    graph: GraphSync  # what the graph would do
+    graph: GraphSync | None  # what the graph would do; None when it is left alone
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +81,7 @@ def plan_dry_run(
     chunks: Sequence[Chunk],
     store: ChunkStore | None,
     recreate: bool,
+    graph: bool = True,
 ) -> DryRun:
     """What a run would add, update, move and delete. Nothing is sent, written or created."""
     manifest = read_manifest(settings, recreate or store is None)
@@ -88,8 +89,8 @@ def plan_dry_run(
         plan, reconciled = plan_index(chunks, store, manifest)
     finally:
         manifest.close()
-    graph = graph_difference(files, settings.graph_db_path)
-    return DryRun(len(files), len(chunks), plan, reconciled, graph)
+    difference = graph_difference(files, settings.graph_db_path) if graph else None
+    return DryRun(len(files), len(chunks), plan, reconciled, difference)
 
 
 def run_index(

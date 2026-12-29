@@ -70,6 +70,8 @@ class Reason(StrEnum):
     TRANSLATION = "translation"
     CHANGELOG = "changelog"
     UNSUPPORTED_LANGUAGE = "unsupported_language"
+    TESTS_LEFT_OUT = "tests_left_out"  # indexed with --no-tests
+    NOT_INDEXED = "not_indexed"  # documentation new since it was last indexed
 
 
 @dataclass(frozen=True, slots=True)

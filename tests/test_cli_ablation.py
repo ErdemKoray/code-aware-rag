@@ -54,9 +54,10 @@ def ablation(setup, monkeypatch, tmp_path):  # noqa: F811
     def run(*options):
         return runner.invoke(
             app,
-            ["ablation", "--golden", str(golden), "--notes", str(notes), "--repo", str(repo)]
+            ["ablation", "--golden", str(golden), "--notes", str(notes)]
             + ["--runs", str(tmp_path / "ablation"), "-o", str(tmp_path / "ablation.md")]
             + ["--commentary", str(tmp_path / "commentary.md"), *options],
+            env={"REPO_PATH": str(repo)},
         )
 
     return run, tmp_path, made, reranker

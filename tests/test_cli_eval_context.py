@@ -49,7 +49,7 @@ def golden(monkeypatch, tmp_path):
     ):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(source)
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     path = tmp_path / "golden.jsonl"
     path.write_text("\n".join(json.dumps(q) for q in QUESTIONS) + "\n", encoding="utf-8")
     return path

@@ -57,7 +57,37 @@ ilk 5 sonucu, en çok 1.500 token; B'nin payı -0,10 … 0,10 (0,01 adım).
 **K9. Değişiklik günlükleri dışarıda**, adı ne olursa olsun (`release-notes.md`, click'in
 `CHANGES.md`'si): sahibinin `release-notes.md` kararıyla aynı gerekçe.
 
+**K10. `--repo` artık repo kimliği** (kırıcı değişiklik). Kayıt boşken komut `REPO_PATH`'teki repoyu
+kullanır; indeksi ya da grafı varsa (ya da `index`/`graph-build` yapacaksa) kendiliğinden kaydeder.
+Böylece eski kurulum komut değiştirmeden çalışır. Kayıttan sonra `REPO_PATH`, `QDRANT_COLLECTION` ya
+da `INDEX_DIR` kayıttakiyle çelişirse komut hata verir: ayarın sessizce yok sayılması, başka repo
+kullanılıyor sanılmasına yol açardı.
+
+**K11. Kapsamda iki gerekçe daha:** `tests_left_out` (`--no-tests`) ve `not_indexed` (`--no-docs` ile
+atlanan yeni belge). `--no-docs` belge indeksine ve onun kaydına dokunmaz.
+
+**K12. `index --max-tokens`:** kod ve belge birlikte sınırı aşacaksa hiçbir şey gönderilmeden
+reddedilir. Onaylı bütçe bu seçenekle uygulanacak.
+
+**K13. Yerel Qdrant'ta silme.** Silme testi, `delete_collection`'ın Windows'ta açık SQLite dosyasını
+silemeyip hatayı yuttuğunu gösterdi (noktalar dosyanın boş sayfalarında kalabiliyordu). Depolama
+önce kapatılıyor (kütüphanenin özel alanı üzerinden; test koleksiyon klasörünün gittiğini denetler).
+
+**Testler gerçek dosyalardan ayrıldı:** `conftest` artık `INDEX_DIR`, belge manifesti ve ablasyon
+yollarını da geçici klasöre veriyor.
+
 ## 2. Adımlar
 
 | Adım | Commit |
 |---|---|
+| Sprint açılışı, push kuralı | `94e8522` |
+| Markdown bölümleri (`parsing/markdown`) | `2fcdb96` |
+| Belge golden seti ve karar kuralı | `1a52c35` |
+| Önce ölçümü (mevcut kod, yerel kip, 12 adım, hepsi önbellekten, 0 $) | `data/out/s23/before` |
+| Kapsam kaydı | `89f6fa1` |
+| Markdown parçalayıcı | `8428991` |
+| Repo kaydı ve silme | `a159fce` |
+| Belge araması ve paketleme | `4a5afa4` |
+| CLI: repo kimliği, `rag repo`, belge indeksleme | bu commit |
+
+Voyage: şimdiye kadar 0 token. Claude API: 0 $.

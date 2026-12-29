@@ -23,11 +23,21 @@ class Removed:
     events: int
 
 
+def _close_local_storage(client: QdrantClient, name: str) -> None:
+    """Local mode drops a collection while its storage file is still open; on Windows the file then
+    stays behind, silently. So it is closed first. A server has nothing to close."""
+    local = getattr(client, "_client", None)
+    collection = getattr(local, "collections", {}).get(name)
+    if collection is not None:
+        collection.close()
+
+
 def _drop_collection(client: QdrantClient, name: str) -> bool:
     if not client.collection_exists(name):
         return False
-    # Local mode keeps the points of a dropped collection in its storage, so they go out first.
+    # Should the folder survive anyway, it holds no points.
     client.delete(name, points_selector=models.FilterSelector(filter=models.Filter()))
+    _close_local_storage(client, name)
     client.delete_collection(name)
     return True
 

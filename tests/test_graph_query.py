@@ -300,7 +300,7 @@ def test_graph_build_writes_the_database_and_reports_the_rows(tmp_path):
     root = write_repo(tmp_path / "repo")
     target = tmp_path / "out" / "graph.sqlite"
 
-    result = runner.invoke(app, ["graph-build", "--repo", str(root), "--db", str(target)])
+    result = runner.invoke(app, ["graph-build", "--db", str(target)], env={"REPO_PATH": str(root)})
 
     assert result.exit_code == 0
     assert target.is_file()
@@ -311,7 +311,7 @@ def test_graph_build_writes_the_database_and_reports_the_rows(tmp_path):
 
 
 def test_graph_build_fails_for_a_missing_directory(tmp_path):
-    result = runner.invoke(app, ["graph-build", "--repo", str(tmp_path / "nope")])
+    result = runner.invoke(app, ["graph-build"], env={"REPO_PATH": str(tmp_path / "nope")})
 
     assert result.exit_code == 2 and "is not a directory" in result.output
 
@@ -320,7 +320,7 @@ def test_the_graph_database_comes_from_the_setting_by_default(tmp_path, monkeypa
     root = write_repo(tmp_path / "repo")
     monkeypatch.setenv("GRAPH_DB_PATH", str(tmp_path / "configured.sqlite"))
 
-    built = runner.invoke(app, ["graph-build", "--repo", str(root)])
+    built = runner.invoke(app, ["graph-build"], env={"REPO_PATH": str(root)})
     asked = runner.invoke(app, ["symbol", "Base"])
 
     assert built.exit_code == 0 and (tmp_path / "configured.sqlite").is_file()

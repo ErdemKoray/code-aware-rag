@@ -165,7 +165,7 @@ def command(monkeypatch, tmp_path, client, store):
 
 
 def test_the_command_reencodes_without_the_embedder(command):
-    result = runner.invoke(app, ["reencode-sparse", "--repo", str(command)])
+    result = runner.invoke(app, ["reencode-sparse"], env={"REPO_PATH": str(command)})
 
     assert result.exit_code == 0, result.output
     assert "sparse vectors that changed: 0" in result.output
@@ -176,20 +176,20 @@ def test_the_command_reencodes_without_the_embedder(command):
 def test_the_command_refuses_a_repository_that_is_not_the_index(command):
     (command / "app" / "main.py").write_bytes(APP + b"\nEXTRA = 1\n")
 
-    result = runner.invoke(app, ["reencode-sparse", "--repo", str(command)])
+    result = runner.invoke(app, ["reencode-sparse"], env={"REPO_PATH": str(command)})
 
     assert result.exit_code == 1 and "made from another text" in result.output
 
 
 def test_the_command_says_when_there_is_no_collection(command):
     result = runner.invoke(
-        app, ["reencode-sparse", "--repo", str(command), "--collection", "nowhere"]
+        app, ["reencode-sparse", "--collection", "nowhere"], env={"REPO_PATH": str(command)}
     )
 
     assert result.exit_code == 1 and "no collection 'nowhere'" in result.output
 
 
 def test_the_command_needs_a_repository(command, tmp_path):
-    result = runner.invoke(app, ["reencode-sparse", "--repo", str(tmp_path / "none")])
+    result = runner.invoke(app, ["reencode-sparse"], env={"REPO_PATH": str(tmp_path / "none")})
 
     assert result.exit_code == 2 and "not a directory" in result.output

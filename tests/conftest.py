@@ -17,6 +17,10 @@ PRIVATE_FILES = {
     "ANSWER_LOG_PATH": "answer_log.jsonl",
     "JUDGE_CACHE_PATH": "judge_cache.sqlite",
     "JUDGE_LOG_PATH": "judge_log.jsonl",
+    "DOCS_MANIFEST_PATH": "manifest_docs.sqlite",
+    "ABLATION_QDRANT_PATH": "qdrant_fixed",
+    "ABLATION_MANIFEST_PATH": "manifest_fixed.sqlite",
+    "INDEX_DIR": "index",
 }
 
 

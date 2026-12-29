@@ -279,20 +279,22 @@ def _register_default(settings: Settings, registry: Registry) -> Repo:
 
 
 def _check_environment(settings: Settings, repo: Repo) -> None:
-    """REPO_PATH and INDEX_DIR seed the registry; afterwards they must not quietly mean another
-    repository than the one that is used."""
+    """REPO_PATH, QDRANT_COLLECTION and INDEX_DIR seed the registry; afterwards they must not
+    quietly mean another repository than the one that is used."""
     given = settings.model_fields_set
     wrong = None
     if "repo_path" in given and settings.repo_path.resolve() != Path(repo.root).resolve():
-        wrong = ("REPO_PATH", settings.repo_path, repo.root)
+        wrong = ("REPO_PATH", settings.repo_path.as_posix(), repo.root)
+    elif "qdrant_collection" in given and settings.qdrant_collection != repo.collection:
+        wrong = ("QDRANT_COLLECTION", settings.qdrant_collection, repo.collection)
     # INDEX_DIR is the folder the data folders are in, or the data folder itself.
     elif "index_dir" in given:
         if not Path(repo.data_dir).resolve().is_relative_to(settings.index_dir.resolve()):
-            wrong = ("INDEX_DIR", settings.index_dir, repo.data_dir)
+            wrong = ("INDEX_DIR", settings.index_dir.as_posix(), repo.data_dir)
     if wrong:
         variable, wanted, recorded = wrong
         raise RepoError(
-            f"{variable} is {wanted.as_posix()} but the repository {repo.id!r} is registered "
+            f"{variable} is {wanted} but the repository {repo.id!r} is registered "
             f"with {recorded}; name one with --repo, or register the other with `rag repo add`"
         )
 

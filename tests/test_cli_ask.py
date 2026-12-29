@@ -51,7 +51,7 @@ def setup(monkeypatch, tmp_path):
     ):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(source)
-    assert runner.invoke(app, ["index", "--repo", str(repo)]).exit_code == 0
+    assert runner.invoke(app, ["index"], env={"REPO_PATH": str(repo)}).exit_code == 0
     return state
 
 

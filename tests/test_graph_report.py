@@ -206,7 +206,7 @@ def test_the_command_builds_measures_and_prints(tmp_path):
     db = tmp_path / "graph.sqlite"
 
     result = runner.invoke(
-        app, ["graph-report", "--no-timings", "--repo", str(root), "--db", str(db)]
+        app, ["graph-report", "--no-timings", "--db", str(db)], env={"REPO_PATH": str(root)}
     )
 
     assert result.exit_code == 0
@@ -223,13 +223,12 @@ def test_the_command_writes_a_file_and_measures_timings_by_default(tmp_path):
         app,
         [
             "graph-report",
-            "--repo",
-            str(root),
             "--db",
             str(tmp_path / "g.sqlite"),
             "-o",
             str(target),
         ],
+        env={"REPO_PATH": str(root)},
     )
 
     assert result.exit_code == 0 and "Wrote" in result.output
@@ -238,7 +237,7 @@ def test_the_command_writes_a_file_and_measures_timings_by_default(tmp_path):
 
 
 def test_the_command_fails_for_a_missing_directory(tmp_path):
-    result = runner.invoke(app, ["graph-report", "--repo", str(tmp_path / "nope")])
+    result = runner.invoke(app, ["graph-report"], env={"REPO_PATH": str(tmp_path / "nope")})
 
     assert result.exit_code == 2 and "is not a directory" in result.output
 
