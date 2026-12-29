@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from service_helpers import DIM, MODEL, index_it, make_engine, service_env
 
 from coderag.api.app import create_app
+from coderag.chunking.model import ChunkKind
 from coderag.config import Settings
 from coderag.embed.fake import FakeEmbedder
 from coderag.generate.fake import FakeGenerator
@@ -95,7 +96,7 @@ def test_an_unknown_kind_is_refused_and_a_known_one_filters(public):
         return public.post("/search", json={"query": "read_items", "kinds": kinds})
 
     assert search(["x"]).status_code == 422
-    assert search(["function"] * 7).status_code == 422
+    assert search(["function"] * (len(ChunkKind) + 1)).status_code == 422
     hits = search(["function"]).json()["hits"]
     assert hits and {hit["kind"] for hit in hits} == {"function"}
 

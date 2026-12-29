@@ -10,6 +10,7 @@ class ChunkKind(StrEnum):
     CLASS_HEADER = "class_header"  # a class up to its first method
     METHOD = "method"
     CLASS_BLOCK = "class_block"  # class-level code between or after methods
+    DOC_SECTION = "doc_section"  # a section of a Markdown document (S23)
 
 
 class DependencyKind(StrEnum):
@@ -88,7 +89,9 @@ class Chunk:
     id: str
     path: str  # relative to the repo root, "/" separated
     kind: ChunkKind
-    qualname: str | None  # dotted name inside the file; None only for module chunks
+    # The dotted name inside the file, or the headings above a section of documentation; None
+    # only for module chunks and for what comes before the first heading of a document.
+    qualname: str | None
     start_line: int  # 1-based, inclusive
     end_line: int  # 1-based, inclusive
     text: str  # exactly the source lines start_line..end_line
@@ -111,6 +114,8 @@ class Chunk:
     # from this part's own lines; see the note above Route.
     routes: tuple[Route, ...] = ()
     dependencies: tuple[Dependency, ...] = ()
+    # Of documentation: the files of the repository the lines pull in, which are not in the text.
+    includes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not 1 <= self.start_line <= self.end_line:
@@ -120,13 +125,15 @@ class Chunk:
             raise ValueError("text must hold exactly the lines start_line..end_line")
         if not 1 <= self.part <= self.part_count:
             raise ValueError(f"invalid part {self.part}/{self.part_count}")
-        if (self.qualname is None) != (self.kind is ChunkKind.MODULE):
-            raise ValueError("module chunks, and only they, have no qualname")
+        nameless = self.kind is ChunkKind.MODULE or (
+            self.kind is ChunkKind.DOC_SECTION and self.qualname is None
+        )
+        if (self.qualname is None) != nameless:
+            raise ValueError("module chunks have no qualname; code definitions need one")
         if self.signature == "" or self.docstring == "":
             raise ValueError("signature and docstring are None or not empty")
-        if self.kind in (ChunkKind.MODULE, ChunkKind.CLASS_BLOCK) and (
-            self.signature is not None or self.decorators
-        ):
+        undefined = (ChunkKind.MODULE, ChunkKind.CLASS_BLOCK, ChunkKind.DOC_SECTION)
+        if self.kind in undefined and (self.signature is not None or self.decorators):
             raise ValueError("only definitions have a signature and decorators")
 
     @property

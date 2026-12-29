@@ -51,7 +51,7 @@ def split_lines(text: str) -> list[str]:
     return text.split("\n")
 
 
-def _front_matter_end(lines: list[str]) -> int:
+def front_matter_end(lines: list[str]) -> int:
     """The number of lines of a front matter block at the top, 0 when there is none."""
     if not lines or lines[0].strip() != "---":
         return 0
@@ -88,7 +88,7 @@ def fenced_lines(lines: list[str]) -> set[int]:
 def headings(lines: list[str]) -> list[Heading]:
     """Every heading of a document, in order."""
     skipped = fenced_lines(lines)
-    skipped.update(range(1, _front_matter_end(lines) + 1))
+    skipped.update(range(1, front_matter_end(lines) + 1))
     found: list[Heading] = []
     for number, line in enumerate(lines, start=1):
         if number in skipped:
