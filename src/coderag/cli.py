@@ -743,7 +743,10 @@ def index(
     root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
-    sources = read_sources(settings, include_tests=not no_tests, include_docs=not no_docs)
+    try:
+        sources = read_sources(settings, include_tests=not no_tests, include_docs=not no_docs)
+    except IndexRefused as error:  # over a limit of size: nothing is opened or sent
+        _fail(str(error))
     files, chunks = sources.files, sources.code
     if dry_run:
         _dry_run(settings, sources, recreate)

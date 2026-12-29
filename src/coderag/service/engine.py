@@ -64,7 +64,7 @@ from coderag.repos import (
     settings_for,
 )
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import IndexRefused
+from coderag.service.indexing import IndexRefused, RepoTooLarge
 from coderag.service.jobs import Job, JobRunner
 from coderag.service.repository import (
     RepositoryOutcome,
@@ -680,7 +680,12 @@ class Engine:
         }
 
         def function(job: Job) -> dict[str, Any]:
-            sources = read_sources(settings, include_tests=include_tests, include_docs=include_docs)
+            try:
+                sources = read_sources(
+                    settings, include_tests=include_tests, include_docs=include_docs
+                )
+            except RepoTooLarge as error:
+                raise ServiceError("repo_too_large", str(error)) from error
             if dry_run:
                 return self._dry_run(settings, sources, recreate)
             assert embedder is not None

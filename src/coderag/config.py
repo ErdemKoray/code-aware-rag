@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # Chunker: a chunk whose text is longer than this many UTF-8 bytes gets split.
     max_chunk_bytes: int = Field(default=4_000, gt=0)
 
+    # The most a repository may be to be indexed (S24), checked before anything is sent: its
+    # Python and documentation files, their bytes, and the embedding tokens of an index made from
+    # nothing. The FastAPI repository has about 830 files, 4.6 MB and 1.1 million tokens.
+    repo_max_files: int = Field(default=5_000, gt=0)
+    repo_max_bytes: int = Field(default=20_000_000, gt=0)
+    repo_max_tokens: int = Field(default=2_000_000, gt=0)
+
     # Embeddings (Voyage AI). The dimension is always sent, so it does not depend on the model's
     # default. The limits are those of an account without a payment method (3 requests and 10 000
     # tokens a minute, as the service states them); with one, raise them to 2 000 and 3 000 000.

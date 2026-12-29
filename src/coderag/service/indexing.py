@@ -30,6 +30,10 @@ class IndexRefused(Exception):
     """A run was refused before anything was sent (a message without secrets)."""
 
 
+class RepoTooLarge(IndexRefused):
+    """The repository is over a limit of its size."""
+
+
 @dataclass(frozen=True, slots=True)
 class DryRun:
     files: int

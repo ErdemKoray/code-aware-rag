@@ -4,6 +4,9 @@
 collection as before (`service.indexing`), the sections of the Markdown documentation into its
 documentation collection with a manifest of their own, and what became of every file is recorded
 in the registry. The settings are those of the one repository (`coderag.repos`).
+
+A repository over a size limit (`REPO_MAX_FILES`, `REPO_MAX_BYTES`, `REPO_MAX_TOKENS`, S24) is
+refused while it is read, before anything is sent.
 """
 
 from collections import Counter
@@ -18,6 +21,8 @@ from coderag.chunking.model import Chunk
 from coderag.config import Settings
 from coderag.coverage import FileCoverage, Reason, Tier, cover
 from coderag.embed.base import Embedder
+from coderag.embed.text import embedding_text
+from coderag.embed.tokens import estimate_tokens
 from coderag.graph.build import SourceFile, read_repository
 from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore
@@ -26,6 +31,7 @@ from coderag.service.indexing import (
     DryRun,
     IndexOutcome,
     IndexRefused,
+    RepoTooLarge,
     plan_dry_run,
     run_index,
 )
@@ -81,8 +87,11 @@ def read_sources(
     include_tests: bool = True,
     include_docs: bool = True,
 ) -> Sources:
+    """What there is to index. `RepoTooLarge` when it is over a limit: the size is checked before
+    a file is parsed."""
     root = settings.repo_path if root is None else root
     entries = cover(root, settings.max_file_size_bytes)
+    _check_size(settings, entries, include_docs)
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
     code = select_chunks(files, include_tests=include_tests)
     documents: list[Chunk] = []
@@ -91,6 +100,7 @@ def read_sources(
             if entry.tier is Tier.DOCS:
                 data = (root / entry.path).read_bytes()
                 documents += chunk_markdown(data, entry.path, settings.max_chunk_bytes, root)
+    _check_estimate(settings, [*code, *documents])
     made = Counter(chunk.path for chunk in (*code, *documents))
     tests = set() if include_tests else {file.path for file in files if file.is_test}
     coverage = [
@@ -100,6 +110,31 @@ def read_sources(
         for entry in entries
     ]
     return Sources(root, files, code, documents, coverage, include_docs)
+
+
+def _check_size(settings: Settings, entries: Sequence[FileCoverage], include_docs: bool) -> None:
+    wanted = (Tier.CODE, Tier.DOCS) if include_docs else (Tier.CODE,)
+    read = [entry for entry in entries if entry.tier in wanted]
+    if len(read) > settings.repo_max_files:
+        raise RepoTooLarge(
+            f"the repository has {len(read)} files to index, more than the "
+            f"{settings.repo_max_files} allowed (REPO_MAX_FILES)"
+        )
+    size = sum(entry.size_bytes or 0 for entry in read)
+    if size > settings.repo_max_bytes:
+        raise RepoTooLarge(
+            f"the files to index hold {size} bytes, more than the {settings.repo_max_bytes} "
+            "allowed (REPO_MAX_BYTES)"
+        )
+
+
+def _check_estimate(settings: Settings, chunks: Sequence[Chunk]) -> None:
+    tokens = sum(estimate_tokens(embedding_text(chunk)) for chunk in chunks)
+    if tokens > settings.repo_max_tokens:
+        raise RepoTooLarge(
+            f"indexing the repository takes about {tokens} embedding tokens, more than the "
+            f"{settings.repo_max_tokens} allowed (REPO_MAX_TOKENS)"
+        )
 
 
 def _store(client: QdrantClient, settings: Settings, dim: int, model: str) -> ChunkStore | None:
