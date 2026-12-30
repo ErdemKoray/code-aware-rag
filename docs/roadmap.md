@@ -42,10 +42,16 @@ geçirilir.
 - **S30 (bağlayıcı) — elle yazılmış SQL:** OpenStudy ve bucketwise-planner ORM kullanmıyor, SQL'i elle yazıyor. Veri
   erişimi halkası için SQL metinlerinden tablo adı çıkarma S30'un planında ele alınacak.
 - **S30 (bağlayıcı) — S28 çıkarıcılarının bilinen hataları** (test seti: isabet %58, hedef %95; yakalama %89, hedef %80;
-  ayrıntı `eval/README.md`): istemcinin tabanı tarayıcıda ve sunucuda farklıysa her çağrı iki adresle geliyor; bağlayıcı
-  tarayıcıdakini seçmeli ya da ikisini tek çağrı saymalı. React bileşenine özellik olarak verilen yol
+  ayrıntı `eval/README.md`): istemcinin tabanı tarayıcıda ve sunucuda farklıysa her çağrı iki adresle geliyor (aşağıdaki
+  1. karar). React bileşenine özellik olarak verilen yol
   (`<Form path="..." />`) izlenmiyor. Varsayılanı olan parametre tek değer sayılıyor. `method: request.method` GET
-  okunuyor. RTK Query (`fetchBaseQuery`), `EventSource` ve `WebSocket` tanınmıyor. Düzeltmeler için yeni bir kör test seti gerekir.
+  okunuyor. RTK Query (`fetchBaseQuery`), `EventSource` ve `WebSocket` tanınmıyor.
+- **S30 (bağlayıcı) — S28 sonucundan çıkan kararlar** (sahibinin kararı):
+  1. **Bir çağrı tek kayıt üretir.** Çağrının diğer olası adresleri ayrı kayıt olmaz, aynı kayıtta aday olarak durur.
+  2. **İsabet yeni bir kör setle ölçülür.** S28'in test seti (easy-quick-form, HireNest) artık kör değil; çıkarıcılar
+     düzeltilirse sonuç onunla kanıtlanamaz.
+  3. **Bağlar soruya göre izlenerek bağlama girer.** Her sonuca sabit sayıda komşu eklemek yetmedi (S28: satır bazında ui
+     75/101, eşik 80); hangi bağın izleneceğini soru belirlemeli.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?
@@ -54,7 +60,7 @@ geçirilir.
   kararı da S32'nin.
 - **S32 (değerlendirme) — ön uç bağları:** S28'de `CONTEXT_LINKS` kuralı geçilmedi (satır bazında ui 75/101, eşik 80), varsayılan
   `names` kaldı. En iyi kol `requests`: 11/45 zincir, 172/238 dosya, ui 93/101 dosya. Kalan eksikler sıralamayla değil, bağı
-  soruya göre seçmekle ya da bağlam bütçesiyle çözülür (S31 izleyicisinin işi); S32 bu kolu yeni bir kuralla yeniden değerlendirebilir.
+  soruya göre seçmekle ya da bağlam bütçesiyle çözülür (S30, 3. karar); S32 bu kolu yeni bir kuralla yeniden değerlendirebilir.
 - **S44 (kullanıcı repoları ve webhook) — indekslerken eski indeksten okuma:** GitHub push ile artımlı
   indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
   okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi
