@@ -72,6 +72,7 @@ Retrieval on a hand-built question set; answers by Claude Haiku 5.5 unless noted
 | **Held-out** choice of the default (25 questions, rule fixed beforehand) | filling the token budget with more results: **3.98 → 4.30** (+0.32, 95% interval +0.04 to +0.62) | [held-out](reports/heldout.md) |
 | **Another repository**, [click](https://github.com/pallets/click) (10 questions, same settings) | hybrid Hit@10 10/10, correctness 3.8–4.0 | [second repository](reports/second-repo.md) |
 | **Documentation** (16 installation and architecture questions, FastAPI and click) | documentation search: expected file in the top 5 for **16/16**, MRR 0.94; added on top of the code, correctness on these questions **2.38 → 4.16**, and no worse on the 85 code and held-out questions | [search](reports/docs_context.md), [answers](reports/docs_answers.md) |
+| **From the browser to the database** (45 questions about user flows, three repositories with a TypeScript front end and a .NET, Python or Node back end) | every required file reaches the context for **10/45** questions, 71% of the required files do (pages 89%, routes 60%, data access 58%); correctness 3.68, from memory 1.02. The baseline the next sprints start from | [cross-stack baseline](reports/cross_stack.md) |
 
 What the numbers say:
 

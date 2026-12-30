@@ -525,6 +525,22 @@ Tests use `TestClient` with the fake embedder and generator; no request leaves t
 
 `rag heldout` chooses between four settings on 25 questions that no setting was ever chosen on ([eval/heldout.jsonl](../eval/heldout.jsonl)). The rule that reads the result is committed **before** the measurement. The held-out set is never used to choose a setting ([eval/README.md](../eval/README.md) has the rule and the record of its uses). Results: [reports/heldout.md](../reports/heldout.md); decisions and spending: [notes/sprint-19.md](../notes/sprint-19.md).
 
+### Cross-stack questions
+
+45 questions about user flows that run from the browser to the database, on three pinned repositories (.NET, Python and Node back ends, each with a TypeScript front end), with the required and the helpful files of each by layer: `ui`, `api`, `service`, `data` ([eval/cross_stack.jsonl](../eval/cross_stack.jsonl)). How they were written and checked, the measures and the 24 held-out questions, which have not been measured: [eval/README.md](../eval/README.md#the-cross-stack-set-cross_stackjsonl-cross_stack_heldoutjsonl). Results: [reports/cross_stack.md](../reports/cross_stack.md); decisions and spending: [notes/sprint-27.md](../notes/sprint-27.md).
+
+```powershell
+git -c core.autocrlf=false clone https://github.com/OpenStudy-dev/OpenStudy data/repos/openstudy   # and check out the commit of eval/README.md
+uv run rag repo add openstudy data/repos/openstudy --scope all
+uv run rag index --repo openstudy                                    # the three together: 1.75 million embedding tokens
+uv run python -m coderag.eval.cross_stack_run contexts               # what reaches the context, by layer
+uv run python -m coderag.eval.cross_stack_run answers --max-usd 0.28 # answered once, judged twice
+uv run python -m coderag.eval.cross_stack_run memory --max-usd 0.05  # the same questions without a context
+uv run python -m coderag.eval.cross_stack_run report
+```
+
+`contexts` measures today's context, the first ten search results alone, and today's context with the sections of YAML, JSON and SQL, on top or inside the budget. No default was chosen from it. `scripts/isolated_session.py` runs the `claude -p` sessions that wrote and checked the questions without anything of this project in view.
+
 ### Sparse (word) search
 
 The sparse channel looks for the words of the query in the words of the chunks, which is what finds an exact identifier. It is computed on this machine; the embedding service is not involved.
@@ -691,8 +707,11 @@ src/coderag/
     docs_golden.py # loads and checks the documentation golden set
     docs_context.py # measures how documentation should enter the context
     docs_answers.py # answers with and without documentation, judged and compared
-eval/             # golden, held-out, click and documentation question sets (expected files and symbols, key points), identifier queries
-reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md); reports/eval/ holds the evaluation runs
+    cross_stack.py # the cross-stack questions: places by layer, checks, the rule when writer and auditor differ
+    cross_stack_run.py # their baseline: contexts, answers, answers from memory
+    cross_stack_report.py # the report of the baseline
+eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
+reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 docs/             # this reference, the adapter contract, the roadmap
 notes/            # sprint notes and design decisions (in Turkish)
