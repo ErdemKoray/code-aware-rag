@@ -335,9 +335,11 @@ results or the layers of this program's index.
 - otherwise it is left out.
 
 The arbiter is asked about every file that exactly one of the two calls required. A file nobody
-calls required is helpful when either names it (it does not enter the main measure). When both name a file
-in different layers, the arbiter's layer counts if it is one of the two, otherwise the writer's. The
-lines are those of the writer when it has the place, otherwise the auditor's. A key point the arbiter
+calls required is helpful when either names it (it does not enter the main measure). Layers are decided the
+same way: a file belongs to a layer when at least two of the three put it there, and when no layer has two,
+to those of the writer (of the auditor, when only the auditor names the file); the arbiter is therefore
+also asked about the files both call required and put into different layers. (Changed before the first
+audit: a file can play two parts, and the first wording let the arbiter name only one.) The lines are those of the writer when it has the place, otherwise the auditor's. A key point the arbiter
 finds not shown by its lines is dropped; with fewer than 3 left the question is replaced.
 
 **A question is replaced** by a new one of a new writer session, which goes through the same steps, when the
