@@ -149,8 +149,8 @@ MINIFIED_AVERAGE = 200
 MINIFIED_FROM = 2_000
 LONGEST_LINE = 10_000
 _MINIFIABLE = _set("javascript typescript css html")
-# Every configuration file in JSON of the real repository has less than 7 kB; from 8 to 220 kB there
-# are only exported dashboards and lists.
+# The largest configuration in JSON of the real repository has 16 kB, the next one 7 kB. Its
+# exported dashboards have 8 to 220 kB; two thirds of them are above this.
 JSON_BYTES = 20_000
 SECTION_BYTES = 100_000  # of any other file that is not code
 RECORDS = 20  # a list this long that is most of its file is a table

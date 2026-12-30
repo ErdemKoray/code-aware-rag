@@ -86,8 +86,8 @@ def test_a_content_speaks_against_a_file(path: str, data: bytes, reason: Reason 
 def test_json_of_the_fixture_is_configuration_or_data() -> None:
     """Where the line runs (notes/sprint-26.md, K13). A list of alike records is a table whatever
     its size, a translation is known by its folder, and settings are read. The size decides only
-    for what is left: 20 kB is about three times the largest configuration file of the real
-    repository, and two thirds of its exported dashboards (8 to 220 kB) are above it."""
+    for what is left: 20 kB is above every configuration file of the real repository (the largest
+    has 16 kB), and two thirds of its exported dashboards (8 to 220 kB) are above it."""
     judged = {}
     for file in ROOT.rglob("*.json"):
         path = file.relative_to(ROOT).as_posix()
