@@ -1,13 +1,13 @@
 # The adapter contract
 
-Version **1.0** · code: `src/coderag/adapters/` · tests every adapter must pass:
+Version **1.1** · code: `src/coderag/adapters/` · tests every adapter must pass:
 `tests/adapter_contract.py`
 
 An adapter is what makes the program understand one language, and the frameworks used in it. This page
 says what an adapter gives, in which form, and what it must never do. It is for whoever writes the next
 one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the reference.
 
-- [Core and adapter](#core-and-adapter)
+- [Core and adapter](#core-and-adapter) · [The three layers](#the-three-layers)
 - [The parts of an adapter](#the-parts-of-an-adapter)
 - [Reading a file](#reading-a-file)
 - [Linking a project](#linking-a-project)
@@ -24,14 +24,36 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 |---|---|---|
 | Files | the walk, `.gitignore`, size limits, tiers, the record of every file | which files it reads (`claims`) |
 | Chunks | ids, embedding text, storage, search, context, citations | where a file is cut, names, signatures |
-| Symbols | *(S26)* definitions found by their syntax node | exact qualified names, kinds, aliases |
-| Calls | *(S26)* edges by name only | names resolved through imports, bases and scopes |
+| Symbols | definitions found by their syntax node | exact qualified names, kinds, aliases |
+| Calls | edges by name only, and none for a method called on an object | names resolved through imports, bases and scopes |
 | Concepts | nothing | endpoints, API calls, bindings, data access |
 
 **Only chunks are required.** A reading that holds nothing but chunks is valid: it can be indexed,
 searched and cited, and the graph has a row for the file and nothing else. That is how a language without
-an adapter gets its basic support: the universal core of S26 is one more reader behind the same contract.
-Until then such files are recorded as `unsupported_language`, as before.
+an adapter gets its basic support: the readers of the universal core (S26) stand behind the same contract.
+
+### The three layers
+
+In a repository of the scope `all`, every text file goes to the first layer that claims it
+(`coderag.adapters.registry.reader_for`):
+
+| Layer | Readers | What they give |
+|---|---|---|
+| Adapter | `python-ast`, `markdown-sections` | everything the adapter of the language knows |
+| Basic | `basic-typescript`, `basic-javascript`, `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
+| Sections | `yaml-sections`, `json-sections`, `sql-statements`, `dockerfile-stages`, `text-blocks` | chunks of the kind `section`, in a collection of their own |
+
+**An adapter always wins.** Writing one for a language takes its files away from the basic reader; nothing
+has to be switched off. In the scope `adapters` only the first layer reads.
+
+A basic reader is one table (`Spec` in `adapters/basic/languages.py`): the node types of definitions and
+bodies, queries for calls, bases and local names. It follows no import and knows no type. A name leads to
+the definition of the same file, else to the only one of the language; with several it stays open. A method
+called on an object (`orders.save()`) always stays open: in a sample of a real repository only about half of
+the unique names were the method that was meant.
+
+The files these layers never see are listed under [Coverage](reference.md#coverage). Secrets are masked before
+any of them reads a file.
 
 ## The parts of an adapter
 
@@ -65,7 +87,10 @@ class Extractor(Protocol):
 `capabilities` tells "there is no data access here" from "nobody looked". An extractor never gives a fact
 of a concept it does not declare. What an adapter covers is what its extractors cover.
 
-No adapter is ever given a file that may hold secrets (`.env` and the like).
+An adapter may also have `grammars` (since 1.1): the names of the packages its grammars come from. Their
+installed versions become part of the version that is kept with every file.
+
+No adapter is ever given a file that is known to hold secrets (`.env` and the like).
 
 ## Reading a file
 
@@ -87,8 +112,8 @@ imports, references and facts, resolved, and the facts that only several files t
 **The unit is a project, not a repository.** A name means something inside the package that a
 `pyproject.toml`, `package.json` or `.csproj` describes, and a repository can hold several of these.
 `Project` has a `root` (relative to the repository, empty for all of it), a `manifest` and its readings.
-In S25 every repository is one Python unit with an empty root; finding the units is work for S26 and
-later. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
+Today all the files of one adapter are one unit with an empty root; finding the units is work for S28 and
+S29. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
 work but the linker's of S30 and S31, which reads the records described here.
 
 - **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
@@ -258,6 +283,11 @@ The others say why there is none: `instance`, `local`, `variable`, `chained`, `o
 - **An adapter and an extractor** have a whole number each. It goes up when the same file gives another
   reading or other links than before.
 
+**The versions are kept with every file** (S26), in the manifests and in the graph: reader, extractors,
+grammar packages, chunk size and, in the scope `all`, the rules for masking and for leaving files out. When
+one of them is another now, searches, answers and `GET /repos/{repo}` say that the index is **stale**, and the
+next `rag index` reads those files again. It is never done by itself, because it can cost embedding tokens.
+
 ## When a file changes
 
 `read` depends on one file and `link` on all of them, and that decides what has to be done again:
@@ -384,10 +414,11 @@ Where it strains:
 | | Used from |
 |---|---|
 | Endpoint and Binding, by `fastapi` | S25 |
-| Several project units in a repository; readers for languages without an adapter; file names of tests per language | S26 |
+| Readers for languages without an adapter; file names of tests per language; the kinds `interface`, `struct` and `enum` | S26 |
+| Several project units in a repository | S28 |
 | ApiCall and Mount; tables for them in the graph | S28 |
-| DataAccess; Binding with `provide`, `key` and `lifetime`; the kinds `interface`, `struct` and `enum` | S29 |
+| DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
 | `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
 
-The graph keeps its schema of version 1: endpoints fill `routes` and FastAPI's bindings fill `depends`. The
-versions of the readers are not stored yet, so a new version of an adapter needs `rag graph-build`.
+The graph has schema version 2, which added the table of readers: endpoints fill `routes` and FastAPI's
+bindings fill `depends`. A graph of version 1 can still be read; it counts as stale.

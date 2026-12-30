@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ErdemKoray/code-aware-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ErdemKoray/code-aware-rag/actions/workflows/ci.yml)
 
-Ask questions about a Python codebase and get answers that cite `file:line`. Code is split along its syntax tree instead of every N lines, stored in a vector index and a symbol graph, and answered by Claude from that context only. Several repositories can be kept side by side, and their Markdown documentation is indexed too. Developed and measured on the [FastAPI](https://github.com/fastapi/fastapi) source (tag `0.143.0`).
+Ask questions about a Python codebase and get answers that cite `file:line`. Code is split along its syntax tree instead of every N lines, stored in a vector index and a symbol graph, and answered by Claude from that context only. Several repositories can be kept side by side, and their Markdown documentation is indexed too. Repositories in other languages have [basic support](docs/reference.md#what-is-read). Developed and measured on the [FastAPI](https://github.com/fastapi/fastapi) source (tag `0.143.0`).
 
 ## Example
 
@@ -80,7 +80,9 @@ What the numbers say:
 
 ## Limits
 
-- **Python code only**, with its Markdown documentation in English. Settings were tuned on one repository; one other was checked, with 10 questions.
+- **Measured on Python code only**, with its Markdown documentation in English. Settings were tuned on one repository; one other was checked, with 10 questions.
+- **Other languages have basic support, not measured yet.** TypeScript, JavaScript, C#, Java, Go, Rust, PHP and Ruby are cut at their definitions and tied by name, without imports or types. YAML, JSON, SQL, Dockerfiles and other text are cut into sections that are searched only on request (`--sources sections`).
+- **Masking of secrets is a safety net, not a guarantee.** Known key formats and values under telling names are taken out before anything is sent; a secret under a harmless name is not recognised. Repositories read as Python and Markdown only (scope `adapters`) are not masked.
 - **The documentation result rests on 16 questions** whose writer was not blind to the project, so it flatters the method.
 - **Small samples, no human scoring.** Questions, key points and judgements come from Claude models ([how far the judge can be trusted](reports/judge-reliability.md)).
 - **The call graph has no types:** `client.get()` on an instance is not tied to a definition. Route and `Depends` enrichment only helps FastAPI-style code.
@@ -117,7 +119,7 @@ uv run rag serve                                            # web page and HTTP 
 Claude spending is capped by default: $0.50 a day and $5 a month for `ask` and the API, counted apart from evaluation runs ([spend limits](docs/reference.md#spend-limits)). Another repository is registered and then named with `--repo` ([how](docs/reference.md#repositories)):
 
 ```bash
-uv run rag repo add click data/repos/click
+uv run rag repo add click data/repos/click   # reads every text file; --scope adapters: Python and Markdown only
 uv run rag index --repo click
 uv run rag ask --repo click "What does the version option rely on?"
 ```
