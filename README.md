@@ -81,8 +81,9 @@ What the numbers say:
 
 ## Limits
 
-- **Measured on Python code only**, with its Markdown documentation in English. Settings were tuned on one repository; one other was checked, with 10 questions.
-- **Other languages have basic support, not measured yet.** TypeScript, JavaScript, C#, Java, Go, Rust, PHP and Ruby are cut at their definitions and tied by name, without imports or types. YAML, JSON, SQL, Dockerfiles and other text are cut into sections that are searched only on request (`--sources sections`).
+- **Settings were chosen on Python code only**, with its Markdown documentation in English. They were tuned on one repository; one other was checked, with 10 questions.
+- **TypeScript and JavaScript: calls to the API are found, with errors.** On 92 labelled calls of two repositories never seen before, 89% were found with the right method and path, but only 58% of the calls given were right (mostly a second, server-side address for a call that was also given correctly). The links between front-end files are in the graph but not followed in contexts: they did not pass the [rule](eval/README.md#may-the-new-links-enter-the-context) fixed beforehand.
+- **Other languages have basic support, not measured yet.** C#, Java, Go, Rust, PHP and Ruby are cut at their definitions and tied by name, without imports or types. YAML, JSON, SQL, Dockerfiles and other text are cut into sections that are searched only on request (`--sources sections`).
 - **Masking of secrets is a safety net, not a guarantee.** Known key formats and values under telling names are taken out before anything is sent; a secret under a harmless name is not recognised. Repositories read as Python and Markdown only (scope `adapters`) are not masked.
 - **The documentation result rests on 16 questions** whose writer was not blind to the project, so it flatters the method.
 - **Small samples, no human scoring.** Questions, key points and judgements come from Claude models ([how far the judge can be trusted](reports/judge-reliability.md)).

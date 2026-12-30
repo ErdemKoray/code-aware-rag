@@ -52,6 +52,9 @@ geçirilir.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.
+- **S32 (değerlendirme) — ön uç bağları:** S28'de `CONTEXT_LINKS` kuralı geçilmedi (satır bazında ui 75/101, eşik 80), varsayılan
+  `names` kaldı. En iyi kol `requests`: 11/45 zincir, 172/238 dosya, ui 93/101 dosya. Kalan eksikler sıralamayla değil, bağı
+  soruya göre seçmekle ya da bağlam bütçesiyle çözülür (S31 izleyicisinin işi); S32 bu kolu yeni bir kuralla yeniden değerlendirebilir.
 - **S44 (kullanıcı repoları ve webhook) — indekslerken eski indeksten okuma:** GitHub push ile artımlı
   indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
   okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi

@@ -2,10 +2,21 @@
 
 import pytest
 
+from coderag.config import Settings
 from coderag.eval.cross_stack import Layer
 from coderag.eval.cross_stack_report import load_contexts
 from coderag.eval.cross_stack_run import ArmRecord, ContextRecord, PlaceFound
-from coderag.eval.front_links import BASELINE, TODAY, checks, moved, render, winner
+from coderag.eval.front_links import (
+    BASELINE,
+    RECORDS,
+    REPORT,
+    TODAY,
+    checks,
+    moved,
+    render,
+    winner,
+)
+from coderag.graph.related import LINKS
 
 SIZES = {Layer.UI: 101, Layer.API: 53, Layer.SERVICE: 48, Layer.DATA: 57}
 
@@ -66,3 +77,12 @@ def test_the_report_says_what_came_and_what_went():
     text = render({"names": names, "resolved": resolved, "requests": arm(ui=80, ui_lines=80)})
     assert "| ui by lines | 80 | **75** | 85 | 80 |" in text
     assert "The rule gives `CONTEXT_LINKS=resolved`" in text
+
+
+def test_the_committed_records_keep_the_baseline_and_give_the_default(monkeypatch):
+    monkeypatch.delenv("CONTEXT_LINKS", raising=False)
+    arms = {name: load_contexts(RECORDS / f"{name}.json") for name in LINKS}
+
+    assert (RECORDS / "names.json").read_text("utf-8") == BASELINE.read_text("utf-8")
+    assert render(arms) == REPORT.read_text(encoding="utf-8")
+    assert Settings(_env_file=None).context_links == winner(arms) == "names"

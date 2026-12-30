@@ -46,6 +46,23 @@ temel okuyucunun isimle kurduğu bağlar ayrı tabloda (`name_calls`) durur. Ada
 olarak grafikte kalır. Ayar yalnız bağlam genişletmesinin hangisini izlediğini seçer. Python, Go gibi diğer diller ayarı fark etmez. FastAPI
 raporunda yalnız şema numarası (2 → 3) değişti.
 
+**K9. Yeni bağlar bağlama girmiyor: `CONTEXT_LINKS=names`.** `names` S27 bağlamlarıyla bayt bayt aynı çıktı. İki turda hiçbir kol kuralı geçmedi.
+
+| | Eşik | `names` | `resolved` | `requests` 1. tur | `requests` 2. tur |
+|---|---:|---:|---:|---:|---:|
+| tam zincir (45) | 10 | 10 | 10 | 10 | 11 |
+| dosya (238) | 169 | 169 | 169 | 169 | 172 |
+| ui dosya (101) | 90 | 90 | 91 | 91 | 93 |
+| **ui satır (101)** | **80** | 75 | 74 | 74 | **75** |
+| api / service / data dosya | 31 / 33 / 32 | 32 / 34 / 33 | 31 / 34 / 33 | 31 / 34 / 33 | 31 / 34 / 34 |
+
+1\. turdan sonra tek değişiklik: istek göndermeyen hook'lar (`useDocumentTitle`) artık istek gönderenlerle (`useSignup`) aynı sırada değil,
+onlardan sonra. Nedeni golden sette `o01` sorusunda görüldü.
+
+**K10. Üçüncü tur koşulmadı.** Eksik kalan yerler ya on sonucun hiçbirine bağlı değil, ya bütçe dolduğu için dışarıda, ya da bileşen birden
+çok istek fonksiyonu çağırıyor ve hangisinin gerektiğini yalnız soru söylüyor. Sıralama bunları çözmez. Bütçeyi ya da sonuç başına parça sayısını
+değiştirmek kuralın dışında; üçüncü tur eşiği kovalamak olurdu. S32 için yol haritasına not düşüldü.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -57,3 +74,33 @@ raporunda yalnız şema numarası (2 → 3) değişti.
 | `cfaed6b` | TypeScript/JavaScript adaptörü ve altı çıkarıcı; geliştirme seti 203/204 |
 | `e316e1c` | Test setinin tek ölçümü: isabet 82/141 (%58), yakalama 82/92 (%89) |
 | `1ef2a26` | Grafik şeması 3: ön uç olguları, nesne içi fonksiyonlar, isimle bağ; `CONTEXT_LINKS` ayarı |
+| `38f1128` | Üç bağ ayarını ölçen araç; kural kodda ve testli |
+| `b516a4d` | 1. tur: iki kol da geçmedi |
+| `903aa9c` | 2. tur: istek gönderen önce; yine geçmedi, varsayılan `names` |
+| (bu commit) | FastAPI/click denetimi, raporlar ve belgeler |
+
+## 3. Denetimler
+
+- **FastAPI ve click:** parity 126.531 değer, 0 fark. Üreticiler 40.115 satır, 0 farklı dosya; yeni tablolar ikisinde de boş.
+  `rag index --dry-run` yapılacak iş bulmadı.
+- **Dizinler:** tempo, OpenStudy ve bucketwise güncellendi; yalnız grafikler yeniden kuruldu, `--max-tokens 0` ile 0 token.
+- **Testler:** tam paket yerelde koşmadı (sahibinin kararı). Değişen modüllerin testleri tek süreçte, Python 3.14 ile geçti. 3.12 yerelde
+  denenmedi; iki sürümün tam paketi CI'da.
+- **CI:** GitHub Actions kuyruğu bu sprintte ilerlemedi; bu satır yazılırken sprintin hiçbir koşusu sonuç vermemişti.
+
+## 4. Harcama
+
+| | Sınır | Harcanan |
+|---|---:|---:|
+| Voyage | 8.000 token | **0** |
+| Claude API | 0 $ | **0 $** |
+
+Etiketleme oturumları abonelikle, ortamda API anahtarı olmadan çalıştı.
+
+## 5. Sınırlar
+
+- Test seti iki küçük repo ve tek istemci biçimi (`axios`); yanlışların 55'i tek bir dosyadaki koşullu tabandan geliyor.
+- Geliştirme setini çıkarıcıyı yazan oturum etiketledi; %99,5 bu yüzden az şey söyler.
+- Cevap yazılmadı: yeni bağların doğruluğa etkisi bilinmiyor, yalnız bağlama ne girdiği ölçüldü.
+- Çıkarıcıların bilinen hataları düzeltilmedi (K7); düzeltme için yeni bir kör set gerekir.
+- `names` için ikinci bir bağ kümesi tutulduğundan ön uç dosyalarının çağrıları grafikte iki kez duruyor.

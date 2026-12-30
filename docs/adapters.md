@@ -39,12 +39,14 @@ In a repository of the scope `all`, every text file goes to the first layer that
 
 | Layer | Readers | What they give |
 |---|---|---|
-| Adapter | `python-ast`, `markdown-sections` | everything the adapter of the language knows |
-| Basic | `basic-typescript`, `basic-javascript`, `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
+| Adapter | `python-ast`, `markdown-sections`, `typescript` (also JavaScript, TSX and JSX) | everything the adapter of the language knows |
+| Basic | `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
 | Sections | `yaml-sections`, `json-sections`, `sql-statements`, `dockerfile-stages`, `text-blocks` | chunks of the kind `section`, in a collection of their own |
 
 **An adapter always wins.** Writing one for a language takes its files away from the basic reader; nothing
-has to be switched off. In the scope `adapters` only the first layer reads.
+has to be switched off. In the scope `adapters` only the adapters of Python
+and Markdown read. The tables of the basic reader for TypeScript and JavaScript are still used: the adapter takes its
+chunks from them, and the calls tied by name (`CONTEXT_LINKS=names`).
 
 A basic reader is one table (`Spec` in `adapters/basic/languages.py`): the node types of definitions and
 bodies, queries for calls, bases and local names. It follows no import and knows no type. A name leads to
@@ -446,5 +448,5 @@ bindings fill `depends`. Version 3 added:
 | `named_files`, `name_calls` | the files an adapter reads that have, beside the resolved calls, calls tied by name alone, and those calls: what `CONTEXT_LINKS=names` follows |
 | `api_calls`, `mounts`, `ui_units`, `ui_routes` | the facts of a front end; a call that is not resolved is kept with the reason in `open`, and `final` marks the calls that count |
 
-They are empty for a repository without TypeScript or JavaScript. A graph of version 1 or 2 can still be read;
-it counts as stale.
+They are empty for a repository without TypeScript or JavaScript. A graph of version 1 or 2 can still be read:
+one of version 1 is built again with the next index run, one of version 2 when a file or its reader has changed.

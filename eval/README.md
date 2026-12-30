@@ -42,6 +42,7 @@ A number seen once is no longer unseen, so every use is listed here:
 | 25 | did the adapter contract change any result? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 | 26 | did the universal core change any result of FastAPI or click? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 | 27 | did the new repositories, the question set and its measurement change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values |
+| 28 | did the front-end adapter change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values; what the index and the graph are made of is the same too |
 
 **Rule of sprint 27, committed before measuring.** The sprint adds three repositories, a question set and
 its measurement; it changes nothing that search, context or answers give. Once, at its end,
@@ -558,6 +559,28 @@ numbers in the sprint notes; between them the cause of a loss may be looked for 
 sprint 27 is not used, so a winner is provisional until sprint 32 confirms it there. No answer is written: the
 budget for the Claude API is $0, so correctness is not measured again.
 
+**Result** ([report](../reports/front_links.md)). `names` gave the baseline byte for byte. **No arm passed in two rounds, so
+the default of `CONTEXT_LINKS` stays `names`**; the links are in the graph and can be followed by setting it.
+
+| | At least | `names` | `resolved` | `requests`, round 1 | `requests`, round 2 |
+|---|---:|---:|---:|---:|---:|
+| full chains (45) | 10 | 10 | 10 | 10 | 11 |
+| files (238) | 169 | 169 | 169 | 169 | 172 |
+| ui files (101) | 90 | 90 | 91 | 91 | 93 |
+| **ui by lines (101)** | **80** | 75 | 74 | 74 | **75** |
+| api files (53) | 31 | 32 | 31 | 31 | 31 |
+| service files (48) | 33 | 34 | 34 | 34 | 34 |
+| data files (57) | 32 | 33 | 33 | 33 | 34 |
+
+- **Between the rounds** one thing was changed: in `requests` a hook that sends nothing (`useDocumentTitle`) stood
+  level with one that does (`useSignup`). Now what sends a request comes first, then the other hooks.
+- **Why there was no third round.** The places still missing are not linked to any of the ten results, or the
+  results fill the budget before the link is reached, or a component calls several functions that send requests and only
+  the question says which one is meant. Order alone settles none of these; the budget, the number of chunks for
+  each result and a choice by the question are outside this rule.
+- **A cost of the links:** a function of an object (`api.login`) is shown with the chunk it stands in, which can be large and
+  push other code out.
+
 ### FastAPI and click
 
 Both stay in the scope `adapters`, which is Python and Markdown whatever adapters there are. At the end
@@ -567,6 +590,9 @@ Both stay in the scope `adapters`, which is Python and Markdown whatever adapter
 the graph are allowed there only when they are **empty** for both repositories; `rag index --dry-run` must have nothing to do.
 *All the same:* the sprint changed no result. *Any difference:* its cause is looked for in the makers and on the
 golden sets only and the code is corrected; nothing is indexed again to make it go away.
+
+**Result: all the same.** 126,531 values, 0 differences; 40,115 lines of the makers, 0 files differ; the new tables are empty for
+both; `rag index --dry-run` has nothing to do.
 
 ## Schema
 
