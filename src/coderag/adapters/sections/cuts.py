@@ -47,6 +47,10 @@ class Lines:
         return len(self.raw)
 
     def size(self, first: int, last: int) -> int:
+        """The bytes of a range without the blank lines above it, which no chunk keeps: a file
+        whose lines only move is cut as before."""
+        while first < last and not self.raw[first - 1].strip():
+            first += 1
         return sum(len(line) + 1 for line in self.raw[first - 1 : last])
 
 

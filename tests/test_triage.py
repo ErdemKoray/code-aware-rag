@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import pytest
+from polyglot import ROOT
 
 from coderag.coverage import FileCoverage, Tier, cover
 from coderag.redact import is_secret_file
@@ -80,6 +81,32 @@ def rows(number: int, width: int = 1) -> bytes:
 def test_a_content_speaks_against_a_file(path: str, data: bytes, reason: Reason | None) -> None:
     assert by_name(path) is None
     assert by_content(path, data) is reason
+
+
+def test_json_of_the_fixture_is_configuration_or_data() -> None:
+    """Where the line runs (notes/sprint-26.md, K13). A list of alike records is a table whatever
+    its size, a translation is known by its folder, and settings are read. The size decides only
+    for what is left: 20 kB is about three times the largest configuration file of the real
+    repository, and two thirds of its exported dashboards (8 to 220 kB) are above it."""
+    judged = {}
+    for file in ROOT.rglob("*.json"):
+        path = file.relative_to(ROOT).as_posix()
+        judged[path] = by_name(path) or by_content(path, file.read_bytes())
+    assert judged == {
+        "api/appsettings.json": None,
+        "api/flags.json": None,
+        "web/package.json": None,
+        "web/src/countries.json": R.DATA,
+        "web/src/locales/tr.json": R.DATA,
+    }
+    settings = {f"key{n}": {"on": True, "name": "x" * 40} for n in range(100)}
+    small = json.dumps(settings, indent=1).encode()
+    assert len(small) < JSON_BYTES and by_content("flags.json", small) is None
+    large = json.dumps(
+        settings | {f"more{n}": settings["key0"] for n in range(200)}, indent=1
+    ).encode()
+    assert len(large) > JSON_BYTES and by_content("flags.json", large) is R.DATA
+    assert by_content("appsettings.json", large) is None  # known by its name
 
 
 # --- the whole walk -------------------------------------------------------------------------------

@@ -301,7 +301,7 @@ def test_the_report_names_language_layer_and_reason(shop, client) -> None:
     assert rows["csharp"]["basic"] == rows["csharp"]["files"] == 4
     assert rows["yaml"]["sections"] == rows["yaml"]["files"] - 1  # the one with the secret
     assert rows["yaml"]["masked"] > 5
-    assert shown["reasons"] == {"secret": 1, "secret_file": 1}
+    assert shown["reasons"] == {"data": 2, "secret": 1, "secret_file": 1}
     assert shown["files"] == len(recorded()) == sum(row["files"] for row in rows.values())
 
     body = client.get("/repos/shop/coverage").json()
