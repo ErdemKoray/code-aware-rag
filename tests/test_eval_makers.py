@@ -32,6 +32,8 @@ def test_the_same_repository_gives_the_same_dump(tmp_path: Path) -> None:
     chunk = json.loads((tmp_path / "a" / "chunks.jsonl").read_text("utf-8").splitlines()[0])
     assert chunk["embedding_text"] and chunk["payload"]["chunk_id"] == chunk["id"]
     assert not (tmp_path / "a" / "graph.tmp").exists()
+    # what says which version of the program made the graph is not compared
+    assert "graph.meta" not in counts and "graph.readers" not in counts
 
 
 def test_any_difference_is_reported_by_file_and_line(tmp_path: Path) -> None:

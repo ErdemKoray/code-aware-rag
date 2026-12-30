@@ -7,6 +7,9 @@ its payload, the sections of the documentation, every row of the symbol graph an
 every file. `compare` puts two such folders side by side, line by line. Nothing is embedded, sent
 or written anywhere else.
 
+Two tables of the graph are left out (rule of sprint 26, eval/README.md): `meta` and `readers` say
+which version of the program made the file, not what the repository holds.
+
     python -m coderag.eval.makers dump --out data/out/s25/makers-before
     python -m coderag.eval.makers compare data/out/s25/makers-before data/out/s25/makers-after
 """
@@ -30,6 +33,7 @@ from coderag.repos import open_repo
 from coderag.service.repository import Sources, read_sources
 
 REPOS = ("fastapi", "click")
+LEFT_OUT = frozenset({"meta", "readers"})  # tables about the graph file, not the repository
 _PLAIN = (
     "id",
     "path",
@@ -79,7 +83,7 @@ def _write(path: Path, records: Iterable[Any]) -> int:
 
 def _tables(connection: sqlite3.Connection) -> list[str]:
     rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-    return [name for (name,) in rows]
+    return [name for (name,) in rows if name not in LEFT_OUT]
 
 
 def dump_sources(sources: Sources, model: str, out: Path) -> dict[str, int]:
