@@ -77,16 +77,18 @@ değiştirmek kuralın dışında; üçüncü tur eşiği kovalamak olurdu. S32 
 | `38f1128` | Üç bağ ayarını ölçen araç; kural kodda ve testli |
 | `b516a4d` | 1. tur: iki kol da geçmedi |
 | `903aa9c` | 2. tur: istek gönderen önce; yine geçmedi, varsayılan `names` |
-| (bu commit) | FastAPI/click denetimi, raporlar ve belgeler |
+| `02c9771` | FastAPI/click denetimi, raporlar ve belgeler |
+| `c383e84` | Sahibinin S30 kararları yol haritasında |
 
 ## 3. Denetimler
 
 - **FastAPI ve click:** parity 126.531 değer, 0 fark. Üreticiler 40.115 satır, 0 farklı dosya; yeni tablolar ikisinde de boş.
   `rag index --dry-run` yapılacak iş bulmadı.
 - **Dizinler:** tempo, OpenStudy ve bucketwise güncellendi; yalnız grafikler yeniden kuruldu, `--max-tokens 0` ile 0 token.
-- **Testler:** tam paket yerelde koşmadı (sahibinin kararı). Değişen modüllerin testleri tek süreçte, Python 3.14 ile geçti. 3.12 yerelde
-  denenmedi; iki sürümün tam paketi CI'da.
-- **CI:** GitHub Actions kuyruğu bu sprintte ilerlemedi; bu satır yazılırken sprintin hiçbir koşusu sonuç vermemişti.
+- **Testler:** CI kuyrukta kaldığı için tam paket sahibinin isteğiyle yerelde koştu, tek süreçle ve art arda: Python 3.14 ve 3.12'de
+  2.950'şer test geçti, hata yok (6 `live` test seçilmedi). Koşulan kod `c383e84`. Adımlar sırasında yalnız ilgili testler koşmuştu;
+  bu yüzden `cfaed6b` ile eskiyen `test_triage` beklentisi ancak `02c9771` ile düzeltildi.
+- **CI:** kuyruk sprintin sonunda açıldı; `02c9771` ve `c383e84` koşuları başarılı.
 
 ## 4. Harcama
 
