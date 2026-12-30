@@ -379,6 +379,12 @@ For each of them:
 | By lines | the three above again, where a place is found only when a block of its file overlaps its lines |
 | Helpful files | found and missed; reported apart, never part of a chain |
 
+**Why the layers add up to more than the files** (added in sprint 28; no number changed). The columns of
+the layers count *places*, the column *All* counts *files*. 21 of the 238 required files play a part in two
+layers of their question (9 as `api` and `data`, 2 as `api` and `service`, 10 as `service` and `data`), so the layers add up to 238 + 21 = 259. Of these 21
+files 20 are in today's context, so 169 files found are 189 places found. By lines a file counts as found when
+one of its places is: 148 files, 162 places. The full chain asks for every file and is the same either way.
+
 Also reported: the same for the first 10 search results alone (what the graph and the filling of the budget
 add); how many required files can be found only with the sections (they are in no other collection); the
 context tokens; what the sections push out in `sections in the budget`. By repository and by flow as well.
@@ -435,6 +441,94 @@ the symbol of an e-mail template, which has no name of its own.
 The writers of the replacements were told which requests were taken. The one for `tempo` was told that the
 first question is a `create` flow and, in addition to the prompt, that the lines of a key point "must show
 everything the sentence says".
+
+## The front-end adapter: labelled calls and the rule of its links (sprint 28)
+
+Committed before a call was labelled, before the adapter was written and before anything was measured.
+
+### Labelled API calls (`api_calls/`)
+
+What the extractors find is compared with calls labelled by reading the code. No repository of the test set, and
+not `booklogr`, is embedded.
+
+| Set | Repository | Commit | Client |
+|---|---|---|---|
+| development | `tempo`, `openstudy`, `bucketwise` | as above | `fetch` behind wrappers of the project |
+| development | [booklogr](https://github.com/Mozzo1000/booklogr) (Apache-2.0) | `af82e44c220f02ba6d7bfb89b8c4b040ea554550` | `axios`, URLs made by a function |
+| **test** | [easy-quick-form](https://github.com/SahinurDEV/easy-quick-form) (MIT) | `3950a7a0beb99758e3de69a509d48c7875c0224e` | `axios` instance with a `baseURL` in a file of its own |
+| **test** | [HireNest-job-portal](https://github.com/rohanul-haque/HireNest-job-portal) (MIT) | `488a245a955b8bb660c7500cf06a4fda746516b4` | the same, `@/` aliases |
+
+- **Development set:** labelled by the session that writes the extractors, before they exist. It may be looked at while they are written.
+- **Test set:** labelled by isolated `claude -p` sessions (`scripts/isolated_session.py`, the subscription, no API
+  key): two label on their own, a third decides where they differ without knowing who said what. The session
+  that writes the extractors sees neither the code of these repositories nor their labels until the one
+  measurement. **Nothing is corrected in the extractors because of the test set.**
+
+**What is labelled.** Every request written in a file of TypeScript or JavaScript that is not a test. One label
+for each *call site*: the place where the code says which request it wants.
+
+- A call of `fetch`, `axios`, an axios instance or another HTTP client with a URL of its own is a site. When the
+  project has a function of its own that sends the request (`request(path, method)`, `api.get(path)`), the sites
+  are the calls of that function that say the path; the call inside it, whose URL is a parameter, is
+  labelled `wrapper` and has no path.
+- `path`: as the browser asks for it, with the base of the client when it is written, also when it is only the fallback of
+  an environment variable; a base that is not written is left out. Every variable part is `{}`; no
+  query string, no `/` at the end. `null` when the whole URL is computed elsewhere.
+- `host`: scheme and host when they are written, else `null`.
+- `method`: upper case, `GET` when none is given; `null` when it cannot be read.
+- A site that can ask for two different paths or methods has a label for each.
+
+**How it is scored.** A label and an extracted call belong together when they are in the same file and the line of the label is in the
+lines of the call; each is used once. A call is **right** when method and path are those of the label.
+
+| Measure | Definition |
+|---|---|
+| **Precision** | right calls among the extracted calls that name a path |
+| **Recall** | right calls among the labels with a path |
+| Left open | labels with a path whose call was found without one: kept, not resolved |
+| Dropped | labels with a path for which nothing was given at all |
+
+Method and path are also reported apart, and so are the labels without a path and the wrappers.
+
+**Goal for the test set: precision 95%, recall 80%.** It is a goal and stops nothing. When one is missed, the
+kinds of errors are reported and noted for sprint 30, and the extractors stay as they are.
+
+### May the new links enter the context?
+
+The adapter reads the TypeScript and JavaScript of the scope `all` in any case, and its calls, components,
+routes and links stay in the graph for sprint 30. What is decided is a setting, `CONTEXT_LINKS`: which edges the context
+follows from these files.
+
+- `names`: the edges of the basic reader (sprint 26), as in the baseline of sprint 27. The chunks of the adapter
+  are those of the basic reader, so the contexts must then be **byte for byte** those of
+  `reports/eval/cross_stack/contexts.json`; a test and a run check it.
+- `resolved`: the edges of the adapter, in the order they are written.
+- `requests`: the same edges, those to a function that sends a request and to a hook first.
+
+Measured are the contexts of the 45 golden questions, arm `today`, defaults otherwise. An arm **passes** when all of
+these hold:
+
+1. at least 10 of 45 full chains and at least 169 of 238 required files;
+2. `ui`: at least 90 of 101 files, and **at least 80 of 101 by lines** (the baseline is 75; two arms and three rounds are six
+   tries, so one more place would prove nothing);
+3. `api`, `service` and `data` each lose at most 1 file (at least 31 of 53, 33 of 48, 32 of 57).
+
+Of two arms that pass the one with more `ui` places by lines wins; on a tie the one with more `ui` files, then `resolved`.
+**The winner becomes the default of `CONTEXT_LINKS`. When none passes, the default is `names`:** the adapter
+stays on, only the context keeps to the baseline. At most three rounds are measured, each recorded with its
+numbers in the sprint notes; between them the cause of a loss may be looked for on this golden set. The held-out set of
+sprint 27 is not used, so a winner is provisional until sprint 32 confirms it there. No answer is written: the
+budget for the Claude API is $0, so correctness is not measured again.
+
+### FastAPI and click
+
+Both stay in the scope `adapters`, which is Python and Markdown whatever adapters there are. At the end
+`python -m coderag.eval.parity run` (local index, caches) is compared with the snapshot of sprint 27
+(`data/out/s27/parity-after-3`), with the meaning of *same* of the rule of sprint 22, and the makers
+(`python -m coderag.eval.makers`) with a dump made before the first change (`data/out/s28/makers-before`). New tables of
+the graph are allowed there only when they are **empty** for both repositories; `rag index --dry-run` must have nothing to do.
+*All the same:* the sprint changed no result. *Any difference:* its cause is looked for in the makers and on the
+golden sets only and the code is corrected; nothing is indexed again to make it go away.
 
 ## Schema
 
