@@ -41,6 +41,7 @@ A number seen once is no longer unseen, so every use is listed here:
 | 24 | did the job queue and the kept question vectors change any result? (parity, rule below) | no: 0 differences in 126,531 values, nothing sent or paid |
 | 25 | did the adapter contract change any result? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 | 26 | did the universal core change any result of FastAPI or click? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
+| 27 | did the new repositories, the question set and its measurement change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values |
 
 **Rule of sprint 27, committed before measuring.** The sprint adds three repositories, a question set and
 its measurement; it changes nothing that search, context or answers give. Once, at its end,
@@ -49,6 +50,11 @@ snapshot of sprint 26 (`data/out/s26/parity-after`), with the meaning of *same* 
 same:* the sprint changed no result. *Any difference:* its cause is looked for on the golden sets only and
 the code is corrected; no setting is chosen or changed from these numbers. The new held-out set
 (`cross_stack_heldout.jsonl`) is no part of it and is not measured.
+
+**Result of sprint 27.** 0 differences in 126,531 values, on the third run. The first two were cut short: a
+process ended with a Windows access violation (`0xC0000005`), each time in another command and each time after
+its result was written. What they had written, 6,873 and 10,318 values, had no difference either. The runs were
+repeated because they were incomplete, not because of a number; see [notes/sprint-27.md](../notes/sprint-27.md).
 
 **Rule of sprint 26, committed before measuring.** The sprint adds readers for other languages and for
 configuration files, and keeps the versions of the readers. FastAPI and click stay in the scope they

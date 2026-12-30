@@ -70,3 +70,93 @@ hakemin dediği. Anlaşmazlık oranı sonradan yeniden hesaplanabilir.
 `docker compose up -d --build --wait`. Migration 0004 çalıştı, dört servis sağlıklı, duman testi geçti. fastapi ve click için
 `index --max-tokens 0` ile grafik tazelendi, embedding yapılmadı; ikisinin de uyarısı kalktı. Yeni üç repo yığına kopyalanmadı:
 ölçüm yerel dizinle yapılıyor, istenirse `copy-index` ile embedding'siz eklenir.
+
+## 4. Sorular
+
+69 soru: 45 golden (15'er), 24 tutma (8'er). Dört zorunlu akış her repoda golden'da; iki sette tekrarlanan akış yok. Yazar,
+denetçi ve hakem ayrı oturumlar (`claude-sonnet-5-6`); 23 oturumun (2'si deneme) hiçbirinde yalıtım sorunu çıkmadı.
+
+| Repo | Ayrışılan dosya (hakemden önce) | Ayrışılan soru | Değişen soru |
+|---|---:|---:|---:|
+| tempo | 47/139 (%34) | 21/23 | 3 |
+| OpenStudy | 20/121 (%17) | 15/23 | 1 |
+| bucketwise-planner | 29/132 (%22) | 20/23 | 1 |
+| **Toplam** | **96/392 (%24)** | **56/69** | **5** |
+
+- Katmana göre: ui %27, api %10, service %26, data %23. Yalnız denetçinin zorunlu dediği 79 dosyanın 38'i, yalnız yazarın
+  zorunlu dediği 14 dosyanın 11'i hakemden sonra zorunlu kaldı (son 69 soru üzerinde).
+- Hakem 297 anahtar noktanın 38'ini "alıntılanan satırlar göstermiyor" diye eledi. Değişen beş sorunun üçü bu yüzden
+  değişti; biri denetçiye belirsiz geldi, birinde yazar ve denetçi `api` katmanında ortak dosya bulamadı.
+- Ayrıntı: [eval/README.md](../eval/README.md), *Results*.
+
+## 5. Taban çizgisi
+
+Ayrıntılı rapor: [reports/cross_stack.md](../reports/cross_stack.md). Ayarlar varsayılan; hiçbiri değişmedi.
+
+| Repo | Zinciri tam | Her katmandan en az bir dosya | Zorunlu dosya | Doğruluk |
+|---|---:|---:|---:|---:|
+| tempo | 3/15 | 10/15 | 53/77 | 3,83 |
+| OpenStudy | 5/15 | 6/15 | 57/78 | 3,77 |
+| bucketwise-planner | 2/15 | 4/15 | 59/83 | 3,43 |
+| **Toplam** | **10/45 (%22)** | **20/45 (%44)** | **169/238 (%71)** | **3,68** |
+
+- **Katmana göre bulunan zorunlu dosya:** ui 90/101 (%89), api 32/53 (%60), service 34/48 (%71), data 33/57 (%58). Satır bazında
+  zinciri tam olan soru 6/45.
+- **Zincir her repoda başka yerde kopuyor:** OpenStudy'de ince router dosyaları, bucketwise'da PostgreSQL repository'leri, tempo'da
+  endpoint'in arkasındaki servisler. S28–S31'in bağlayacağı halkalar bunlar.
+- **Bölüm parçaları** (YAML, JSON, SQL) zinciri tam olan soru sayısını değiştirmedi (10, 10, 10). Üste eklenince üç SQL dosyası kazandırıyor,
+  1.100 token tutuyor; 8.000'in içinden yer alınca 4 dosya kazandırıp 9 dosya kaybettiriyor. Varsayılan değişmedi, karar S32'nin.
+- **Ezber kontrolü:** ortalama 1,02; hiçbir soru 3'e ulaşmadı. Sonuçlar modelin repoları önceden bilmesinden gelmiyor.
+- **Doğruluk zinciri pek izlemiyor** (tam zincirde 3,80, katmanı eksik olanlarda 3,58): doğruluk 3–5 anahtar noktaya bakıyor,
+  zincir bütün zorunlu dosyalara. Sonraki sprintler ikisini birlikte raporlamalı.
+- Tutma seti ölçülmedi: onun soruları için arama, bağlam ya da cevap üretilmedi.
+
+## 6. Denetim
+
+- **Parite** (FastAPI ve click, bütün modlar, bağlamlar, saklanan cevaplar, tutma yapılandırmaları; yerel dizin, önbellek):
+  126.531 değerde **0 fark**, S26'nın son dökümüne göre.
+- **İki parite koşusu yarıda kaldı.** Her birinde bir alt süreç işini bitirip sonucunu yazdıktan sonra Windows bellek erişim hatasıyla
+  (`0xC0000005`) kapandı; iki seferde farklı komutta. Yazdıkları 6.873 ve 10.318 değerde de fark yok. İlki test paketinin
+  bir parçasıyla aynı anda koşuyordu, ikincisi tek başına. Çöken ilk komut hata yakalayıcı açık altı kez daha çalıştırıldı, sonra
+  parite baştan sona koştu ve çökme olmadı. S13'te de bir kez benzer bir iz görülmüştü.
+- **Bilgisayar, sprint sonundaki tam test paketi koşarken çöktü.** Sahibinin değerlendirmesi: büyük olasılıkla arızalı RAM. Yukarıdaki
+  iki kapanma ve aynı günlerde ilgisiz programların (Windows Defender, OneDrive, Razer) aynı kodla kapanması bununla uyumlu; kanıtlanmadı.
+- **Çöküşten sonraki denetim (salt okunur):** `git fsck` depoda ve beş klonda temiz, klonlar değişmemiş. 50 SQLite dosyasının hepsi
+  `integrity_check` ve `foreign_key_check`'ten geçti; nokta sayıları manifestlerle aynı. Yerel Qdrant'taki 16.799 vektörün
+  hepsi 1.024 boyutlu ve birim uzunlukta. Log dosyalarında okunamayan satır yok. Bozuk bir şey bulunmadı, hiçbir şey silinmedi.
+  Bu denetim bir vektördeki çok küçük bir değişikliği göremez.
+- **Tam test paketi:** yerelde **tamamlanmadı**. İki sürüm de paketin yaklaşık %28'inde, o ana kadar hatasızken bilgisayar çöktü.
+  Sahibinin kararıyla yerelde yeniden çalıştırılmadı; iki sürümün sonucu CI'dan alınıyor. Değişen modüllerin testleri
+  adım adım yerelde geçti (3.14).
+- **CI:** GitHub Actions'taki gecikme yüzünden bu sprintin koşuları kuyrukta bekliyor; bu satır yazılırken sonuç yoktu.
+
+## 7. Adımlar
+
+| Commit | Adım |
+|---|---|
+| `ed5ec85` | yalıtılmış `claude -p` oturumları için araç |
+| `dec51a2` | setin kuralları ve ölçütler, sorulardan ve ölçümden önce |
+| `be05b47` | sahibinin yol haritası notları, bu notların başlangıcı |
+| `8f950cb` | soru biçimi, klona karşı denetim, anlaşmazlık kuralı |
+| `857eec9` | ölçüm ve rapor kodu |
+| `6c44e88` | 45 golden ve 24 tutma sorusu, üç görüşün kaydı |
+| `08b293e` | taban çizgisi: kayıtlar, rapor, belgeler |
+
+## 8. Harcama
+
+| | Sınır | Harcanan |
+|---|---:|---:|
+| Voyage | 2.030.000 token | yaklaşık 1.746.400 (dizin 1.745.210 + soru vektörleri yaklaşık 1.160) |
+| Claude API | 0,33 $ | **0,2530 $** (cevap 0,1187 + judge 0,1185 + ezber kontrolü 0,0159) |
+
+Soru yazma ve denetim abonelikle yapıldı, API'ye yazılmadı.
+
+## 9. Sınırlar
+
+- Repo başına 15 soru: bir soru o reponun oranını 7 puan oynatır.
+- Yazar, denetçi ve hakem aynı modelin ayrı oturumları; ortak yanılgıları yakalanmaz. Zorunlu dosya listesi bir yargıdır.
+- Hakem eledikten sonra 38 anahtar nokta düştü; bazı sorular 3 noktayla puanlanıyor.
+- Cevabı yazan ve puanlayan model aynı (`claude-haiku-5-5`).
+- Üç repo da yalnız `fetch` kullanıyor; axios S28'de ayrıca sınanacak.
+- tempo'nun `AGENTS.md` dosyası klonun parçası olduğundan yazan ve denetleyen oturumlar onu okuyabildi.
+- bucketwise'da 16 geçersiz atıf var, 13'ü tek cevapta (`b15`): model uzun yolu dosya adına kısaltmış. Bu sprintte düzeltilmedi.
