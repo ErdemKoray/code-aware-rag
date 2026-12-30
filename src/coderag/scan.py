@@ -105,16 +105,34 @@ def is_test_path(path: str) -> bool:
 
     Directory rule: any directory component (not the file name) is in TEST_DIR_NAMES.
     File rule: the name is conftest.py, test_*.py or *_test.py. A bare test.py is
-    not a test. Matching is case-sensitive.
+    not a test. Matching is case-sensitive. Other languages: `_is_other_test`.
     """
     *directories, name = path.split("/")
     if any(part in TEST_DIR_NAMES for part in directories):
         return True
+    if not name.endswith(".py"):
+        return _is_other_test(directories, name)
     return (
         name == "conftest.py"
         or (name.startswith("test_") and name.endswith(".py"))
         or name.endswith("_test.py")
     )
+
+
+def _is_other_test(directories: list[str], name: str) -> bool:
+    """The habits of other languages (S26): `api.test.ts`, `__tests__/`, `main_test.go`,
+    `InvoiceTest.java`, `Shop.Tests/`, `report_spec.rb`."""
+    stem, _, suffix = name.rpartition(".")
+    if suffix in ("js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"):
+        return "__tests__" in directories or stem.endswith((".test", ".spec", ".cy", ".e2e"))
+    if suffix in ("java", "cs", "php"):
+        folders = suffix == "cs" and any(d.endswith((".Tests", ".Test")) for d in directories)
+        return folders or stem.endswith(("Test", "Tests"))
+    if suffix == "go":
+        return stem.endswith("_test")
+    if suffix == "rb":
+        return "spec" in directories or stem.endswith(("_spec", "_test"))
+    return False
 
 
 def load_gitignore(root: Path) -> GitIgnoreSpec:

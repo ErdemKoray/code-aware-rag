@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import ClassVar, Self
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 MODULE = "<module>"  # the qualified name of the symbol that owns the module-level code of a file
 
 # How a name was resolved. The first four are answers, the others say why there is none.

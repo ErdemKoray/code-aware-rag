@@ -55,3 +55,8 @@ def line_range(node: Node) -> tuple[int, int]:
     if end_column == 0 and end_row > start_row:
         return start_row + 1, end_row
     return start_row + 1, end_row + 1
+
+
+def matches(query: Query, node: Node) -> list[dict[str, list[Node]]]:
+    """The matches of a query under node, each with the nodes it captures by name."""
+    return [captured for _, captured in QueryCursor(query).matches(node)]

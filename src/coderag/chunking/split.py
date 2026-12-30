@@ -6,6 +6,7 @@ plain lines as the last resort. Then neighbouring atoms are grouped into the few
 parts that fit, as equal in size as possible.
 """
 
+from collections.abc import Callable
 from itertools import accumulate
 
 from tree_sitter import Node
@@ -56,9 +57,15 @@ class LineSplitter:
     """Splits line ranges (1-based, inclusive) of one file so that each part fits."""
 
     def __init__(
-        self, root: Node, lines: list[bytes], comment_lines: frozenset[int], max_bytes: int
+        self,
+        root: Node,
+        lines: list[bytes],
+        comment_lines: frozenset[int],
+        max_bytes: int,
+        sub_units: Callable[[Node], list[Node]] = _sub_units,  # those of Python
     ) -> None:
         self._root = root
+        self._sub_units = sub_units
         self._lines = lines
         self._comment_lines = comment_lines
         self._max_bytes = max_bytes
@@ -110,7 +117,7 @@ class LineSplitter:
         while level:
             units = []
             for node in level:
-                for unit in _sub_units(node):
+                for unit in self._sub_units(node):
                     unit_first, unit_last = line_range(unit)
                     if unit_first <= last_line and unit_last >= first_line:
                         units.append(unit)
