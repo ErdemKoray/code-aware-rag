@@ -1,0 +1,622 @@
+[
+ {
+  "id": "t01",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't trace the exact request path for first-account creation. I don't know its frontend framework, its API routes, its database schema, or the function names involved, and I won't guess at them.\n\nWhat I can say honestly:\n\n- I don't know whether Tempo handles \"first user\" setup through a dedicated setup endpoint, a flag in the database, or a check on whether any users exist. Any of these is plausible, but I can't confirm which one Tempo uses.\n- I don't know how the session or token is issued after signup, or where it is stored.\n- I don't know the specific condition that blocks later signups. If Tempo has a single-user or invite-only mode, I haven't verified how it is enforced, or whether it is enforced on the server rather than only hidden in the UI.\n\nTo answer accurately, check the repository directly. Useful starting points are the signup or setup route in the backend, any migration or seed script that creates the users table, and the auth middleware. Pay particular attention to whether the \"only one account\" rule is enforced server-side, since a UI-only restriction would be easy to bypass.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it declines to describe the flow at all, so it covers essentially nothing of what the reference requires.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00047440000000000004
+ },
+ {
+  "id": "t02",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't describe its sign-in flow, what Remember Me changes, or how it keeps you signed in. Any specific details I gave would be guesses.\n\nTo find out, you could check:\n\n- **The login endpoint or handler** in the server code, to see how credentials are verified and what the response sets.\n- **The Remember Me option** in the login form and whether its value is sent to the server.\n- **Session or cookie settings** where the session is created, especially cookie lifetime, `HttpOnly`, `Secure`, and `SameSite`, and whether Remember Me changes the expiry.\n- **Session storage**, whether sessions live in the database, in memory, or in a signed token, and how the server validates them on each request.\n- **Any refresh or renewal logic** that extends sessions on activity.\n- **The project's README or docs**, which may describe authentication and self-hosting configuration such as secret keys.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it declines to answer the question about sign-in, Remember Me, and session handling.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00039228
+ },
+ {
+  "id": "t03",
+  "repo": "tempo",
+  "answer": "I don't have reliable memory of Tempo's source code, so I can't describe its import pipeline accurately. I don't know the names of its import page components, its upload endpoint, its GPX or FIT parser libraries, its database schema, or how it handles duplicates. Any step-by-step account I gave would be a guess about how running trackers typically work, not how Tempo works.\n\nTo find out, I'd suggest:\n\n- Reading the import route and its frontend component in the repository, then following the call into the server handler.\n- Checking the parsing code for GPX and FIT, and whether it uses a library for FIT decoding.\n- Looking at the database layer for the run table and any unique constraints or hash columns, which usually determine duplicate handling.\n- Searching the code for \"duplicate\", \"exists\", or \"skip\" near the import logic.\n- Checking the project's docs or changelog for stated duplicate behavior.\n\nIf you paste the relevant files here, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the five reference points (multipart upload, unit preference saving, duplicate rule, derived data and weather/shoe, atomic save); it declines to answer, which yields no correct content.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034668
+ },
+ {
+  "id": "t04",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you how the My Activities page handles search, date and run-type filters, sorting, or paging. I don't know its component names, API routes, query parameters, or database queries, and I'd be guessing if I described them.\n\nYou can find out directly:\n\n- **Watch the network traffic.** Open the page with your browser's developer tools (Network tab), then search, filter, sort, and change pages. The request URLs and their query parameters will show what the front end sends and how each control maps to it.\n- **Read the response.** Check whether the server returns a page of results plus a total count, or the whole list for the front end to slice.\n- **Search the repository.** Look for the activities route or API handler and the frontend component that renders the list. Search for terms like \"activities,\" \"page,\" \"sort,\" or \"filter.\"\n- **Check the database layer.** Once you find the handler, its query builder or SQL will show whether filtering and paging happen in the database or in memory.\n\nIf you share the relevant files or the request URLs you observe, I can help you trace the flow from there.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (timezone offset for date filters, case-insensitive keyword match on name/device/source, database split counting preferring device laps); it honestly declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00046637999999999996
+ },
+ {
+  "id": "t05",
+  "repo": "tempo",
+  "answer": "I don't have reliable recall of Tempo's source code, so I can't tell you exactly what happens. I'm not confident about how its Settings screen, API, or database handles shoe deletion, and I don't want to guess at specifics like cascading deletes, nulled foreign keys, or how the default shoe setting is stored.\n\nTo find out, you could:\n\n- Check the project's README or docs for a description of shoe management.\n- Search the repository for the shoe deletion handler (for example, grep for \"shoe\" and \"delete\") and read the related database migration or model to see whether runs reference shoes with a foreign key and what the ON DELETE rule is.\n- Look for where the default shoe is stored, whether as a column on a user or settings row, or as a flag on the shoe record, and whether the deletion code clears it.\n- Test it on a local instance with a throwaway shoe and a run assigned to it, then inspect the database.\n\nIf you share the relevant file contents, I can walk through what they do.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it explicitly declines to describe the confirmation dialog, default-shoe clearing, null-out of run shoe references, or the not-found/no-content responses.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034177999999999997
+ },
+ {
+  "id": "t06",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't trace this path with confidence. I don't remember the specific file names, the request shape, or the database schema for shoes in this project, and I won't invent them.\n\nWhat I can say is what a typical design for this kind of feature would involve, so you know what to look for. The form would send a create request with a name and an initial mileage value. The server would validate it, probably as a number that is zero or greater. It would then store it either as a starting field on the shoe record or as a separate adjustment entry that gets summed with logged runs.\n\nTo answer your question accurately, check these in the repository:\n\n- The front-end form component for adding shoes, to see the field name and whether it's sent as a number or string.\n- The API route or handler that receives the create request, to see validation and any unit conversion.\n- The database model or migration for shoes, to see whether the starting distance is its own column or is folded into a total.\n- Any code that computes mileage totals, to see whether the starting value is added in at read time or stored up front.\n\nIf you tell me the file paths you find, I can help you read through them.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (metres conversion, brand/model limits, negative rejection, trimmed names and not-retired storage); it only offers a generic guess that mileage is validated as zero or greater, which partly overlaps point 3 but is hedged.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00036587999999999996
+ },
+ {
+  "id": "t07",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you exactly how the per-shoe distance in Settings is computed or where it's stored. I won't guess at specific file names, functions, or tables, because I'd likely be inventing them.\n\nWhat I can say in general terms, without claiming it's how Tempo works: a figure like this is usually either a stored running total that gets incremented when activities are saved, or a sum calculated on request from the activities linked to that shoe. Which one Tempo uses, and whether it's linked through a database column or a join table, I don't know.\n\nTo find out for certain, you could:\n- Search the repository for the shoe label or the text \"Settings\" in the front-end code to find the component that renders it.\n- Follow that component's data call to the matching server route, then to the database query behind it.\n- Check whether an activity save or edit path updates the shoe's total, or whether it's recalculated.\n\nIf you tell me the file paths or paste the relevant code, I can walk through the flow with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (sum from assigned workouts, initial mileage added, active shoes ordered by brand and model); it explicitly declines to answer, so it does not contradict them but covers none.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035298
+ },
+ {
+  "id": "t08",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you exactly what its password-change flow checks or how it handles sessions. I'd be guessing at specifics like which current-password or strength rules apply, whether the server validates them or only the front end, or how session tokens are stored and invalidated.\n\nWhat I can say with confidence is general: a password change normally involves the server verifying the current password, then replacing the stored hash, and sessions tied to the old credential are usually invalidated. Why this browser stays signed in depends on whether Tempo rotates or revokes sessions per device, and I don't know that for Tempo.\n\nTo get a precise answer, check:\n\n- The settings/account route and its handler in the server code (search for \"password\" or \"change_password\").\n- The session model: how sessions or tokens are created, stored in the database, and revoked.\n- The migration or schema files for session tables.\n- The project's docs or issue tracker for any notes on session behavior.\n\nIf you paste the relevant handler and session code, I can walk through it accurately.",
+  "correctness": 1,
+  "reason": "The answer declines to state any reference point: it does not mention the current-password and differ-from-old checks, the new hash plus session version increment, the version comparison on requests, or the reissued cookie with remember-me length. It gives only generic speculation.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035978
+ },
+ {
+  "id": "t09",
+  "repo": "tempo",
+  "answer": "I don't have reliable memory of Tempo's source code, so I can't describe how its Crop Workout feature trims a run or recalculates its figures. I don't know which files handle the trim, whether the front end sends the cut points to the server or recalculates locally, how the database stores the altered track, or how distance, pace, and elevation totals are rederived afterward.\n\nI'd be guessing if I described a specific implementation, and you should not rely on a guess for this. To get an accurate answer, you could:\n\n- Search the repository for \"crop\" or \"trim\" to find the relevant component and API route.\n- Read the server handler that receives the edit request and the database write that follows it.\n- Check the frontend component that holds the start and end handles, and see what payload it sends.\n- Look at the test files, which often show the expected recalculation behavior.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (validation of non-negative trim values, slicing by elapsed time with recalculated figures, replacing splits and time series); it only says it doesn't know.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00030537999999999995
+ },
+ {
+  "id": "t10",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you exactly how its Relative Effort recalculation works, including the formula, the inputs it uses, or where the results are stored.\n\nI also can't confirm that a \"recalculate Relative Effort for all workouts\" action exists in Tempo. If you want the precise answer, these are the places I'd look:\n\n- **The UI trigger:** search the front-end code for \"relative effort\" or \"recalculate\" to find the confirmation dialog and the request it sends.\n- **The API route:** find the endpoint that handles that request on the server, and follow it into the service or controller that does the work.\n- **The scoring function:** look for where the effort value is computed. It will show which workout fields feed the calculation, such as duration, distance, heart rate, or elevation, and any constants or user settings like max heart rate.\n- **The persistence layer:** check the model or migration files to see whether the score is a column on the workout record, a separate table, or computed on read.\n- **Background jobs:** check whether the recalculation runs synchronously or is queued.\n\nIf you share the relevant files or functions, I can walk through the flow from the button to the database.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (zone-configuration check, qualifying workout criteria, in-memory recalculation with save-once and revert-on-failure); it only says it cannot explain the process.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00037007999999999995
+ },
+ {
+  "id": "t11",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you exactly how its unit toggle is implemented. I won't guess at specifics like which component handles the switch, which function converts the values, or where the preference is stored, because any answer I gave would likely be a generic pattern presented as fact.\n\nWhat I can say with confidence is only what the question implies: the switch changes how distances, paces, and possibly elevation are displayed (kilometers versus miles, min/km versus min/mile). Whether the underlying data is stored in one unit and converted on display, or stored per activity, I don't know.\n\nTo answer accurately, you would need to check:\n\n- The front-end code for the unit toggle and its state handling.\n- Any API endpoint or settings route that saves the preference.\n- The database schema for a settings or user-preferences table, and whether units are stored with each activity.\n- The project's README or docs, which may describe the setting.\n\nIf you point me to the relevant files, I can walk through the code with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (instant screen update, local storage, server warning on save failure, metric/imperial validation, single settings row); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032738
+ },
+ {
+  "id": "t12",
+  "repo": "tempo",
+  "answer": "I don't have reliable memory of Tempo's source code, so I can't tell you how its This Week numbers or the up/down arrows are calculated. I don't know which files hold the dashboard logic, what query or function produces the weekly totals, how the comparison period is defined (for example, whether it's the previous calendar week or the previous seven days), or what threshold decides when an arrow shows up or which direction it points.\n\nIf you want the exact answer, these are the places to look in the repository:\n\n- The dashboard component or template that renders the \"This Week\" card.\n- The server-side handler or query that aggregates run distance, time, or count for the week.\n- Any helper that computes the change against the prior period and maps it to an arrow icon or CSS class.\n- Any tests covering the weekly summary, which often state the expected behavior clearly.\n\nIf you paste the relevant files here, I can walk through how the numbers and arrows are derived from them.",
+  "correctness": 1,
+  "reason": "The answer declines to explain the mechanism and states none of the reference points (server aggregation over three weeks, browser-timezone boundaries, grouped DB query), so it misses all three.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032658
+ },
+ {
+  "id": "t13",
+  "repo": "tempo",
+  "answer": "I don't have reliable memory of Tempo's source code, so I can't tell you exactly how its Best Efforts table is computed. I won't guess at function names, file layout, or the database schema, since any specifics I gave would likely be invented.\n\nWhat I can say is the general problem and the usual approaches, labeled as such:\n\n- **The core issue:** A 5K split inside a 10K run isn't a separate activity. Finding it requires looking at the run's time-stamped data (GPS track or per-second samples) rather than just the summary distance and time.\n- **Common approach:** For each distance of interest, slide a window over the cumulative distance (or time) series and find the minimum elapsed time that covers that distance. Many apps store per-second or per-point data and run this sweep when an activity is imported.\n- **Storage:** The results are often saved in a separate table keyed by distance and activity, so the table can be queried quickly and recomputed if the logic changes.\n\nTo confirm how Tempo actually does this, check its repository for the activity import or stats code, the migration files that define the best-efforts table, and any function that scans distance windows. If you share those files, I can walk through them with you.",
+  "correctness": 2,
+  "reason": "The answer states the sliding-window idea (reference 1) and loosely mentions precomputed storage (reference 2), but says nothing about picking the lowest time per distance at read time, and omits the tie-breaking rule (reference 3). It is mostly a generic hedge.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00039358
+ },
+ {
+  "id": "t14",
+  "repo": "tempo",
+  "answer": "I don't have reliable knowledge of Tempo's source code, so I can't tell you how its Relative Effort chart is calculated. I don't recall the specific formula, the data it draws from, how the shaded range is determined, or the logic that picks the \"above\", \"below\" or \"within\" label. Guessing would risk giving you wrong details.\n\nTo find the answer, you could:\n\n- **Search the repository** for \"relative effort\" or \"effort\" in the front-end components and the dashboard view. The chart's component and any helper that computes its values should be easy to locate.\n- **Read the server-side code** that serves the dashboard data, to see which metrics feed the calculation and where the range bounds come from.\n- **Check the documentation or README** in the project, in case the metric is explained there.\n- **Open an issue or ask in the project's discussions** if the code is hard to follow. Maintainers can explain it directly.\n\nIf you paste the relevant component or function here, I can walk through what it does step by step.",
+  "correctness": 1,
+  "reason": "The answer declines to explain the calculation and states none of the three reference points (cumulative weekly totals, previous-three-week min/max/average range, browser labelling), so it fails to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00033328000000000003
+ },
+ {
+  "id": "t15",
+  "repo": "tempo",
+  "answer": "I don't know this from Tempo's source code, and no code was provided here. I can't say with confidence where the suggested threshold pace shown in Settings is computed or stored. I don't have a reliable memory of the specific module, function, or database field involved, so naming one would be guesswork.\n\nIf you want to find out, these are the places I'd look in the repository:\n\n- **The Settings UI component** (search the frontend for \"threshold\" or \"lactate\"), to see what data it displays and where that data is requested from.\n- **The API route or controller** that serves the settings or athlete profile, to see whether the value is calculated on the server or just read from storage.\n- **The calculation logic**, if it exists, which may be a utility function that derives threshold pace from recent activities, such as a best-effort or race-result estimate.\n- **The database schema or migrations**, to check whether the value is a stored column or computed on the fly.\n- **The project's docs or changelog**, in case the suggestion method is described in prose.\n\nIf you paste the relevant files, I can trace the path from the UI through the server to the database.",
+  "correctness": 1,
+  "reason": "The answer declines to answer and states none of the reference points (90-day 5K/10K efforts, Daniels VDOT, computed per read, source run link), so it omits all of them.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034888
+ },
+ {
+  "id": "o01",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't trace its signup path accurately. I don't know the exact names of its front-end components, API routes, validation logic, or database models, and I won't guess them as if I did.\n\nWhat I can say with confidence is general: in most web apps, the form submission is sent to a server endpoint, the server validates the input, checks for an existing account, hashes the password, writes the user record, and then triggers an email or other confirmation. But I can't confirm that OpenStudy follows that flow, whether it sends a confirmation message at all, or whether it is a self-hosted setup where email is optional.\n\nTo answer this properly, you would need to look at:\n- The front-end signup form component and the request it sends.\n- The server route that handles account creation.\n- The user model or schema and where it is written.\n- The email or notification code, plus any configuration for the mail provider.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (trimming/lowercasing, existing-email handling, Argon2 hashing with 24h token, post-transaction verification email); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00033792
+ },
+ {
+  "id": "o02",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't describe its sign-in flow accurately. I also don't want to guess at endpoint names, session storage, or how the six-digit code is checked, because those details would likely sound plausible but may be wrong.\n\nWhat I can say in general terms is that a sign-in with a second factor usually works in two steps: the server first verifies the password, then holds the session as incomplete and asks for a time-based code (TOTP) before issuing a full session cookie or token. But I can't confirm that OpenStudy does this.\n\nTo learn the actual behavior, I'd suggest:\n- Reading the authentication module and any route handlers for login and 2FA verification in the project repository.\n- Checking the README or docs for a description of auth and session handling.\n- Looking at the browser's network tab while signing in to see which requests are made and what they return.\n\nIf you share the relevant source files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer explicitly declines to describe the flow and states none of the four reference points (Argon2 check, 401 totp_required, HttpOnly Secure cookie, client state refresh); its general two-step description is hedged and not a reference point.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034722
+ },
+ {
+  "id": "o03",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't give you the actual request path for creating a course. I don't know which framework its front end uses, what route or handler receives the form, how it validates the course code and name, or which database table or ORM call stores the record. Any step-by-step answer I wrote would be a guess about how such apps typically work, not a description of this project.\n\nTo find out, you could:\n\n- Open the browser's developer tools (Network tab) and press Create. The request URL, method, and payload will show the endpoint and data sent.\n- Search the repository for that endpoint path or for the course form's field names (such as \"code\" or \"name\") to locate the handler.\n- Follow the handler to its validation logic and the database write, which is usually a single insert or model save.\n- Check the project's README or docs for an architecture overview.\n\nIf you share the relevant files or the endpoint and handler code, I can walk through what they do.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (auth check and 409 on duplicate, insert with user id and declared fields, cache invalidation after success); it only says the context lacks the information.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00031672000000000004
+ },
+ {
+  "id": "o04",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't tell you how its Tasks page loads or arranges tasks. I don't recall the names of its components, the API routes it calls, the database schema, or any sorting logic, and I'd be guessing if I described them.\n\nHere is how you could find out:\n\n- **Browser DevTools:** Open the Tasks page, go to the Network tab, and reload. The request that returns your task list shows the endpoint, and its response shows the data shape. Any sort or filter parameters in the URL or request body are also visible there.\n- **Repository search:** Search the codebase for the endpoint path or for terms like \"task\" and \"sort\" to find the component and the server handler.\n- **Project docs:** Check the README or any docs folder for architecture notes.\n\nIf you share the relevant files or the endpoint response, I can walk through what they show.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (user-scoped selection, archived course filtering, open/done split with sorting, server auth and filter passthrough); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00031582
+ },
+ {
+  "id": "o05",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't trace this path accurately. I don't know the names of its front-end components, API routes, server handlers, or database tables, and I don't know how it parses comma-separated tags or stores priority and due dates.\n\nWhat I can say is only general: a form like this typically sends its fields to a server endpoint, which validates them and writes them to a database. But that's a common pattern, not something I can confirm for OpenStudy. Specifics such as whether tags are split on the client or server, whether they go into a separate table or a text column, and how the due date is timezone-handled are all things I'd be guessing at.\n\nTo get a real answer, you could:\n- Search the repository for the to-do form's component name or the placeholder text in the tags field.\n- Follow the form's submit handler to the API call it makes.\n- Look at the route handler for that call, then the model or migration defining the to-do table.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (comma split, ISO due date, hook invalidation, 201 response, user-id insert); it explicitly declines to answer, which earns credit only for nothing else.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034192
+ },
+ {
+  "id": "o06",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't tell you how its checkbox or Undo logic is actually implemented. I don't know its front-end framework, the event handler behind the checkbox, the API route it calls, the database table or column it updates, or whether Undo replays a stored snapshot, reverses the update, or re-fetches data. Any specific description from me would be a guess presented as fact.\n\nTo find out, you could check:\n\n- **Front end:** search the repository for the task list component and the checkbox's `onChange` or click handler, and look for a toast or \"Undo\" button.\n- **Server:** find the route or controller that handles task completion (often a PATCH or POST on a tasks endpoint) and see whether it returns the previous state.\n- **Database:** look at the migrations or schema for the tasks table, such as a `completed` flag or `completed_at` timestamp, and check whether there's an audit or history table.\n- **Undo:** look for code that stores the prior state client-side or calls a reverse endpoint.\n\nIf you tell me the file names or paste the relevant code, I can walk through the flow from that.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (Undo calling reopen, status set to done, completion timestamp stamping/clearing, id matching) and instead declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   true,
+   false
+  ],
+  "paid_usd": 0.00035402000000000003
+ },
+ {
+  "id": "o07",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't tell you exactly how archiving is implemented. I don't know the names of its components, its API routes, or its database schema, and I'd be guessing if I described them.\n\nWhat I can say is that the behavior you describe usually comes from one of a few patterns: a boolean or status field on the course record (for example, archived set to true), with the dashboard query filtering out archived items while the courses page query includes them under an archive view. But I haven't verified that OpenStudy works this way.\n\nTo answer your question accurately, check these in the project:\n\n- The archive action handler on the server, to see what it writes.\n- The database model or migration for courses, to see whether archiving is a flag, a status, or a separate table.\n- The dashboard and courses page queries, to see how each filters archived items.\n\nIf you share the relevant files, I can walk through the actual flow.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it only speculates generically about a boolean flag and filtering, and explicitly says it cannot verify OpenStudy's behavior.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00031992
+ },
+ {
+  "id": "o08",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't describe the exact validation rules or save path for adding a weekly lecture time. I'd be guessing at function names, file layout, and the order of checks, and a guess presented as fact would mislead you.\n\nWhat I can say without claiming project specifics:\n\n- The UI form would collect the course, weekday, start and end times, and possibly a recurrence or location.\n- A request would go to the server, which should validate the input (for example, end after start, a valid weekday, the course exists, and no overlapping slot for that course).\n- The validated slot would then be written to the database through whatever data layer the project uses.\n\nTo get the real answer, check the repository directly. Useful starting points are the route or API handler that accepts course schedule creation, the validation or schema file it calls, and the model or migration defining the schedule table. Searching the codebase for terms like \"lecture\", \"schedule\", or \"slot\" should locate them quickly. If you share those files, I can walk through the actual flow with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (both times required, end after start, 201 response, signed-in user, insert under user's id); it only offers generic guesses and explicitly declines to describe the project.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035012
+ },
+ {
+  "id": "o09",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't tell you its actual logic for flagging that you're falling behind. I don't remember a specific module, function, threshold, or course-page component that handles this, and I'd be guessing if I described one.\n\nHere is what would settle it:\n\n- **Search the repo** for terms like \"behind,\" \"overdue,\" \"pace,\" \"progress,\" or \"warning\" to find the relevant component and the function that computes the status.\n- **Check the course page component** (often under a pages, views, or routes folder) to see which data it reads and what condition triggers the warning element.\n- **Look at the API or data layer** that supplies the course's progress and deadlines, since the comparison might happen on the server rather than in the browser.\n- **Read the settings or config files** for any configurable thresholds, such as a grace period or a minimum completion rate.\n\nIf you share the relevant file or paste the function, I can walk through what it does step by step.",
+  "correctness": 1,
+  "reason": "The answer declines to explain the logic and states none of the four reference points (48-hour rule, critical severity, dashboard service computation, course page warning fields), so it does not answer the question.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00033682
+ },
+ {
+  "id": "o10",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't tell you with confidence what happens to linked study topics when a lecture is removed. I'm not certain whether the project uses cascading deletes, orphans the topics, or blocks the removal while links exist, and I don't want to guess at a specific behavior.\n\nTo find out, you could:\n\n- **Test it directly:** Create a lecture, link a topic to it, delete the lecture, and check whether the topic still exists and whether its link is gone.\n- **Check the data model:** Look for the schema or migration files (for example, a foreign key on the topic's lecture reference and its `ON DELETE` rule).\n- **Search the code:** Grep for the lecture deletion handler and see whether it also updates or removes topic records.\n- **Read the docs or issues:** The project's README, changelog, or issue tracker may describe this behavior.\n\nIf you share the relevant model or route code, I can help you interpret what it does.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (confirmation dialog, topics' lecture reference set to null, refetch after deletion); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032452
+ },
+ {
+  "id": "o11",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't tell you exactly what feeds its activity log page or how its detail levels are implemented. I don't want to guess at table names, API routes, or logging libraries and present them as fact.\n\nHere is what I can say with appropriate uncertainty:\n\n- Activity logs in self-hosted apps like this usually come from a database table or a server-side log store that the front end queries through an API. I don't know whether OpenStudy follows that pattern.\n- The \"more detail\" behavior is typically a verbosity or level filter, such as info versus debug entries, or a toggle that requests expanded records. I can't confirm which one OpenStudy uses, or whether the filtering happens on the server or in the browser.\n\nTo find the answer, I'd check:\n\n1. The project's README and docs, for any mention of logging or a verbosity setting.\n2. A search of the repository for the activity log page's component name, then follow its data fetch call to the API route.\n3. The server's logging configuration, often an environment variable such as a log level setting.\n4. The settings page in your install, in case a detail toggle is exposed there.\n\nIf you can share the relevant file or the API response from the browser's network tab, I can walk through what it shows.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (200-event limit, verbose box hiding file-access events, server returning user's events newest first, grouping by day); it explicitly declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00039142
+ },
+ {
+  "id": "o12",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't describe its 2FA flow from memory without guessing. I don't know the file names, the endpoints, how the QR code is generated, whether the secret is stored hashed or encrypted, or what the confirmation step checks.\n\nTo find out, I'd suggest:\n\n- Searching the repository for terms like \"totp\", \"2fa\", \"two-factor\", or \"otpauth\" to locate the setup route and the settings component.\n- Checking the README or docs folder for any described auth setup.\n- Reading the settings page component and the matching server route to trace the request from the button click to the database write.\n- Looking at the database migrations or schema for a column that holds the TOTP secret and an enabled flag.\n\nIf you share the relevant files, I can walk through them with you and explain what each step does.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it only says it does not know the flow and suggests search steps.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00029361999999999997
+ },
+ {
+  "id": "o13",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't describe its password reset flow with confidence. I don't know which framework serves the reset page, whether the form posts to an API route or a server action, how the reset token is validated and stored, whether the token is single-use or expires, or which database table gets updated.\n\nSome things I can't confirm: whether the app sends reset emails at all in a self-hosted setup (it may depend on SMTP configuration), and whether sessions are invalidated after a reset.\n\nTo find out, I'd suggest:\n- Searching the repository for \"reset\" or \"password\" to locate the route and handler.\n- Checking the database schema for a reset token column or table.\n- Reading the project's README or docs for SMTP setup notes.\n\nIf you share the relevant files, I can walk through the code paths.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (token read from link, match check, rejection of invalid tokens, hashing and marking token used, 400 on failure); it honestly says it cannot describe the flow, so it gives almost no correct content.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00031542
+ },
+ {
+  "id": "o14",
+  "repo": "openstudy",
+  "answer": "I don't have reliable memory of OpenStudy's source code, so I can't tell you how its theme switching is implemented. I don't know which files handle the Settings screen, whether the theme is stored in the browser (for example localStorage or a cookie), in a server-side settings table, or in a config file, or how the front end reapplies it on load.\n\nWhat I can say honestly is only the general shape of the question: a choice like this usually has to do two things, change the UI immediately and persist the value so it is read back on the next launch. But I can't confirm that OpenStudy does it that way, or name the mechanism it uses.\n\nTo find out, I'd suggest:\n- Searching the repository for the theme setting's name (e.g., \"theme\") to find where it's read and written.\n- Checking the Settings component's change handler to see whether it calls a save endpoint or a storage API.\n- Looking at the startup code to see where the saved value is loaded and applied.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points; it explicitly declines to describe the mechanism, so it misses all the required facts.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032042
+ },
+ {
+  "id": "o15",
+  "repo": "openstudy",
+  "answer": "I don't have reliable knowledge of OpenStudy's source code, so I can't tell you exactly how it stores the Telegram bot token or chat ID, or why the token field appears empty after saving.\n\nWhat I can't confirm from memory:\n- Whether the token is encrypted at rest, hashed, or stored in plain text in the database or a config file.\n- Which key or secret, if any, is used for encryption, and where it lives.\n- Whether the chat ID is treated differently from the token.\n- Whether the empty field is a deliberate masking behavior (the server returns a placeholder instead of the saved value) or a client-side bug.\n\nThe likely reason the field is blank is that the settings API doesn't send the stored token back to the browser, but I can't verify that for this project.\n\nTo find out, check the settings route and its save handler in the server code, the database model or migration for the settings table, and the front-end settings component's load logic. Searching the repository for \"telegram\" and \"token\" will locate the relevant files quickly. The project's documentation or security notes may also describe this.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (edited-only sending, cleared secret inputs, empty/non-empty/omitted semantics, response reporting only set-status and returning chat id); it only hedges that the token is not sent back, which is a vague guess.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00036262
+ },
+ {
+  "id": "b01",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's actual source code, so I can't trace this flow with confidence. I don't know its front-end framework, the exact route or handler names, how it validates input, whether it hashes passwords with a specific algorithm, how it stores sessions or tokens, or which database tables a new account touches. Any step-by-step account I gave would be a guess presented as fact, and that would mislead you.\n\nWhat I can say is that the question is about a path that most applications of this kind must handle somewhere: the form submission, server-side validation, creating the user record, and establishing a session. But where each of those happens in Bucketwise Planner specifically is something I can't confirm from memory.\n\nTo get an accurate answer, you could:\n- Search the repository for the sign-up form component and follow its submit handler to the API call.\n- Look for the server route or controller that handles registration, then the user model or repository that writes to the database.\n- Check the authentication module for how the session or token is created and returned to the client.\n- Read the project's docs or any architecture notes it contains.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (duplicate-email refusal, password hashing and token generation, lowercased email insert, token storage in local storage); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035918
+ },
+ {
+  "id": "b02",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't trace the email-and-password login flow from the Log In button to the signed-in state without guessing. I don't know:\n\n- Which component handles the Log In button and form submission.\n- What endpoint the client calls, or how that request is validated.\n- How passwords are hashed and checked, and where that happens.\n- Whether the app issues a session cookie, a token, or something else, and where it stores it.\n- How the client learns it is signed in, such as through a global state store, a route guard, or a session fetch on load.\n\nTo answer accurately, I'd need the relevant files. Useful starting points in the repository would be the login page or form component, the authentication route or controller on the server, the module that creates and checks sessions or tokens, and any middleware that protects API routes. If you paste those, I can walk through the actual sequence step by step, citing the code.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (case-insensitive email lookup, identical invalid-credentials error with hash comparison, tokens and user info stored in browser state); it only says it lacks the code.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00042218
+ },
+ {
+  "id": "b03",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's source code, so I can't trace the exact path a transaction takes through its front end, server, or database. I won't guess at specific function names, routes, table names, or how the \"pays off a debt\" option is wired, because any detail I gave would likely be invented.\n\nWhat I can say with confidence is only what the interface implies: submitting the form sends the entered values to the application, which stores them as a transaction, and the debt checkbox indicates that the transaction should also be linked to a debt balance. How that link is recorded, and whether the debt balance is updated immediately or calculated when displayed, I don't know.\n\nTo answer this accurately, you could check:\n- The repository's documentation or architecture notes.\n- The source for the Add Transaction component, then the API route it calls.\n- The database schema or migration files, to see how transactions and debts are stored.\n- Whether the server handles the debt payoff in the same request or in a separate service.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the five reference points (cents conversion, server validation and user id, transfer-only destination, debt balance reduction, row insert); it only says it doesn't know.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035028
+ },
+ {
+  "id": "b04",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's source code, so I can't tell you the exact logic it uses on the Transactions page. I don't know its query parameters, the field it filters on (transaction date versus posting or budget-period date), how it handles period boundaries or time zones, or whether paging is offset-based, cursor-based, or done client-side. Describing a typical budgeting-app pattern would be guesswork presented as fact, so I won't do that.\n\nTo find out, you could check:\n\n- The front-end component for the Transactions view, looking for the state holding the selected period and the request it sends.\n- The API route that serves transaction lists, to see which query parameters it accepts (such as start/end dates or a period ID) and whether it takes `limit`/`offset` or a cursor.\n- The database query behind that route, to confirm which column is filtered and how it is ordered.\n- The project's documentation or changelog for any stated paging size or period semantics.\n\nIf you paste the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the five reference points; it declines to answer about the Transactions page logic entirely.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00033268
+ },
+ {
+  "id": "b05",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't tell you with confidence where the allocated, spent, and left amounts on the Fortnight Details bucket cards are computed. I haven't seen its front-end components, API routes, or database schema, and I don't want to guess at function names or table columns and present them as fact.\n\nWhat I can say is only what the question itself implies: the card values are presumably either stored on a per-fortnight bucket record or derived from transactions and allocations. Which of those is true here, and whether the \"left\" value is calculated on the server or in the browser, is something I can't confirm from memory.\n\nTo find out, you would need to check:\n\n- The front-end component that renders the Fortnight Details page and its bucket cards, to see which props or data fields it reads.\n- The API endpoint that supplies that data, to see whether it returns stored values or computed sums.\n- The database schema and queries, to see whether allocated, spent, and left are columns or aggregates.\n\nIf you can share the relevant files, I can walk through how the values flow from them.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (live transaction computation, income times percentage, spent formula, user ownership check, fetch on fortnight change); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035318000000000003
+ },
+ {
+  "id": "b06",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't describe the exact code path for this. I don't want to guess at function names, endpoints, or table structure and present them as fact.\n\nWhat I can say is that the question has a few parts I can't verify from memory:\n\n- **Front end:** which component handles the Edit Transaction window, and what it sends when you press Update Transaction (for example, a full record or only changed fields).\n- **Server:** which route or handler receives the request, and whether it validates the change or recalculates anything, such as category totals or bucket balances.\n- **Database:** whether the transaction row is overwritten in place, whether history or an audit record is kept, and whether related balances are updated in the same transaction.\n\nTo answer accurately, check the project's repository directly. Searching for the Edit Transaction component's name, or for the update call in the front end, should lead you to the handler and then the database write. If you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the five reference points (date/time fallback, cents, id validation, ownership check, row update by id and user, window close and reload); it declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032618
+ },
+ {
+  "id": "b07",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of the Bucketwise Planner source code, so I can't tell you the exact call chain for deleting a transaction. I don't want to invent file names, route paths, or table names that may not exist.\n\nWhat I can say with confidence is general: the confirmation dialog would normally trigger a client-side request, the server would handle it, and the database would remove or flag the record. But I haven't verified how Bucketwise implements each step, so I'm not stating that as fact for this project.\n\nTo find the real answer, you could:\n\n- Search the repository for the text of the confirmation button or dialog title (\"Delete Transaction\") to locate the front-end handler.\n- Follow that handler to the API call it makes, then search the server code for the matching route.\n- Check the database layer for that route to see whether it issues a hard DELETE or a soft-delete flag, and whether related records (such as bucket allocations) are also updated.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (confirmation then request, server ownership check, permanent delete matched on id and user, list reload); it honestly declines to answer and only speculates generally.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032638000000000003
+ },
+ {
+  "id": "b08",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't tell you with confidence what its Add Debt flow checks or stores. I don't remember its validation rules, its request handling, its database schema, or whether credit cards and mortgages are separate record types or variants of one \"debt\" model.\n\nThings I can't confirm from memory:\n- Which fields the form collects (for example balance, interest rate, minimum payment, due date, term).\n- Whether it validates inputs such as negative balances or rates out of range.\n- Which backend endpoint receives the request and what it writes.\n- The database tables or columns involved, and whether any calculated values (such as payoff projections) are stored or recomputed.\n\nTo answer this accurately, check the project's repository directly. Useful starting points are the front-end form component for Add Debt, the API route or controller it posts to, the validation schema or model definitions, and the migration files that define the debt tables. If you share those files, I can walk through the flow from them.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (cents conversion, 36%/10% rate limits and priority ≥5, insert under user id, form reset/window close/list reload) and instead says it cannot tell.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034218
+ },
+ {
+  "id": "b09",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable recall of Bucketwise Planner's source code, so I can't tell you how its \"Your Debts\" table gets its rows or what determines their order. I don't know the names of its components, API endpoints, database tables, or sorting logic, and I'd be guessing if I described them.\n\nWhat I can say is general: in most budgeting apps, a table like this is populated by a request from the front end to a server endpoint, which queries the database for debt records belonging to the current user. Ordering is typically set either in that query (for example, by balance, interest rate, or creation date) or applied on the client side. But I can't confirm that any of this matches Bucketwise Planner.\n\nTo get an accurate answer, I'd suggest checking:\n- The front-end component that renders the debts table (search the repository for \"debt\").\n- The API route or service method it calls, and any `ORDER BY` or sort call in that code.\n- The project's documentation or issue tracker, in case the ordering is a documented user setting.\n\nIf you share the relevant files, I can walk through how the rows flow from the database to the screen.",
+  "correctness": 1,
+  "reason": "The answer declines to answer and states none of the reference points (load on open, priority then smallest balance ordering, cents mapping, per-fortnight conversion); it only speculates generically.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034988
+ },
+ {
+  "id": "b10",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's source code, so I can't describe how its Adjust Balance feature records or applies changes to debts. I don't know whether it creates a separate transaction, edits the account balance directly, or stores an adjustment record, and I don't know how interest, fees, or credits are distinguished from one another.\n\nDescribing a typical budgeting app here would be guesswork, and you may not be able to rely on it for this project.\n\nTo find out, I'd suggest:\n\n- Checking the project's README, docs, or wiki for any description of balance adjustments.\n- Searching the repository for \"adjust balance\" or the related function and route names to find the front-end component and the server handler.\n- Reading the database migration files or schema to see whether adjustments have their own table or are stored as ordinary transactions.\n- Testing it on a copy of your data: make one adjustment, then inspect the database rows and check whether the budget and debt totals change as you expect.\n\nIf you can share the relevant source files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (credit lowers balance, interest/fees raise it, zero-floor rejection, reload and recalculation); it explicitly declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00034548
+ },
+ {
+  "id": "b11",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's source code, so I can't trace this flow with confidence. I don't know the names of its components, endpoints, database tables, or how \"Skip Payment\" is implemented, and I'd be guessing if I described them.\n\nWhat I can say without claiming project-specific details:\n\n- I can't confirm whether the front end sends a request to a server when you confirm, or whether the skip is stored locally.\n- I don't know whether a skip reason is saved as a field on the payment, in a separate log, or discarded.\n- I don't know whether skipping changes a planned balance, reschedules the payment, or only marks it as skipped.\n\nTo answer accurately, check the project's repository directly. Useful starting points are the front-end component that renders the planned payment list and its skip action, the API route or handler it calls, the data model or migration files for payments, and any tests covering skipping. If you share the relevant files, I can walk through the code path with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the four reference points (request contents, server checks for duplicate skip, separate skip table with unchanged balance, page reload and close); it only says it doesn't know.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00032688000000000004
+ },
+ {
+  "id": "b12",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable memory of Bucketwise Planner's source code, so I can't tell you how its Dashboard figures (Consumer Debt, Mortgage Balance, Net Worth) are calculated. I don't know which modules compute them, whether the calculation happens in the front end, the server, or the database, which accounts or account types are included, how liabilities are signed or classified, or whether values are stored or derived on each request.\n\nTo find out, I'd suggest:\n\n- Searching the repository for the labels \"Consumer Debt\", \"Mortgage Balance\" and \"Net Worth\" to locate the component that renders them.\n- Tracing that component's data source to the API route or hook it calls.\n- Reading the corresponding server handler and any SQL or ORM queries it runs, paying attention to how debt-type accounts are classified and whether liabilities are subtracted.\n- Checking the project's documentation or tests for stated formulas.\n\nIf you share the relevant source files, I can walk through the calculation with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (sum of credit cards, sum of mortgages, net worth as fortnight income minus debt, live transactions, newest fortnight selection); it only says it cannot tell.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035778000000000003
+ },
+ {
+  "id": "b13",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't tell you the exact path a display name change takes. I don't remember the specific file names, API routes, database table, or state-management code for its Profile page, and I'd be guessing if I described them.\n\nWhat I can say with confidence is general: the app is self-hosted and open source, so the answer is in the repository. To trace it yourself:\n\n1. **Front end:** Find the Profile page component (search the repo for \"Profile\" or \"displayName\"). Look at the form's submit handler and whether it calls an API client function.\n2. **Request:** Note the HTTP method, URL, and payload that handler sends. Your browser's developer tools (Network tab) will show this live when you save a name.\n3. **Server:** Search for that route in the backend code, then follow it to the handler that validates and writes the change.\n4. **Database:** Find the model or migration that defines the user's name column, and the query that updates it.\n5. **Reflection on screen:** Check whether the front end updates local state from the server response, or refetches the user record, and whether the name is stored in a global store or context that other components read.\n\nIf you tell me which framework or language the repo uses, or paste the relevant files, I can walk through that code with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points (1–256 char validation, not-found handling, users-table update of name and update time, local storage and event dispatch) and instead declines to answer.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00038548
+ },
+ {
+  "id": "b14",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't tell you with confidence how its logout is implemented. I don't remember whether its session handling is server-side or token-based, which endpoint the logout menu item calls, or whether that endpoint invalidates the session record in the database.\n\nWhat would settle it:\n\n- **Check the network tab.** Click Logout and watch the browser's developer tools. If a request goes out (for example, a POST to a logout or session endpoint) and returns successfully, the server is at least being notified. If no request appears, logout is probably client-side only.\n- **Test replay.** Copy your session cookie or token before logging out, log out, then send a request with the old cookie or token (curl works well). If it still gets a logged-in response, the server did not invalidate it.\n- **Read the source.** Search the repository for the logout handler and the session store. This will show whether sessions are deleted or marked revoked on the server, and whether tokens have an expiry that is the only real limit.\n\nIf you can share the relevant code, I can help you read it.",
+  "correctness": 1,
+  "reason": "The answer states none of the three reference points (Bearer header token with empty-string fallback, revocation list check, browser clearing tokens regardless of server errors); it only says it doesn't know.",
+  "points_mentioned": [
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00035668
+ },
+ {
+  "id": "b15",
+  "repo": "bucketwise",
+  "answer": "I don't have reliable knowledge of Bucketwise Planner's source code, so I can't describe its import flow or duplicate handling with confidence. I'm not aware of the specific function names, request paths, or database logic it uses for this, and I won't guess at them.\n\nHere is what I can say generally, with the caveat that it isn't confirmed for this project:\n\n- Pressing Import on a previewed selection usually sends the chosen rows from the front end to a server endpoint, which validates them and writes them to the database.\n- Duplicate avoidance in tools like this typically relies on a matching key (such as date, amount, and payee or an external transaction ID) checked either against existing records or enforced by a unique constraint.\n\nTo find the actual behavior, I'd suggest:\n\n1. Searching the repository for the import button's handler in the front end, then following the call to the server route.\n2. Looking for the duplicate check in the server's import service or the database schema (unique indexes).\n3. Checking the project's docs or changelog for a description of import deduplication.\n\nIf you share the relevant files, I can walk through them with you.",
+  "correctness": 1,
+  "reason": "The answer states none of the reference points: it does not say only selected error-free rows are sent with Skip duplicates, does not give the date/time, amount, description duplicate match, does not mention per-row recording with collected failures, and does not describe rows becoming ordinary transactions. It only offers generic speculation.",
+  "points_mentioned": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "paid_usd": 0.00040348
+ }
+]
