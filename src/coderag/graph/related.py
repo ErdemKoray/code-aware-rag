@@ -112,10 +112,12 @@ def _shown(connection: sqlite3.Connection, found: list[Related]) -> list[Related
     ]
 
 
-# Sends a request, or is a hook: 0 and first; anything else: 1.
+# What sends a request comes first, then the other hooks (one that sets the title of the page must
+# not stand before the one that sends the form), then the rest.
 _ASKS_FIRST = (
-    "CASE WHEN EXISTS (SELECT 1 FROM api_calls a WHERE a.symbol_id = s.id) OR EXISTS"
-    " (SELECT 1 FROM ui_units u WHERE u.symbol_id = s.id AND u.role = 'hook') THEN 0 ELSE 1 END, "
+    "CASE WHEN EXISTS (SELECT 1 FROM api_calls a WHERE a.symbol_id = s.id) THEN 0"
+    " WHEN EXISTS (SELECT 1 FROM ui_units u WHERE u.symbol_id = s.id AND u.role = 'hook') THEN 1"
+    " ELSE 2 END, "
 )
 
 

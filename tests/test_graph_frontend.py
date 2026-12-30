@@ -156,9 +156,9 @@ def test_the_other_settings_follow_what_the_adapter_resolved(graph):
         ("users.save", True),
     ]
     assert callees(graph, page, "requests") == [
-        ("useUsers", True),
         ("users.list", True),
         ("users.save", True),
+        ("useUsers", True),  # a hook that sends nothing itself
         ("Row", True),
     ]
 

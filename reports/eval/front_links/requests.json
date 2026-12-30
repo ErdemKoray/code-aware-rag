@@ -159,11 +159,6 @@
       1115
      ],
      [
-      "frontend/contexts/AuthContext.tsx",
-      125,
-      131
-     ],
-     [
       "frontend/lib/api.ts",
       1617,
       1631
@@ -172,6 +167,11 @@
       "frontend/lib/api.ts",
       1775,
       1787
+     ],
+     [
+      "frontend/contexts/AuthContext.tsx",
+      125,
+      131
      ],
      [
       "api/Services/PasswordPolicy.cs",
@@ -390,11 +390,6 @@
       1115
      ],
      [
-      "frontend/contexts/AuthContext.tsx",
-      125,
-      131
-     ],
-     [
       "frontend/lib/api.ts",
       1617,
       1631
@@ -403,6 +398,11 @@
       "frontend/lib/api.ts",
       1775,
       1787
+     ],
+     [
+      "frontend/contexts/AuthContext.tsx",
+      125,
+      131
      ],
      [
       "api/Services/PasswordPolicy.cs",
@@ -636,14 +636,14 @@
       1115
      ],
      [
-      "frontend/contexts/AuthContext.tsx",
-      125,
-      131
-     ],
-     [
       "frontend/lib/api.ts",
       1775,
       1787
+     ],
+     [
+      "frontend/contexts/AuthContext.tsx",
+      125,
+      131
      ],
      [
       "api/Services/PasswordPolicy.cs",
@@ -3180,7 +3180,7 @@
   "flow": "delete",
   "arms": {
    "today": {
-    "tokens": 9113,
+    "tokens": 9093,
     "required": [
      {
       "layer": "ui",
@@ -3191,413 +3191,7 @@
      {
       "layer": "ui",
       "file": "frontend/lib/api.ts",
-      "in_file": false,
-      "in_lines": false
-     },
-     {
-      "layer": "api",
-      "file": "api/Endpoints/ShoesEndpoints.cs",
       "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "data",
-      "file": "api/Endpoints/ShoesEndpoints.cs",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "data",
-      "file": "api/Data/TempoDbContext.cs",
-      "in_file": false,
-      "in_lines": false
-     }
-    ],
-    "helpful": [
-     {
-      "layer": "ui",
-      "file": "frontend/lib/queries.ts",
-      "in_file": true,
-      "in_lines": false
-     },
-     {
-      "layer": "data",
-      "file": "api/Data/SingletonRows.cs",
-      "in_file": false,
-      "in_lines": false
-     },
-     {
-      "layer": "data",
-      "file": "api/Migrations/20251201120000_AddShoeTracking.cs",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "api",
-      "file": "api/Endpoints/SettingsEndpoints.cs",
-      "in_file": true,
-      "in_lines": false
-     }
-    ],
-    "blocks": [
-     [
-      "api/Endpoints/ShoesEndpoints.cs",
-      12,
-      13
-     ],
-     [
-      "api/Endpoints/ShoesEndpoints.cs",
-      328,
-      373
-     ],
-     [
-      "frontend/components/ShoeManagementSection.tsx",
-      114,
-      207
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      10,
-      11
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      579,
-      615
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      746,
-      806
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      14,
-      20
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      27,
-      39
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      518,
-      548
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      550,
-      579
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      7,
-      9
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      67,
-      132
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      134,
-      237
-     ],
-     [
-      "api/Services/WorkoutIntake.cs",
-      65,
-      78
-     ],
-     [
-      "api/Services/WorkoutIntake.cs",
-      1089,
-      1103
-     ],
-     [
-      "api/Utils/LogSanitizer.cs",
-      9,
-      47
-     ],
-     [
-      "frontend/lib/settings.tsx",
-      96,
-      102
-     ],
-     [
-      "frontend/app/settings/page.tsx",
-      49,
-      120
-     ],
-     [
-      "api/Models/UserSettings.cs",
-      19,
-      61
-     ],
-     [
-      "api/Tempo.Api.Tests/Infrastructure/TestHttpClientFactory.cs",
-      25,
-      82
-     ],
-     [
-      "frontend/lib/queries.ts",
-      133,
-      151
-     ],
-     [
-      "docs/user-guide/settings.md",
-      34,
-      46
-     ],
-     [
-      "docs/user-guide/settings.md",
-      157,
-      164
-     ],
-     [
-      "docs/developers/database.md",
-      145,
-      148
-     ],
-     [
-      "docs/developers/api-reference.md",
-      185,
-      193
-     ],
-     [
-      "docs/user-guide/bulk-import.md",
-      51,
-      61
-     ]
-    ]
-   },
-   "sections on top": {
-    "tokens": 10399,
-    "required": [
-     {
-      "layer": "ui",
-      "file": "frontend/components/ShoeManagementSection.tsx",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "ui",
-      "file": "frontend/lib/api.ts",
-      "in_file": false,
-      "in_lines": false
-     },
-     {
-      "layer": "api",
-      "file": "api/Endpoints/ShoesEndpoints.cs",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "data",
-      "file": "api/Endpoints/ShoesEndpoints.cs",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "data",
-      "file": "api/Data/TempoDbContext.cs",
-      "in_file": false,
-      "in_lines": false
-     }
-    ],
-    "helpful": [
-     {
-      "layer": "ui",
-      "file": "frontend/lib/queries.ts",
-      "in_file": true,
-      "in_lines": false
-     },
-     {
-      "layer": "data",
-      "file": "api/Data/SingletonRows.cs",
-      "in_file": false,
-      "in_lines": false
-     },
-     {
-      "layer": "data",
-      "file": "api/Migrations/20251201120000_AddShoeTracking.cs",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "api",
-      "file": "api/Endpoints/SettingsEndpoints.cs",
-      "in_file": true,
-      "in_lines": false
-     }
-    ],
-    "blocks": [
-     [
-      "api/Endpoints/ShoesEndpoints.cs",
-      12,
-      13
-     ],
-     [
-      "api/Endpoints/ShoesEndpoints.cs",
-      328,
-      373
-     ],
-     [
-      "frontend/components/ShoeManagementSection.tsx",
-      114,
-      207
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      10,
-      11
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      579,
-      615
-     ],
-     [
-      "api/Endpoints/SettingsEndpoints.cs",
-      746,
-      806
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      14,
-      20
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      27,
-      39
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      518,
-      548
-     ],
-     [
-      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
-      550,
-      579
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      7,
-      9
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      67,
-      132
-     ],
-     [
-      "api/Migrations/20251201120000_AddShoeTracking.cs",
-      134,
-      237
-     ],
-     [
-      "api/Services/WorkoutIntake.cs",
-      65,
-      78
-     ],
-     [
-      "api/Services/WorkoutIntake.cs",
-      1089,
-      1103
-     ],
-     [
-      "api/Utils/LogSanitizer.cs",
-      9,
-      47
-     ],
-     [
-      "frontend/lib/settings.tsx",
-      96,
-      102
-     ],
-     [
-      "frontend/app/settings/page.tsx",
-      49,
-      120
-     ],
-     [
-      "api/Models/UserSettings.cs",
-      19,
-      61
-     ],
-     [
-      "api/Tempo.Api.Tests/Infrastructure/TestHttpClientFactory.cs",
-      25,
-      82
-     ],
-     [
-      "frontend/lib/queries.ts",
-      133,
-      151
-     ],
-     [
-      "docs/user-guide/settings.md",
-      34,
-      46
-     ],
-     [
-      "docs/user-guide/settings.md",
-      157,
-      164
-     ],
-     [
-      "docs/developers/database.md",
-      145,
-      148
-     ],
-     [
-      "docs/developers/api-reference.md",
-      185,
-      193
-     ],
-     [
-      "docs/user-guide/bulk-import.md",
-      51,
-      61
-     ],
-     [
-      "docs/openapi.json",
-      603,
-      657
-     ],
-     [
-      "docs/openapi.json",
-      890,
-      966
-     ],
-     [
-      "docs/openapi.json",
-      3506,
-      3518
-     ],
-     [
-      "docs/openapi.json",
-      3853,
-      3898
-     ]
-    ]
-   },
-   "sections in the budget": {
-    "tokens": 9111,
-    "required": [
-     {
-      "layer": "ui",
-      "file": "frontend/components/ShoeManagementSection.tsx",
-      "in_file": true,
-      "in_lines": true
-     },
-     {
-      "layer": "ui",
-      "file": "frontend/lib/api.ts",
-      "in_file": false,
       "in_lines": false
      },
      {
@@ -3688,6 +3282,417 @@
      ],
      [
       "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      27,
+      39
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      518,
+      548
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      550,
+      579
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      7,
+      9
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      67,
+      132
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      134,
+      237
+     ],
+     [
+      "api/Services/WorkoutIntake.cs",
+      65,
+      78
+     ],
+     [
+      "api/Services/WorkoutIntake.cs",
+      1089,
+      1103
+     ],
+     [
+      "api/Utils/LogSanitizer.cs",
+      9,
+      47
+     ],
+     [
+      "frontend/lib/api.ts",
+      1830,
+      1834
+     ],
+     [
+      "frontend/lib/api.ts",
+      1857,
+      1871
+     ],
+     [
+      "frontend/app/settings/page.tsx",
+      49,
+      120
+     ],
+     [
+      "api/Models/UserSettings.cs",
+      19,
+      61
+     ],
+     [
+      "api/Tempo.Api.Tests/Infrastructure/TestHttpClientFactory.cs",
+      25,
+      82
+     ],
+     [
+      "docs/user-guide/settings.md",
+      34,
+      46
+     ],
+     [
+      "docs/user-guide/settings.md",
+      157,
+      164
+     ],
+     [
+      "docs/developers/database.md",
+      145,
+      148
+     ],
+     [
+      "docs/developers/api-reference.md",
+      185,
+      193
+     ],
+     [
+      "docs/user-guide/bulk-import.md",
+      51,
+      61
+     ]
+    ]
+   },
+   "sections on top": {
+    "tokens": 10379,
+    "required": [
+     {
+      "layer": "ui",
+      "file": "frontend/components/ShoeManagementSection.tsx",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "ui",
+      "file": "frontend/lib/api.ts",
+      "in_file": true,
+      "in_lines": false
+     },
+     {
+      "layer": "api",
+      "file": "api/Endpoints/ShoesEndpoints.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "data",
+      "file": "api/Endpoints/ShoesEndpoints.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "data",
+      "file": "api/Data/TempoDbContext.cs",
+      "in_file": false,
+      "in_lines": false
+     }
+    ],
+    "helpful": [
+     {
+      "layer": "ui",
+      "file": "frontend/lib/queries.ts",
+      "in_file": false,
+      "in_lines": false
+     },
+     {
+      "layer": "data",
+      "file": "api/Data/SingletonRows.cs",
+      "in_file": false,
+      "in_lines": false
+     },
+     {
+      "layer": "data",
+      "file": "api/Migrations/20251201120000_AddShoeTracking.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "api",
+      "file": "api/Endpoints/SettingsEndpoints.cs",
+      "in_file": true,
+      "in_lines": false
+     }
+    ],
+    "blocks": [
+     [
+      "api/Endpoints/ShoesEndpoints.cs",
+      12,
+      13
+     ],
+     [
+      "api/Endpoints/ShoesEndpoints.cs",
+      328,
+      373
+     ],
+     [
+      "frontend/components/ShoeManagementSection.tsx",
+      114,
+      207
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      10,
+      11
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      579,
+      615
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      746,
+      806
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      808,
+      817
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      14,
+      20
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      27,
+      39
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      518,
+      548
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      550,
+      579
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      7,
+      9
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      67,
+      132
+     ],
+     [
+      "api/Migrations/20251201120000_AddShoeTracking.cs",
+      134,
+      237
+     ],
+     [
+      "api/Services/WorkoutIntake.cs",
+      65,
+      78
+     ],
+     [
+      "api/Services/WorkoutIntake.cs",
+      1089,
+      1103
+     ],
+     [
+      "api/Utils/LogSanitizer.cs",
+      9,
+      47
+     ],
+     [
+      "frontend/lib/api.ts",
+      1830,
+      1834
+     ],
+     [
+      "frontend/lib/api.ts",
+      1857,
+      1871
+     ],
+     [
+      "frontend/app/settings/page.tsx",
+      49,
+      120
+     ],
+     [
+      "api/Models/UserSettings.cs",
+      19,
+      61
+     ],
+     [
+      "api/Tempo.Api.Tests/Infrastructure/TestHttpClientFactory.cs",
+      25,
+      82
+     ],
+     [
+      "docs/user-guide/settings.md",
+      34,
+      46
+     ],
+     [
+      "docs/user-guide/settings.md",
+      157,
+      164
+     ],
+     [
+      "docs/developers/database.md",
+      145,
+      148
+     ],
+     [
+      "docs/developers/api-reference.md",
+      185,
+      193
+     ],
+     [
+      "docs/user-guide/bulk-import.md",
+      51,
+      61
+     ],
+     [
+      "docs/openapi.json",
+      603,
+      657
+     ],
+     [
+      "docs/openapi.json",
+      890,
+      966
+     ],
+     [
+      "docs/openapi.json",
+      3506,
+      3518
+     ],
+     [
+      "docs/openapi.json",
+      3853,
+      3898
+     ]
+    ]
+   },
+   "sections in the budget": {
+    "tokens": 9115,
+    "required": [
+     {
+      "layer": "ui",
+      "file": "frontend/components/ShoeManagementSection.tsx",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "ui",
+      "file": "frontend/lib/api.ts",
+      "in_file": true,
+      "in_lines": false
+     },
+     {
+      "layer": "api",
+      "file": "api/Endpoints/ShoesEndpoints.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "data",
+      "file": "api/Endpoints/ShoesEndpoints.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "data",
+      "file": "api/Data/TempoDbContext.cs",
+      "in_file": false,
+      "in_lines": false
+     }
+    ],
+    "helpful": [
+     {
+      "layer": "ui",
+      "file": "frontend/lib/queries.ts",
+      "in_file": false,
+      "in_lines": false
+     },
+     {
+      "layer": "data",
+      "file": "api/Data/SingletonRows.cs",
+      "in_file": false,
+      "in_lines": false
+     },
+     {
+      "layer": "data",
+      "file": "api/Migrations/20251201120000_AddShoeTracking.cs",
+      "in_file": true,
+      "in_lines": true
+     },
+     {
+      "layer": "api",
+      "file": "api/Endpoints/SettingsEndpoints.cs",
+      "in_file": true,
+      "in_lines": false
+     }
+    ],
+    "blocks": [
+     [
+      "api/Endpoints/ShoesEndpoints.cs",
+      12,
+      13
+     ],
+     [
+      "api/Endpoints/ShoesEndpoints.cs",
+      328,
+      373
+     ],
+     [
+      "frontend/components/ShoeManagementSection.tsx",
+      114,
+      207
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      10,
+      11
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      579,
+      615
+     ],
+     [
+      "api/Endpoints/SettingsEndpoints.cs",
+      746,
+      806
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
+      14,
+      20
+     ],
+     [
+      "api/Tempo.Api.Tests/IntegrationTests/ShoesEndpointsTests.cs",
       518,
       548
      ],
@@ -3722,9 +3727,9 @@
       47
      ],
      [
-      "frontend/lib/settings.tsx",
-      96,
-      102
+      "frontend/lib/api.ts",
+      1857,
+      1871
      ],
      [
       "frontend/app/settings/page.tsx",
@@ -7696,7 +7701,7 @@
   "flow": "update",
   "arms": {
    "today": {
-    "tokens": 9129,
+    "tokens": 9149,
     "required": [
      {
       "layer": "ui",
@@ -7746,7 +7751,7 @@
       "layer": "ui",
       "file": "frontend/lib/format.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      },
      {
       "layer": "ui",
@@ -7808,6 +7813,11 @@
      ],
      [
       "frontend/lib/api.ts",
+      1218,
+      1230
+     ],
+     [
+      "frontend/lib/api.ts",
       1460,
       1472
      ],
@@ -7858,16 +7868,6 @@
      ],
      [
       "frontend/lib/format.ts",
-      1,
-      1
-     ],
-     [
-      "frontend/lib/format.ts",
-      3,
-      17
-     ],
-     [
-      "frontend/lib/format.ts",
       116,
       129
      ],
@@ -7875,6 +7875,11 @@
       "frontend/lib/bestEffortsRange.ts",
       43,
       53
+     ],
+     [
+      "api/Services/UnitConversionService.cs",
+      3,
+      8
      ],
      [
       "docs/user-guide/settings.md",
@@ -7904,7 +7909,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 10199,
+    "tokens": 10219,
     "required": [
      {
       "layer": "ui",
@@ -7954,7 +7959,7 @@
       "layer": "ui",
       "file": "frontend/lib/format.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      },
      {
       "layer": "ui",
@@ -8016,6 +8021,11 @@
      ],
      [
       "frontend/lib/api.ts",
+      1218,
+      1230
+     ],
+     [
+      "frontend/lib/api.ts",
       1460,
       1472
      ],
@@ -8066,16 +8076,6 @@
      ],
      [
       "frontend/lib/format.ts",
-      1,
-      1
-     ],
-     [
-      "frontend/lib/format.ts",
-      3,
-      17
-     ],
-     [
-      "frontend/lib/format.ts",
       116,
       129
      ],
@@ -8083,6 +8083,11 @@
       "frontend/lib/bestEffortsRange.ts",
       43,
       53
+     ],
+     [
+      "api/Services/UnitConversionService.cs",
+      3,
+      8
      ],
      [
       "docs/user-guide/settings.md",
@@ -8137,7 +8142,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 9134,
+    "tokens": 9145,
     "required": [
      {
       "layer": "ui",
@@ -8186,7 +8191,7 @@
      {
       "layer": "ui",
       "file": "frontend/lib/format.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -8281,6 +8286,11 @@
       "api/Models/UserSettings.cs",
       19,
       61
+     ],
+     [
+      "frontend/lib/format.ts",
+      1,
+      1
      ],
      [
       "docs/user-guide/settings.md",
@@ -11558,7 +11568,7 @@
   "flow": "register",
   "arms": {
    "today": {
-    "tokens": 9296,
+    "tokens": 9282,
     "required": [
      {
       "layer": "ui",
@@ -11570,7 +11580,7 @@
       "layer": "ui",
       "file": "web/src/lib/queries.ts",
       "in_file": true,
-      "in_lines": false
+      "in_lines": true
      },
      {
       "layer": "api",
@@ -11601,8 +11611,8 @@
      {
       "layer": "api",
       "file": "app/schemas.py",
-      "in_file": true,
-      "in_lines": true
+      "in_file": false,
+      "in_lines": false
      },
      {
       "layer": "data",
@@ -11681,9 +11691,19 @@
       689
      ],
      [
+      "web/src/lib/queries.ts",
+      691,
+      696
+     ],
+     [
       "tests/services/test_auth_signup.py",
       14,
       18
+     ],
+     [
+      "tests/services/test_auth_signup.py",
+      28,
+      28
      ],
      [
       "tests/services/test_auth_signup.py",
@@ -11697,13 +11717,13 @@
      ],
      [
       "app/routers/auth.py",
-      111,
-      122
+      109,
+      109
      ],
      [
-      "web/src/lib/document-head.ts",
-      40,
-      56
+      "app/routers/auth.py",
+      111,
+      122
      ],
      [
       "web/src/App.tsx",
@@ -11749,11 +11769,6 @@
       "tests/conftest.py",
       92,
       106
-     ],
-     [
-      "app/schemas.py",
-      416,
-      418
      ],
      [
       "INSTALL.md",
@@ -11778,7 +11793,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 10503,
+    "tokens": 10489,
     "required": [
      {
       "layer": "ui",
@@ -11790,7 +11805,7 @@
       "layer": "ui",
       "file": "web/src/lib/queries.ts",
       "in_file": true,
-      "in_lines": false
+      "in_lines": true
      },
      {
       "layer": "api",
@@ -11821,8 +11836,8 @@
      {
       "layer": "api",
       "file": "app/schemas.py",
-      "in_file": true,
-      "in_lines": true
+      "in_file": false,
+      "in_lines": false
      },
      {
       "layer": "data",
@@ -11901,9 +11916,19 @@
       689
      ],
      [
+      "web/src/lib/queries.ts",
+      691,
+      696
+     ],
+     [
       "tests/services/test_auth_signup.py",
       14,
       18
+     ],
+     [
+      "tests/services/test_auth_signup.py",
+      28,
+      28
      ],
      [
       "tests/services/test_auth_signup.py",
@@ -11917,13 +11942,13 @@
      ],
      [
       "app/routers/auth.py",
-      111,
-      122
+      109,
+      109
      ],
      [
-      "web/src/lib/document-head.ts",
-      40,
-      56
+      "app/routers/auth.py",
+      111,
+      122
      ],
      [
       "web/src/App.tsx",
@@ -11969,11 +11994,6 @@
       "tests/conftest.py",
       92,
       106
-     ],
-     [
-      "app/schemas.py",
-      416,
-      418
      ],
      [
       "INSTALL.md",
@@ -12023,7 +12043,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 9290,
+    "tokens": 9279,
     "required": [
      {
       "layer": "ui",
@@ -12035,7 +12055,7 @@
       "layer": "ui",
       "file": "web/src/lib/queries.ts",
       "in_file": true,
-      "in_lines": false
+      "in_lines": true
      },
      {
       "layer": "api",
@@ -12097,11 +12117,6 @@
     "blocks": [
      [
       "web/src/routes/signup.tsx",
-      1,
-      6
-     ],
-     [
-      "web/src/routes/signup.tsx",
       8,
       127
      ],
@@ -12146,6 +12161,11 @@
       689
      ],
      [
+      "web/src/lib/queries.ts",
+      691,
+      696
+     ],
+     [
       "tests/services/test_auth_signup.py",
       14,
       18
@@ -12162,18 +12182,8 @@
      ],
      [
       "app/routers/auth.py",
-      109,
-      109
-     ],
-     [
-      "app/routers/auth.py",
       111,
       122
-     ],
-     [
-      "web/src/lib/document-head.ts",
-      40,
-      56
      ],
      [
       "web/src/App.tsx",
@@ -12199,6 +12209,11 @@
       "app/ratelimit.py",
       40,
       54
+     ],
+     [
+      "tests/routers/test_auth_signup.py",
+      30,
+      50
      ],
      [
       "INSTALL.md",
@@ -17165,7 +17180,7 @@
   "flow": "view",
   "arms": {
    "today": {
-    "tokens": 9088,
+    "tokens": 9111,
     "required": [
      {
       "layer": "ui",
@@ -17176,7 +17191,7 @@
      {
       "layer": "ui",
       "file": "web/src/lib/queries.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -17242,6 +17257,11 @@
      ],
      [
       "web/src/lib/fall-behind.ts",
+      8,
+      14
+     ],
+     [
+      "web/src/lib/fall-behind.ts",
       20,
       57
      ],
@@ -17254,11 +17274,6 @@
       "web/src/routes/landing.tsx",
       372,
       427
-     ],
-     [
-      "app/mcp_tools.py",
-      109,
-      119
      ],
      [
       "app/mcp_tools.py",
@@ -17299,6 +17314,11 @@
       "web/src/routes/dashboard.tsx",
       69,
       163
+     ],
+     [
+      "web/src/lib/queries.ts",
+      60,
+      68
      ],
      [
       "README.md",
@@ -17318,7 +17338,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 10440,
+    "tokens": 10463,
     "required": [
      {
       "layer": "ui",
@@ -17329,7 +17349,7 @@
      {
       "layer": "ui",
       "file": "web/src/lib/queries.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -17395,6 +17415,11 @@
      ],
      [
       "web/src/lib/fall-behind.ts",
+      8,
+      14
+     ],
+     [
+      "web/src/lib/fall-behind.ts",
       20,
       57
      ],
@@ -17407,11 +17432,6 @@
       "web/src/routes/landing.tsx",
       372,
       427
-     ],
-     [
-      "app/mcp_tools.py",
-      109,
-      119
      ],
      [
       "app/mcp_tools.py",
@@ -17452,6 +17472,11 @@
       "web/src/routes/dashboard.tsx",
       69,
       163
+     ],
+     [
+      "web/src/lib/queries.ts",
+      60,
+      68
      ],
      [
       "README.md",
@@ -19863,7 +19888,7 @@
   "flow": "other",
   "arms": {
    "today": {
-    "tokens": 9452,
+    "tokens": 9454,
     "required": [
      {
       "layer": "ui",
@@ -19969,6 +19994,11 @@
      ],
      [
       "web/src/lib/queries.ts",
+      700,
+      705
+     ],
+     [
+      "web/src/lib/queries.ts",
       707,
       707
      ],
@@ -20054,8 +20084,8 @@
      ],
      [
       "tests/routers/test_auth_signup.py",
-      99,
-      107
+      1,
+      5
      ],
      [
       "INSTALL.md",
@@ -20080,7 +20110,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9951,
+    "tokens": 9953,
     "required": [
      {
       "layer": "ui",
@@ -20186,6 +20216,11 @@
      ],
      [
       "web/src/lib/queries.ts",
+      700,
+      705
+     ],
+     [
+      "web/src/lib/queries.ts",
       707,
       707
      ],
@@ -20271,8 +20306,8 @@
      ],
      [
       "tests/routers/test_auth_signup.py",
-      99,
-      107
+      1,
+      5
      ],
      [
       "INSTALL.md",
@@ -20322,7 +20357,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 9455,
+    "tokens": 9422,
     "required": [
      {
       "layer": "ui",
@@ -20359,8 +20394,8 @@
      {
       "layer": "api",
       "file": "app/schemas.py",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      },
      {
       "layer": "data",
@@ -20415,6 +20450,16 @@
       "tests/services/test_auth_signup.py",
       171,
       219
+     ],
+     [
+      "web/src/lib/queries.ts",
+      700,
+      705
+     ],
+     [
+      "web/src/lib/queries.ts",
+      707,
+      707
      ],
      [
       "web/src/lib/queries.ts",
@@ -20478,18 +20523,13 @@
      ],
      [
       "tests/test_integration_signup.py",
-      1,
-      20
-     ],
-     [
-      "tests/test_integration_signup.py",
       51,
       110
      ],
      [
-      "app/tools/hashpw.py",
-      26,
-      27
+      "app/schemas.py",
+      425,
+      427
      ],
      [
       "INSTALL.md",
@@ -24097,7 +24137,7 @@
   "flow": "create",
   "arms": {
    "today": {
-    "tokens": 8612,
+    "tokens": 8604,
     "required": [
      {
       "layer": "ui",
@@ -24229,19 +24269,24 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
-      "frontend/src/components/help/useHelp.ts",
+      "backend/src/domain/model/money.ts",
       4,
-      10
+      19
      ],
      [
       "frontend/src/api/types.ts",
       157,
       161
+     ],
+     [
+      "frontend/src/components/transactions/EditTransactionModal.tsx",
+      8,
+      17
+     ],
+     [
+      "backend/src/domain/services/debt-payoff-calculator.ts",
+      378,
+      396
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -24271,7 +24316,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9246,
+    "tokens": 9238,
     "required": [
      {
       "layer": "ui",
@@ -24403,19 +24448,24 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
-      "frontend/src/components/help/useHelp.ts",
+      "backend/src/domain/model/money.ts",
       4,
-      10
+      19
      ],
      [
       "frontend/src/api/types.ts",
       157,
       161
+     ],
+     [
+      "frontend/src/components/transactions/EditTransactionModal.tsx",
+      8,
+      17
+     ],
+     [
+      "backend/src/domain/services/debt-payoff-calculator.ts",
+      378,
+      396
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -24770,7 +24820,7 @@
   "flow": "list",
   "arms": {
    "today": {
-    "tokens": 8546,
+    "tokens": 8481,
     "required": [
      {
       "layer": "ui",
@@ -24896,11 +24946,6 @@
       "frontend/src/api/client.ts",
       158,
       289
-     ],
-     [
-      "frontend/src/components/LoadingSpinner.tsx",
-      3,
-      9
      ],
      [
       "docs/FAQ.md",
@@ -24930,7 +24975,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9681,
+    "tokens": 9616,
     "required": [
      {
       "layer": "ui",
@@ -25056,11 +25101,6 @@
       "frontend/src/api/client.ts",
       158,
       289
-     ],
-     [
-      "frontend/src/components/LoadingSpinner.tsx",
-      3,
-      9
      ],
      [
       "docs/FAQ.md",
@@ -25115,7 +25155,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8531,
+    "tokens": 8545,
     "required": [
      {
       "layer": "ui",
@@ -25238,9 +25278,9 @@
       289
      ],
      [
-      "frontend/src/components/LoadingSpinner.tsx",
-      3,
-      9
+      "frontend/src/contexts/page-context.ts",
+      4,
+      11
      ],
      [
       "docs/FAQ.md",
@@ -25427,7 +25467,7 @@
   "flow": "view",
   "arms": {
    "today": {
-    "tokens": 8563,
+    "tokens": 8556,
     "required": [
      {
       "layer": "ui",
@@ -25533,11 +25573,6 @@
       84
      ],
      [
-      "frontend/src/api/types.ts",
-      86,
-      97
-     ],
-     [
       "frontend/src/views/DashboardView.tsx",
       268,
       357
@@ -25563,14 +25598,14 @@
       59
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
       "frontend/src/hooks/useThemeColors.ts",
       3,
       23
+     ],
+     [
+      "backend/src/domain/model/allocation.entity.ts",
+      12,
+      35
      ],
      [
       "docs/ARCHITECTURE.md",
@@ -25600,7 +25635,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9299,
+    "tokens": 9292,
     "required": [
      {
       "layer": "ui",
@@ -25706,11 +25741,6 @@
       84
      ],
      [
-      "frontend/src/api/types.ts",
-      86,
-      97
-     ],
-     [
       "frontend/src/views/DashboardView.tsx",
       268,
       357
@@ -25736,14 +25766,14 @@
       59
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
       "frontend/src/hooks/useThemeColors.ts",
       3,
       23
+     ],
+     [
+      "backend/src/domain/model/allocation.entity.ts",
+      12,
+      35
      ],
      [
       "docs/ARCHITECTURE.md",
@@ -26096,7 +26126,7 @@
   "flow": "update",
   "arms": {
    "today": {
-    "tokens": 8695,
+    "tokens": 8725,
     "required": [
      {
       "layer": "ui",
@@ -26189,7 +26219,7 @@
      [
       "backend/src/application/use-cases/update-transaction.use-case.ts",
       23,
-      36
+      33
      ],
      [
       "backend/src/application/use-cases/update-transaction.use-case.ts",
@@ -26222,19 +26252,9 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
-      "backend/src/presentation/http/controllers/base.controller.ts",
-      37,
-      49
-     ],
-     [
-      "backend/src/domain/model/money.ts",
-      4,
-      19
+      "frontend/src/App.tsx",
+      49,
+      157
      ],
      [
       "frontend/README.md",
@@ -26264,7 +26284,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9518,
+    "tokens": 9548,
     "required": [
      {
       "layer": "ui",
@@ -26357,7 +26377,7 @@
      [
       "backend/src/application/use-cases/update-transaction.use-case.ts",
       23,
-      36
+      33
      ],
      [
       "backend/src/application/use-cases/update-transaction.use-case.ts",
@@ -26390,19 +26410,9 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
-      "backend/src/presentation/http/controllers/base.controller.ts",
-      37,
-      49
-     ],
-     [
-      "backend/src/domain/model/money.ts",
-      4,
-      19
+      "frontend/src/App.tsx",
+      49,
+      157
      ],
      [
       "frontend/README.md",
@@ -26755,7 +26765,7 @@
   "flow": "delete",
   "arms": {
    "today": {
-    "tokens": 8861,
+    "tokens": 8855,
     "required": [
      {
       "layer": "ui",
@@ -26778,8 +26788,8 @@
      {
       "layer": "data",
       "file": "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "helpful": [
@@ -26798,8 +26808,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "blocks": [
@@ -26812,6 +26822,11 @@
       "frontend/src/components/transactions/DeleteConfirmationModal.tsx",
       15,
       50
+     ],
+     [
+      "backend/src/application/use-cases/delete-transaction.use-case.ts",
+      1,
+      2
      ],
      [
       "backend/src/application/use-cases/delete-transaction.use-case.ts",
@@ -26889,14 +26904,14 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+      179,
+      181
      ],
      [
       "frontend/README.md",
@@ -26926,7 +26941,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9673,
+    "tokens": 9667,
     "required": [
      {
       "layer": "ui",
@@ -26949,8 +26964,8 @@
      {
       "layer": "data",
       "file": "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "helpful": [
@@ -26969,8 +26984,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "blocks": [
@@ -26983,6 +26998,11 @@
       "frontend/src/components/transactions/DeleteConfirmationModal.tsx",
       15,
       50
+     ],
+     [
+      "backend/src/application/use-cases/delete-transaction.use-case.ts",
+      1,
+      2
      ],
      [
       "backend/src/application/use-cases/delete-transaction.use-case.ts",
@@ -27060,14 +27080,14 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+      179,
+      181
      ],
      [
       "frontend/README.md",
@@ -27122,7 +27142,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8859,
+    "tokens": 8863,
     "required": [
      {
       "layer": "ui",
@@ -27182,6 +27202,11 @@
      ],
      [
       "backend/src/application/use-cases/delete-transaction.use-case.ts",
+      1,
+      2
+     ],
+     [
+      "backend/src/application/use-cases/delete-transaction.use-case.ts",
       4,
       10
      ],
@@ -27213,12 +27238,17 @@
      [
       "backend/src/presentation/http/controllers/transaction.controller.ts",
       13,
-      27
+      40
      ],
      [
       "backend/src/presentation/http/controllers/transaction.controller.ts",
       114,
       135
+     ],
+     [
+      "frontend/src/examples/NotificationExamples.tsx",
+      1,
+      18
      ],
      [
       "frontend/src/examples/NotificationExamples.tsx",
@@ -27256,14 +27286,14 @@
       17
      ],
      [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
       "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
       179,
       181
+     ],
+     [
+      "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+      133,
+      140
      ],
      [
       "frontend/README.md",
@@ -27426,7 +27456,7 @@
   "flow": "create",
   "arms": {
    "today": {
-    "tokens": 8724,
+    "tokens": 8730,
     "required": [
      {
       "layer": "ui",
@@ -27481,7 +27511,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -27538,11 +27568,6 @@
      ],
      [
       "backend/src/application/use-cases/create-debt.use-case.ts",
-      14,
-      14
-     ],
-     [
-      "backend/src/application/use-cases/create-debt.use-case.ts",
       19,
       39
      ],
@@ -27552,9 +27577,9 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -27570,16 +27595,6 @@
       "backend/src/application/use-cases/record-transaction.use-case.ts",
       95,
       154
-     ],
-     [
-      "backend/src/domain/model/money.ts",
-      4,
-      19
-     ],
-     [
-      "frontend/src/components/transactions/AddTransactionModal.tsx",
-      79,
-      158
      ],
      [
       "backend/tests/unit/application/calculate-mortgage-overpayment-plan.use-case.test.ts",
@@ -27614,7 +27629,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 10082,
+    "tokens": 10088,
     "required": [
      {
       "layer": "ui",
@@ -27669,7 +27684,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -27726,11 +27741,6 @@
      ],
      [
       "backend/src/application/use-cases/create-debt.use-case.ts",
-      14,
-      14
-     ],
-     [
-      "backend/src/application/use-cases/create-debt.use-case.ts",
       19,
       39
      ],
@@ -27740,9 +27750,9 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -27758,16 +27768,6 @@
       "backend/src/application/use-cases/record-transaction.use-case.ts",
       95,
       154
-     ],
-     [
-      "backend/src/domain/model/money.ts",
-      4,
-      19
-     ],
-     [
-      "frontend/src/components/transactions/AddTransactionModal.tsx",
-      79,
-      158
      ],
      [
       "backend/tests/unit/application/calculate-mortgage-overpayment-plan.use-case.test.ts",
@@ -27822,7 +27822,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8717,
+    "tokens": 8726,
     "required": [
      {
       "layer": "ui",
@@ -27877,7 +27877,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -27934,6 +27934,11 @@
      ],
      [
       "backend/src/application/use-cases/create-debt.use-case.ts",
+      12,
+      12
+     ],
+     [
+      "backend/src/application/use-cases/create-debt.use-case.ts",
       14,
       14
      ],
@@ -27948,24 +27953,14 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "backend/src/application/use-cases/record-debt-balance-adjustment.use-case.ts",
       27,
       75
-     ],
-     [
-      "backend/src/domain/model/money.ts",
-      4,
-      19
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -28135,7 +28130,7 @@
   "flow": "list",
   "arms": {
    "today": {
-    "tokens": 8481,
+    "tokens": 8489,
     "required": [
      {
       "layer": "ui",
@@ -28172,16 +28167,11 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
     "blocks": [
-     [
-      "frontend/src/views/DebtsView.tsx",
-      76,
-      150
-     ],
      [
       "frontend/src/views/DebtsView.tsx",
       446,
@@ -28234,7 +28224,7 @@
      ],
      [
       "backend/src/infrastructure/persistence/memory/memory-debt.repository.ts",
-      5,
+      20,
       37
      ],
      [
@@ -28243,9 +28233,9 @@
       357
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -28256,6 +28246,11 @@
       "frontend/src/utils/formatters.ts",
       26,
       38
+     ],
+     [
+      "backend/src/infrastructure/persistence/memory/in-memory.repository.ts",
+      44,
+      47
      ],
      [
       "docs/FAQ.md",
@@ -28285,7 +28280,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9714,
+    "tokens": 9722,
     "required": [
      {
       "layer": "ui",
@@ -28322,16 +28317,11 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
     "blocks": [
-     [
-      "frontend/src/views/DebtsView.tsx",
-      76,
-      150
-     ],
      [
       "frontend/src/views/DebtsView.tsx",
       446,
@@ -28384,7 +28374,7 @@
      ],
      [
       "backend/src/infrastructure/persistence/memory/memory-debt.repository.ts",
-      5,
+      20,
       37
      ],
      [
@@ -28393,9 +28383,9 @@
       357
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -28406,6 +28396,11 @@
       "frontend/src/utils/formatters.ts",
       26,
       38
+     ],
+     [
+      "backend/src/infrastructure/persistence/memory/in-memory.repository.ts",
+      44,
+      47
      ],
      [
       "docs/FAQ.md",
@@ -28460,7 +28455,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8522,
+    "tokens": 8529,
     "required": [
      {
       "layer": "ui",
@@ -28497,16 +28492,11 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
     "blocks": [
-     [
-      "frontend/src/views/DebtsView.tsx",
-      53,
-      57
-     ],
      [
       "frontend/src/views/DebtsView.tsx",
       446,
@@ -28554,7 +28544,7 @@
      ],
      [
       "backend/src/infrastructure/persistence/memory/memory-debt.repository.ts",
-      5,
+      20,
       37
      ],
      [
@@ -28563,19 +28553,19 @@
       357
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/utils/formatters.ts",
       26,
       38
+     ],
+     [
+      "backend/src/infrastructure/persistence/memory/in-memory.repository.ts",
+      44,
+      47
      ],
      [
       "docs/FAQ.md",
@@ -28732,7 +28722,7 @@
   "flow": "update",
   "arms": {
    "today": {
-    "tokens": 8468,
+    "tokens": 8476,
     "required": [
      {
       "layer": "ui",
@@ -28787,7 +28777,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -28813,11 +28803,6 @@
       133
      ],
      [
-      "frontend/src/api/types.ts",
-      135,
-      142
-     ],
-     [
       "backend/src/application/use-cases/record-debt-balance-adjustment.use-case.ts",
       16,
       19
@@ -28835,12 +28820,7 @@
      [
       "frontend/src/constants/helpContent.ts",
       155,
-      298
-     ],
-     [
-      "frontend/src/views/DebtsView.tsx",
-      69,
-      74
+      220
      ],
      [
       "frontend/src/views/DebtsView.tsx",
@@ -28873,9 +28853,9 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -28915,7 +28895,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9165,
+    "tokens": 9173,
     "required": [
      {
       "layer": "ui",
@@ -28970,7 +28950,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -28996,11 +28976,6 @@
       133
      ],
      [
-      "frontend/src/api/types.ts",
-      135,
-      142
-     ],
-     [
       "backend/src/application/use-cases/record-debt-balance-adjustment.use-case.ts",
       16,
       19
@@ -29018,12 +28993,7 @@
      [
       "frontend/src/constants/helpContent.ts",
       155,
-      298
-     ],
-     [
-      "frontend/src/views/DebtsView.tsx",
-      69,
-      74
+      220
      ],
      [
       "frontend/src/views/DebtsView.tsx",
@@ -29056,9 +29026,9 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -29123,7 +29093,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8488,
+    "tokens": 8462,
     "required": [
      {
       "layer": "ui",
@@ -29178,7 +29148,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      }
     ],
@@ -29204,11 +29174,6 @@
       133
      ],
      [
-      "frontend/src/api/types.ts",
-      135,
-      142
-     ],
-     [
       "backend/src/application/use-cases/record-debt-balance-adjustment.use-case.ts",
       16,
       19
@@ -29221,7 +29186,7 @@
      [
       "frontend/src/constants/helpContent.ts",
       155,
-      298
+      220
      ],
      [
       "frontend/src/views/DebtsView.tsx",
@@ -29259,19 +29224,14 @@
       14
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
       49,
       157
-     ],
-     [
-      "backend/src/infrastructure/persistence/memory/memory-debt-balance-adjustment.repository.ts",
-      7,
-      13
      ],
      [
       "docs/ARCHITECTURE.md",
@@ -29446,7 +29406,7 @@
   "flow": "other",
   "arms": {
    "today": {
-    "tokens": 8525,
+    "tokens": 8527,
     "required": [
      {
       "layer": "ui",
@@ -29470,7 +29430,7 @@
       "layer": "data",
       "file": "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      },
      {
       "layer": "ui",
@@ -29501,7 +29461,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -29564,11 +29524,6 @@
       41
      ],
      [
-      "backend/src/domain/model/skipped-debt-payment.entity.ts",
-      61,
-      65
-     ],
-     [
       "backend/src/application/dtos/schemas/skip-debt-payment.schema.ts",
       1,
       12
@@ -29614,19 +29569,9 @@
       27
      ],
      [
-      "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
-      34,
-      51
-     ],
-     [
-      "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
-      79,
-      93
-     ],
-     [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
       "frontend/src/App.tsx",
@@ -29642,11 +29587,6 @@
       "backend/src/application/use-cases/list-skipped-debt-payments.use-case.ts",
       10,
       18
-     ],
-     [
-      "backend/src/application/use-cases/list-skipped-debt-payments.use-case.ts",
-      32,
-      46
      ],
      [
       ".github/copilot-instructions.md",
@@ -29676,7 +29616,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9824,
+    "tokens": 9826,
     "required": [
      {
       "layer": "ui",
@@ -29700,7 +29640,7 @@
       "layer": "data",
       "file": "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      },
      {
       "layer": "ui",
@@ -29731,7 +29671,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -29794,11 +29734,6 @@
       41
      ],
      [
-      "backend/src/domain/model/skipped-debt-payment.entity.ts",
-      61,
-      65
-     ],
-     [
       "backend/src/application/dtos/schemas/skip-debt-payment.schema.ts",
       1,
       12
@@ -29844,19 +29779,9 @@
       27
      ],
      [
-      "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
-      34,
-      51
-     ],
-     [
-      "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
-      79,
-      93
-     ],
-     [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
       "frontend/src/App.tsx",
@@ -29872,11 +29797,6 @@
       "backend/src/application/use-cases/list-skipped-debt-payments.use-case.ts",
       10,
       18
-     ],
-     [
-      "backend/src/application/use-cases/list-skipped-debt-payments.use-case.ts",
-      32,
-      46
      ],
      [
       ".github/copilot-instructions.md",
@@ -29921,7 +29841,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8528,
+    "tokens": 8520,
     "required": [
      {
       "layer": "ui",
@@ -29932,8 +29852,8 @@
      {
       "layer": "api",
       "file": "backend/src/presentation/http/controllers/debt.controller.ts",
-      "in_file": true,
-      "in_lines": true
+      "in_file": false,
+      "in_lines": false
      },
      {
       "layer": "service",
@@ -29945,7 +29865,7 @@
       "layer": "data",
       "file": "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      },
      {
       "layer": "ui",
@@ -29976,7 +29896,7 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
+      "in_file": true,
       "in_lines": false
      },
      {
@@ -29989,7 +29909,7 @@
       "layer": "service",
       "file": "backend/src/domain/model/skipped-debt-payment.entity.ts",
       "in_file": true,
-      "in_lines": true
+      "in_lines": false
      }
     ],
     "blocks": [
@@ -30034,24 +29954,9 @@
       15
      ],
      [
-      "backend/src/domain/model/skipped-debt-payment.entity.ts",
-      17,
-      41
-     ],
-     [
-      "backend/src/domain/model/skipped-debt-payment.entity.ts",
-      61,
-      65
-     ],
-     [
       "backend/src/application/dtos/schemas/skip-debt-payment.schema.ts",
       1,
       12
-     ],
-     [
-      "backend/src/application/dtos/schemas/skip-debt-payment.schema.ts",
-      14,
-      14
      ],
      [
       "frontend/src/views/TransactionsView.tsx",
@@ -30089,19 +29994,9 @@
       27
      ],
      [
-      "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
-      34,
-      51
-     ],
-     [
-      "frontend/src/hooks/transactions/useTransactionsData.ts",
-      15,
-      72
-     ],
-     [
-      "backend/src/presentation/http/controllers/debt.controller.ts",
-      97,
-      102
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
       "backend/src/application/use-cases/list-skipped-debt-payments.use-case.ts",
@@ -30283,7 +30178,7 @@
   "flow": "view",
   "arms": {
    "today": {
-    "tokens": 8477,
+    "tokens": 8459,
     "required": [
      {
       "layer": "ui",
@@ -30332,8 +30227,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      },
      {
       "layer": "api",
@@ -30394,24 +30289,14 @@
       19
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
       "backend/src/presentation/http/controllers/debt.controller.ts",
       29,
       33
-     ],
-     [
-      "backend/src/domain/model/debt.entity.ts",
-      165,
-      179
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -30441,7 +30326,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9574,
+    "tokens": 9556,
     "required": [
      {
       "layer": "ui",
@@ -30490,8 +30375,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      },
      {
       "layer": "api",
@@ -30552,24 +30437,14 @@
       19
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
+      "frontend/src/api/client.ts",
+      158,
+      289
      ],
      [
       "backend/src/presentation/http/controllers/debt.controller.ts",
       29,
       33
-     ],
-     [
-      "backend/src/domain/model/debt.entity.ts",
-      165,
-      179
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -30619,7 +30494,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8496,
+    "tokens": 8489,
     "required": [
      {
       "layer": "ui",
@@ -30730,14 +30605,14 @@
       19
      ],
      [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
       "backend/src/presentation/http/controllers/debt.controller.ts",
       29,
       33
+     ],
+     [
+      "frontend/src/views/DebtsView.tsx",
+      59,
+      67
      ],
      [
       "docs/FEATURE_WISHLIST.md",
@@ -30907,7 +30782,7 @@
   "flow": "update",
   "arms": {
    "today": {
-    "tokens": 8615,
+    "tokens": 8617,
     "required": [
      {
       "layer": "ui",
@@ -30950,8 +30825,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "blocks": [
@@ -31002,6 +30877,11 @@
      ],
      [
       "backend/src/application/use-cases/upsert-profile.use-case.ts",
+      25,
+      25
+     ],
+     [
+      "backend/src/application/use-cases/upsert-profile.use-case.ts",
       30,
       62
      ],
@@ -31016,29 +30896,19 @@
       7
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
-     ],
-     [
-      "frontend/src/App.tsx",
-      159,
-      181
-     ],
-     [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/components/chat/useChatContext.ts",
       4,
       10
+     ],
+     [
+      "backend/src/application/dtos/schemas/profile.schema.ts",
+      23,
+      23
      ],
      [
       ".github/copilot-instructions.md",
@@ -31068,7 +30938,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9197,
+    "tokens": 9199,
     "required": [
      {
       "layer": "ui",
@@ -31111,8 +30981,8 @@
      {
       "layer": "ui",
       "file": "frontend/src/api/client.ts",
-      "in_file": false,
-      "in_lines": false
+      "in_file": true,
+      "in_lines": true
      }
     ],
     "blocks": [
@@ -31163,6 +31033,11 @@
      ],
      [
       "backend/src/application/use-cases/upsert-profile.use-case.ts",
+      25,
+      25
+     ],
+     [
+      "backend/src/application/use-cases/upsert-profile.use-case.ts",
       30,
       62
      ],
@@ -31177,29 +31052,19 @@
       7
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/App.tsx",
-      49,
-      157
-     ],
-     [
-      "frontend/src/App.tsx",
-      159,
-      181
-     ],
-     [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/components/chat/useChatContext.ts",
       4,
       10
+     ],
+     [
+      "backend/src/application/dtos/schemas/profile.schema.ts",
+      23,
+      23
      ],
      [
       ".github/copilot-instructions.md",
@@ -31254,7 +31119,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8620,
+    "tokens": 8612,
     "required": [
      {
       "layer": "ui",
@@ -31368,16 +31233,6 @@
       7
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
-     ],
-     [
-      "frontend/src/components/help/useHelp.ts",
-      4,
-      10
-     ],
-     [
       "frontend/src/components/chat/useChatContext.ts",
       4,
       10
@@ -31391,6 +31246,11 @@
       "backend/src/presentation/http/controllers/base.controller.ts",
       37,
       49
+     ],
+     [
+      "backend/src/domain/model/money.ts",
+      4,
+      19
      ],
      [
       "backend/src/presentation/http/routes/profile.routes.ts",
@@ -31558,7 +31418,7 @@
   "flow": "other",
   "arms": {
    "today": {
-    "tokens": 8682,
+    "tokens": 8661,
     "required": [
      {
       "layer": "ui",
@@ -31664,7 +31524,7 @@
      [
       "backend/src/application/use-cases/logout.use-case.ts",
       12,
-      15
+      12
      ],
      [
       "backend/src/application/use-cases/logout.use-case.ts",
@@ -31683,11 +31543,6 @@
      ],
      [
       "backend/src/presentation/http/controllers/auth.controller.ts",
-      26,
-      31
-     ],
-     [
-      "backend/src/presentation/http/controllers/auth.controller.ts",
       33,
       38
      ],
@@ -31703,18 +31558,13 @@
      ],
      [
       "frontend/src/api/client.ts",
-      39,
-      46
-     ],
-     [
-      "frontend/src/api/client.ts",
       48,
       55
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -31733,16 +31583,6 @@
      ],
      [
       "frontend/src/contexts/AuthProvider.tsx",
-      1,
-      3
-     ],
-     [
-      "frontend/src/contexts/AuthProvider.tsx",
-      10,
-      14
-     ],
-     [
-      "frontend/src/contexts/AuthProvider.tsx",
       16,
       80
      ],
@@ -31750,16 +31590,6 @@
       "frontend/src/components/ChatWidget.tsx",
       107,
       213
-     ],
-     [
-      "frontend/src/components/transactions/AddTransactionModal.tsx",
-      21,
-      77
-     ],
-     [
-      "frontend/src/contexts/auth-context.ts",
-      3,
-      11
      ],
      [
       "backend/ARCHITECTURE.md",
@@ -31789,7 +31619,7 @@
     ]
    },
    "sections on top": {
-    "tokens": 9865,
+    "tokens": 9844,
     "required": [
      {
       "layer": "ui",
@@ -31895,7 +31725,7 @@
      [
       "backend/src/application/use-cases/logout.use-case.ts",
       12,
-      15
+      12
      ],
      [
       "backend/src/application/use-cases/logout.use-case.ts",
@@ -31914,11 +31744,6 @@
      ],
      [
       "backend/src/presentation/http/controllers/auth.controller.ts",
-      26,
-      31
-     ],
-     [
-      "backend/src/presentation/http/controllers/auth.controller.ts",
       33,
       38
      ],
@@ -31934,18 +31759,13 @@
      ],
      [
       "frontend/src/api/client.ts",
-      39,
-      46
-     ],
-     [
-      "frontend/src/api/client.ts",
       48,
       55
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -31964,16 +31784,6 @@
      ],
      [
       "frontend/src/contexts/AuthProvider.tsx",
-      1,
-      3
-     ],
-     [
-      "frontend/src/contexts/AuthProvider.tsx",
-      10,
-      14
-     ],
-     [
-      "frontend/src/contexts/AuthProvider.tsx",
       16,
       80
      ],
@@ -31981,16 +31791,6 @@
       "frontend/src/components/ChatWidget.tsx",
       107,
       213
-     ],
-     [
-      "frontend/src/components/transactions/AddTransactionModal.tsx",
-      21,
-      77
-     ],
-     [
-      "frontend/src/contexts/auth-context.ts",
-      3,
-      11
      ],
      [
       "backend/ARCHITECTURE.md",
@@ -32045,7 +31845,7 @@
     ]
    },
    "sections in the budget": {
-    "tokens": 8644,
+    "tokens": 8664,
     "required": [
      {
       "layer": "ui",
@@ -32086,8 +31886,8 @@
      {
       "layer": "api",
       "file": "backend/src/presentation/http/middleware/auth.middleware.ts",
-      "in_file": true,
-      "in_lines": true
+      "in_file": false,
+      "in_lines": false
      },
      {
       "layer": "service",
@@ -32170,6 +31970,11 @@
      ],
      [
       "backend/src/presentation/http/controllers/auth.controller.ts",
+      26,
+      31
+     ],
+     [
+      "backend/src/presentation/http/controllers/auth.controller.ts",
       33,
       38
      ],
@@ -32180,13 +31985,18 @@
      ],
      [
       "frontend/src/api/client.ts",
+      39,
+      46
+     ],
+     [
+      "frontend/src/api/client.ts",
       48,
       55
      ],
      [
-      "frontend/src/contexts/useAuth.ts",
-      4,
-      10
+      "frontend/src/api/client.ts",
+      291,
+      412
      ],
      [
       "frontend/src/App.tsx",
@@ -32205,23 +32015,18 @@
      ],
      [
       "frontend/src/contexts/AuthProvider.tsx",
-      16,
-      80
+      1,
+      3
      ],
      [
-      "frontend/src/components/ChatWidget.tsx",
-      107,
-      213
+      "frontend/src/contexts/AuthProvider.tsx",
+      16,
+      80
      ],
      [
       "frontend/src/contexts/auth-context.ts",
       3,
       11
-     ],
-     [
-      "backend/src/presentation/http/middleware/auth.middleware.ts",
-      6,
-      52
      ],
      [
       "backend/ARCHITECTURE.md",
