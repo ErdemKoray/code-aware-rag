@@ -37,7 +37,8 @@ class ContextOptions(Request):
     include_tests: bool = Field(True, description="False leaves the chunks of test files out.")
     sources: SourceChoice = Field(
         "auto",
-        description="code, docs, all (both), or auto: what CONTEXT_DOCS says.",
+        description="code, docs, all (both), sections (YAML, JSON, SQL and other files that are "
+        "neither; only when asked for), or auto: what CONTEXT_DOCS says.",
     )
 
 
@@ -69,7 +70,9 @@ class SearchRequest(Request):
     include_tests: bool = True
     include_text: bool = Field(False, description="Put the text of each chunk in the result.")
     sources: SourceChoice = Field(
-        "auto", description="code (also auto), docs, or all: both, one result of each in turn."
+        "auto",
+        description="code (also auto), docs, all (both, one result of each in turn), or sections: "
+        "YAML, JSON, SQL and other files that are neither.",
     )
 
     _strip = field_validator("query")(_not_blank)
@@ -257,11 +260,50 @@ class RepoResponse(Response):
     index_exists: bool
     points: int | None = Field(description="Chunks of code; null while an index job runs.")
     docs_points: int | None = Field(description="Sections of documentation; null as above.")
+    sections_points: int | None = Field(
+        description="Sections of files that are neither code nor documentation; null as above."
+    )
+    scope: str = Field(description="What is read: `adapters` or `all` text files.")
     graph_exists: bool
     files: dict[str, int] = Field(
         description="Files by how they were taken: code, documentation, or why they were not."
     )
     warning: str | None = Field(None, description=WARNING)
+
+
+class CoverageLanguage(Response):
+    """The files of one language, by what read them."""
+
+    language: str
+    files: int
+    adapter: int = Field(description="Read by an adapter that knows the language.")
+    basic: int = Field(description="Cut at their definitions by rules many languages share.")
+    sections: int = Field(description="Read as sections, not as code.")
+    excluded: int
+    chunks: int
+    masked: int = Field(description="Secrets taken out of them.")
+
+
+class CoverageFile(BaseModel):
+    path: str = Field(description="A folder that was left out as a whole ends with `/`.")
+    layer: Literal["adapter", "basic", "sections", "excluded"]
+    language: str | None
+    reader: str | None
+    reason: str | None = Field(description="Why it was left out.")
+    size_bytes: int | None
+    chunks: int
+    masked: int
+
+
+class CoverageResponse(BaseModel):
+    """What became of every file of a repository at its last index run."""
+
+    id: str
+    files: int
+    folders: int = Field(description="Left out as a whole; what is in them is not counted.")
+    languages: list[CoverageLanguage]
+    reasons: dict[str, int] = Field(description="Files and folders left out, by reason.")
+    entries: list[CoverageFile] | None = Field(description="With `entries=true`: every file.")
 
 
 class JobResponse(BaseModel):
@@ -274,7 +316,7 @@ class JobResponse(BaseModel):
     created: float
     started: float | None
     finished: float | None
-    phase: str | None = Field(description="Of a running job: reading, code or docs.")
+    phase: str | None = Field(description="Of a running job: reading, code, docs or sections.")
     done: int = Field(description="Chunks in the index so far, of `total`.")
     total: int
     tokens: int = Field(description="Embedding tokens used, over all attempts.")

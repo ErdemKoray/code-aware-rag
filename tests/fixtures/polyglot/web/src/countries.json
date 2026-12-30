@@ -1,0 +1,22 @@
+[
+  { "code": "AT", "zone": 1 },
+  { "code": "BE", "zone": 2 },
+  { "code": "BG", "zone": 3 },
+  { "code": "CH", "zone": 1 },
+  { "code": "CY", "zone": 2 },
+  { "code": "CZ", "zone": 3 },
+  { "code": "DE", "zone": 1 },
+  { "code": "DK", "zone": 2 },
+  { "code": "EE", "zone": 3 },
+  { "code": "ES", "zone": 1 },
+  { "code": "FI", "zone": 2 },
+  { "code": "FR", "zone": 3 },
+  { "code": "GR", "zone": 1 },
+  { "code": "HR", "zone": 2 },
+  { "code": "HU", "zone": 3 },
+  { "code": "IE", "zone": 1 },
+  { "code": "IT", "zone": 2 },
+  { "code": "LT", "zone": 3 },
+  { "code": "LU", "zone": 1 },
+  { "code": "LV", "zone": 2 }
+]

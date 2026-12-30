@@ -33,7 +33,7 @@ def test_upgrading_twice_changes_nothing(tmp_path):
         current = MigrationContext.configure(connection).get_current_revision()
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS))
-    assert current == ScriptDirectory.from_config(config).get_current_head() == "0003"
+    assert current == ScriptDirectory.from_config(config).get_current_head() == "0004"
 
 
 def test_the_tables_are_ones_postgresql_takes():

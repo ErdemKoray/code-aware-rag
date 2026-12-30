@@ -36,7 +36,7 @@ def stats(tmp_path_factory) -> Iterator[GraphStats]:
 
 
 def test_size_and_symbols(stats):
-    assert stats.source == "fixture" and stats.schema_version == "1"
+    assert stats.source == "fixture" and stats.schema_version == "2"
     assert stats.rows == {
         "files": 8,
         "symbols": 28,
@@ -166,7 +166,7 @@ def test_the_report_has_every_section_in_order(stats):
         "## Timings",
         "## Reproducing the numbers",
     ]
-    assert "Built from: `fixture`, schema version 1" in report
+    assert "Built from: `fixture`, schema version 2" in report
     assert "- Calls: 91.7% are tied to a target (45.8% to a definition of the repository)" in report
     assert report.endswith("\n") and not report.endswith("\n\n")
 

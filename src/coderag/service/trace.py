@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from coderag.context.docs import DOCS_REASON
+from coderag.context.docs import DOCS_REASON, SECTIONS_REASON
 from coderag.context.pack import Pack, Part
 from coderag.index.fusion import FusedHit
 from coderag.index.manifest import Entry
@@ -85,7 +85,7 @@ def _block(part: Part, hits: Sequence[FusedHit], seeds: int, pieces: PieceMap) -
     )
     best = results[0] if results else None
     origin: Origin = "fill"
-    if any(reason.startswith(DOCS_REASON) for reason in reasons):
+    if any(reason.startswith((DOCS_REASON, SECTIONS_REASON)) for reason in reasons):
         origin = "docs"
     elif best is not None and best <= seeds:
         origin = "search"

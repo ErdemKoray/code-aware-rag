@@ -44,7 +44,9 @@ class EmbeddingTexts:
 
     @classmethod
     def from_repository(cls, root: Path, settings: Settings) -> "EmbeddingTexts":
-        files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+        files = read_repository(
+            root, settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope
+        )
         return cls({chunk.id: embedding_text(chunk) for file in files for chunk in file.chunks})
 
     def __call__(self, hit: Hit) -> str:

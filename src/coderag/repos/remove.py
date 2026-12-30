@@ -59,7 +59,7 @@ def remove_repo(settings: Settings, repo_id: str, client: QdrantClient) -> Remov
         if any(path.resolve().is_relative_to(source) for source in sources):
             raise RepoError(f"{path} lies inside a source folder; nothing was removed")
 
-    names = [chosen.qdrant_collection, chosen.docs_collection]
+    names = [chosen.qdrant_collection, chosen.docs_collection, chosen.sections_collection]
     if settings.qdrant_url:  # the fixed-size index of `rag ablation` is a folder in local mode
         names.append(chosen.ablation_collection)
     collections = tuple(name for name in names if _drop_collection(client, name))

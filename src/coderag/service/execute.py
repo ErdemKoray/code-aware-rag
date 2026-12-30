@@ -28,7 +28,7 @@ from coderag.index.manifest import ManifestError
 from coderag.index.store import IndexMismatchError
 from coderag.repos import Registry, RegistryUnavailable, RepoError, UnknownRepo, settings_for
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import IndexRefused, RepoTooLarge
+from coderag.service.indexing import DryRun, IndexOutcome, IndexRefused, RepoTooLarge
 from coderag.service.queue import HEARTBEAT_SECONDS, Job, Lost, Queue
 from coderag.service.repository import (
     RepositoryOutcome,
@@ -216,7 +216,7 @@ def _work(
 
         def progress(done: int, total: int) -> None:
             check(
-                phase="code" if done <= len(sources.code) else "docs",
+                phase=phase_of(sources, done),
                 done=done,
                 total=total,
                 tokens=job.tokens + embedder.stats.tokens - before,
@@ -243,23 +243,45 @@ def _work(
             client.close()
 
 
+def phase_of(sources: Sources, done: int) -> str:
+    if done <= len(sources.code):
+        return "code"
+    return "docs" if done <= len(sources.code) + len(sources.documents) else "sections"
+
+
+def _planned(part: DryRun | None, files: int) -> dict[str, Any] | None:
+    if part is None:
+        return None
+    plan = part.plan
+    return {
+        "files": files,
+        "sections": part.chunks,
+        "to_add": plan.added,
+        "to_update": plan.updated,
+        "to_delete": plan.deleted,
+        "unchanged": plan.unchanged,
+        "to_embed": len(plan.embed),
+        "estimated_tokens": plan.estimated_tokens,
+    }
+
+
+def _made(part: IndexOutcome | None) -> dict[str, Any] | None:
+    if part is None:
+        return None
+    return {
+        "files": part.files,
+        "sections": part.chunks,
+        "embedded": part.result.embedded,
+        "removed": part.result.deleted,
+        "points_stored": part.result.stored,
+        "tokens": part.result.tokens,
+    }
+
+
 def plan_summary(sources: Sources, planned: RepositoryPlan) -> dict[str, Any]:
     """The counts of a dry run."""
     report = planned.code
     plan = report.plan
-    documents = None
-    if planned.documents is not None:
-        of_docs = planned.documents.plan
-        documents = {
-            "files": sources.document_files,
-            "sections": len(sources.documents),
-            "to_add": of_docs.added,
-            "to_update": of_docs.updated,
-            "to_delete": of_docs.deleted,
-            "unchanged": of_docs.unchanged,
-            "to_embed": len(of_docs.embed),
-            "estimated_tokens": of_docs.estimated_tokens,
-        }
     return {
         "dry_run": True,
         "files": report.files,
@@ -273,9 +295,10 @@ def plan_summary(sources: Sources, planned: RepositoryPlan) -> dict[str, Any]:
         "to_delete": plan.deleted,
         "unchanged": plan.unchanged,
         "to_embed": len(plan.embed),
-        "estimated_tokens": planned.estimated_tokens,  # of code and documentation
+        "estimated_tokens": planned.estimated_tokens,  # of everything
         "graph": report.graph.status if report.graph is not None else None,
-        "documents": documents,
+        "documents": _planned(planned.documents, sources.document_files),
+        "other_files": _planned(planned.sections, sources.section_files),
     }
 
 
@@ -283,17 +306,6 @@ def run_summary(made: RepositoryOutcome) -> dict[str, Any]:
     """The counts of a run (of its last attempt: what an earlier one stored counts as stored)."""
     outcome = made.code
     result = outcome.result
-    documents = None
-    if made.documents is not None:
-        of_docs = made.documents.result
-        documents = {
-            "files": made.documents.files,
-            "sections": made.documents.chunks,
-            "embedded": of_docs.embedded,
-            "removed": of_docs.deleted,
-            "points_stored": of_docs.stored,
-            "tokens": of_docs.tokens,
-        }
     return {
         "dry_run": False,
         "files": outcome.files,
@@ -309,5 +321,6 @@ def run_summary(made: RepositoryOutcome) -> dict[str, Any]:
         "requests": result.requests,
         "seconds": round(result.elapsed_seconds, 2),
         "graph": outcome.graph.status if outcome.graph is not None else None,
-        "documents": documents,
+        "documents": _made(made.documents),
+        "other_files": _made(made.sections),
     }

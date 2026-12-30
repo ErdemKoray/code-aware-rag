@@ -42,6 +42,7 @@ def test_chunk_kinds_are_the_decided_set():
         "method",
         "class_block",
         "doc_section",
+        "section",
     ]
 
 
@@ -104,7 +105,8 @@ def test_module_chunk_has_no_qualname():
 
 
 @pytest.mark.parametrize(
-    "kind", [k for k in ChunkKind if k not in (ChunkKind.MODULE, ChunkKind.DOC_SECTION)]
+    "kind",
+    [k for k in ChunkKind if k not in (ChunkKind.MODULE, ChunkKind.DOC_SECTION, ChunkKind.SECTION)],
 )
 def test_other_chunks_need_a_qualname(kind):
     with pytest.raises(ValueError, match="qualname"):

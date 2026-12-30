@@ -1,0 +1,16 @@
+{
+  "flags": {
+    "newCheckout": {
+      "state": "ENABLED",
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "defaultVariant": "off"
+    }
+  },
+  "regions": [
+    "eu",
+    "us"
+  ]
+}

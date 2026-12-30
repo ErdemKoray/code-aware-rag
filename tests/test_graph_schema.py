@@ -25,6 +25,7 @@ def test_create_makes_every_table(tmp_path):
     assert tables(connection) == {
         "meta",
         "files",
+        "readers",
         "symbols",
         "imports",
         "calls",
@@ -135,6 +136,15 @@ def test_open_refuses_a_missing_file_a_foreign_file_and_another_version(tmp_path
     connection.close()
     with pytest.raises(SchemaVersionError, match="schema version 0"):
         open_graph(old)
+
+
+def test_open_reads_a_graph_of_the_version_before(tmp_path):
+    path = tmp_path / "graph.sqlite"
+    connection = create(path)
+    connection.execute("UPDATE meta SET value = '1' WHERE key = 'schema_version'")
+    connection.commit()
+    connection.close()
+    open_graph(path).close()
 
 
 # --- module names ----------------------------------------------------------------------------

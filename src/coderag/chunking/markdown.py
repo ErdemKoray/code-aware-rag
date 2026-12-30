@@ -26,7 +26,7 @@ _INCLUDES = (
 )
 
 
-class _Paragraphs(LineSplitter):
+class Paragraphs(LineSplitter):
     """The splitter of code, with paragraphs and fenced blocks where code has syntax units."""
 
     def __init__(self, lines: list[str], fenced: set[int], max_bytes: int) -> None:
@@ -101,7 +101,7 @@ def chunk_markdown(
     """The chunks of one document, in source order."""
     text = source.decode("utf-8", errors="replace")
     lines = [line.rstrip("\r") for line in split_lines(text)]
-    splitter = _Paragraphs(lines, fenced_lines(lines), max_chunk_bytes)
+    splitter = Paragraphs(lines, fenced_lines(lines), max_chunk_bytes)
     chunks: list[Chunk] = []
     seen: dict[tuple[str | None, str], int] = {}
     for first, last, breadcrumb in _ranges(lines, sections("\n".join(lines))):

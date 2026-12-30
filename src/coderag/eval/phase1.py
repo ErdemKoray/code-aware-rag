@@ -222,7 +222,7 @@ def measure(
     size_stats = {}
     small = {}
     for kind in ChunkKind:
-        if kind is ChunkKind.DOC_SECTION:  # the report is about Python files
+        if kind in (ChunkKind.DOC_SECTION, ChunkKind.SECTION):  # the report is about Python files
             continue
         group = [(is_test, c) for is_test, c in everything if c.kind is kind]
         kind_counts[kind.value] = (

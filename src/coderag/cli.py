@@ -5,7 +5,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -36,6 +36,8 @@ from coderag.context.build import ContextParams
 from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.coverage import Scope
+from coderag.coverage import report as coverage_report
 from coderag.coverage import summary as coverage_summary
 from coderag.db import prepare
 from coderag.embed.base import Embedder, EmbeddingError
@@ -117,7 +119,14 @@ from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
 from coderag.observe.events import Event, fill_answer, observed
 from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
-from coderag.repos import Registry, RepoError, index_warning, new_repo, open_repo
+from coderag.repos import (
+    Registry,
+    RepoError,
+    index_warning,
+    new_repo,
+    open_repo,
+    settings_for,
+)
 from coderag.repos.remove import remove_repo
 from coderag.rerank.base import Reranker, RerankError
 from coderag.rerank.cache import CachedReranker, RerankCache
@@ -448,7 +457,9 @@ def graph_build(
         raise typer.Exit(code=2)
     path = db if db is not None else settings.graph_db_path
     started = time.perf_counter()
-    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    files = read_repository(
+        root, settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope
+    )
     counts = build_graph(files, path, source=repository_revision(root))
     elapsed = time.perf_counter() - started
     typer.echo(f"Graph written to {path.as_posix()}")
@@ -478,7 +489,7 @@ def graph_report(
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
     path = db if db is not None else settings.graph_db_path
-    sizes = (settings.max_file_size_bytes, settings.max_chunk_bytes)
+    sizes = (settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope)
     build_graph(read_repository(root, *sizes), path, source=repository_revision(root))
     connection = open_graph(path)
     try:
@@ -510,7 +521,9 @@ def embed_estimate(
     if not root.is_dir():
         typer.echo(f"Error: {root} is not a directory", err=True)
         raise typer.Exit(code=2)
-    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    files = read_repository(
+        root, settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope
+    )
     report = render_embedding_report(
         measure_embedding(files, settings.voyage_model, repository_revision(root))
     )
@@ -667,18 +680,24 @@ def _dry_run(settings: Settings, sources: Sources, recreate: bool) -> None:
     )
     if report.graph is not None:
         typer.echo(_graph_line(report.graph, dry=True))
-    if planned.documents is not None:
-        documents = planned.documents.plan
+    for what, part, count in (
+        ("documentation", planned.documents, sources.document_files),
+        ("other files", planned.sections, sources.section_files),
+    ):
+        if part is None:
+            continue
+        beside = part.plan
         typer.echo(
-            f"  documentation: {len(sources.documents)} sections from "
-            f"{sources.document_files} files; {documents.added} to add, "
-            f"{documents.updated} to update, {documents.deleted} to delete, "
-            f"{documents.unchanged} unchanged"
+            f"  {what}: {part.chunks} sections from "
+            f"{count} files; {beside.added} to add, "
+            f"{beside.updated} to update, {beside.deleted} to delete, "
+            f"{beside.unchanged} unchanged"
         )
         typer.echo(
-            f"  to embed for the documentation: about {documents.estimated_tokens} tokens in "
-            f"{len(documents.embed)} sections"
+            f"  to embed for the {what}: about {beside.estimated_tokens} tokens in "
+            f"{len(beside.embed)} sections"
         )
+    if planned.documents is not None or planned.sections is not None:
         total = planned.estimated_tokens
         typer.echo(
             f"  in all: about {total} tokens, "
@@ -693,7 +712,13 @@ def _graph_line(difference: GraphSync, dry: bool) -> str:
     what = "made" if difference.status == "created" else "built again"
     return (
         f"  graph:   {verb}{what} ({difference.files_added} files added, "
-        f"{difference.files_changed} changed, {difference.files_removed} removed)"
+        f"{difference.files_changed} changed, {difference.files_removed} removed"
+        + (
+            f", {difference.files_outdated} read again by another version of their reader"
+            if difference.files_outdated
+            else ""
+        )
+        + ")"
     )
 
 
@@ -725,7 +750,10 @@ def index(
         ),
     ] = False,
     no_docs: Annotated[
-        bool, typer.Option("--no-docs", help="Leave the documentation index as it is.")
+        bool,
+        typer.Option(
+            "--no-docs", help="Leave the indexes of documentation and other files as they are."
+        ),
     ] = False,
     max_tokens: Annotated[
         int | None,
@@ -745,8 +773,9 @@ def index(
 ) -> None:
     """Bring the vector indexes (and the symbol graph) to the state of the repository.
 
-    Python code and Markdown documentation go into a collection each, and what became of every
-    file is recorded (`rag repo coverage`). Only new and changed chunks are embedded; chunks of
+    Code, Markdown documentation and the sections of other files (YAML, JSON, SQL, ...; only of
+    repositories of the scope `all`) go into a collection each, and what became of every file is
+    recorded (`rag repo coverage`). Only new and changed chunks are embedded; chunks of
     deleted code are removed. A run that would remove more than half of an index, or all of it,
     is refused without --allow-removal. A repository over a size limit (REPO_MAX_*) is refused
     before anything is sent, and so is one that has a queued or running job.
@@ -784,6 +813,8 @@ def index(
         typer.echo(
             f"{len(sources.documents)} sections from {sources.document_files} documentation files"
         )
+    if sources.sections:
+        typer.echo(f"{len(sources.sections)} sections from {sources.section_files} other files")
     client = _open_client(settings)
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     queue = _job_queue(settings)
@@ -849,14 +880,18 @@ def index(
         )
     if outcome.graph is not None:
         typer.echo(_graph_line(outcome.graph, dry=False))
-    if made.documents is not None:
-        documents = made.documents.result
-        typer.echo(
-            f"Indexed {documents.chunks} sections into {settings.docs_collection!r}: "
-            f"{documents.embedded} embedded now ({documents.tokens} tokens, "
-            f"{format_cost(estimate_cost(embedder.model, documents.tokens))}), "
-            f"{documents.deleted} removed"
-        )
+    for part, name in (
+        (made.documents, settings.docs_collection),
+        (made.sections, settings.sections_collection),
+    ):
+        if part is not None:
+            beside = part.result
+            typer.echo(
+                f"Indexed {beside.chunks} sections into {name!r}: "
+                f"{beside.embedded} embedded now ({beside.tokens} tokens, "
+                f"{format_cost(estimate_cost(embedder.model, beside.tokens))}), "
+                f"{beside.deleted} removed"
+            )
 
 
 def _job_queue(settings: Settings) -> Queue:
@@ -1212,10 +1247,9 @@ def _search_pack(
         _warn_if_incomplete(settings)
         store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
         documentation = None
-        if client.collection_exists(settings.docs_collection):
-            documentation = ChunkStore(
-                client, settings.docs_collection, embedder.dim, embedder.model
-            )
+        beside = settings.sections_collection if sources == "sections" else settings.docs_collection
+        if client.collection_exists(beside):
+            documentation = ChunkStore(client, beside, embedder.dim, embedder.model)
         pack = retrieve_pack(
             store,
             embedder,
@@ -1571,10 +1605,10 @@ def copy_index_command(
     try:
         server = _open_client(settings.model_copy(update={"qdrant_url": address}))
         pairs = [(name, target_name or name)]
-        documentation = settings.docs_collection
-        if collection is None and target_name is None and local.collection_exists(documentation):
-            if local.count(documentation).count:
-                pairs.append((documentation, documentation))
+        if collection is None and target_name is None:
+            for beside in (settings.docs_collection, settings.sections_collection):
+                if local.collection_exists(beside) and local.count(beside).count:
+                    pairs.append((beside, beside))
         for here, there in pairs:
             source = open_collection(local, here)
             target = ChunkStore(server, there, source.dim, source.model)
@@ -1627,6 +1661,14 @@ def repo_add(
         Path | None,
         typer.Option("--data-dir", help="Folder of its manifests, graph and caches."),
     ] = None,
+    scope: Annotated[
+        str,
+        typer.Option(
+            "--scope",
+            help="What is read: every text file, its secrets masked (all), or only Python and "
+            "Markdown as they are (adapters).",
+        ),
+    ] = "all",
 ) -> None:
     """Register a repository; `rag index --repo <id>` then indexes it.
 
@@ -1634,6 +1676,8 @@ def repo_add(
     an index made before the registry without embedding it again.
     """
     settings = Settings()
+    if scope not in get_args(Scope):
+        _fail(f"--scope must be one of {', '.join(get_args(Scope))}")
     if not path.is_dir():
         _fail(f"{path} is not a directory")
     try:
@@ -1642,13 +1686,21 @@ def repo_add(
         pass  # the registry has repositories already, or the default is another one
     registry = _registry(settings)
     try:
-        repo = new_repo(settings, repo_id, path, collection=collection, data_dir=data_dir)
+        repo = new_repo(
+            settings,
+            repo_id,
+            path,
+            collection=collection,
+            data_dir=data_dir,
+            scope=cast(Scope, scope),
+        )
         registry.add(repo)
     except RepoError as error:
         _fail(str(error))
     typer.echo(f"Registered {repo.id!r}: {repo.root}")
-    typer.echo(f"  collections: {repo.collection}, {repo.docs_collection}")
+    typer.echo(f"  collections: {', '.join(repo.collections)}")
     typer.echo(f"  data:        {repo.data_dir}")
+    typer.echo(f"  scope:       {repo.scope}")
     typer.echo(f"Index it with `rag index --repo {repo.id}`.")
 
 
@@ -1663,8 +1715,9 @@ def repo_list() -> None:
         typer.echo("No repository is registered (`rag repo add`).")
     for repo in found:
         typer.echo(f"{repo.id}  {repo.root}")
-        typer.echo(f"  collections: {repo.collection}, {repo.docs_collection}")
+        typer.echo(f"  collections: {', '.join(repo.collections)}")
         typer.echo(f"  data:        {repo.data_dir}")
+        typer.echo(f"  scope:       {repo.scope}")
 
 
 @repo_app.command("coverage")
@@ -1679,23 +1732,61 @@ def repo_coverage(
     files: Annotated[
         bool, typer.Option("--files", help="List every file with its tier or reason.")
     ] = False,
+    scan: Annotated[
+        bool,
+        typer.Option(
+            "--scan",
+            help="Read the source now instead (free: nothing is indexed, sent or recorded).",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the report as JSON.")] = False,
 ) -> None:
-    """How every file of a repository was processed, or why it was left out (from the last
-    index run)."""
-    registry = _registry(Settings())
+    """How the files of a repository were read, by language, and why others were left out (from
+    the last index run).
+
+    adapter: by an adapter that knows the language. basic: cut at the definitions by rules many
+    languages share. sections: configuration, SQL, Dockerfiles and other text.
+    """
+    settings = Settings()
+    registry = _registry(settings)
     try:
-        registry.get(repo_id)
+        repo = registry.get(repo_id)
     except RepoError as error:
         _fail(str(error))
-    entries = registry.coverage(repo_id)
+    if scan:
+        if not Path(repo.root).is_dir():
+            _fail(f"{repo.root} is not a directory")
+        try:
+            entries = read_sources(settings_for(settings, repo)).coverage
+        except IndexRefused as error:
+            _fail(str(error))
+    else:
+        entries = registry.coverage(repo_id)
     if not entries:
-        _fail(f"nothing is recorded yet; run `rag index --repo {repo_id}`", code=1)
+        _fail(
+            f"nothing is recorded yet; run `rag index --repo {repo_id}`, or look with --scan",
+            code=1,
+        )
     if reason is not None or files:
         for entry in entries:
             if reason is None or (entry.reason is not None and entry.reason.value == reason):
                 label = entry.reason.value if entry.reason else entry.tier.value
                 typer.echo(f"{label:<22}{entry.path}")
         return
+    made = coverage_report(entries)
+    if as_json:
+        typer.echo(json.dumps(asdict(made), indent=2))
+        return
+    columns = ("files", "adapter", "basic", "sections", "excluded", "chunks", "masked")
+    typer.echo(f"{'language':<18}" + "".join(f"{name:>10}" for name in columns))
+    for row in made.languages:
+        numbers = "".join(f"{getattr(row, name):>10}" for name in columns)
+        typer.echo(f"{row.language:<18}{numbers}")
+    totals = "".join(f"{made.total(name):>10}" for name in columns)
+    typer.echo(f"{'in all':<18}{totals}")
+    if made.folders:
+        typer.echo(f"({made.folders} folders left out as a whole are not counted above)")
+    typer.echo("")
     for label, count in coverage_summary(entries).items():
         typer.echo(f"{label:<32}{count}")
 
@@ -1861,7 +1952,9 @@ def migrate_sparse(
     root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
-    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    files = read_repository(
+        root, settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope
+    )
     chunks = select_chunks(files, include_tests=not no_tests)
     client = _open_client(settings)
     try:
@@ -1917,7 +2010,9 @@ def reencode_sparse_command(
     root = settings.repo_path
     if not root.is_dir():
         _fail(f"{root} is not a directory")
-    files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
+    files = read_repository(
+        root, settings.max_file_size_bytes, settings.max_chunk_bytes, settings.repo_scope
+    )
     chunks = select_chunks(files, include_tests=not no_tests)
     client = _open_client(settings)
     try:

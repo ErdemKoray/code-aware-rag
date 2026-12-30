@@ -40,6 +40,29 @@ A number seen once is no longer unseen, so every use is listed here:
 | 23 | is `extra` the default? Answers with and without documentation (rule of the answers, below) | yes: held-out correctness 4.30 → 4.28, no drop of 2 points or more; the other conditions hold too ([reports/docs_answers.md](../reports/docs_answers.md)) |
 | 24 | did the job queue and the kept question vectors change any result? (parity, rule below) | no: 0 differences in 126,531 values, nothing sent or paid |
 | 25 | did the adapter contract change any result? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
+| 26 | did the universal core change any result of FastAPI or click? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
+
+**Rule of sprint 26, committed before measuring.** The sprint adds readers for other languages and for
+configuration files, and keeps the versions of the readers. FastAPI and click stay in the scope they
+have (`adapters`: Python and Markdown only), so nothing search, context or answers give may change.
+`python -m coderag.eval.parity run` measures from the caches (local index) twice: at the start, with
+the code as sprint 25 left it, compared with the last snapshot of sprint 25 (`data/out/s25/after`);
+and at the end, compared with the start. *Same* means what it means in the rule of sprint 22. The
+makers are compared too (`python -m coderag.eval.makers`), at the start and at the end: chunks,
+embedding texts, payloads, documentation sections, file records and graph rows. Two tables of the
+graph are left out of that comparison, and only these: `meta` (its schema version goes from 1 to 2)
+and `readers` (new: which reader, in which version, read each file). They say which version of the
+program made the graph file, not what the repository holds, and this sprint changes them on purpose.
+`rag index --dry-run` must have nothing to embed, move or remove. *All the same:* the sprint changed
+no result. *Any difference:* its cause is looked for in the makers and on the golden sets only and the
+code is corrected; the index is not made again to make a difference go away, no other table or field
+is taken out of the comparison, and no setting is chosen or changed from these numbers.
+
+**Result of sprint 26.** At the start, against the last snapshot of sprint 25, and at the end, against
+the start: 22 files, 126,531 values, no difference (largest score difference 0). The makers, without
+the two tables named in the rule: 31,814 lines of FastAPI and 8,301 of click, no difference.
+`rag index --dry-run` had nothing to embed, move or remove in either repository. The graphs were made
+again for their new schema with a limit of 0 tokens. No request was sent and nothing was paid.
 
 **Rule of sprint 25, committed before measuring.** The sprint moves the Python and Markdown code
 behind an adapter contract; it is not meant to change what search, context or answers give.

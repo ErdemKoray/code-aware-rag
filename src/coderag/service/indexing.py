@@ -7,12 +7,13 @@ would do and sends and writes nothing. A run that would embed more than `max_tok
 before anything is sent.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from qdrant_client import QdrantClient
 
+from coderag.adapters.versions import Reader
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
 from coderag.embed.base import Embedder
@@ -112,6 +113,7 @@ def run_index(
     on_progress: Callable[[int, int], None] | None = None,
     before_write: Callable[[], None] | None = None,
     on_recreated: Callable[[str], None] | None = None,
+    readers: Mapping[str, Reader] | None = None,
 ) -> IndexOutcome:
     """Index the chunks (only what changed is embedded) and bring the graph up to date.
 
@@ -124,7 +126,8 @@ def run_index(
 
     `before_write` is called once, after every refusal and before the first write, when the run has
     something to write; `on_recreated(collection)` when `recreate` has made the collection anew,
-    before anything is embedded into it.
+    before anything is embedded into it. `readers` says what read each file the chunks are from
+    (default: the readers of `files`); it is kept when all of them are stored.
     """
     store = ChunkStore(client, settings.qdrant_collection, embedder.dim, embedder.model)
     if recreate and max_tokens is not None:  # before the old manifest is replaced
@@ -158,6 +161,9 @@ def run_index(
         manifest.set_meta(repository=root.resolve().name)
         result = index_chunks(chunks, embedder, store, manifest, on_progress=on_progress)
         manifest.set_meta(revision=repository_revision(root))
+        manifest.set_readers(
+            {file.path: file.reader for file in files} if readers is None else readers
+        )
     finally:
         manifest.close()
     graph = None

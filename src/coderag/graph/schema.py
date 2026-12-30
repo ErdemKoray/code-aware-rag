@@ -1,8 +1,9 @@
 """The SQLite schema of the symbol graph (decisions D2, D3, D6).
 
-Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an endpoint is)
-and meta. The database is built from scratch each time; there is no migration, a database of
-another schema version is refused.
+Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an endpoint is),
+readers (what read each file, in which version) and meta. The database is built from scratch each
+time; there is no migration. Version 2 (S26) added `readers` and the kinds interface, struct and
+enum, so a graph of version 1 can still be read: it is only out of date. Any other is refused.
 
 How a name was resolved is one of RESOLUTIONS (`coderag.adapters.records`): a definition of the
 repository, a builtin, the standard library, another library, or why there is no target.
@@ -13,12 +14,22 @@ from pathlib import Path
 
 from coderag.adapters.records import RESOLUTIONS
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+READABLE = frozenset({"1", "2"})
 
-# The kinds of symbols this version stores; the contract of adapters knows more.
 # alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
 # stands for dependencies. conditional: a definition inside an if or a try.
-SYMBOL_KINDS = ("module", "function", "method", "class", "alias", "conditional")
+SYMBOL_KINDS = (
+    "module",
+    "function",
+    "method",
+    "class",
+    "interface",
+    "struct",
+    "enum",
+    "alias",
+    "conditional",
+)
 
 
 def _in(values: tuple[str, ...]) -> str:
@@ -40,6 +51,12 @@ CREATE TABLE files (
     line_count INTEGER NOT NULL,
     sha256     TEXT NOT NULL,
     has_error  INTEGER NOT NULL CHECK (has_error IN (0, 1))
+);
+
+CREATE TABLE readers (
+    file_id INTEGER PRIMARY KEY REFERENCES files (id),
+    reader  TEXT NOT NULL,
+    version TEXT NOT NULL
 );
 
 CREATE TABLE symbols (
@@ -154,7 +171,7 @@ def open_graph(db_path: Path) -> sqlite3.Connection:
     except sqlite3.DatabaseError as error:
         connection.close()
         raise SchemaVersionError(f"{db_path} is not a symbol graph") from error
-    if row is None or row[0] != str(SCHEMA_VERSION):
+    if row is None or row[0] not in READABLE:
         connection.close()
         found = "none" if row is None else row[0]
         raise SchemaVersionError(

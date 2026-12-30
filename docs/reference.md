@@ -35,11 +35,11 @@ docker compose run --rm api rag index --dry-run           # must say: 0 chunks t
 docker compose run --rm api rag index --max-tokens 0      # graph and file records; embeds nothing
 ```
 
-Each further repository is copied with `copy-index --repo <id>`, registered in the stack under the same collection (`rag repo list` shows it on the host) and indexed there:
+Each further repository is copied with `copy-index --repo <id>`, registered in the stack under the same collection (`rag repo list` shows it on the host) and indexed there. Give `--scope` as the host has it (`rag repo list` shows it): with another one the run would want to embed.
 
 ```powershell
 uv run rag copy-index --repo click --url http://127.0.0.1:6333
-docker compose run --rm api rag repo add click data/repos/click --collection repo_click
+docker compose run --rm api rag repo add click data/repos/click --collection repo_click --scope adapters
 docker compose run --rm api rag index --repo click --max-tokens 0
 ```
 
@@ -55,10 +55,11 @@ Without a local index, `docker compose run --rm api rag index` builds one in the
 
 ## Repositories
 
-Several repositories can be indexed side by side. Each is **registered** under an id (lower case letters, digits, `-` and `_`) and has two Qdrant collections (code and documentation) and a data folder (manifests, symbol graph, caches) of its own, so nothing of one can be found through another: not by search, not through the graph, not from a cache.
+Several repositories can be indexed side by side. Each is **registered** under an id (lower case letters, digits, `-` and `_`) and has three Qdrant collections (code, documentation and [sections of other files](#what-is-read)) and a data folder (manifests, symbol graph, caches) of its own, so nothing of one can be found through another: not by search, not through the graph, not from a cache.
 
 ```powershell
-uv run rag repo add click data/repos/click     # nothing is read or sent yet
+uv run rag repo add click data/repos/click     # nothing is read or sent yet; --scope: see below
+uv run rag repo coverage click --scan          # what there is and how it would be read (free)
 uv run rag index --repo click                  # index it
 uv run rag ask --repo click "What does the version option rely on?"
 uv run rag repo list
@@ -69,10 +70,35 @@ uv run rag repo remove click                   # asks first; --yes does not
 - **Which one:** every command that needs a repository takes `--repo ID`. Without it: `DEFAULT_REPO`, else the only registered one, else `fastapi`.
 - **The first repository needs no command.** While nothing is registered, the repository of `REPO_PATH` (default `data/repos/fastapi`; the older name `FASTAPI_REPO_PATH` works too) is registered by itself, with the index of `INDEX_DIR` if there is one, by `rag index`, `rag graph-build` and `rag serve`, and by the first command that finds its index. An index made before sprint 23 is taken over as it is.
 - **After that** `REPO_PATH`, `INDEX_DIR` and `QDRANT_COLLECTION` no longer choose a repository. A command without `--repo` whose setting disagrees with the registry stops with an error instead of quietly using another one.
-- **Names and places:** a repository added later gets the collections `repo_<id>` and `repo_<id>_docs` and the folder `data/index/repos/<id>`. `--collection` and `--data-dir` take over an index that exists already, without embedding it again. In local mode all collections share the folder `QDRANT_PATH`; the database is shared too.
+- **Names and places:** a repository added later gets the collections `repo_<id>`, `repo_<id>_docs` and `repo_<id>_sections` and the folder `data/index/repos/<id>`. `--collection` and `--data-dir` take over an index that exists already, without embedding it again. In local mode all collections share the folder `QDRANT_PATH`; the database is shared too.
 - **Removing** deletes the collections, manifests, graph, caches, file records and events of the repository. The source folder is not touched. What was spent stays on record (it names no repository, and the spend limits are counted from it). The cost logs of before sprint 22 (`data/index/*.jsonl`) are not split by repository and are left as they are. Stop `rag serve` first in local mode.
 
 In a `src` layout the code is found by its installed name (`src/click/core.py` is `click.core`). What the pipeline assumes about FastAPI-like repositories is listed in [reports/second-repo.md](../reports/second-repo.md).
+
+### What is read
+
+A repository has a **scope**, chosen when it is registered:
+
+| `--scope` | What is read |
+|---|---|
+| `all` (default of `rag repo add`) | every text file, with its [secrets masked](#secrets-in-the-files) |
+| `adapters` | Python and Markdown only, as they are. The repository that registers itself has this one (`REPO_SCOPE`), and so has every repository from before sprint 26 |
+
+In the scope `all` a file is read by the first layer that takes it:
+
+- **adapter**: Python and Markdown, as always;
+- **basic**: TypeScript, JavaScript (with TSX and JSX), C#, Java, Go, Rust, PHP and Ruby are cut at their functions, classes and methods, and their calls and base classes are tied by name. No imports or types are followed, and a method called on an object stays open ([why](adapters.md#the-three-layers));
+- **sections**: YAML and JSON by their top keys (a Kubernetes document by kind and name), SQL by statement, Dockerfiles by stage, all other text (Kotlin, Elixir, shell, TOML, ...) in blocks of lines.
+
+Code of every language goes into the code collection. Sections go into a collection of their own and enter a search or a context **only when they are asked for**: `--sources sections` (CLI) or `"sources": "sections"` (API). Whether and how they should be mixed in has not been measured yet.
+
+To change the scope of a repository, remove it and add it again.
+
+#### Secrets in the files
+
+In the scope `all` secrets are replaced by `MASKED_SECRET` before a file is read, so they are not in the embedding texts, Qdrant, the graph, the manifests or the logs, and `GET /repos/{repo}/code` shows the masked line. Masked are: values of names such as `password`, `client_secret`, `token` or `apiKey`; passwords in connection strings and URLs; keys in a known format (AWS, GitHub, Stripe, Slack, Google, JWT); private keys. Files that hold nothing else (`.env`, `*.pem`, `id_rsa`, `.npmrc`, ...) are never opened. A file with a secret whose end cannot be told is left out (`secret`).
+
+**What it cannot see:** a secret under a harmless name in no known format, and values in the column list of an SQL `INSERT`. In the scope `adapters` nothing is masked.
 
 ### Documentation
 
@@ -81,7 +107,7 @@ In a `src` layout the code is found by its installed name (`src/click/core.py` i
 - A chunk's text is the lines of the file as they are, so a citation points at real lines. FastAPI's documentation includes code from `docs_src/` by a directive; the code is not pasted into the text, and the included paths are kept with the chunk (`includes` in its payload).
 - **English only.** Translations (`docs/<language>/` next to `docs/en/`) and changelogs (`release-notes.md`, `CHANGES.md` and the like) are left out, and recorded as such.
 - **Searching it:** `rag search --sources docs "..."`.
-- **In a question's context:** `rag context` and `rag ask` take `--sources auto|code|docs|all`. `all` adds documentation to the code; `docs` gives the documentation only. `code` gives the code only; `auto`, the default, does what `CONTEXT_DOCS` says.
+- **In a question's context:** `rag context` and `rag ask` take `--sources auto|code|docs|all|sections`. `all` adds documentation to the code; `docs` gives the documentation only. `code` gives the code only; `auto`, the default, does what `CONTEXT_DOCS` says.
 
 | Setting | Default | Meaning |
 |---|---:|---|
@@ -97,16 +123,24 @@ A question costs about 1,250 more tokens of context (about $0.0025 instead of $0
 
 ### Coverage
 
-Every index run records what became of every file: the tier it was processed in (`code`, `docs`) or why it was `excluded`. `rag repo coverage <id>` shows the counts, `--reason translation` the files left out for one reason, `--files` every file.
+Every index run records what became of every file: how it was read (`code`, `docs`, `basic`, `sections`) or why it was `excluded`. `rag repo coverage <id>` shows a table by language (files, the layer that read them, chunks, masked secrets) and the counts of the reasons; `--reason translation` lists the files left out for one reason, `--files` every file, `--json` prints the report as JSON. `--scan` reads the source now instead of the record: nothing is sent, indexed or kept. The API has the same report at `GET /repos/{repo}/coverage` (`?entries=true` lists the files, `?reason=` those of one reason).
 
 | Reason | The file is |
 |---|---|
 | `tool_directory` | in a folder a tool made (`.git`, `.venv`, caches, `build`, `dist`); one record per folder |
-| `pruned_dir` | in a folder the scanner leaves out (`docs_src`, `scripts`) |
+| `pruned_dir` | in a folder the scanner leaves out (`docs_src`, `scripts`); scope `adapters` only |
 | `symlink`, `gitignored`, `too_large`, `unreadable` | what the name says ([`rag scan`](#rag-scan-path)) |
 | `translation`, `changelog` | documentation left out, see above |
-| `unsupported_language` | neither Python nor Markdown |
-| `tests_left_out`, `not_indexed` | skipped by `--no-tests` or `--no-docs` |
+| `unsupported_language` | neither Python nor Markdown; scope `adapters` only |
+| `secret_file`, `secret` | known by its name to hold secrets; or holds one that could not be masked |
+| `lock_file` | written by a package manager (`package-lock.json`, `go.sum`, `uv.lock`, ...) |
+| `binary`, `encoding` | not text, by name or content; or text in UTF-16 |
+| `generated` | made by a tool, by its name (`*_pb2.py`, `*.pb.go`, `*.g.cs`) or by what its first comment says |
+| `minified` | `*.min.js` and the like, or more than 200 bytes a line on average |
+| `data` | CSV, notebooks, SVG, translations, test data in JSON or YAML, a JSON list of 20 or more records that is most of its file, any other JSON over 20 kB (known configuration such as `package.json`, `tsconfig.json` or an OpenAPI file excepted), other sections over 100 kB |
+| `tests_left_out`, `not_indexed` | skipped by `--no-tests` or `--no-docs` (which leaves the sections alone too) |
+
+In the scope `all` every `.gitignore` of the repository counts, and an ignored folder is one record; `target`, `bin`, `obj` and `vendor` are tool folders when the project file that makes them (`Cargo.toml`, `*.csproj`, `go.mod`, ...) stands beside them.
 
 ## Index jobs
 
@@ -120,7 +154,7 @@ docker compose run --rm api rag jobs cancel <id>
 ```
 
 - **Who runs it.** With a Qdrant server (`QDRANT_URL`, as in the compose stack) `rag worker` does, up to `WORKER_CONCURRENCY` jobs at the same time, which share one rate limit for the embedding service. A local index folder can be opened by one process only, so there the API runs its jobs itself, one at a time, and `rag index --queue` is refused. `rag index` without `--queue` runs in the command, and holds its repository as a job of its own, so no worker writes the same index meanwhile.
-- **States:** `queued`, `running`, `succeeded`, `failed`, `cancelled`. While it runs, `phase` is `reading`, `code` or `docs`, and `done` of `total` counts the chunks.
+- **States:** `queued`, `running`, `succeeded`, `failed`, `cancelled`. While it runs, `phase` is `reading`, `code`, `docs` or `sections`, and `done` of `total` counts the chunks.
 - **Resume.** Chunks are stored after every group of 64, so a job that is taken up again embeds only what is missing, and a `recreate` that was done is not done again. A worker reports every 10 seconds; a job whose worker was silent for 60 is taken by another. A worker that is stopped gives its jobs back after the group in hand. A job is tried at most 3 times.
 - **Failures.** Only what may pass by itself is tried again: a network error, a 429 or a 5xx that outlasted the embedder's own retries. The wait is `JOB_RETRY_SECONDS`, then twice that. Everything else (a repository over a limit, a wrong key, another 4xx, a missing setting) fails at once. A failed job keeps its reason.
 - **Cancel.** A queued job ends at once; a running one stops after the group in hand, which is stored.
@@ -130,7 +164,7 @@ docker compose run --rm api rag jobs cancel <id>
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `REPO_MAX_FILES` | 5 000 | files to index (code and documentation) |
+| `REPO_MAX_FILES` | 5 000 | files to index (code, documentation and sections) |
 | `REPO_MAX_BYTES` | 20 000 000 | bytes of those files |
 | `REPO_MAX_TOKENS` | 2 000 000 | estimated embedding tokens of their chunks |
 | `WORKER_CONCURRENCY` | 3 | jobs one worker runs at the same time (1 to 16) |
@@ -391,12 +425,13 @@ Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` fo
 | Route | What it does |
 |---|---|
 | `GET /repos` | The registered repositories and which is the default |
-| `GET /repos/{repo}` | Its state: indexing, whether there is an index and a graph, points of code and documentation, files per tier and reason |
+| `GET /repos/{repo}` | Its state: indexing, whether there is an index and a graph, points of code, documentation and sections, its scope, files per tier and reason |
+| `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons; `?entries=true` lists every file |
 | `POST /repos/{repo}/query` | The answer of `rag ask`, streamed as server-sent events |
 | `POST /repos/{repo}/search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
 | `POST /repos/{repo}/context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
 | `GET /repos/{repo}/symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
-| `POST /repos/{repo}/index` | Queue an [index job](#index-jobs) (`202`), off unless `API_INDEX_ENABLED` is set; `"docs": false` leaves the documentation as it is. `409 index_busy` while the repository has one |
+| `POST /repos/{repo}/index` | Queue an [index job](#index-jobs) (`202`), off unless `API_INDEX_ENABLED` is set; `"docs": false` leaves the documentation and the sections as they are. `409 index_busy` while the repository has one |
 | `GET /repos/{repo}/index`, `.../index/{id}` | The last job, or one job: state, phase, chunks done of total, tokens, attempts, result or error |
 | `GET /repos/{repo}/index/{id}/events` | The same, streamed: a `job` event when something changed, until the job ends |
 | `POST /repos/{repo}/index/{id}/cancel` | Cancel a job (off unless `API_INDEX_ENABLED` is set) |
@@ -514,11 +549,17 @@ src/coderag/
   cli.py          # `rag` command-line interface
   config.py       # settings loaded from the environment and .env
   scan.py         # finds the .py files to index
-  coverage.py     # every file of a repository: its tier, or why it is left out
+  coverage.py     # every file of a repository: its tier, or why it is left out; the report
+  triage.py       # the rules for leaving a file out: generated, minified, lock, data, ...
+  redact.py       # takes secrets out of a file before it is read
+  languages.py    # the language of a file, by its name
   adapters/       # what understands a language or a framework (docs/adapters.md)
     records.py    # what adapters give: symbols, references, endpoints, bindings, ...; ids
     contract.py   # the interfaces of adapters and extractors, a file's reading, a project's links
-    registry.py   # which adapter reads a file; linking a whole repository
+    registry.py   # which reader takes a file (adapter, basic, sections); linking a repository
+    versions.py   # which reader, in which version, made what is stored of a file
+    basic/        # languages without an adapter: a table each, one chunker and linker by name
+    sections/     # YAML, JSON, SQL, Dockerfiles and text, cut into sections
     markdown.py   # `markdown-sections`: the documentation adapter
     python/
       adapter.py  # `python-ast`: chunks, symbols and names of a Python file
@@ -530,6 +571,7 @@ src/coderag/
   repos/
     __init__.py   # the registry of repositories and the settings of each
     remove.py     # everything made of a repository, deleted
+    stale.py      # whether the readers of today would read a file differently
   parsing/
     python.py     # tree-sitter parser and line ranges
     markdown.py   # the heading sections of a Markdown file

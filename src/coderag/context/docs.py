@@ -14,26 +14,34 @@ in the order of their rank into at most `DOCS_BUDGET` tokens. Both numbers were 
 anything was measured.
 
 A request may also say what it wants itself (`SourceChoice`): the code alone, the documentation
-alone, or both.
+alone, both, or the sections of the files that are neither (YAML, JSON, SQL, ..., S26). Those enter
+a context only when they are asked for: how they are to be mixed in has not been measured yet.
 """
 
 from collections.abc import Sequence
 from typing import Literal
 
+from coderag.chunking.model import ChunkKind
 from coderag.context.pack import Pack, Piece, pack
 from coderag.index.fusion import FusionParams, hybrid_search
 from coderag.index.store import ChunkStore, Hit
 
 DocsMode = Literal["off", "share", "gate", "extra", "only"]  # "only": asked for, never a default
-SourceChoice = Literal["auto", "code", "docs", "all"]
+SourceChoice = Literal["auto", "code", "docs", "all", "sections"]
 DOCS_RESULTS = 5
 DOCS_BUDGET = 1_500
 DOCS_REASON = "documentation result"  # how a block of documentation says why it is there
+SECTIONS_REASON = "section result"
 
 
 def docs_mode(sources: SourceChoice, default: DocsMode) -> DocsMode:
     """How documentation enters the context of a request: "auto" follows the settings."""
-    chosen: dict[SourceChoice, DocsMode] = {"code": "off", "docs": "only", "all": "share"}
+    chosen: dict[SourceChoice, DocsMode] = {
+        "code": "off",
+        "docs": "only",
+        "all": "share",
+        "sections": "only",  # with the store of the sections
+    }
     return chosen.get(sources, default)
 
 
@@ -47,10 +55,14 @@ def docs_hits(
     return [item.hit for item in hybrid_search(store, vector, query, limit=limit, params=fusion)]
 
 
+def _reason(hit: Hit) -> str:
+    return SECTIONS_REASON if hit.kind == ChunkKind.SECTION else DOCS_REASON
+
+
 def docs_pack(hits: Sequence[Hit], budget: int = DOCS_BUDGET) -> Pack:
     """The documentation sections that fit, the best ranked first."""
     pieces = [
-        Piece(hit, f"{DOCS_REASON} {rank}", rank - 1) for rank, hit in enumerate(hits, start=1)
+        Piece(hit, f"{_reason(hit)} {rank}", rank - 1) for rank, hit in enumerate(hits, start=1)
     ]
     return pack(pieces, budget)
 

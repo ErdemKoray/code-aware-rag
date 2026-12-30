@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from coderag.redact import mask
 from coderag.service.errors import ServiceError
 
 MAX_LINES = 400  # of one request; the longest chunk of FastAPI is well below
@@ -52,11 +53,18 @@ def open_string(source: str, line: int) -> str | None:
 
 
 def read_lines(
-    root: Path, indexed: Mapping[str, str], path: str, start: int, end: int
+    root: Path,
+    indexed: Mapping[str, str],
+    path: str,
+    start: int,
+    end: int,
+    *,
+    masked: bool = False,
 ) -> SourceLines:
     """Lines `start` to `end` (1-based, inclusive; cut at the end of the file) of an indexed file.
 
-    `indexed` is {path: sha256} of the files of the graph.
+    `indexed` is {path: sha256} of the files of the graph. `masked`: the lines are shown as they
+    were indexed, without the secrets in them (the scope `all`, S26).
     """
     wanted = indexed.get(path)
     if wanted is None:
@@ -72,6 +80,8 @@ def read_lines(
     data = file.read_bytes()
     if hashlib.sha256(data).hexdigest() != wanted:
         raise ServiceError("index_mismatch", "the file has changed since it was indexed")
+    if masked:
+        data = mask(data, path).source
     text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
     lines = text.split("\n")
     if lines and lines[-1] == "":

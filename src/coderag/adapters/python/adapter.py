@@ -56,6 +56,7 @@ class PythonAdapter:
     version = 1
     contract = "1.0"
     language = "python"
+    grammars = ("tree-sitter-python",)
 
     def __init__(self, extractors: Sequence[Extractor] | None = None) -> None:
         self.extractors: tuple[Extractor, ...] = (

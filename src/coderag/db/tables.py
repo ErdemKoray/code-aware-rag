@@ -91,9 +91,13 @@ repos = Table(
     Column("created", DateTime(timezone=True), nullable=False),  # UTC
     # Since when the indexes lack part of the repository: a run began to write and did not finish.
     Column("incomplete_since", DateTime(timezone=True)),
+    # What is read of it: `adapters` or `all` (S26). Repositories from before keep the first.
+    Column("scope", String(16), nullable=False, server_default="adapters"),
+    Column("sections_collection", String(200)),  # of YAML, JSON, SQL, ... (S26)
     UniqueConstraint("collection"),
     UniqueConstraint("docs_collection"),
     UniqueConstraint("data_dir"),
+    Index("uq_repos_sections_collection", "sections_collection", unique=True),
 )
 
 repo_files = Table(
@@ -101,13 +105,14 @@ repo_files = Table(
     metadata,
     Column("repo", String(64), primary_key=True),
     Column("path", String(1000), primary_key=True),
-    Column("tier", String(16), nullable=False),  # code, docs, excluded
+    Column("tier", String(16), nullable=False),  # code, docs, basic, sections, excluded
     Column("reason", String(32)),  # why it is excluded
     Column("language", String(16)),
     Column("adapter", String(32)),  # what reads it
     Column("size_bytes", BigInteger),
-    Column("sha256", String(64)),  # of the indexed documentation files
+    Column("sha256", String(64)),  # of the indexed files outside the graph
     Column("chunks", Integer, nullable=False),
+    Column("masked", Integer, nullable=False, server_default="0"),  # secrets taken out (S26)
 )
 
 _ACTIVE = text("state IN ('queued', 'running')")
@@ -120,7 +125,7 @@ jobs = Table(
     Column("runner", String(8), nullable=False),  # who runs it: worker, api or cli
     Column("state", String(16), nullable=False),  # queued, running, succeeded, failed, cancelled
     Column("options", JSON, nullable=False),
-    Column("phase", String(16)),  # of a running job: reading, code, docs
+    Column("phase", String(16)),  # of a running job: reading, code, docs, sections
     Column("done", Integer, nullable=False),  # chunks
     Column("total", Integer, nullable=False),
     Column("tokens", BigInteger, nullable=False),  # embedding tokens, over all attempts

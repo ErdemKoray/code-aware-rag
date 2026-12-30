@@ -37,11 +37,15 @@ class Settings(BaseSettings):
     default_repo: str = "fastapi"
     # The id of the repository these settings are of; set by the registry, not by hand.
     repo_id: str | None = None
+    # What is read of a repository (S26): `adapters`, the files a language adapter knows (Python and
+    # Markdown); `all`, every text file, with its secrets masked. The registry keeps the choice of
+    # each repository (`rag repo add --scope`); this is that of the one registered by itself.
+    repo_scope: Literal["adapters", "all"] = "adapters"
     # The pinned version of the default repository.
     fastapi_tag: str = "0.143.0"
     fastapi_sha: str = "f5c6e9b4f9cadc1bf0f9a1fd672e621206b63007"
 
-    # Scanner: .py files larger than this many bytes are excluded as TOO_LARGE.
+    # Scanner: files larger than this many bytes are excluded as TOO_LARGE.
     max_file_size_bytes: int = Field(default=500_000, gt=0)
 
     # Chunker: a chunk whose text is longer than this many UTF-8 bytes gets split.
@@ -74,6 +78,10 @@ class Settings(BaseSettings):
     # change how code is ranked (S23). Unset: QDRANT_COLLECTION with `_docs`.
     docs_collection: str = ""
     docs_manifest_path: Path = Path("data/index/manifest_docs.sqlite")
+    # The sections of files that are neither code nor documentation (YAML, JSON, SQL, ...), in a
+    # collection of their own for the same reason (S26). Unset: QDRANT_COLLECTION with `_sections`.
+    sections_collection: str = ""
+    sections_manifest_path: Path = Path("data/index/manifest_sections.sqlite")
     # What the index was made from, chunk by chunk (`rag index` compares with it, sprint 10).
     manifest_path: Path = Path("data/index/manifest.sqlite")
     # The index of the fixed-size chunks, which `rag ablation` compares with (sprint 18): a folder
@@ -176,6 +184,7 @@ class Settings(BaseSettings):
             ("manifest_path", "manifest.sqlite"),
             ("graph_db_path", "graph.sqlite"),
             ("docs_manifest_path", "manifest_docs.sqlite"),
+            ("sections_manifest_path", "manifest_sections.sqlite"),
             ("query_cache_path", "query_cache.sqlite"),
             ("rerank_cache_path", "rerank_cache.sqlite"),
             ("answer_cache_path", "answer_cache.sqlite"),
@@ -187,6 +196,8 @@ class Settings(BaseSettings):
                 setattr(self, name, self.index_dir / file)
         if not self.docs_collection:
             self.docs_collection = f"{self.qdrant_collection}_docs"
+        if not self.sections_collection:
+            self.sections_collection = f"{self.qdrant_collection}_sections"
         return self
 
     @property
