@@ -4,7 +4,7 @@ from adapter_contract import AdapterContract
 
 from coderag.adapters.contract import FileReading, Links, Project, ReadOptions
 from coderag.adapters.markdown import MarkdownAdapter
-from coderag.chunking.markdown import _Paragraphs
+from coderag.chunking.markdown import Paragraphs
 from coderag.chunking.model import Chunk, ChunkKind, make_chunk_id
 
 LONG = "\n".join(f"Paragraph {n} says something about the topic.\n" for n in range(12))
@@ -37,7 +37,7 @@ class PlainReader:
 
     def read(self, source: bytes, path: str, options: ReadOptions) -> FileReading:
         lines = source.decode("utf-8", errors="replace").split("\n")
-        parts = _Paragraphs(lines, set(), options.max_chunk_bytes).split(1, len(lines))
+        parts = Paragraphs(lines, set(), options.max_chunk_bytes).split(1, len(lines))
         chunks, seen = [], {}
         for number, (first, last) in enumerate(parts, start=1):
             text = "\n".join(lines[first - 1 : last])

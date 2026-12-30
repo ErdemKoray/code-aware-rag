@@ -13,6 +13,7 @@ class ChunkKind(StrEnum):
     METHOD = "method"
     CLASS_BLOCK = "class_block"  # class-level code between or after methods
     DOC_SECTION = "doc_section"  # a section of a Markdown document (S23)
+    SECTION = "section"  # a part of a file that is not code: YAML, JSON, SQL, ... (S26)
 
 
 class DependencyKind(StrEnum):
@@ -113,8 +114,9 @@ class Chunk:
     id: str
     path: str  # relative to the repo root, "/" separated
     kind: ChunkKind
-    # The dotted name inside the file, or the headings above a section of documentation; None
-    # only for module chunks and for what comes before the first heading of a document.
+    # The dotted name inside the file, the headings above a section of documentation or the keys of
+    # a section of a configuration file; None only for module chunks, for what comes before the
+    # first heading of a document and for plain text.
     qualname: str | None
     start_line: int  # 1-based, inclusive
     end_line: int  # 1-based, inclusive
@@ -149,13 +151,18 @@ class Chunk:
         if not 1 <= self.part <= self.part_count:
             raise ValueError(f"invalid part {self.part}/{self.part_count}")
         nameless = self.kind is ChunkKind.MODULE or (
-            self.kind is ChunkKind.DOC_SECTION and self.qualname is None
+            self.kind in (ChunkKind.DOC_SECTION, ChunkKind.SECTION) and self.qualname is None
         )
         if (self.qualname is None) != nameless:
             raise ValueError("module chunks have no qualname; code definitions need one")
         if self.signature == "" or self.docstring == "":
             raise ValueError("signature and docstring are None or not empty")
-        undefined = (ChunkKind.MODULE, ChunkKind.CLASS_BLOCK, ChunkKind.DOC_SECTION)
+        undefined = (
+            ChunkKind.MODULE,
+            ChunkKind.CLASS_BLOCK,
+            ChunkKind.DOC_SECTION,
+            ChunkKind.SECTION,
+        )
         if self.kind in undefined and (self.signature is not None or self.decorators):
             raise ValueError("only definitions have a signature and decorators")
 

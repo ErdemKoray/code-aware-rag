@@ -43,6 +43,29 @@ class Masked:
     safe: bool  # False: something secret is there that could not be taken out
 
 
+# --- files that hold nothing but secrets ----------------------------------------------------------
+
+_SECRET_SUFFIXES = frozenset(
+    ".pem .key .p12 .pfx .jks .keystore .kdbx .ppk .asc .gpg .tfstate".split()
+)
+_SECRET_NAMES = frozenset(
+    (
+        "id_rsa id_dsa id_ecdsa id_ed25519 .netrc .npmrc .pypirc .pgpass .htpasswd "
+        ".git-credentials .dockercfg secrets.toml credentials"
+    ).split()
+)
+_ENV_EXAMPLE = re.compile(r"\.(?:example|sample|template|dist)$")
+
+
+def is_secret_file(path: str) -> bool:
+    """A file that is known by its name to keep secrets; it is never to be opened."""
+    file = PurePosixPath(path)
+    name, suffix = file.name.lower(), file.suffix.lower()
+    if name in _SECRET_NAMES or suffix in _SECRET_SUFFIXES:
+        return True
+    return (name.startswith(".env") or suffix == ".env") and not _ENV_EXAMPLE.search(name)
+
+
 # --- names ----------------------------------------------------------------------------------------
 
 _WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
