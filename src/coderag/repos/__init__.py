@@ -20,6 +20,7 @@ from coderag.config import Settings
 from coderag.coverage import FileCoverage, Language, Reason, Tier
 from coderag.db import engine_for
 from coderag.db.tables import events, jobs, repo_files, repos
+from coderag.repos.stale import stale_warning
 
 # Also the name of a folder and part of a URL, so nothing that could leave either.
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -348,13 +349,13 @@ def open_repo(
 
 
 def index_warning(settings: Settings) -> str | None:
-    """What a search or an answer of this repository must say about its index: nothing, or that
-    it lacks part of the repository because a run did not finish."""
+    """What a search or an answer of this repository must say about its index: nothing, that it
+    lacks part of the repository because a run did not finish, or that it is stale."""
     if not settings.repo_id:
         return None
     since = Registry.from_settings(settings).incomplete_since(settings.repo_id)
     if since is None:
-        return None
+        return stale_warning(settings)
     return (
         f"the index of {settings.repo_id!r} is incomplete: an index run did not finish (the first "
         f"one began {since:%Y-%m-%d %H:%M} UTC), so results may miss code until a run succeeds"

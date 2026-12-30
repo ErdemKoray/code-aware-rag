@@ -10,6 +10,9 @@ A SQLite file next to the index. For every chunk in the collection it keeps
   the point says);
 - where the chunk is (path, name, kind, part, lines, is_test) and the id of its point.
 
+And for every file that was indexed, what read it and in which version (`readers`, S26): when the
+reader changes, the chunks stored may not be the ones it would make now.
+
 `rag index` compares the chunks of the repository with these rows to decide what has to be
 embedded, moved or removed, without reading the vectors. The manifest belongs to one collection and
 one embedding model; another one is refused.
@@ -19,10 +22,11 @@ after a crash the manifest can only be behind, never ahead. `index.pipeline` mak
 """
 
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from coderag.adapters.versions import Reader
 from coderag.chunking.model import Chunk
 from coderag.index.store import embed_hash_of, point_id, text_hash
 
@@ -91,6 +95,14 @@ CREATE TABLE chunks (
     is_test      INTEGER NOT NULL CHECK (is_test IN (0, 1))
 );
 CREATE INDEX chunks_by_path ON chunks (path);
+"""
+# Added in S26 to manifests that are there already, so it is made apart from the rest.
+_READERS_DDL = """
+CREATE TABLE IF NOT EXISTS readers (
+    path    TEXT PRIMARY KEY,
+    reader  TEXT NOT NULL,
+    version TEXT NOT NULL
+);
 """
 _COLUMNS = (
     "chunk_id, point_id, path, qualname, kind, part, content_hash, embed_hash, text_hash, "
@@ -233,6 +245,23 @@ class Manifest:
 
     def remove(self, chunk_ids: Sequence[str]) -> None:
         self._db.executemany("DELETE FROM chunks WHERE chunk_id = ?", [(c,) for c in chunk_ids])
+        self._db.commit()
+
+    def readers(self) -> dict[str, Reader]:
+        """What read each file; empty for a manifest from before that was kept."""
+        if not self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'readers'").fetchone():
+            return {}
+        rows = self._db.execute("SELECT path, reader, version FROM readers")
+        return {path: Reader(name, version) for path, name, version in rows}
+
+    def set_readers(self, readers: Mapping[str, Reader]) -> None:
+        """Replace what is kept about the files; written when their chunks are stored."""
+        self._db.executescript(_READERS_DDL)
+        self._db.execute("DELETE FROM readers")
+        self._db.executemany(
+            "INSERT INTO readers (path, reader, version) VALUES (?, ?, ?)",
+            [(path, reader.name, reader.version) for path, reader in readers.items()],
+        )
         self._db.commit()
 
     def clear(self) -> None:

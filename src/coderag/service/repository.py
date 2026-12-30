@@ -10,14 +10,15 @@ refused while it is read, before anything is sent.
 """
 
 from collections import Counter
-from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from qdrant_client import QdrantClient
 
 from coderag.adapters.contract import ReadOptions
 from coderag.adapters.registry import adapter_for
+from coderag.adapters.versions import Reader, reader_of
 from coderag.chunking.model import Chunk
 from coderag.config import Settings
 from coderag.coverage import FileCoverage, Reason, Tier, cover
@@ -48,6 +49,7 @@ class Sources:
     documents: list[Chunk]  # the sections of the documentation
     coverage: list[FileCoverage]  # every file, with the number of chunks made of it
     include_docs: bool = True
+    document_readers: Mapping[str, Reader] = field(default_factory=dict)  # path -> what read it
 
     @property
     def document_files(self) -> int:
@@ -96,6 +98,7 @@ def read_sources(
     files = read_repository(root, settings.max_file_size_bytes, settings.max_chunk_bytes)
     code = select_chunks(files, include_tests=include_tests)
     documents: list[Chunk] = []
+    document_readers: dict[str, Reader] = {}
     if include_docs:
         options = ReadOptions(settings.max_chunk_bytes, root)
         for entry in entries:
@@ -103,6 +106,7 @@ def read_sources(
             if adapter is not None:
                 data = (root / entry.path).read_bytes()
                 documents += adapter.read(data, entry.path, options).chunks
+                document_readers[entry.path] = reader_of(adapter, settings.max_chunk_bytes)
     _check_estimate(settings, [*code, *documents])
     made = Counter(chunk.path for chunk in (*code, *documents))
     tests = set() if include_tests else {file.path for file in files if file.is_test}
@@ -112,7 +116,7 @@ def read_sources(
         else replace(entry, chunks=made[entry.path])
         for entry in entries
     ]
-    return Sources(root, files, code, documents, coverage, include_docs)
+    return Sources(root, files, code, documents, coverage, include_docs, document_readers)
 
 
 def _check_size(settings: Settings, entries: Sequence[FileCoverage], include_docs: bool) -> None:
@@ -257,6 +261,7 @@ def index_repository(
             on_progress=report(len(sources.code)),
             before_write=writing,
             on_recreated=on_recreated,
+            readers=sources.document_readers,
         )
         documents = IndexOutcome(sources.document_files, documents.chunks, documents.result, None)
     record_coverage(settings, sources)

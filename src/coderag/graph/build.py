@@ -26,6 +26,7 @@ from coderag.adapters.records import (
     SymbolKind,
 )
 from coderag.adapters.registry import adapter_for, link_all
+from coderag.adapters.versions import Reader, reader_of
 from coderag.chunking.model import Chunk
 from coderag.graph.schema import create
 from coderag.scan import scan
@@ -43,6 +44,13 @@ class SourceFile:
     source: bytes
     is_test: bool
     reading: FileReading
+    reader: Reader = Reader("", "")  # what read it, in which version
+    # Of the file as it is on the disk; `source` is what was read, without its secrets.
+    sha256: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.sha256:
+            object.__setattr__(self, "sha256", hashlib.sha256(self.source).hexdigest())
 
     @property
     def chunks(self) -> tuple[Chunk, ...]:
@@ -75,7 +83,8 @@ def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) 
         assert adapter is not None  # the scanner takes only files of a known language
         source = (root / found.path).read_bytes()
         reading = adapter.read(source, found.path, options)
-        files.append(SourceFile(found.path, source, found.is_test, reading))
+        reader = reader_of(adapter, max_chunk_bytes)
+        files.append(SourceFile(found.path, source, found.is_test, reading, reader))
     return files
 
 
@@ -128,8 +137,16 @@ class GraphBuilder:
                     "is_test": int(file.is_test),
                     "size_bytes": len(file.source),
                     "line_count": file.source.count(b"\n") + 1,
-                    "sha256": hashlib.sha256(file.source).hexdigest(),
+                    "sha256": file.sha256,
                     "has_error": int(file.reading.has_error),
+                },
+            )
+            self._insert(
+                "readers",
+                {
+                    "file_id": self._file_rows[file.path],
+                    "reader": file.reader.name,
+                    "version": file.reader.version,
                 },
             )
 

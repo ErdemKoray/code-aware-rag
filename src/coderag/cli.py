@@ -693,7 +693,13 @@ def _graph_line(difference: GraphSync, dry: bool) -> str:
     what = "made" if difference.status == "created" else "built again"
     return (
         f"  graph:   {verb}{what} ({difference.files_added} files added, "
-        f"{difference.files_changed} changed, {difference.files_removed} removed)"
+        f"{difference.files_changed} changed, {difference.files_removed} removed"
+        + (
+            f", {difference.files_outdated} read again by another version of their reader"
+            if difference.files_outdated
+            else ""
+        )
+        + ")"
     )
 
 
