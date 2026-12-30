@@ -56,4 +56,4 @@ raporunda yalnız şema numarası (2 → 3) değişti.
 | `1664931` | Sözleşme 1.2: ön uç kavramları, proje birimleri, ayar dosyaları; kapsam `adapters` Python + Markdown'da sabit |
 | `cfaed6b` | TypeScript/JavaScript adaptörü ve altı çıkarıcı; geliştirme seti 203/204 |
 | `e316e1c` | Test setinin tek ölçümü: isabet 82/141 (%58), yakalama 82/92 (%89) |
-| (bu commit) | Grafik şeması 3: ön uç olguları, nesne içi fonksiyonlar, isimle bağ; `CONTEXT_LINKS` ayarı |
+| `1ef2a26` | Grafik şeması 3: ön uç olguları, nesne içi fonksiyonlar, isimle bağ; `CONTEXT_LINKS` ayarı |
