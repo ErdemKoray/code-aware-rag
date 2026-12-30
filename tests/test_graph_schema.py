@@ -26,6 +26,7 @@ def test_create_makes_every_table(tmp_path):
         "meta",
         "files",
         "readers",
+        "config_files",
         "symbols",
         "imports",
         "calls",

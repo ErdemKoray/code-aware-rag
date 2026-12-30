@@ -9,6 +9,7 @@ from adapter_contract import OPTIONS, AdapterContract
 from qdrant_client import QdrantClient
 from test_adapter_basic import PlainReader
 
+from coderag.adapters import registry
 from coderag.adapters.contract import (
     ContractError,
     Extraction,
@@ -297,6 +298,36 @@ def test_every_adapter_links_its_own_files():
     assert all((unit.root, unit.manifest) == ("", None) for _, unit in units)
     assert link_all(readings) == PYTHON.link(Project(readings[:1]))
     assert link_all(readings[1:]) == link_all([]) == Links()
+
+
+def test_an_adapter_may_divide_its_files_and_is_handed_the_configuration(monkeypatch):
+    class Divided(PlainReader):
+        def configures(self, path: str) -> bool:
+            return path.endswith("package.json")
+
+        def units(self, own, configs):
+            return [Project([one], one.path.partition("/")[0], configs=configs) for one in own]
+
+    reader = Divided()
+    monkeypatch.setattr(registry, "ADAPTERS", (*registry.CORE, reader))
+    readings = [
+        reader.read(b"x\n", "web/a.zig", OPTIONS),
+        reader.read(b"x\n", "api/b.zig", OPTIONS),
+        registry.config_reading("web/package.json", b"\xef\xbb\xbf{}"),
+    ]
+
+    units = [project for _, project in projects_of(readings)]
+
+    assert registry.is_config("web/package.json") and not registry.is_config("web/a.zig")
+    assert [(unit.root, len(unit.readings)) for unit in units] == [("web", 1), ("api", 1)]
+    assert all(unit.configs == {"web/package.json": "{}"} for unit in units)
+    assert link_all(readings) == Links()
+
+
+def test_the_scope_adapters_reads_the_languages_it_always_did(monkeypatch):
+    monkeypatch.setattr(registry, "ADAPTERS", (*registry.CORE, PlainReader()))
+    assert adapter_for("a.py") is PYTHON and adapter_for("a.md") is MARKDOWN
+    assert adapter_for("main.zig") is None
 
 
 # --- a reading with nothing but chunks ------------------------------------------------------------

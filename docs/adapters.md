@@ -88,7 +88,9 @@ class Extractor(Protocol):
 of a concept it does not declare. What an adapter covers is what its extractors cover.
 
 An adapter may also have `grammars` (since 1.1): the names of the packages its grammars come from. Their
-installed versions become part of the version that is kept with every file.
+installed versions become part of the version that is kept with every file. Two more are optional since 1.2:
+`configures(path)` says which configuration files linking needs (`package.json`, `tsconfig.json`), and
+`units(readings, configs)` divides the files of the adapter into project units.
 
 No adapter is ever given a file that is known to hold secrets (`.env` and the like).
 
@@ -111,9 +113,10 @@ imports, references and facts, resolved, and the facts that only several files t
 
 **The unit is a project, not a repository.** A name means something inside the package that a
 `pyproject.toml`, `package.json` or `.csproj` describes, and a repository can hold several of these.
-`Project` has a `root` (relative to the repository, empty for all of it), a `manifest` and its readings.
-Today all the files of one adapter are one unit with an empty root; finding the units is work for S28 and
-S29. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
+`Project` has a `root` (relative to the repository, empty for all of it), a `manifest`, its readings and, since
+1.2, `configs`: the text of the configuration files the adapter asked for, secrets taken out. The core reads
+them, so `link` still opens no file, and a change of one of them builds the graph again. An adapter
+without `units` gets all its files as one unit with an empty root. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
 work but the linker's of S30 and S31, which reads the records described here.
 
 - **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
@@ -163,11 +166,12 @@ inside an `if` or a `try`.
 ### Import and Reference
 
 An `Import` is one name that an import statement binds (`name`, `module`, `imported`, `scope`, `line`);
-`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, or a
-`base` of a class, whose `position` is its place among the bases. `hint` is what the file itself says
+`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, a
+`base` of a class, whose `position` is its place among the bases, or, since 1.2, `passed`: a function handed to
+something else by its name (`queryFn: getUsers`). `hint` is what the file itself says
 about the name (a parameter, a builtin, ...), in words of the adapter's own.
 
-### Facts: the four concepts
+### Facts
 
 Every fact has:
 
@@ -200,9 +204,20 @@ One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints.
 | `method` | upper case; `None` when it cannot be read |
 | `path` | `UrlPath?`: `None` when the URL is computed |
 | `host` | `https://api.example.com` when it is written |
-| `base` | `Ref?`: the client object that may add a prefix, such as an axios instance |
+| `base` | `Ref?`: what the call goes through and may add a prefix: an axios instance, a function of the project |
 | `client` | `fetch`, `axios`, `httpx`, ... |
 | `request_type` | `Ref?`: the type of the body |
+| `prefix_complete` | since 1.2: false when a base that the code does not show may stand before the path |
+| `open` | since 1.2: why there is no path: `parameter` (the callers say it) or `computed` |
+
+A call whose URL needs another file is given twice: as it is written, and derived from that with the whole
+path. `final_calls` leaves the first out. A call of a project's own function that sends the request
+(`request("/users")`) is derived from the call inside that function, which stays without a path.
+
+**UiUnit** (since 1.2): a definition the user interface is made of: `name` and `role`, `component` or `hook`.
+
+**UiRoute** (since 1.2): an address of the front end: `path`, a `UrlPath`, and `component`, a `Ref?` to what is
+shown there.
 
 **Binding**: who supplies what is asked for.
 
@@ -254,7 +269,7 @@ Ids do not hold line numbers, so code that only moves keeps them.
 | Record | Id | Same name or text again |
 |---|---|---|
 | Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
-| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
 | Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
 
 An id is unique within a repository. Repositories are kept apart by the store.

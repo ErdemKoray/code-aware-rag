@@ -95,7 +95,7 @@ def plan_dry_run(
     finally:
         manifest.close()
     difference = graph_difference(files, settings.graph_db_path) if graph else None
-    return DryRun(len(files), len(chunks), plan, reconciled, difference)
+    return DryRun(code_files(files), len(chunks), plan, reconciled, difference)
 
 
 def run_index(
@@ -162,14 +162,20 @@ def run_index(
         result = index_chunks(chunks, embedder, store, manifest, on_progress=on_progress)
         manifest.set_meta(revision=repository_revision(root))
         manifest.set_readers(
-            {file.path: file.reader for file in files} if readers is None else readers
+            {file.path: file.reader for file in files if not file.is_config}
+            if readers is None
+            else readers
         )
     finally:
         manifest.close()
     graph = None
     if with_graph:
         graph = sync_graph(files, settings.graph_db_path, source=repository_revision(root))
-    return IndexOutcome(len(files), len(chunks), result, graph)
+    return IndexOutcome(code_files(files), len(chunks), result, graph)
+
+
+def code_files(files: Sequence[SourceFile]) -> int:
+    return sum(1 for file in files if not file.is_config)
 
 
 def _check_repository(manifest: Manifest, root: Path) -> None:

@@ -62,6 +62,9 @@ class Project:
     readings: Sequence[FileReading]
     root: str = ""  # relative to the repository; empty for all of it
     manifest: str | None = None
+    # The text of the files the adapter asked for with `configures`, by path, of the whole
+    # repository: a setting can stand above the unit (since 1.2).
+    configs: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +117,12 @@ class Extractor(Protocol):
 
 
 class LanguageAdapter(Protocol):
-    """Reads the files of one language."""
+    """Reads the files of one language.
+
+    Optional parts, asked for with `getattr`: `grammars`, the packages its grammars come from (1.1);
+    `configures(path)`, whether linking needs the text of a configuration file, and
+    `units(readings, configs)`, the projects its files belong to (both 1.2).
+    """
 
     name: str
     version: int  # goes up when the same input gives another output than before

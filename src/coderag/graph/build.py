@@ -26,10 +26,17 @@ from coderag.adapters.records import (
     Symbol,
     SymbolKind,
 )
-from coderag.adapters.registry import adapter_for, link_all, reader_for
+from coderag.adapters.registry import (
+    CONFIG,
+    adapter_for,
+    config_reading,
+    is_config,
+    link_all,
+    reader_for,
+)
 from coderag.adapters.versions import Reader, reader_of
 from coderag.chunking.model import Chunk
-from coderag.coverage import Scope, Tier, cover
+from coderag.coverage import FileCoverage, Scope, Tier, cover
 from coderag.graph.schema import create
 from coderag.scan import is_test_path, scan
 
@@ -40,7 +47,8 @@ _DEPENDS_KIND = {"fastapi.Depends": "Depends", "fastapi.Security": "Security"}
 
 @dataclass(frozen=True, slots=True)
 class SourceFile:
-    """A file of the repository as the graph is built from it."""
+    """A file of the repository as the graph is built from it. One that `is_config` holds no code:
+    the names in the code cannot be resolved without it."""
 
     path: str  # relative to the repository root, "/" separated
     source: bytes
@@ -58,6 +66,10 @@ class SourceFile:
     @property
     def chunks(self) -> tuple[Chunk, ...]:
         return self.reading.chunks
+
+    @property
+    def is_config(self) -> bool:
+        return self.reading.adapter == CONFIG
 
 
 def repository_revision(root: Path) -> str:
@@ -103,6 +115,22 @@ def read_masked(
     return files
 
 
+def read_configs(root: Path, entries: Iterable[FileCoverage]) -> list[SourceFile]:
+    """The configuration files the adapters need to link (`package.json`, `tsconfig.json`), of those
+    that are read at all, without the secrets in them."""
+    files = []
+    for entry in entries:
+        if entry.tier is Tier.EXCLUDED or not is_config(entry.path):
+            continue
+        source = (root / entry.path).read_bytes()
+        masked = redact.mask(source, entry.path)
+        if masked.safe:
+            reading = config_reading(entry.path, masked.source)
+            sha256 = hashlib.sha256(source).hexdigest()
+            files.append(SourceFile(entry.path, masked.source, False, reading, sha256=sha256))
+    return files
+
+
 def read_repository(
     root: Path, max_file_size_bytes: int, max_chunk_bytes: int, scope: Scope = "adapters"
 ) -> list[SourceFile]:
@@ -110,7 +138,8 @@ def read_repository(
     if scope == "all":
         entries = cover(root, max_file_size_bytes, scope)
         code = [entry.path for entry in entries if entry.tier in (Tier.CODE, Tier.BASIC)]
-        return [file for file in read_masked(root, code, max_chunk_bytes).values() if file]
+        read = [file for file in read_masked(root, code, max_chunk_bytes).values() if file]
+        return read + read_configs(root, entries)
     options = ReadOptions(max_chunk_bytes, root)
     files = []
     for found in scan(root, max_file_size_bytes).included:
@@ -128,14 +157,17 @@ class GraphBuilder:
 
     def __init__(self, connection: sqlite3.Connection, files: Sequence[SourceFile]) -> None:
         self.db = connection
-        self.files = sorted(files, key=lambda file: file.path)
+        self.files = sorted((f for f in files if not f.is_config), key=lambda file: file.path)
+        self.configs = sorted((f for f in files if f.is_config), key=lambda file: file.path)
         self._file_rows: dict[str, int] = {}  # path -> row
         self._symbols: dict[str, Symbol] = {}
         self._symbol_rows: dict[str, int] = {}  # symbol id -> row
 
     def build(self) -> None:
-        links = link_all([file.reading for file in self.files])
+        links = link_all([file.reading for file in (*self.files, *self.configs)])
         self.add_files()
+        for file in self.configs:
+            self._insert("config_files", {"path": file.path, "sha256": file.sha256})
         self.add_symbols()
         self.add_imports(links.imports)
         self.add_inherits(links.references)
