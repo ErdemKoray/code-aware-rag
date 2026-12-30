@@ -3,7 +3,9 @@
 `read` cuts a file at its definitions (`adapters.basic.chunks`) and lists the calls and the bases as
 they are written. `link` ties them by name alone: no imports and no types are followed. A name leads
 to a definition of the same file if there is exactly one, else to the only one of the language; with
-several candidates it stays open, and the graph shows them as such.
+several candidates it stays open, and the graph shows them as such. So does a method called on an
+object: its type is not known, and in a real repository about half of the methods that had the only
+such name were not the one called (`fmt.Errorf`, `ctx.Done`).
 
 An adapter written for a language takes its files before these readers see them
 (`coderag.adapters.registry`).
@@ -11,7 +13,7 @@ An adapter written for a language takes its files before these readers see them
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import cached_property
 from pathlib import PurePosixPath
@@ -44,6 +46,7 @@ CHAINED = "chained"  # a().f(), a[0].f()
 NEW = "new"  # new T()
 LOCAL = "local"  # f(), where f is a parameter or a variable of the function
 VARIABLE = "variable"  # $f()
+OWN = "own"  # p.f() in Go, where p is the receiver of the method
 
 
 class BasicAdapter:
@@ -67,7 +70,8 @@ class BasicAdapter:
         units = FileUnits(source, path, root, self.spec, grammar, options.max_chunk_bytes)
         definitions = [d for d in walk(units.definitions) if not d.is_impl]
         symbols = _symbols(path, source, definitions)
-        names = _Names(self.spec, grammar, root, symbols)
+        receivers = _receivers(definitions, symbols[1:])
+        names = _Names(self.spec, grammar, root, symbols, receivers)
         references = names.references(units.definitions)
         return FileReading(
             path=path,
@@ -126,6 +130,18 @@ def _symbols(path: str, source: bytes, definitions: Sequence[Definition]) -> tup
     return tuple(made)
 
 
+def _receivers(definitions: Sequence[Definition], symbols: Sequence[Symbol]) -> dict[str, str]:
+    """What the methods of Go call the object they are called on, by the id of the method."""
+    found = {}
+    for definition, symbol in zip(definitions, symbols, strict=True):
+        written = definition.node.child_by_field_name("receiver")
+        if written is not None and written.type == "parameter_list" and written.named_children:
+            name = written.named_children[0].child_by_field_name("name")
+            if name is not None:
+                found[symbol.id] = text_of(name)
+    return found
+
+
 def _with_calls(chunks: Sequence[Chunk], references: Sequence[Reference]) -> tuple[Chunk, ...]:
     """The chunks with the names of what is called on their lines."""
     calls = [r for r in references if r.kind is ReferenceKind.CALL]
@@ -161,8 +177,16 @@ def _written(node: Node) -> str:
 class _Names:
     """The calls and the bases of a file, each with the symbol it is written in."""
 
-    def __init__(self, spec: Spec, grammar: Grammar, root: Node, symbols: Sequence[Symbol]) -> None:
+    def __init__(
+        self,
+        spec: Spec,
+        grammar: Grammar,
+        root: Node,
+        symbols: Sequence[Symbol],
+        receivers: Mapping[str, str],
+    ) -> None:
         self._spec = spec
+        self._receivers = receivers
         self._grammar = grammar
         self._root = root
         self._symbols = symbols
@@ -222,6 +246,8 @@ class _Names:
             owner = self._owner(node)
             if hint == BARE and text in self._locals[owner.id]:
                 hint = LOCAL
+            if hint == MEMBER and text.rpartition(".")[0] == self._receivers.get(owner.id):
+                hint = OWN
             made.setdefault(
                 (owner.id, text),
                 Reference(
@@ -341,6 +367,8 @@ class _Project:
         if hint == BARE:
             own = self._own_method(owner, name) if self._spec.implicit_this else None
             return own or self._only(self._functions.get(name, ()), path), "unknown"
+        if hint == OWN:
+            return self._own_method(owner, name), "self"
         if hint == MEMBER:
             if receiver in self._spec.own:
                 return self._own_method(owner, name), "self"
@@ -361,9 +389,7 @@ class _Project:
             ]
             if inside:
                 return self._only(inside, path), "unknown"
-        # On an object whose type is not known: only a name that one type alone has is taken.
-        found = self._only(self._methods.get(name, ()), path)
-        return found, "chained" if hint == CHAINED else "instance"
+        return None, "chained" if hint == CHAINED else "instance"
 
 
 def _module_names(path: str) -> tuple[str, str]:

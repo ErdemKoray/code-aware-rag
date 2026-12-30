@@ -134,6 +134,14 @@ CALLS: set[tuple[str, str]] = {
     ("run_report", "Shop.Report.to_s"),
 }
 
+# Of these, the calls of a method on an object. The basic readers do not know its type and leave
+# them open (notes/sprint-26.md, K6).
+ON_OBJECTS: set[tuple[str, str]] = {
+    ("OrdersController.Find", "OrderService.Load"),
+    ("OrdersController.Create", "OrderService.Save"),
+    ("run_report", "Shop.Report.to_s"),
+}
+
 # class -> base, both defined in the fixture
 BASES: set[tuple[str, str]] = {
     ("OrderService", "IOrderService"),

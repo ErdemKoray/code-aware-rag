@@ -5,7 +5,7 @@ from dataclasses import fields
 
 import pytest
 from adapter_contract import OPTIONS, AdapterContract
-from polyglot import BASES, CALLS, DEFINITIONS, ROOT
+from polyglot import BASES, CALLS, DEFINITIONS, ON_OBJECTS, ROOT
 
 from coderag.adapters.basic.adapter import BASIC, BasicAdapter
 from coderag.adapters.basic.chunks import _CLOSERS
@@ -102,7 +102,7 @@ def test_calls_and_bases_lead_where_they_should() -> None:
         readings = [read(path) for path in DEFINITIONS if adapter.claims(path)]
         calls |= edges(readings, "call")
         bases |= edges(readings, "base")
-    assert calls == CALLS
+    assert calls == CALLS - ON_OBJECTS
     assert bases == BASES
 
 
@@ -119,6 +119,28 @@ def test_the_definition_of_the_same_file_comes_first() -> None:
     here = read("a.ts", b"function run() {}\nfunction go() { run(); }\n")
     there = read("b.ts", b"export function run() {}\n")
     assert [r.ref.target for r in link(here, there).references] == ["a.ts::run"]
+
+
+def test_a_method_on_an_object_stays_open_even_with_a_unique_name() -> None:
+    there = read("log.go", b"package a\ntype Log struct{}\nfunc (l *Log) Errorf() {}\n")
+    here = read("b.go", b"package a\nfunc main() { fmt.Errorf(); logs[0].Errorf() }\n")
+    calls = [r.ref for r in link(here, there).references if r.kind == "call"]
+    assert [(ref.resolution, ref.target) for ref in calls] == [
+        ("instance", None),
+        ("chained", None),
+    ]
+
+
+def test_the_receiver_of_a_go_method_is_its_own_type() -> None:
+    source = b"""package a
+type A struct{}
+func (a *A) Run() { a.stop(); b.stop() }
+func (a *A) stop() {}
+type B struct{}
+func (b B) stop() {}
+"""
+    found = {r.text: r.ref.target for r in link(read("a.go", source)).references}
+    assert found == {"a.stop": "a.go::A.stop", "b.stop": None}
 
 
 def test_a_parameter_is_not_a_function_of_another_file() -> None:
@@ -223,7 +245,7 @@ class TestJavaScript(BasicContract):
 
 class TestCSharp(BasicContract):
     language = "csharp"
-    edit = ("api/Services/OrderService.cs", "class Other {}\n")
+    edit = ("api/Services/OrderService.cs", "class ControllerBase {}\n")
 
 
 class TestJava(BasicContract):

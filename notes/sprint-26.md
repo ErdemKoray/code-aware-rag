@@ -42,6 +42,10 @@ klasörü. `all` kapsamında iç içe `.gitignore` dosyaları da uygulanır.
 
 **K6. Temel graf ada dayalıdır.** Çağrı önce aynı dosyada, sonra aynı dilde aranır; yalnız tek aday varsa
 bağlanır. Proje birimlerini bulmak S28 ve S29'a kalır.
+*Ölçümden sonra daraltıldı:* `nesne.metot()` çağrıları, metot adı tek olsa bile bağlanmaz. Gerçek repoda
+(opentelemetry-demo) üretilmiş kod dışındaki 252 bağdan rastgele 45'i elle bakıldı; yaklaşık yarısı yanlıştı
+(`fmt.Errorf`, `t.Errorf`, `ctx.Done` repodaki tek adaşa gidiyordu). Önceden konan sınır %90'dı. Go'da
+metodun alıcısı (`p.enqueue()`) kendi tipi sayılır. Nitelikli çağrılarda 16/16, yalın çağrılarda 25/25 doğruydu.
 
 **K7. Okuyucu sürümleri dosya başına manifestte ve grafta saklanır.** Sürüm değişince `rag index` yeniden
 okur; o zamana kadar arama, cevap ve API "bayat" uyarısı verir. Kendiliğinden embed edilmez.
