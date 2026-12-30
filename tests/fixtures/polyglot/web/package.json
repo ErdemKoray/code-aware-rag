@@ -1,0 +1,11 @@
+{
+  "name": "shop-web",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "react": "19.0.0"
+  }
+}

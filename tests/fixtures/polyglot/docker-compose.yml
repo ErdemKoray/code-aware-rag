@@ -1,0 +1,13 @@
+name: shop
+
+services:
+  api:
+    build: ./api
+    ports:
+      - "8080:8080"
+  web:
+    build: ./web
+    depends_on: [api]
+
+volumes:
+  orders: {}
