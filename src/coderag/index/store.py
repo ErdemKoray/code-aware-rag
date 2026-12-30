@@ -140,6 +140,11 @@ class ChunkStore:
         return self._collection
 
     @property
+    def client(self) -> QdrantClient:
+        """For opening another collection beside this one (a local folder allows one client)."""
+        return self._client
+
+    @property
     def dim(self) -> int:
         return self._dim
 
