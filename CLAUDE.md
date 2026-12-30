@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S25 — adapter contract and Python adapter**. Sprint notes live in `notes/`.
+Current sprint: **S26 — universal core**. Sprint notes live in `notes/`.
 Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Phase 3 principles
