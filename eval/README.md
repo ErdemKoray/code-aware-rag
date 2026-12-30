@@ -388,6 +388,48 @@ question with 3 or more is *possibly known*, and the correctness of `today` is r
 these questions. The score cannot tell memory from a good guess about how such applications are usually
 built, so it is an upper bound of what is known by heart.
 
+### Results: how the questions came out
+
+69 questions were written, 45 golden and 24 held out. The opinions of all three on every file are in
+[cross_stack_review.jsonl](cross_stack_review.jsonl).
+
+**Writer and auditor before the arbiter**, on the 69 questions as first written. A file counts when at least
+one of the two calls it required; it differs when only one does.
+
+| Repository | Files that differ | `ui` | `api` | `service` | `data` | Questions with a difference |
+|---|---:|---:|---:|---:|---:|---:|
+| `tempo` | 47 of 139 (34%) | 31% | 8% | 40% | 31% | 21 of 23 |
+| `openstudy` | 20 of 121 (17%) | 6% | 12% | 17% | 31% | 15 of 23 |
+| `bucketwise` | 29 of 132 (22%) | 43% | 11% | 14% | 0% | 20 of 23 |
+| together | **96 of 392 (24%)** | 27% | 10% | 26% | 23% | **56 of 69** |
+
+In the 69 questions as they stand it is 93 of 393 files (24%) and 54 of 69 questions; both required a file but
+put it into different layers 11 times.
+
+**The arbiter** on these 93 files: of the 79 only the auditor required, 38 became required and 41 helpful; of
+the 14 only the writer required, 11 became required and 3 helpful. The auditor asks for more files than the
+writer; half of what it adds held.
+
+**Key points:** the arbiter found 38 of 297 not shown by their lines; they were dropped.
+
+**Mechanical corrections** in the 69 as they stand (line numbers, quotes, symbols, never a file or a role): 15
+places of the writers, 8 of the auditors, 8 key points. Two were made by hand: the lines of one key point, and
+the symbol of an e-mail template, which has no name of its own.
+
+**Replaced: 5 questions**, each before anything was measured, each by a question in the same position:
+
+| Repository | Replaced | Why | Now |
+|---|---|---|---|
+| `openstudy` | setting the details of an exam | unclear to the auditor | `PATCH /api/courses/{code}` |
+| `bucketwise` | uploading a picture for the profile | no required file in common in `api` | `POST /auth/logout` |
+| `tempo` | importing a run | 2 key points left | the same request, asked anew |
+| `tempo` | changing the shoe of a run | 2 key points left | `DELETE /shoes/{id:guid}` |
+| `tempo` | importing a large archive | 2 key points left | `GET /stats/relative-effort` |
+
+The writers of the replacements were told which requests were taken. The one for `tempo` was told that the
+first question is a `create` flow and, in addition to the prompt, that the lines of a key point "must show
+everything the sentence says".
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

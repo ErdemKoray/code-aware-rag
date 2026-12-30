@@ -33,3 +33,40 @@ setine ayrılır. İki set aynı elden çıkar ve aynı akışı paylaşmaz.
 ölçütler ölçümden önce [eval/README.md](../eval/README.md) içinde.
 
 **K5. Satır bazında da ölçülür.** tempo'nun API istemcisi 2.091 satırlık tek dosya; "dosya bağlamda" ölçütü orada kolay tutar.
+
+**K6. Yedek sorular aynı yolu izler.** Değişen sorunun yerini (sırasını) yenisi alır, böylece tutma seti kurası bozulmaz. Yazara
+alınmış isteklerin listesi verilir; zorunlu bir akışın yedeği yine o akıştan yazılır. İkinci turda isteme bir cümle eklendi:
+"these lines must show everything the sentence says", çünkü o turun üç sorusu tam bu yüzden değişiyordu.
+
+**K7. Üç görüş de repoda durur** ([eval/cross_stack_review.jsonl](../eval/cross_stack_review.jsonl)): her dosya için yazarın, denetçinin ve
+hakemin dediği. Anlaşmazlık oranı sonradan yeniden hesaplanabilir.
+
+## 2. Kapsama ve dizin
+
+`rag repo coverage --scan`, dizinden önce, kapsam `all`:
+
+| Repo | Dosya | Adaptör | Temel | Bölüm | Dışarıda | Parça | Maskelenen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tempo | 606 | 44 | 380 | 95 | 87 | 4.662 | 123 |
+| OpenStudy | 350 | 141 | 79 | 70 | 60 | 1.922 | 57 |
+| bucketwise-planner | 321 | 23 | 251 | 38 | 9 | 1.595 | 33 |
+
+- Adaptörle okunan kod yalnız OpenStudy'de var (131 Python dosyası). Diğer ikisinde kodun tamamı temel katmanda, yani
+  grafik ilişkisi yok; adaptör sütunu orada Markdown dosyaları.
+- Dışarıda kalanların çoğu ikili dosya; tempo'da 39 üretilmiş EF Core dosyası da var. Dört dosya sır dosyası sayıldı
+  (`.npmrc`, `.env.production` türü). Maskelenemediği için atlanan dosya yok.
+- SQL şeması OpenStudy ve bucketwise'da **bölüm** katmanında: varsayılan arama onu görmez.
+
+| Repo | Voyage tahmini | Harcanan |
+|---|---:|---:|
+| bucketwise-planner | 271.669 | 280.870 |
+| OpenStudy | 412.803 | 440.324 |
+| tempo | 934.408 | 1.024.016 |
+| **Toplam** | 1.618.880 | **1.745.210** (sınır 2.030.000) |
+
+## 3. Docker yığını
+
+[docs/reference.md](../docs/reference.md) adımlarıyla S26 koduna yükseltildi: önce veritabanı yedeği, sonra
+`docker compose up -d --build --wait`. Migration 0004 çalıştı, dört servis sağlıklı, duman testi geçti. fastapi ve click için
+`index --max-tokens 0` ile grafik tazelendi, embedding yapılmadı; ikisinin de uyarısı kalktı. Yeni üç repo yığına kopyalanmadı:
+ölçüm yerel dizinle yapılıyor, istenirse `copy-index` ile embedding'siz eklenir.
