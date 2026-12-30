@@ -42,6 +42,14 @@ A number seen once is no longer unseen, so every use is listed here:
 | 25 | did the adapter contract change any result? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 | 26 | did the universal core change any result of FastAPI or click? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 
+**Rule of sprint 27, committed before measuring.** The sprint adds three repositories, a question set and
+its measurement; it changes nothing that search, context or answers give. Once, at its end,
+`python -m coderag.eval.parity run` measures from the caches (local index) and is compared with the last
+snapshot of sprint 26 (`data/out/s26/parity-after`), with the meaning of *same* of the rule of sprint 22. *All the
+same:* the sprint changed no result. *Any difference:* its cause is looked for on the golden sets only and
+the code is corrected; no setting is chosen or changed from these numbers. The new held-out set
+(`cross_stack_heldout.jsonl`) is no part of it and is not measured.
+
 **Rule of sprint 26, committed before measuring.** The sprint adds readers for other languages and for
 configuration files, and keeps the versions of the readers. FastAPI and click stay in the scope they
 have (`adapters`: Python and Markdown only), so nothing search, context or answers give may change.
@@ -240,6 +248,143 @@ noise of writing may be larger than measured.
 mean difference +0.11 on the FastAPI golden set, 0.00 on click, -0.02 on the held-out set, +1.78 on
 the documentation questions; no code question drops by 2 points or more. **`CONTEXT_DOCS` is
 `extra` by default** from here on.
+
+## The cross-stack set (`cross_stack.jsonl`, `cross_stack_heldout.jsonl`)
+
+Questions about user flows that run from the browser to the database, on three repositories with the
+front end and the back end in one place. Written, checked and measured in sprint 27.
+
+| Id | Repository | Commit | Front end | Back end | Data |
+|---|---|---|---|---|---|
+| `tempo` | [tempo](https://github.com/trevordavies095/tempo) (MIT) | `df63bad9902d697fdae1e257a8ca97d8f45232e3` | Next.js, TypeScript, `fetch` | ASP.NET Core, minimal API | EF Core |
+| `openstudy` | [OpenStudy](https://github.com/OpenStudy-dev/OpenStudy) (MIT) | `e1d73643ef723b9bccfc0b2d3e3707b5cabf49ba` | React, TypeScript, `fetch` | FastAPI | SQL written by hand (psycopg) |
+| `bucketwise` | [bucketwise-planner](https://github.com/solid-logic-studios/bucketwise-planner) (MIT) | `27ff33ad401dd8d2c565cf4f6009f418e512cb76` | React, TypeScript, `fetch` | Express | SQL written by hand (pg) |
+
+The clones are under `data/repos/<id>`, with the line endings of the repository
+(`core.autocrlf=false`), and are registered with the scope `all`.
+
+- **Golden set:** 45 questions, 15 for each repository. It may be used to look for causes and to tune
+  in later sprints.
+- **Held-out set:** 24 questions, 8 for each repository, in a file of its own. In sprint 27 it is
+  **not measured**: no search, context or answer is made for its questions. Only the questions
+  themselves are checked against the clones. It is first used in sprint 32, by a rule committed
+  before; the held-out rule at the top of this page applies to it.
+
+Everything from here to *Results* was committed before any question was written and before anything was
+indexed or measured.
+
+### A question
+
+One JSON object per line.
+
+| Field | Meaning |
+|---|---|
+| `id` | `t01`..., `o01`..., `b01`... (golden); `th01`..., `oh01`..., `bh01`... (held-out) |
+| `repo` | `tempo`, `openstudy` or `bucketwise` |
+| `flow` | `register`, `login`, `create`, `list`, `view`, `update`, `delete` or `other` |
+| `entry` | the request the flow goes through, as the server registers it: `POST /api/tasks` |
+| `question` | one line of English, as someone who uses the product and has never seen the code would ask. No name of a file, class, function, variable, table or URL path |
+| `required` | the places without which the chain cannot be told |
+| `helpful` | places that add to the answer and that the chain does not need; may be empty |
+
+A **place** is `{layer, file, symbol, start, end, quote}`: at most 60 lines of one file, the name of the
+function, class, method, component or table that holds them, and a piece of one of these lines, word for
+word. A file is in `required` or in `helpful` of a question, never in both. It may have one place in each
+of two layers when it plays both parts (an endpoint that writes to the database itself).
+
+| Layer | What belongs to it |
+|---|---|
+| `ui` | what runs in the browser: page, component, form, hook, client of the API |
+| `api` | what receives the request on the server: route, handler, controller, request model, check of the session |
+| `service` | what decides: rules, calculations, use cases, hashing, tokens |
+| `data` | what reads or writes the store or says what is stored: repository, context, entity, query, SQL |
+
+**Required** means: when the file is taken away, there is a gap between what the user does and what is
+stored or shown, or a step of it cannot be explained. Generic parts every request shares (the start of the
+application, the general request helper, styles, translations) are helpful at most, unless the question asks
+about them. Every question has a required place in `ui`, `api` and `data`; `service` only when the flow
+passes through one. Only files that are indexed can be expected.
+
+- Every repository has at least one golden question for each of `register`, `login`, `create` and `list`.
+- **No flow twice:** no two questions of a repository, golden and held-out together, have the same `entry`,
+  and none shares 75 % or more of its required places (file and symbol) with another.
+
+### Who writes, who checks
+
+Writer, auditor and arbiter are separate `claude -p` sessions (`scripts/isolated_session.py`), each new,
+with a system prompt of our own, the clone as the working directory and the tools Read, Grep and Glob inside
+it. The prompts are in [cross_stack_prompts/](cross_stack_prompts/). None is told about retrieval settings,
+results or the layers of this program's index.
+
+1. **Writer.** Writes 23 questions for a repository with places and key points (3 to 5 each, format of
+   `answer_notes.jsonl`). One golden question is fixed for each of the four mandatory flows (the first of
+   that flow); of the others a random draw (seed 27) puts 8 into the held-out set and the rest into the
+   golden set, so both come from the same writer in the same way.
+2. **Mechanical check** (`coderag.eval.cross_stack`): the file is indexed, the lines exist, the quote is in
+   them, the symbol is a name in these lines or a definition around them, no code name in the question. A
+   wrong line number, symbol or quote is corrected against the clone and counted; nothing else is.
+3. **Auditor.** Gets the questions only, not `entry`, `flow`, places or key points, and works out the
+   chain on its own, in the same format, and says for each question whether it is clear.
+4. **Arbiter.** Gets, for the files on which writer and auditor differ, both opinions without their
+   authors, and decides with the definitions above; and checks every key point against its cited lines.
+
+**When writer and auditor differ.** Decided file by file, by majority of the three:
+
+- *required* when at least two of writer, auditor and arbiter say so;
+- otherwise *helpful* when at least two name the file at all;
+- otherwise it is left out.
+
+The arbiter is asked about every file that exactly one of the two calls required. A file nobody
+calls required is helpful when either names it (it does not enter the main measure). When both name a file
+in different layers, the arbiter's layer counts if it is one of the two, otherwise the writer's. The
+lines are those of the writer when it has the place, otherwise the auditor's. A key point the arbiter
+finds not shown by its lines is dropped; with fewer than 3 left the question is replaced.
+
+**A question is replaced** by a new one of a new writer session, which goes through the same steps, when the
+auditor calls it unclear; when writer and auditor have no required file in common in `ui` or none in `api`
+(they understood different flows); or when a required place in `ui`, `api` or `data` is missing after the
+decision. No question is replaced after the first measurement.
+
+**Reported:** the share of files called required by at least one of the two on which they differ, and the
+share of questions with at least one such file, for each repository and layer, before the arbiter; how it
+decided; the corrections and the replaced questions.
+
+### What is measured
+
+Settings are the defaults of the program; none is changed in this sprint, whatever the result is. A low
+result is a result.
+
+**Contexts** (no answer needed), for the 45 golden questions:
+
+- `today`: what `rag ask` gives: up to 8,000 tokens of code and up to 1,500 of documentation on top.
+- `sections on top`: the same, and on top of it the first 5 results of the same hybrid search in the sections
+  collection (YAML, JSON, SQL, other text), at most 1,500 tokens. The numbers are those of the documentation.
+- `sections in the budget`: the same sections, but they take their tokens out of the 8,000 of the code.
+
+For each of them:
+
+| Measure | Definition |
+|---|---|
+| **Full chain** (the main one) | share of the questions whose context has a block of **every** required file |
+| Connected chain | share of the questions whose context has, for every layer with a required place, a block of at least one required file of it |
+| Files by layer | required files found and missed in `ui`, `api`, `service`, `data`; a file that counts in two layers counts in both |
+| By lines | the three above again, where a place is found only when a block of its file overlaps its lines |
+| Helpful files | found and missed; reported apart, never part of a chain |
+
+Also reported: the same for the first 10 search results alone (what the graph and the filling of the budget
+add); how many required files can be found only with the sections (they are in no other collection); the
+context tokens; what the sections push out in `sections in the budget`. By repository and by flow as well.
+No arm becomes the default: that decision is made in sprint 32.
+
+**Answers**, for `today` only: written by `claude-haiku-5-5` as `rag ask` does, judged twice by
+`claude-haiku-5-5` with the rubric `j2`; the score of a question is the mean of its two. Once: no answer is
+made again to get another result.
+
+**From memory:** the same model gets the same 45 questions with the name of the project and no context, and
+is told to say so when it does not know. One judgement, correctness only, against the same key points. A
+question with 3 or more is *possibly known*, and the correctness of `today` is reported with and without
+these questions. The score cannot tell memory from a good guess about how such applications are usually
+built, so it is an upper bound of what is known by heart.
 
 ## Schema
 
