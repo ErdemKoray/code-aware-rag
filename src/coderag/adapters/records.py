@@ -95,6 +95,7 @@ class Symbol:
     docstring: str | None = None
     decorators: tuple[str, ...] = ()
     chunk_id: str | None = None
+    held_in: str | None = None  # the chunk it stands in, when it has none of its own (since 1.2)
 
     @property
     def name(self) -> str:

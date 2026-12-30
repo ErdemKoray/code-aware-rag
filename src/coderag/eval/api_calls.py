@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from coderag.adapters.records import ApiCall
+from coderag.adapters.records import final_calls
 from coderag.adapters.registry import link_all
 from coderag.config import Settings
 from coderag.eval.markdown import table
@@ -215,9 +215,8 @@ def extracted(repo: str) -> list[Found]:
             fact.path.template if fact.path is not None else None,
             fact.client,
         )
-        for fact in link_all([file.reading for file in files]).facts
-        if isinstance(fact, ApiCall)
-        and fact.location.path not in tests
+        for fact in final_calls(link_all([file.reading for file in files]).facts)
+        if fact.location.path not in tests
         and fact.location.path.endswith((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts"))
     ]
 

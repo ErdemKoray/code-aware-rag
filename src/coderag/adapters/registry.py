@@ -17,11 +17,13 @@ from coderag.adapters.contract import FileReading, LanguageAdapter, Links, Proje
 from coderag.adapters.markdown import MarkdownAdapter
 from coderag.adapters.python.adapter import PythonAdapter
 from coderag.adapters.sections.adapter import SECTIONS
+from coderag.adapters.typescript.adapter import TypeScriptAdapter
 
 PYTHON = PythonAdapter()
 MARKDOWN = MarkdownAdapter()
 CORE: tuple[LanguageAdapter, ...] = (PYTHON, MARKDOWN)
-ADAPTERS: tuple[LanguageAdapter, ...] = CORE
+TYPESCRIPT = TypeScriptAdapter()
+ADAPTERS: tuple[LanguageAdapter, ...] = (*CORE, TYPESCRIPT)
 CONFIG = "config"  # the `adapter` of a reading that only holds the text of a configuration file
 for _adapter in chain(ADAPTERS, BASIC, SECTIONS):
     check_adapter(_adapter)
