@@ -490,6 +490,18 @@ lines of the call; each is used once. A call is **right** when method and path a
 
 Method and path are also reported apart, and so are the labels without a path and the wrappers.
 
+**How the labels came about.** Development: 216 (tempo 66, openstudy 68, bucketwise 35, booklogr 47), labelled by
+one session. Test: 100, of which 92 name a path.
+
+| Repository | First session | Second session | Places agreed / differing | Labels | with a path |
+|---|---|---|---|---|---|
+| easy-quick-form | 40 | 36 | 35 / 4 | 40 | 34 |
+| hirenest | 60 | 60 | 57 / 2 | 60 | 58 |
+
+The third session decided all six places for the first; it was told both answers in alternating order. No label was
+malformed and every quote stands on its line. The session that writes the extractors has seen these
+counts and nothing else.
+
 **Goal for the test set: precision 95%, recall 80%.** It is a goal and stops nothing. When one is missed, the
 kinds of errors are reported and noted for sprint 30, and the extractors stay as they are.
 

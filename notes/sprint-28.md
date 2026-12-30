@@ -31,3 +31,6 @@ fonksiyonlar yalnız grafikte sembol olur ve içinde durdukları parçayı göst
 
 | Commit | Adım |
 |---|---|
+| `e8b7402` | Karar kuralı, etiketleme tanımı ve hedefler |
+| `a489269` | Geliştirme etiketleri (216) ve karşılaştırma aracı |
+| (bu commit) | Test etiketleri (100): iki yalıtılmış oturum, bir hakem; ortamda API anahtarı yok, maliyet 0 $ |
