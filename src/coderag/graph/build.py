@@ -16,22 +16,29 @@ from pathlib import Path
 from coderag import redact
 from coderag.adapters.contract import FileReading, ReadOptions
 from coderag.adapters.records import (
+    ApiCall,
     Binding,
     Endpoint,
     Fact,
     Import,
+    Mount,
     Ref,
     Reference,
     ReferenceKind,
     Symbol,
     SymbolKind,
+    UiRoute,
+    UiUnit,
+    final_calls,
 )
 from coderag.adapters.registry import (
+    BY_NAME,
     CONFIG,
     adapter_for,
     config_reading,
     is_config,
     link_all,
+    link_by_name,
     reader_for,
 )
 from coderag.adapters.versions import Reader, reader_of
@@ -164,7 +171,8 @@ class GraphBuilder:
         self._symbol_rows: dict[str, int] = {}  # symbol id -> row
 
     def build(self) -> None:
-        links = link_all([file.reading for file in (*self.files, *self.configs)])
+        readings = [file.reading for file in (*self.files, *self.configs)]
+        links = link_all(readings)
         self.add_files()
         for file in self.configs:
             self._insert("config_files", {"path": file.path, "sha256": file.sha256})
@@ -174,6 +182,10 @@ class GraphBuilder:
         self.add_calls(links.references)
         self.add_routes(links.facts)
         self.add_depends(links.facts)
+        self.add_held()
+        self.add_calls(link_by_name(readings).references, "name_calls")
+        self.add_api_calls(links.facts)
+        self.add_ui(links.facts)
 
     def _insert(self, table: str, values: dict[str, object], *, ignore: bool = False) -> int:
         """A new row; with `ignore` none when it is there already."""
@@ -269,11 +281,14 @@ class GraphBuilder:
                     },
                 )
 
-    def add_calls(self, references: Sequence[Reference]) -> None:
+    def add_calls(self, references: Sequence[Reference], table: str = "calls") -> None:
+        """A function that is passed on by its name counts as called where that is known to be
+        what it is."""
         for reference in references:
-            if reference.kind is ReferenceKind.CALL:
+            passed = reference.kind is ReferenceKind.PASSED and reference.ref.target is not None
+            if reference.kind is ReferenceKind.CALL or passed:
                 self._insert(
-                    "calls",
+                    table,
                     {
                         "caller_id": self._symbol_rows[reference.owner],
                         "callee": reference.text,
@@ -321,6 +336,81 @@ class GraphBuilder:
                 seen.add(tuple(row.values()))
                 self._insert("depends", {**row, **self._ends(fact.provider)})
 
+    # --- what the adapter of a front end finds ---------------------------------------------------
+
+    def add_held(self) -> None:
+        for file in self.files:
+            if BY_NAME in file.reading.notes:
+                self._insert("named_files", {"file_id": self._file_rows[file.path]})
+            for symbol in file.reading.symbols:
+                if symbol.held_in is not None:
+                    row = {"symbol_id": self._symbol_rows[symbol.id], "chunk_id": symbol.held_in}
+                    self._insert("held_in", row)
+
+    def _fact(self, fact: Fact) -> dict[str, object]:
+        assert fact.owner is not None
+        return {
+            "id": fact.id,
+            "symbol_id": self._symbol_rows[fact.owner],
+            "framework": fact.framework,
+        }
+
+    def _name(self, field: str, ref: Ref | None) -> dict[str, object]:
+        target = ref.target if ref is not None else None
+        return {
+            field: ref.name if ref is not None else None,
+            f"{field}_id": self._symbol_rows[target] if target is not None else None,
+        }
+
+    def add_api_calls(self, facts: Sequence[Fact]) -> None:
+        final = {call.id for call in final_calls(facts)}
+        for fact in facts:
+            sources = {"derived_from": json.dumps(fact.derived_from)}
+            if isinstance(fact, ApiCall):
+                whole = fact.prefix_complete
+                row = {
+                    **self._fact(fact),
+                    "client": fact.client,
+                    "method": fact.method,
+                    "path": fact.path.raw if fact.path is not None else None,
+                    "template": fact.path.template if fact.path is not None else None,
+                    "host": fact.host,
+                    "prefix_complete": int(whole) if whole is not None else None,
+                    "open": fact.open,
+                    **self._name("base", fact.base),
+                    "confidence": fact.confidence.value,
+                    "start_line": fact.location.start_line,
+                    "end_line": fact.location.end_line,
+                    "final": int(fact.id in final),
+                    **sources,
+                }
+                self._insert("api_calls", row)
+            elif isinstance(fact, Mount):
+                row = {
+                    **self._fact(fact),
+                    "prefix": fact.prefix.raw,
+                    **self._name("target", fact.target),
+                    "start_line": fact.location.start_line,
+                    **sources,
+                }
+                self._insert("mounts", row)
+
+    def add_ui(self, facts: Sequence[Fact]) -> None:
+        for fact in facts:
+            if isinstance(fact, UiUnit):
+                row = {**self._fact(fact), "name": fact.name, "role": fact.role.value}
+                self._insert("ui_units", row)
+            elif isinstance(fact, UiRoute):
+                row = {
+                    **self._fact(fact),
+                    "path": fact.path.raw,
+                    "template": fact.path.template,
+                    **self._name("component", fact.component),
+                    "start_line": fact.location.start_line,
+                    "derived_from": json.dumps(fact.derived_from),
+                }
+                self._insert("ui_routes", row)
+
 
 def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> dict[str, int]:
     """Build the graph of files into a new database at db_path; returns the rows per table."""
@@ -332,6 +422,10 @@ def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "")
             table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             for table in ("files", "symbols", "imports", "calls", "inherits", "routes", "depends")
         }
+        for table in ("api_calls", "ui_units", "ui_routes"):
+            found = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            if found:  # nothing is said of a front end that is not there
+                counts[table] = found
     finally:
         connection.close()
     return counts

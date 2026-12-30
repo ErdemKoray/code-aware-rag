@@ -121,6 +121,8 @@ def compare(before: Path, after: Path, shown: int = 5) -> tuple[int, list[str]]:
     for name in sorted(names):
         a, b = before / name, after / name
         if not a.is_file() or not b.is_file():
+            if (a if a.is_file() else b).stat().st_size == 0:
+                continue  # a table that is new, or gone, and held nothing
             differences.append(f"{name.as_posix()}: only in one dump")
             continue
         found = []

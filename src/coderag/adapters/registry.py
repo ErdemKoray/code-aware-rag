@@ -17,13 +17,15 @@ from coderag.adapters.contract import FileReading, LanguageAdapter, Links, Proje
 from coderag.adapters.markdown import MarkdownAdapter
 from coderag.adapters.python.adapter import PythonAdapter
 from coderag.adapters.sections.adapter import SECTIONS
-from coderag.adapters.typescript.adapter import TypeScriptAdapter
+from coderag.adapters.typescript.adapter import BASIC_READING, TypeScriptAdapter
 
 PYTHON = PythonAdapter()
 MARKDOWN = MarkdownAdapter()
 CORE: tuple[LanguageAdapter, ...] = (PYTHON, MARKDOWN)
 TYPESCRIPT = TypeScriptAdapter()
 ADAPTERS: tuple[LanguageAdapter, ...] = (*CORE, TYPESCRIPT)
+# Where a reading keeps what the basic reader made of the same file (its notes), if it was asked.
+BY_NAME = BASIC_READING
 CONFIG = "config"  # the `adapter` of a reading that only holds the text of a configuration file
 for _adapter in chain(ADAPTERS, BASIC, SECTIONS):
     check_adapter(_adapter)
@@ -93,3 +95,15 @@ def link_all(readings: Sequence[FileReading]) -> Links:
         references=tuple(reference for part in links for reference in part.references),
         facts=tuple(fact for part in links for fact in part.facts),
     )
+
+
+def link_by_name(readings: Sequence[FileReading]) -> Links:
+    """The links of the files whose reading also keeps what the basic reader made of them, as if
+    their adapter did not exist."""
+    kept = [reading.notes[BY_NAME] for reading in readings if BY_NAME in reading.notes]
+    links = []
+    for reader in BASIC:
+        own = [reading for reading in kept if reading.adapter == reader.name]
+        if own:
+            links.append(reader.link(Project(own)))
+    return Links(references=tuple(reference for part in links for reference in part.references))

@@ -41,6 +41,11 @@ böyle bir import bir yere varmalıdır. `package.json` ve `tsconfig*.json` graf
 adresi. Hata türleri [eval/README.md](../eval/README.md) içinde, S30 için not [yol haritasında](../docs/roadmap.md).
 İlk çalıştırma kayıt yazılırken hata verdi ve sayı göstermedi; yalnız kaydı yazan kod düzeltildi.
 
+**K8. Grafikte iki bağ kümesi yan yana.** `names` ayarının taban çizgisiyle bayt bayt aynı olması için, adaptörün okuduğu dosyalarda
+temel okuyucunun isimle kurduğu bağlar ayrı tabloda (`name_calls`) durur. Adaptörün çözdüğü bağlar `calls` tablosundadır ve ayardan bağımsız
+olarak grafikte kalır. Ayar yalnız bağlam genişletmesinin hangisini izlediğini seçer. Python, Go gibi diğer diller ayarı fark etmez. FastAPI
+raporunda yalnız şema numarası (2 → 3) değişti.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -50,4 +55,5 @@ adresi. Hata türleri [eval/README.md](../eval/README.md) içinde, S30 için not
 | `958cd33` | Test etiketleri (100): iki yalıtılmış oturum, bir hakem; ortamda API anahtarı yok, maliyet 0 $ |
 | `1664931` | Sözleşme 1.2: ön uç kavramları, proje birimleri, ayar dosyaları; kapsam `adapters` Python + Markdown'da sabit |
 | `cfaed6b` | TypeScript/JavaScript adaptörü ve altı çıkarıcı; geliştirme seti 203/204 |
-| (bu commit) | Test setinin tek ölçümü: isabet 82/141 (%58), yakalama 82/92 (%89) |
+| `e316e1c` | Test setinin tek ölçümü: isabet 82/141 (%58), yakalama 82/92 (%89) |
+| (bu commit) | Grafik şeması 3: ön uç olguları, nesne içi fonksiyonlar, isimle bağ; `CONTEXT_LINKS` ayarı |

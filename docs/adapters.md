@@ -395,7 +395,8 @@ Where it strains:
 - The prefix is in another file. That is why `base` is a `Ref`: it is followed through the import.
 - The value of `env.API` is not known: `host` stays empty.
 - A URL in a variable gives a call without a `path`, `low`.
-- A wrapper of the project's own, `request("/users")`, is not recognised by an extractor for axios.
+- A wrapper of the project's own, `request("/users")`, is not recognised by an extractor for axios. (Since
+  sprint 28 the extractor `http-client` reads such calls: linking follows the wrapper to the request it sends.)
 
 ### Spring
 
@@ -431,9 +432,19 @@ Where it strains:
 | Endpoint and Binding, by `fastapi` | S25 |
 | Readers for languages without an adapter; file names of tests per language; the kinds `interface`, `struct` and `enum` | S26 |
 | Several project units in a repository | S28 |
-| ApiCall and Mount; tables for them in the graph | S28 |
+| ApiCall, Mount, UiUnit and UiRoute; tables for them in the graph; `held_in` | S28 |
 | DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
 | `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
 
-The graph has schema version 2, which added the table of readers: endpoints fill `routes` and FastAPI's
-bindings fill `depends`. A graph of version 1 can still be read; it counts as stale.
+The graph has schema version 3. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
+bindings fill `depends`. Version 3 added:
+
+| Table | |
+|---|---|
+| `config_files` | the configuration files an adapter reads; a change in one rebuilds the graph |
+| `held_in` | functions without a chunk of their own (those of an object), with the chunk they stand in |
+| `named_files`, `name_calls` | the files an adapter reads that have, beside the resolved calls, calls tied by name alone, and those calls: what `CONTEXT_LINKS=names` follows |
+| `api_calls`, `mounts`, `ui_units`, `ui_routes` | the facts of a front end; a call that is not resolved is kept with the reason in `open`, and `final` marks the calls that count |
+
+They are empty for a repository without TypeScript or JavaScript. A graph of version 1 or 2 can still be read;
+it counts as stale.

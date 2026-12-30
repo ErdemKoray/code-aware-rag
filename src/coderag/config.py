@@ -127,6 +127,11 @@ class Settings(BaseSettings):
     # budget has left; 0 or a value up to CONTEXT_SEED_RESULTS adds nothing. On by the rule of the
     # held-out evaluation of sprint 19 (reports/heldout.md).
     context_fill_results: int = Field(default=50, ge=0)
+    # Which calls the graph follows from the TypeScript and JavaScript of a repository (sprint 28):
+    # "names" (tied by name alone, as before there was an adapter), "resolved" (what the adapter
+    # tied through imports, objects and hooks) or "requests" (the same, with functions that send
+    # a request and hooks first). Decided by the rule of sprint 28 in eval/README.md.
+    context_links: Literal["names", "resolved", "requests"] = "names"
     # Documentation in the context of a question (sprint 23): how it enters when the request does
     # not say (context/docs.py). "extra" (on top of the code) was chosen on the golden sets and
     # held the rule for answers in eval/README.md. The margin is that of "gate": how much nearer

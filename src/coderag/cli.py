@@ -1204,6 +1204,7 @@ def _context_params(
                 if no_expand
                 else (per_result if per_result is not None else settings.context_expand_per_result),
                 fill_to=fill if fill is not None else settings.context_fill_results,
+                links=settings.context_links,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
@@ -2421,6 +2422,7 @@ def eval_context(
                 per_result=per_result
                 if per_result is not None
                 else settings.context_expand_per_result,
+                links=settings.context_links,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )

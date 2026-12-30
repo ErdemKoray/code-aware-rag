@@ -79,6 +79,7 @@ def context_params(config: AblationConfig, base: ContextParams) -> ContextParams
             relations=base.expand.relations,
             # Pinned here, so the measured configurations do not change with the settings.
             fill_to=FILL_SEEDS if config.top_up else 0,
+            links=base.expand.links,
         ),
         budget=base.budget,
     )

@@ -17,7 +17,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from coderag.context.pack import Piece
-from coderag.graph.related import RELATIONS, Related, related_symbols, symbol_of_chunk
+from coderag.graph.related import (
+    LINKS,
+    RELATIONS,
+    Links,
+    Related,
+    related_symbols,
+    symbol_of_chunk,
+)
 from coderag.index.store import ChunkStore, Hit
 
 
@@ -27,6 +34,7 @@ class ExpandParams:
     per_result: int = 2  # how many chunks the graph adds for each of them (0: none)
     relations: tuple[str, ...] = RELATIONS
     fill_to: int = 0  # results up to this place fill the room that is left (0: none)
+    links: Links = "names"  # which calls are followed in the files of a front end (CONTEXT_LINKS)
 
     def __post_init__(self) -> None:
         if self.seeds < 0 or self.per_result < 0 or self.fill_to < 0:
@@ -34,6 +42,8 @@ class ExpandParams:
         unknown = set(self.relations) - set(RELATIONS)
         if unknown:
             raise ValueError(f"unknown relations: {', '.join(sorted(unknown))}")
+        if self.links not in LINKS:
+            raise ValueError(f"unknown links: {self.links}")
 
     @property
     def wanted_results(self) -> int:
@@ -81,7 +91,7 @@ def expand(
         symbol = symbol_of_chunk(graph, hit.chunk_id, hit.path, hit.qualified_name)
         if symbol is None:
             continue
-        found = related_symbols(graph, symbol, params.relations)
+        found = related_symbols(graph, symbol, params.relations, params.links)
         # Only the first few of a relation can be chosen, so only those need their chunk.
         usable = {
             relation: [

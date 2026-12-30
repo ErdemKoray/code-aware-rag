@@ -11,14 +11,23 @@ Only edges the graph resolved to a symbol of the repository count (`calls.target
 `depends.target_id`); a call that could not be tied to a definition is not guessed at. Every
 list is in a fixed order (the order of the facts in the graph, then path and line), so the same
 graph gives the same answer. A symbol appears once, under the first relation that names it.
+
+For the files of an adapter that builds on the basic reader (S28) there are two sets of calls, and
+`Links` says which is followed: those tied by name, those the adapter resolved, or the resolved ones
+with the functions that send a request, and the hooks, first.
 """
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
+from typing import Literal, get_args
 
 from coderag.graph.query import _SYMBOL_COLUMNS, _SYMBOL_FROM, SymbolInfo, _symbol
+from coderag.graph.schema import has_table
 
 RELATIONS = ("class", "dependency", "callee", "caller")
+Links = Literal["names", "resolved", "requests"]
+LINKS: tuple[Links, ...] = get_args(Links)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,11 +48,13 @@ def symbol_of_chunk(
         f"SELECT {_SYMBOL_COLUMNS} {_SYMBOL_FROM} WHERE s.chunk_id = ?", (chunk_id,)
     ).fetchone()
     if row is None and qualified_name:
-        row = connection.execute(
+        rows = connection.execute(
             f"SELECT {_SYMBOL_COLUMNS} {_SYMBOL_FROM}"
             " WHERE f.path = ? AND s.qualname = ? AND s.kind != 'module' ORDER BY s.start_line",
             (path, qualified_name),
-        ).fetchone()
+        ).fetchall()
+        # A function that only stands in a chunk is not what the chunk is named after.
+        row = next((row for row in rows if _held_in(connection, row[0]) is None), None)
     return _symbol(row) if row is not None else None
 
 
@@ -74,35 +85,80 @@ def _dependencies_of(connection: sqlite3.Connection, symbol: SymbolInfo) -> list
     return _with_chunk(rows, "dependency")
 
 
-def _callees_of(connection: sqlite3.Connection, symbol: SymbolInfo) -> list[Related]:
+def _held_in(connection: sqlite3.Connection, symbol_id: int) -> str | None:
+    """The chunk a symbol without one of its own stands in."""
+    if not has_table(connection, "held_in"):
+        return None
+    query = "SELECT chunk_id FROM held_in WHERE symbol_id = ?"
+    row = connection.execute(query, (symbol_id,)).fetchone()
+    return row[0] if row is not None else None
+
+
+def _is_named(connection: sqlite3.Connection, symbol: SymbolInfo) -> bool:
+    """Whether the file of the symbol has calls of both kinds."""
+    if not has_table(connection, "named_files"):
+        return False
+    query = "SELECT 1 FROM named_files n JOIN symbols s ON s.file_id = n.file_id WHERE s.id = ?"
+    return connection.execute(query, (symbol.id,)).fetchone() is not None
+
+
+def _shown(connection: sqlite3.Connection, found: list[Related]) -> list[Related]:
+    """The same, with the chunk around it for a function that has none of its own."""
+    return [
+        item
+        if item.chunk_id is not None
+        else replace(item, chunk_id=_held_in(connection, item.symbol.id))
+        for item in found
+    ]
+
+
+# Sends a request, or is a hook: 0 and first; anything else: 1.
+_ASKS_FIRST = (
+    "CASE WHEN EXISTS (SELECT 1 FROM api_calls a WHERE a.symbol_id = s.id) OR EXISTS"
+    " (SELECT 1 FROM ui_units u WHERE u.symbol_id = s.id AND u.role = 'hook') THEN 0 ELSE 1 END, "
+)
+
+
+def _callees_of(
+    connection: sqlite3.Connection, symbol: SymbolInfo, links: Links = "names"
+) -> list[Related]:
+    named = _is_named(connection, symbol)
+    table = "name_calls" if named and links == "names" else "calls"
+    first = _ASKS_FIRST if named and links == "requests" else ""
     rows = connection.execute(
-        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM calls c"
+        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {table} c"
         " JOIN symbols s ON s.id = c.target_id JOIN files f ON f.id = s.file_id"
-        " WHERE c.caller_id = ? AND c.target_id IS NOT NULL ORDER BY c.id",
+        f" WHERE c.caller_id = ? AND c.target_id IS NOT NULL ORDER BY {first}c.id",
         (symbol.id,),
     ).fetchall()
-    return _with_chunk(rows, "callee")
+    return _shown(connection, _with_chunk(rows, "callee"))
 
 
-def _callers_of(connection: sqlite3.Connection, symbol: SymbolInfo) -> list[Related]:
+def _callers_of(
+    connection: sqlite3.Connection, symbol: SymbolInfo, links: Links = "names"
+) -> list[Related]:
+    table = "name_calls" if links == "names" and _is_named(connection, symbol) else "calls"
     rows = connection.execute(
-        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM calls c"
+        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {table} c"
         " JOIN symbols s ON s.id = c.caller_id JOIN files f ON f.id = s.file_id"
         " WHERE c.target_id = ? ORDER BY f.is_test, f.path, s.start_line, c.id",
         (symbol.id,),
     ).fetchall()
-    return _with_chunk(rows, "caller")
+    return _shown(connection, _with_chunk(rows, "caller"))
 
 
 def related_symbols(
-    connection: sqlite3.Connection, symbol: SymbolInfo, relations: tuple[str, ...] = RELATIONS
+    connection: sqlite3.Connection,
+    symbol: SymbolInfo,
+    relations: tuple[str, ...] = RELATIONS,
+    links: Links = "names",
 ) -> dict[str, list[Related]]:
     """The symbols near `symbol`, per relation, each symbol once and never the symbol itself."""
     finders = {
         "class": _class_of,
         "dependency": _dependencies_of,
-        "callee": _callees_of,
-        "caller": _callers_of,
+        "callee": partial(_callees_of, links=links),
+        "caller": partial(_callers_of, links=links),
     }
     seen = {symbol.id}
     found: dict[str, list[Related]] = {}
