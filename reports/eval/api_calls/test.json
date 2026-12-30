@@ -1,0 +1,909 @@
+{
+ "easy-quick-form": {
+  "right": 25,
+  "named": 27,
+  "wanted": 34,
+  "method_right": 27,
+  "path_right": 25,
+  "both_named": 27,
+  "left_open": 6,
+  "dropped": 1,
+  "pathless": {
+   "call: nothing": 2,
+   "wrapper: nothing": 2,
+   "wrapper: without a path": 2
+  },
+  "errors": [
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "line": 153,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/notifications",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "start": 153,
+     "end": 154,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "line": 207,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/notifications",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "start": 207,
+     "end": 208,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "wrong path",
+    "label": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "line": 224,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "POST",
+     "path": "/forms/{}/notifications/webhook-secret",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "start": 224,
+     "end": 225,
+     "method": "POST",
+     "path": "/webhook-secret",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "wrong path",
+    "label": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "line": 237,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "POST",
+     "path": "/forms/{}/notifications/webhook-test",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/NotificationsDialog.tsx",
+     "start": 237,
+     "end": 238,
+     "method": "POST",
+     "path": "/webhook-test",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "line": 220,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/submission-settings",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "start": 220,
+     "end": 221,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "line": 279,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/submission-settings",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "start": 279,
+     "end": 280,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "line": 357,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/submission-settings",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "start": 357,
+     "end": 358,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "left open",
+    "label": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "line": 556,
+     "quote": "axiosPrivate",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}/submission-settings",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": {
+     "file": "client/src/components/my-forms/SubmissionSettingsDialog.tsx",
+     "start": 556,
+     "end": 557,
+     "method": "PATCH",
+     "path": null,
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "dropped",
+    "label": {
+     "file": "client/src/pages/CreateForm.tsx",
+     "line": 82,
+     "quote": "axiosPrivate({",
+     "kind": "call",
+     "method": "PATCH",
+     "path": "/forms/{}",
+     "host": null,
+     "repo": "easy-quick-form"
+    },
+    "extracted": null
+   }
+  ]
+ },
+ "hirenest": {
+  "right": 57,
+  "named": 114,
+  "wanted": 58,
+  "method_right": 57,
+  "path_right": 58,
+  "both_named": 58,
+  "left_open": 0,
+  "dropped": 0,
+  "pathless": {
+   "wrapper: without a path": 2
+  },
+  "errors": [
+   {
+    "kind": "wrong method",
+    "label": {
+     "file": "frontend/src/app/api/backend/[...slug]/route.ts",
+     "line": 117,
+     "quote": "await fetch(targetUrl, {",
+     "kind": "call",
+     "method": null,
+     "path": "/api/v1/{}",
+     "host": "http://localhost:5000",
+     "repo": "hirenest"
+    },
+    "extracted": {
+     "file": "frontend/src/app/api/backend/[...slug]/route.ts",
+     "start": 117,
+     "end": 122,
+     "method": "GET",
+     "path": "/api/v1/{}",
+     "client": "fetch"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 18,
+     "end": 18,
+     "method": "GET",
+     "path": "/api/v1/admin/dashboard-stats",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 27,
+     "end": 29,
+     "method": "GET",
+     "path": "/api/v1/admin/candidates",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 33,
+     "end": 36,
+     "method": "PATCH",
+     "path": "/api/v1/admin/candidates/{}/moderate",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 45,
+     "end": 47,
+     "method": "GET",
+     "path": "/api/v1/admin/recruiters",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 51,
+     "end": 54,
+     "method": "PATCH",
+     "path": "/api/v1/admin/recruiters/{}/moderate",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 65,
+     "end": 65,
+     "method": "GET",
+     "path": "/api/v1/admin/jobs",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 69,
+     "end": 72,
+     "method": "PATCH",
+     "path": "/api/v1/admin/jobs/{}/moderate",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 76,
+     "end": 76,
+     "method": "GET",
+     "path": "/api/v1/admin/trash",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 80,
+     "end": 80,
+     "method": "POST",
+     "path": "/api/v1/admin/trash/restore",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 84,
+     "end": 84,
+     "method": "DELETE",
+     "path": "/api/v1/admin/trash/{}/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 88,
+     "end": 88,
+     "method": "GET",
+     "path": "/api/v1/admin/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 92,
+     "end": 92,
+     "method": "PATCH",
+     "path": "/api/v1/admin/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 98,
+     "end": 104,
+     "method": "POST",
+     "path": "/api/v1/admin/profile/image",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 108,
+     "end": 108,
+     "method": "DELETE",
+     "path": "/api/v1/admin/profile/image",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/admin.api.ts",
+     "start": 112,
+     "end": 112,
+     "method": "PATCH",
+     "path": "/api/v1/admin/change-password",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/application.api.ts",
+     "start": 6,
+     "end": 8,
+     "method": "POST",
+     "path": "/api/v1/applications/apply",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/application.api.ts",
+     "start": 12,
+     "end": 15,
+     "method": "GET",
+     "path": "/api/v1/applications/my-applications",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/application.api.ts",
+     "start": 19,
+     "end": 21,
+     "method": "PATCH",
+     "path": "/api/v1/applications/{}/withdraw",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 13,
+     "end": 13,
+     "method": "POST",
+     "path": "/api/v1/auth/candidate/register",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 17,
+     "end": 17,
+     "method": "POST",
+     "path": "/api/v1/auth/recruiter/register",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 21,
+     "end": 21,
+     "method": "POST",
+     "path": "/api/v1/auth/verify-email",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 27,
+     "end": 30,
+     "method": "POST",
+     "path": "/api/v1/auth/verify-email/credentials",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 34,
+     "end": 36,
+     "method": "POST",
+     "path": "/api/v1/auth/resend-verification",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 40,
+     "end": 40,
+     "method": "POST",
+     "path": "/api/v1/auth/forgot-password",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 44,
+     "end": 44,
+     "method": "POST",
+     "path": "/api/v1/auth/reset-password",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 48,
+     "end": 48,
+     "method": "POST",
+     "path": "/api/v1/auth/login",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 52,
+     "end": 52,
+     "method": "POST",
+     "path": "/api/v1/auth/refresh-token",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 56,
+     "end": 56,
+     "method": "POST",
+     "path": "/api/v1/auth/logout",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/auth.api.ts",
+     "start": 60,
+     "end": 60,
+     "method": "GET",
+     "path": "/api/v1/auth/me",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/bookmark.api.ts",
+     "start": 6,
+     "end": 9,
+     "method": "POST",
+     "path": "/api/v1/bookmarks/toggle",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/bookmark.api.ts",
+     "start": 13,
+     "end": 13,
+     "method": "GET",
+     "path": "/api/v1/bookmarks",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/bookmark.api.ts",
+     "start": 17,
+     "end": 19,
+     "method": "DELETE",
+     "path": "/api/v1/bookmarks/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/candidate.api.ts",
+     "start": 10,
+     "end": 10,
+     "method": "GET",
+     "path": "/api/v1/candidate/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/candidate.api.ts",
+     "start": 14,
+     "end": 14,
+     "method": "PATCH",
+     "path": "/api/v1/candidate/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/candidate.api.ts",
+     "start": 18,
+     "end": 18,
+     "method": "GET",
+     "path": "/api/v1/candidate/dashboard-stats",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/candidate.api.ts",
+     "start": 22,
+     "end": 24,
+     "method": "GET",
+     "path": "/api/v1/recommendations",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/category.api.ts",
+     "start": 10,
+     "end": 10,
+     "method": "GET",
+     "path": "/api/v1/categories",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/category.api.ts",
+     "start": 14,
+     "end": 14,
+     "method": "GET",
+     "path": "/api/v1/categories/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/category.api.ts",
+     "start": 20,
+     "end": 20,
+     "method": "POST",
+     "path": "/api/v1/categories",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/category.api.ts",
+     "start": 27,
+     "end": 27,
+     "method": "PATCH",
+     "path": "/api/v1/categories/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/category.api.ts",
+     "start": 31,
+     "end": 31,
+     "method": "DELETE",
+     "path": "/api/v1/categories/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/job.api.ts",
+     "start": 11,
+     "end": 11,
+     "method": "GET",
+     "path": "/api/v1/jobs",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/job.api.ts",
+     "start": 15,
+     "end": 15,
+     "method": "GET",
+     "path": "/api/v1/jobs/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/job.api.ts",
+     "start": 21,
+     "end": 24,
+     "method": "POST",
+     "path": "/api/v1/jobs/generate-description",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 17,
+     "end": 17,
+     "method": "GET",
+     "path": "/api/v1/recruiter/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 21,
+     "end": 21,
+     "method": "PATCH",
+     "path": "/api/v1/recruiter/profile",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 25,
+     "end": 27,
+     "method": "GET",
+     "path": "/api/v1/recruiter/dashboard-stats",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 31,
+     "end": 33,
+     "method": "GET",
+     "path": "/api/v1/recruiter/applicants",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 37,
+     "end": 40,
+     "method": "PATCH",
+     "path": "/api/v1/recruiter/applicants/{}/status",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 44,
+     "end": 44,
+     "method": "GET",
+     "path": "/api/v1/jobs/my-jobs",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 48,
+     "end": 48,
+     "method": "POST",
+     "path": "/api/v1/jobs",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 52,
+     "end": 52,
+     "method": "PATCH",
+     "path": "/api/v1/jobs/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 56,
+     "end": 56,
+     "method": "DELETE",
+     "path": "/api/v1/jobs/{}",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 62,
+     "end": 65,
+     "method": "POST",
+     "path": "/api/v1/jobs/generate-description",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/api/recruiter.api.ts",
+     "start": 69,
+     "end": 71,
+     "method": "GET",
+     "path": "/api/v1/recruiter/jobs/{}/matched-candidates",
+     "client": "axios"
+    }
+   },
+   {
+    "kind": "not labelled",
+    "label": null,
+    "extracted": {
+     "file": "frontend/src/app/api/backend/[...slug]/route.ts",
+     "start": 117,
+     "end": 122,
+     "method": "GET",
+     "path": "/api/v1",
+     "client": "fetch"
+    }
+   }
+  ]
+ }
+}

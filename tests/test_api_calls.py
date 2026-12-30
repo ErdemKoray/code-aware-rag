@@ -1,6 +1,7 @@
 """The labelled API calls (S28): well formed, true to the pinned clones, and compared as the rule
 in eval/README.md says."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -149,3 +150,14 @@ def test_the_command_writes_numbers_and_text(tmp_path: Path, monkeypatch) -> Non
     assert api_calls.main(["test", "-o", str(out), "--json", str(record)]) == 0
     assert out.read_text(encoding="utf-8").startswith("## The test set")
     assert '"right": 0' in record.read_text(encoding="utf-8")
+
+
+def test_the_record_holds_every_error_and_the_labels_without_a_path(tmp_path, monkeypatch) -> None:
+    labels = [label(1, "GET", "/a"), label(5, None, None, "wrapper")]
+    made = {"shop": score(labels, [found(5, 5, "GET", None), found(9, 9, "GET", "/z")])}
+    monkeypatch.setattr(api_calls, "measure", lambda name: made)
+    record = tmp_path / "x.json"
+    assert api_calls.main(["development", "-o", str(tmp_path / "x.md"), "--json", str(record)]) == 0
+    said = json.loads(record.read_text(encoding="utf-8"))["shop"]
+    assert said["pathless"] == {"wrapper: without a path": 1}
+    assert [error["kind"] for error in said["errors"]] == ["dropped", "not labelled"]

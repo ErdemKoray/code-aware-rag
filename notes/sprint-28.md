@@ -27,10 +27,27 @@ tutmazsa bağlamın taban çizgisinde kalması isteniyor; parça değişirse ara
 fonksiyonlar yalnız grafikte sembol olur ve içinde durdukları parçayı gösterir. Sonuç: embedding metni aynı, Voyage 0 token beklenir ve
 `names` ayarı S27 kaydıyla bayt bayt karşılaştırılabilir.
 
+**K4. Dosya okunurken ağaç bırakılır, değerler kalır.** Bağlama aşaması dosyaya bakamaz. Bu yüzden okuma, fonksiyonların adlara ne
+verdiğini, ne döndürdüğünü ve neyi çağırdığını küçük kayıtlara çevirir. Değerlendirici bunları import'lar, sarmalayıcılar, hook'lar ve
+sınıflar boyunca izler. Karar veremediği koşulda iki sonucu da verir.
+
+**K5. Her çağrı yazıldığı gibi ve ayrıca tamamlanmış olarak durur.** Başka dosyaya bağlı çağrı için ikinci bir olgu türetilir ve kaynaklarını
+gösterir. `final_calls` tamamlanmışı seçer. Yolu bulunamayan çağrı nedeniyle birlikte kalır (`parameter`, `computed`).
+
+**K6. Proje birimi en yakın `package.json`.** Aynı workspace'in paketleri ve birbirini göreli yolla import eden birimler birleşir, çünkü
+böyle bir import bir yere varmalıdır. `package.json` ve `tsconfig*.json` grafiğe özetleriyle yazılır; biri değişince grafik yeniden kurulur.
+
+**K7. Test sonucuna göre çıkarıcı düzeltilmedi.** İsabet hedefin çok altında. 59 yanlışın 56'sı, doğru bulunan çağrının ikinci (sunucu tarafı)
+adresi. Hata türleri [eval/README.md](../eval/README.md) içinde, S30 için not [yol haritasında](../docs/roadmap.md).
+İlk çalıştırma kayıt yazılırken hata verdi ve sayı göstermedi; yalnız kaydı yazan kod düzeltildi.
+
 ## 2. Adımlar
 
 | Commit | Adım |
 |---|---|
 | `e8b7402` | Karar kuralı, etiketleme tanımı ve hedefler |
 | `a489269` | Geliştirme etiketleri (216) ve karşılaştırma aracı |
-| (bu commit) | Test etiketleri (100): iki yalıtılmış oturum, bir hakem; ortamda API anahtarı yok, maliyet 0 $ |
+| `958cd33` | Test etiketleri (100): iki yalıtılmış oturum, bir hakem; ortamda API anahtarı yok, maliyet 0 $ |
+| `1664931` | Sözleşme 1.2: ön uç kavramları, proje birimleri, ayar dosyaları; kapsam `adapters` Python + Markdown'da sabit |
+| `cfaed6b` | TypeScript/JavaScript adaptörü ve altı çıkarıcı; geliştirme seti 203/204 |
+| (bu commit) | Test setinin tek ölçümü: isabet 82/141 (%58), yakalama 82/92 (%89) |

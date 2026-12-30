@@ -274,6 +274,20 @@ def render(name: str, scores: Mapping[str, Score]) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def _record(score: Score) -> dict[str, object]:
+    """A score as JSON keeps it."""
+    numbers = {name: getattr(score, name) for name in Score.__slots__}
+    errors = [
+        {
+            "kind": kind,
+            "label": asdict(label) if label is not None else None,
+            "extracted": asdict(call) if call is not None else None,
+        }
+        for kind, label, call in score.errors
+    ]
+    return {**numbers, "pathless": dict(sorted(score.pathless.items())), "errors": errors}
+
+
 def measure(name: str) -> dict[str, Score]:
     by_repo: dict[str, list[Label]] = defaultdict(list)
     for label in load_labels(SETS[name]):
@@ -291,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     text = render(given.set, scores)
     if given.json is not None:
         given.json.parent.mkdir(parents=True, exist_ok=True)
-        data = {repo: asdict(one) for repo, one in scores.items()}
+        data = {repo: _record(one) for repo, one in scores.items()}
         given.json.write_text(
             json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"
         )

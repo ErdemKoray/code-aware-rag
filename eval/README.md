@@ -505,6 +505,32 @@ counts and nothing else.
 **Goal for the test set: precision 95%, recall 80%.** It is a goal and stops nothing. When one is missed, the
 kinds of errors are reported and noted for sprint 30, and the extractors stay as they are.
 
+**Result** ([test](../reports/eval/api_calls/test.md), [development](../reports/eval/api_calls/development.md); extractors
+as of `cfaed6b`). **Recall reaches its goal, precision misses it by far.**
+
+| Set | Precision | Recall | Left open | Dropped |
+|---|---|---|---|---|
+| development | 203/204 (99.5%) | 203/204 (99.5%) | 0 | 0 |
+| **test** | **82/141 (58%)** | **82/92 (89%)** | 6 | 1 |
+| easy-quick-form | 25/27 (93%) | 25/34 (74%) | 6 | 1 |
+| hirenest | 57/114 (50%) | 57/58 (98%) | 0 | 0 |
+
+The development set says little: the session that labelled it wrote the extractors. The first run of the command ended in an
+error while it wrote the record, before it showed a number; the writing was corrected, not the
+extractors, and the set was measured with the next run.
+
+| Errors | Kind |
+|---|---|
+| 55 calls too many | hirenest has one client whose base is `/api/backend` in the browser and the server's own address elsewhere (`typeof window`). Every call was given with both; the labels have the one of the browser |
+| 1 call too many | the same kind: a proxy whose path is empty in one of two cases |
+| 6 left open, 2 wrong paths | the path is a property of a React component, and the place that uses the component says it (`<Form path="..." />`). Only the calls of functions are followed |
+| 1 dropped | a parameter with a default (`formType = "add"`) was read as always having it, so the second of two requests is missing |
+| 1 wrong method | `method: request.method` was read as `GET` |
+
+So 56 of the 59 wrong calls are a second base for a call whose first one is right. That explains the number and does not change
+it: whoever matches calls with endpoints gets two addresses for each of those calls. All of these are noted for sprint 30.
+**The test set is used up**: it was seen while this was written, and cannot measure these extractors blind again.
+
 ### May the new links enter the context?
 
 The adapter reads the TypeScript and JavaScript of the scope `all` in any case, and its calls, components,

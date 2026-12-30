@@ -41,6 +41,11 @@ geçirilir.
   edilmeden** alınan, elle etiketlenmiş bir örnekle sınanacak.
 - **S30 (bağlayıcı) — elle yazılmış SQL:** OpenStudy ve bucketwise-planner ORM kullanmıyor, SQL'i elle yazıyor. Veri
   erişimi halkası için SQL metinlerinden tablo adı çıkarma S30'un planında ele alınacak.
+- **S30 (bağlayıcı) — S28 çıkarıcılarının bilinen hataları** (test seti: isabet %58, hedef %95; yakalama %89, hedef %80;
+  ayrıntı `eval/README.md`): istemcinin tabanı tarayıcıda ve sunucuda farklıysa her çağrı iki adresle geliyor; bağlayıcı
+  tarayıcıdakini seçmeli ya da ikisini tek çağrı saymalı. React bileşenine özellik olarak verilen yol
+  (`<Form path="..." />`) izlenmiyor. Varsayılanı olan parametre tek değer sayılıyor. `method: request.method` GET
+  okunuyor. RTK Query (`fetchBaseQuery`), `EventSource` ve `WebSocket` tanınmıyor. Düzeltmeler için yeni bir kör test seti gerekir.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?
