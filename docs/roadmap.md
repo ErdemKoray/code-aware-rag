@@ -36,6 +36,17 @@ geçirilir.
 
 ## Sonraki sprintlere notlar
 
+- **S28 (React/TS adaptörü) — axios:** S27'nin üç reposu (tempo, OpenStudy, bucketwise-planner) yalnız `fetch`
+  kullanıyor, axios onlarda sınanmıyor. S28'de axios bir fixture ile ve axios kullanan bir repodan **embed
+  edilmeden** alınan, elle etiketlenmiş bir örnekle sınanacak.
+- **S30 (bağlayıcı) — elle yazılmış SQL:** OpenStudy ve bucketwise-planner ORM kullanmıyor, SQL'i elle yazıyor. Veri
+  erişimi halkası için SQL metinlerinden tablo adı çıkarma S30'un planında ele alınacak.
+- **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
+  sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
+  yalnız temel katmanla ne kadar ilerleyebiliyor?
+- **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
+  önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
+  kararı da S32'nin.
 - **S44 (kullanıcı repoları ve webhook) — indekslerken eski indeksten okuma:** GitHub push ile artımlı
   indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
   okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi
