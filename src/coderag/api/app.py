@@ -13,6 +13,8 @@ from coderag.api.examples import find_example, load_examples
 from coderag.api.page import WEB, PageFiles
 from coderag.api.page import router as page_router
 from coderag.api.sse import HEADERS, job_events, stream_events
+from coderag.coverage import LAYERS, FileCoverage, language_shown
+from coderag.coverage import report as coverage_report
 from coderag.observe.logs import RequestLog
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
@@ -326,6 +328,46 @@ def repositories(engine: EngineDep) -> schemas.RepoList:
 def repository(repo_id: str, engine: EngineDep) -> schemas.RepoResponse:
     """What there is of one repository: its indexes, its graph and how its files were taken."""
     return schemas.RepoResponse.model_validate(engine.status(repo_id))
+
+
+@repo_router.get("/coverage", responses=_errors(404, 503))
+def coverage(
+    repo_id: str,
+    engine: EngineDep,
+    entries: Annotated[bool, Query(description="Also list every file.")] = False,
+    reason: Annotated[
+        str | None, Query(max_length=32, description="List only what was left out for this.")
+    ] = None,
+) -> schemas.CoverageResponse:
+    """What the repository holds, by language: what read the files, and why others were left out.
+    Before the first index run it is empty."""
+    found = engine.coverage(repo_id)
+    made = coverage_report(found)
+    listed = [entry for entry in found if reason is None or entry.reason == reason]
+    return schemas.CoverageResponse(
+        id=repo_id,
+        files=made.files,
+        folders=made.folders,
+        languages=[schemas.CoverageLanguage.model_validate(row) for row in made.languages],
+        reasons=made.reasons,
+        entries=[_coverage_file(entry) for entry in listed]
+        if entries or reason is not None
+        else None,
+    )
+
+
+def _coverage_file(entry: FileCoverage) -> schemas.CoverageFile:
+    folder = entry.path.endswith("/")
+    return schemas.CoverageFile(
+        path=entry.path,
+        layer=LAYERS[entry.tier],
+        language=None if folder else language_shown(entry),
+        reader=entry.adapter,
+        reason=entry.reason,
+        size_bytes=entry.size_bytes,
+        chunks=entry.chunks,
+        masked=entry.masked,
+    )
 
 
 def create_app(engine: Engine) -> FastAPI:

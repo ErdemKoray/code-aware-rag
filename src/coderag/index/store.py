@@ -29,6 +29,7 @@ from qdrant_client.local.qdrant_local import QdrantLocal
 from coderag.chunking.model import Chunk, ChunkKind
 from coderag.config import Settings
 from coderag.index.sparse import DEFAULT_AVERAGE_LENGTH, SparseEncoder, SparseVec, document_text
+from coderag.languages import language_of
 
 VECTOR_NAME = "dense"
 SPARSE_NAME = "sparse"
@@ -108,6 +109,8 @@ def payload_of(chunk: Chunk, fingerprint: str, model: str) -> dict[str, Any]:
     }
     if chunk.kind is ChunkKind.DOC_SECTION:  # code points keep the payload they have
         payload |= {"language": "markdown", "includes": list(chunk.includes)}
+    elif chunk.kind is ChunkKind.SECTION:
+        payload |= {"language": language_of(chunk.path)}
     return payload
 
 

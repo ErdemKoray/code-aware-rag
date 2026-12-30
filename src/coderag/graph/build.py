@@ -9,10 +9,11 @@ import hashlib
 import json
 import sqlite3
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from coderag import redact
 from coderag.adapters.contract import FileReading, ReadOptions
 from coderag.adapters.records import (
     Binding,
@@ -25,11 +26,12 @@ from coderag.adapters.records import (
     Symbol,
     SymbolKind,
 )
-from coderag.adapters.registry import adapter_for, link_all
+from coderag.adapters.registry import adapter_for, link_all, reader_for
 from coderag.adapters.versions import Reader, reader_of
 from coderag.chunking.model import Chunk
+from coderag.coverage import Scope, Tier, cover
 from coderag.graph.schema import create
-from coderag.scan import scan
+from coderag.scan import is_test_path, scan
 
 # The `depends` table of schema 1 holds the bindings of FastAPI: mechanism -> its kind. Bindings of
 # another mechanism get a table of their own with the first adapter that finds them.
@@ -47,6 +49,7 @@ class SourceFile:
     reader: Reader = Reader("", "")  # what read it, in which version
     # Of the file as it is on the disk; `source` is what was read, without its secrets.
     sha256: str = ""
+    masked: int = 0  # how many secrets were taken out
 
     def __post_init__(self) -> None:
         if not self.sha256:
@@ -74,8 +77,40 @@ def repository_revision(root: Path) -> str:
     return f"{name}@{done.stdout.strip()}" if done.returncode == 0 else name
 
 
-def read_repository(root: Path, max_file_size_bytes: int, max_chunk_bytes: int) -> list[SourceFile]:
+def read_masked(
+    root: Path, paths: Iterable[str], max_chunk_bytes: int
+) -> dict[str, SourceFile | None]:
+    """Read files of the scope `all`, whatever they are, without the secrets in them. None for a
+    file with a secret that could not be taken out: nothing may be made of it."""
+    options = ReadOptions(max_chunk_bytes, root)
+    files: dict[str, SourceFile | None] = {}
+    for path in paths:
+        source = (root / path).read_bytes()
+        masked = redact.mask(source, path)
+        if not masked.safe:
+            files[path] = None
+            continue
+        _, reader = reader_for(path)
+        files[path] = SourceFile(
+            path,
+            masked.source,
+            is_test_path(path),
+            reader.read(masked.source, path, options),
+            reader_of(reader, max_chunk_bytes, masked=True),
+            hashlib.sha256(source).hexdigest(),
+            masked.count,
+        )
+    return files
+
+
+def read_repository(
+    root: Path, max_file_size_bytes: int, max_chunk_bytes: int, scope: Scope = "adapters"
+) -> list[SourceFile]:
     """Scan the repository at root and read its code: the input of build_graph."""
+    if scope == "all":
+        entries = cover(root, max_file_size_bytes, scope)
+        code = [entry.path for entry in entries if entry.tier in (Tier.CODE, Tier.BASIC)]
+        return [file for file in read_masked(root, code, max_chunk_bytes).values() if file]
     options = ReadOptions(max_chunk_bytes, root)
     files = []
     for found in scan(root, max_file_size_bytes).included:

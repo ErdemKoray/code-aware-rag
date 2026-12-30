@@ -1,8 +1,9 @@
 """The registry of repositories (S23): which there are and where what is made of each one lives.
 
-A repository has an id, the folder of its source, two Qdrant collections (code and documentation)
-and a data folder of its own (manifests, symbol graph, caches). No two repositories share a
-collection or a data folder, so nothing of one can be found through another.
+A repository has an id, the folder of its source, what is read of it (`scope`, S26), three Qdrant
+collections (code, documentation, sections of other files) and a data folder of its own (manifests,
+symbol graph, caches). No two repositories share a collection or a data folder, so nothing of one
+can be found through another.
 
 Everything else in the program works on `Settings`. `settings_for` gives the settings of one
 repository: the same, with that repository's folder, collections and files.
@@ -17,10 +18,11 @@ from sqlalchemy import Engine, delete, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from coderag.config import Settings
-from coderag.coverage import FileCoverage, Language, Reason, Tier
+from coderag.coverage import FileCoverage, Scope, Tier
 from coderag.db import engine_for
 from coderag.db.tables import events, jobs, repo_files, repos
 from coderag.repos.stale import stale_warning
+from coderag.triage import Reason
 
 # Also the name of a folder and part of a URL, so nothing that could leave either.
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -29,6 +31,7 @@ ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 DATA_FILES: tuple[tuple[str, str], ...] = (
     ("manifest_path", "manifest.sqlite"),
     ("docs_manifest_path", "manifest_docs.sqlite"),
+    ("sections_manifest_path", "manifest_sections.sqlite"),
     ("graph_db_path", "graph.sqlite"),
     ("query_cache_path", "query_cache.sqlite"),
     ("rerank_cache_path", "rerank_cache.sqlite"),
@@ -58,15 +61,23 @@ class Repo:
     collection: str
     docs_collection: str
     data_dir: str
+    scope: Scope = "adapters"
+    sections_collection: str = ""  # empty: named after that of the code
 
     def __post_init__(self) -> None:
+        if not self.sections_collection:
+            object.__setattr__(self, "sections_collection", f"{self.collection}_sections")
         if not ID_PATTERN.match(self.id):
             raise RepoError(
                 f"{self.id!r} is not a repository id: lower case letters, digits, '-' and '_', "
                 "at most 64 characters, starting with a letter or a digit"
             )
-        if self.collection == self.docs_collection:
-            raise RepoError("code and documentation need a collection each")
+        if len(set(self.collections)) != 3:
+            raise RepoError("code, documentation and sections need a collection each")
+
+    @property
+    def collections(self) -> tuple[str, str, str]:
+        return self.collection, self.docs_collection, self.sections_collection
 
 
 def id_from_name(name: str) -> str:
@@ -90,7 +101,9 @@ def new_repo(
     *,
     collection: str | None = None,
     docs_collection: str | None = None,
+    sections_collection: str | None = None,
     data_dir: Path | None = None,
+    scope: Scope = "adapters",
 ) -> Repo:
     """The record of a repository to register, with the usual names for what is not given."""
     collection = collection or f"repo_{repo_id}"
@@ -100,6 +113,8 @@ def new_repo(
         collection,
         docs_collection or f"{collection}_docs",
         stored_path(data_dir if data_dir is not None else settings.index_dir / "repos" / repo_id),
+        scope,
+        sections_collection or "",
     )
 
 
@@ -123,7 +138,15 @@ class Registry:
         except SQLAlchemyError as error:
             raise RegistryUnavailable("the database cannot be reached") from error
         return [
-            Repo(row.id, row.root, row.collection, row.docs_collection, row.data_dir)
+            Repo(
+                row.id,
+                row.root,
+                row.collection,
+                row.docs_collection,
+                row.data_dir,
+                row.scope,
+                row.sections_collection or "",
+            )
             for row in rows
         ]
 
@@ -141,8 +164,7 @@ class Registry:
             raise RepoError(f"a repository {repo.id!r} is registered already")
         data = Path(repo.data_dir).resolve()
         for other in others:
-            taken = {other.collection, other.docs_collection}
-            if taken & {repo.collection, repo.docs_collection}:
+            if set(other.collections) & set(repo.collections):
                 raise RepoError(f"the collection belongs to {other.id!r}")
             if Path(other.data_dir).resolve() == data:
                 raise RepoError(f"the data folder {repo.data_dir} belongs to {other.id!r}")
@@ -157,6 +179,8 @@ class Registry:
                     collection=repo.collection,
                     docs_collection=repo.docs_collection,
                     data_dir=repo.data_dir,
+                    scope=repo.scope,
+                    sections_collection=repo.sections_collection,
                     created=datetime.now(UTC),
                 )
             )
@@ -204,11 +228,12 @@ class Registry:
                 "path": entry.path,
                 "tier": entry.tier.value,
                 "reason": entry.reason.value if entry.reason else None,
-                "language": entry.language.value if entry.language else None,
+                "language": entry.language,
                 "adapter": entry.adapter,
                 "size_bytes": entry.size_bytes,
                 "sha256": entry.sha256,
                 "chunks": entry.chunks,
+                "masked": entry.masked,
             }
             for entry in entries
         ]
@@ -227,21 +252,24 @@ class Registry:
                 row.path,
                 Tier(row.tier),
                 Reason(row.reason) if row.reason else None,
-                Language(row.language) if row.language else None,
+                row.language,
                 row.adapter,
                 row.size_bytes,
                 row.sha256,
                 row.chunks,
+                row.masked,
             )
             for row in rows
         ]
 
     def docs_files(self, repo_id: str) -> dict[str, str]:
-        """{path: sha256} of the documentation files that were indexed."""
+        """{path: sha256} of the indexed files that are not in the graph: documentation and
+        what is read as sections."""
         with self._engine.begin() as connection:
             rows = connection.execute(
                 select(repo_files.c.path, repo_files.c.sha256).where(
-                    repo_files.c.repo == repo_id, repo_files.c.tier == Tier.DOCS.value
+                    repo_files.c.repo == repo_id,
+                    repo_files.c.tier.in_([Tier.DOCS.value, Tier.SECTIONS.value]),
                 )
             ).all()
         return {row.path: row.sha256 for row in rows}
@@ -265,6 +293,8 @@ def settings_for(base: Settings, repo: Repo) -> Settings:
         "index_dir": data,
         "qdrant_collection": repo.collection,
         "docs_collection": repo.docs_collection,
+        "sections_collection": repo.sections_collection,
+        "repo_scope": repo.scope,
     }
     for name, file in DATA_FILES:
         if not (general and name in base.model_fields_set):
@@ -298,6 +328,8 @@ def _register_default(settings: Settings, registry: Registry) -> Repo:
         settings.repo_path,
         collection=settings.qdrant_collection,
         docs_collection=settings.docs_collection,
+        sections_collection=settings.sections_collection,
+        scope=settings.repo_scope,
         data_dir=settings.index_dir,
     )
     registry.add(repo)

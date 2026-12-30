@@ -47,6 +47,7 @@ from coderag.context.build import ContextParams
 from coderag.context.docs import SourceChoice, docs_mode
 from coderag.context.expand import ExpandParams
 from coderag.context.pack import Pack
+from coderag.coverage import FileCoverage
 from coderag.coverage import summary as coverage_summary
 from coderag.embed.base import Embedder, EmbeddingError
 from coderag.embed.cache import RememberingEmbedder
@@ -120,6 +121,8 @@ class RepoStatus:
     index_exists: bool
     points: int | None  # of the code; None while an index job holds the index
     docs_points: int | None
+    sections_points: int | None  # of files that are neither code nor documentation
+    scope: str  # what is read of it: adapters or all
     graph_exists: bool
     files: dict[str, int]  # how many files are code, documentation or excluded for each reason
     warning: str | None = None  # set when a run did not finish
@@ -264,9 +267,13 @@ class Engine:
             return ChunkStore.reader(self._client, collection)
         return ChunkStore(self._client, collection, embedder.dim, embedder.model)
 
-    def _docs_store(self, settings: Settings, embedder: Embedder | None) -> ChunkStore | None:
-        """The store of the documentation; None when the repository has none indexed."""
-        collection = settings.docs_collection
+    def _docs_store(
+        self, settings: Settings, embedder: Embedder | None, sources: SourceChoice
+    ) -> ChunkStore | None:
+        """The store of the documentation, or of the sections when they are asked for; None when
+        the repository has none indexed."""
+        sections = sources == "sections"
+        collection = settings.sections_collection if sections else settings.docs_collection
         if not self._client.collection_exists(collection):
             return None
         if embedder is None:
@@ -341,14 +348,18 @@ class Engine:
     def status(self, repo_id: str) -> RepoStatus:
         settings = self.settings_of(repo_id)
         indexing = self._indexing or self._busy(repo_id)
-        exists, points, docs_points = False, None, None
+        exists, points = False, None
+        beside: list[int | None] = [None, None]
         if not indexing:
             with self._reading():
                 exists = self._client.collection_exists(settings.qdrant_collection)
                 points = self._store(settings, None).count() if exists else 0
-                docs_points = 0
-                if self._client.collection_exists(settings.docs_collection):
-                    docs_points = self._client.count(settings.docs_collection, exact=True).count
+                beside = [
+                    self._client.count(name, exact=True).count
+                    if self._client.collection_exists(name)
+                    else 0
+                    for name in (settings.docs_collection, settings.sections_collection)
+                ]
         with self._registry() as registry:
             files = coverage_summary(registry.coverage(repo_id))
         return RepoStatus(
@@ -356,11 +367,19 @@ class Engine:
             indexing=indexing,
             index_exists=exists,
             points=points,
-            docs_points=docs_points,
+            docs_points=beside[0],
+            sections_points=beside[1],
+            scope=settings.repo_scope,
             graph_exists=settings.graph_db_path.is_file(),
             files=files,
             warning=self.warning(repo_id),
         )
+
+    def coverage(self, repo_id: str) -> list[FileCoverage]:
+        """What became of every file at the last index run."""
+        with self._registry() as registry:
+            registry.get(repo_id)
+            return registry.coverage(repo_id)
 
     def health(self) -> Health:
         settings = self.settings
@@ -445,9 +464,9 @@ class Engine:
                         )
 
                     code = self._store(settings, embedder)  # an index there must be
-                    found = [] if sources == "docs" else in_store(code)
-                    if sources in ("docs", "all"):
-                        documentation = in_store(self._docs_store(settings, embedder))
+                    found = [] if sources in ("docs", "sections") else in_store(code)
+                    if sources in ("docs", "all", "sections"):
+                        documentation = in_store(self._docs_store(settings, embedder, sources))
                         found = search_all(found, documentation, limit)
             except IndexMismatchError as error:
                 raise ServiceError("index_mismatch", str(error)) from error
@@ -506,7 +525,7 @@ class Engine:
                         FusionParams.from_settings(settings),
                         include_tests=include_tests,
                         vector=vector,
-                        docs=self._docs_store(settings, embedder),
+                        docs=self._docs_store(settings, embedder, sources),
                         docs_mode=docs_mode(sources, settings.context_docs),
                         docs_margin=settings.context_docs_margin,
                     )
@@ -549,10 +568,17 @@ class Engine:
     def code(self, path: str, start: int, end: int, repo: str | None = None) -> SourceLines:
         """Lines of a file of the index (see `service.source` for what is refused)."""
         settings = self.settings_of(repo)
-        return read_lines(settings.repo_path, self._indexed_files(settings), path, start, end)
+        return read_lines(
+            settings.repo_path,
+            self._indexed_files(settings),
+            path,
+            start,
+            end,
+            masked=settings.repo_scope == "all",
+        )
 
     def _indexed_files(self, settings: Settings) -> dict[str, str]:
-        """{path: sha256} of the graph's files and of the indexed documentation, read again only
+        """{path: sha256} of the graph's files and of what is indexed beside them, read again only
         when the graph was replaced or the record of the documentation changed. While an index job
         runs the last list serves, so the notes of an answer can still be opened."""
         kept = self._files.get(settings.graph_db_path)

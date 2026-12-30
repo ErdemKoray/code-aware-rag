@@ -11,7 +11,7 @@ from functools import cache
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 
-from coderag import redact
+from coderag import redact, triage
 from coderag.adapters.contract import LanguageAdapter
 
 
@@ -30,12 +30,13 @@ def _installed(package: str) -> str:
 
 
 def reader_of(adapter: LanguageAdapter, max_chunk_bytes: int, *, masked: bool = False) -> Reader:
-    """What is kept with a file that `adapter` reads. `masked`: secrets are taken out first."""
+    """What is kept with a file that `adapter` reads. `masked`: it is read in the scope `all`, so
+    the rules of `triage` have let it through and its secrets are taken out first."""
     parts = [str(adapter.version), f"contract={adapter.contract.partition('.')[0]}"]
     parts += [f"{extractor.name}={extractor.version}" for extractor in adapter.extractors]
     # An optional part of the contract since 1.1.
     parts += [f"{name}={_installed(name)}" for name in getattr(adapter, "grammars", ())]
     parts.append(f"chunk={max_chunk_bytes}")
     if masked:
-        parts.append(f"mask={redact.VERSION}")
+        parts += [f"mask={redact.VERSION}", f"rules={triage.VERSION}"]
     return Reader(adapter.name, " ".join(parts))

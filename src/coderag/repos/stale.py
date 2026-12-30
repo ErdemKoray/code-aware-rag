@@ -13,7 +13,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from coderag.adapters.contract import LanguageAdapter
-from coderag.adapters.registry import adapter_for
+from coderag.adapters.registry import adapter_for, reader_for
 from coderag.adapters.versions import Reader, reader_of
 from coderag.config import Settings
 
@@ -53,12 +53,14 @@ def outdated_files(settings: Settings) -> Counter[str] | None:
 
     @cache
     def version_of(adapter: LanguageAdapter) -> Reader:
-        return reader_of(adapter, settings.max_chunk_bytes)
+        return reader_of(adapter, settings.max_chunk_bytes, masked=everything)
 
+    everything = settings.repo_scope == "all"
     outdated: dict[str, str] = {}
     for path, query, holds in (
         (settings.manifest_path, _IN_MANIFEST, "chunks"),
         (settings.docs_manifest_path, _IN_MANIFEST, "chunks"),
+        (settings.sections_manifest_path, _IN_MANIFEST, "chunks"),
         (settings.graph_db_path, _IN_GRAPH, "files"),
     ):
         try:
@@ -69,7 +71,7 @@ def outdated_files(settings: Settings) -> Counter[str] | None:
         if stored is None:
             return None
         for file, reader in stored.items():
-            adapter = adapter_for(file)
+            adapter = reader_for(file)[1] if everything else adapter_for(file)
             if adapter is None or version_of(adapter) != reader:
                 outdated[file] = reader.name
     return Counter(outdated.values())

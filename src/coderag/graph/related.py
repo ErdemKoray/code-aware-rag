@@ -57,7 +57,8 @@ def _class_of(connection: sqlite3.Connection, symbol: SymbolInfo) -> list[Relate
     owner = symbol.qualname.rsplit(".", 1)[0]
     rows = connection.execute(
         f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id {_SYMBOL_FROM}"
-        " WHERE f.path = ? AND s.qualname = ? AND s.kind = 'class'",
+        " WHERE f.path = ? AND s.qualname = ?"
+        " AND s.kind IN ('class', 'interface', 'struct', 'enum')",
         (symbol.path, owner),
     ).fetchall()
     return _with_chunk(rows, "class")

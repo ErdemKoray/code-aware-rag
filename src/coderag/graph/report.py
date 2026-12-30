@@ -16,6 +16,7 @@ from pathlib import Path
 
 from coderag.adapters.python.modules import is_stdlib
 from coderag.adapters.records import RESOLVED, UNRESOLVED
+from coderag.coverage import Scope
 from coderag.eval.markdown import TIMINGS_END, TIMINGS_START
 from coderag.eval.markdown import number as _n
 from coderag.eval.markdown import percent as _pct
@@ -270,7 +271,9 @@ def measure_graph(connection: sqlite3.Connection) -> GraphStats:
     )
 
 
-def measure_build(root: Path, db_path: Path, sizes: tuple[int, int], runs: int = 3) -> BuildTimings:
+def measure_build(
+    root: Path, db_path: Path, sizes: tuple[int, int, Scope], runs: int = 3
+) -> BuildTimings:
     """Median times of reading (scan and chunking) and of building the graph from the chunks."""
     reads, builds = [], []
     for _ in range(runs):
