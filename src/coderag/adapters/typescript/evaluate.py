@@ -7,7 +7,9 @@ nobody gave. What it does not know becomes a `Var` with the name it has in the c
 
 A condition it cannot decide is not guessed: `each_way` runs an evaluation once for every way the
 conditions can turn out. The same condition turns out the same way within one run, so
-`url = id ? A : B; method = id ? "PUT" : "POST"` has two outcomes, not four.
+`url = id ? A : B; method = id ? "PUT" : "POST"` has two outcomes, not four. The first outcome is
+the one that is written first, except where the code asks whether it runs in a browser
+(`typeof window`): there it does.
 """
 
 import re
@@ -205,9 +207,12 @@ NULL = Null()
 # The name of a parameter that is an address itself, not a part of one.
 SAYS_PATH = re.compile(r"(?i)(?:path|pathname|url|uri|endpoint|route|resource|href)$")
 
+SPREAD = "..."  # before the name of what an object may have from one that is spread into it
+
 VERBS = frozenset({"get", "delete", "head", "options", "post", "put", "patch"})
 _CLIENT_METHODS = VERBS | {"request", "postForm", "putForm", "patchForm", "create", "getUri"}
 _WINDOW = frozenset({"window", "globalThis", "self", "global"})
+_ONLY_IN_A_BROWSER = frozenset({"typeof window", "typeof document", "typeof navigator"})
 _SAME_TEXT = frozenset(  # methods of a text whose result is as good as the text
     "toString valueOf trim trimEnd trimStart replace replaceAll normalize slice substring".split()
 )
@@ -241,7 +246,8 @@ class Evaluator:
         self._axios_base: tuple[Value | None] | None = None
         self._depth = self._steps = 0
         self._given: Mapping[object, bool] = {}
-        self._asked: list[object] = []
+        self._asked: dict[object, bool] = {}  # open conditions -> how they turn out first
+        self._in_browser = False  # while a condition is asked how it turns out there
 
     # --- running ---------------------------------------------------------------------------------
 
@@ -252,22 +258,33 @@ class Evaluator:
         results = []
         while waiting and len(results) < MAX_WAYS:
             given = waiting.pop(0)
-            self._given, self._asked, self._depth, self._steps = given, [], 0, 0
+            self._given, self._asked, self._depth, self._steps = given, {}, 0, 0
             self.seen = set()
             results.append(run())
-            for position, test in enumerate(self._asked):
-                before = dict.fromkeys(self._asked[:position], True)
-                waiting.append({**given, **before, test: False})
+            before: dict[object, bool] = {}
+            for test, first in self._asked.items():
+                waiting.append({**given, **before, test: not first})
+                before[test] = first
         self._given, self._asked, self._depth, self._steps, self.seen = state
         return results
 
     def _decide(self, test: Expr, context: Context) -> bool:
+        if self._in_browser:
+            return True
         key = (context.path, context.scope, test)
         if key in self._given:
             return self._given[key]
         if key not in self._asked:
-            self._asked.append(key)
-        return True
+            self._asked[key] = self._first(test, context)
+        return self._asked[key]
+
+    def _first(self, test: Expr, context: Context) -> bool:
+        """How a condition turns out in a browser; true when that says nothing."""
+        self._in_browser = True
+        try:
+            return self.truth(test, context) is not False
+        finally:
+            self._in_browser = False
 
     @contextmanager
     def _deeper(self):
@@ -305,6 +322,8 @@ class Evaluator:
 
     def _of_module(self, name: str, path: str) -> Value:
         """A name at the top of a file: the same wherever it is used, so it is kept."""
+        if self._in_browser:  # what is kept was found without knowing that
+            return self.value(self.notes[path].scopes[0].values[name], Context(path))
         key = (path, name)
         if key not in self._known:
             asked, seen = len(self._asked), self.seen
@@ -434,6 +453,8 @@ class Evaluator:
                 holds = self.truth(expr, context)
                 return Var("condition", "other") if holds is None else Bool(holds)
             case Other(text):
+                if self._in_browser and text in _ONLY_IN_A_BROWSER:
+                    return Str(("object",))
                 return Var(text, "environment" if text.startswith("import.meta") else "other")
 
     def _parameter(self, expr: Param, context: Context) -> Value:
@@ -478,8 +499,14 @@ class Evaluator:
             right = self.value(expr.right, context)
             if isinstance(left, Str) and not left.parts:
                 return left  # "" ?? x
+            if isinstance(left, Var) and left.given_to and isinstance(right, Str | Bool):
+                # A parameter with a default: whoever calls the function can say something else.
+                return right if self._decide(expr, context) else left
             if not isinstance(right, Var | Null):
                 return right
+        if isinstance(left, Global):  # `window.config.API || "/api"`: a text, so no function
+            right = self.value(expr.right, context)
+            return right if isinstance(right, Str) else left
         return left
 
     def truth(self, test: Expr, context: Context) -> bool | None:
@@ -503,7 +530,13 @@ class Evaluator:
                 if operator == "&&":
                     return False if False in (one, other) else (True if one and other else None)
                 return True if True in (one, other) else (False if one is other is False else None)
-        return self._holds(self.value(test, context))
+        value = self.value(test, context)
+        if self._in_browser:
+            if isinstance(value, Global) and value.name in ("window", "document", "navigator"):
+                return True
+            if isinstance(value, Var) and value.name.endswith("env.SSR"):
+                return False
+        return self._holds(value)
 
     @staticmethod
     def _holds(value: Value) -> bool | None:
@@ -535,7 +568,7 @@ class Evaluator:
                     if not isinstance(found, Null):
                         return found
                 elif isinstance(spread, Var) and open_ is None:
-                    open_ = replace(spread, name=f"{spread.name}.{name}")
+                    open_ = replace(spread, name=f"{SPREAD}{spread.name}.{name}")
         return open_ if open_ is not None else NULL
 
     def member(self, of: Value, name: str) -> Value:  # noqa: PLR0911
@@ -569,6 +602,8 @@ class Evaluator:
                 return Var(f"{of.name}.{name}", why, of.given_to, package)
             case Fn() if name in ("bind", "call", "apply"):
                 return of
+            case Null():
+                return NULL  # options?.method
             case Str() if name in ("href", "pathname"):
                 return of
         return Var(name, "instance")

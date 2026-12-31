@@ -124,6 +124,16 @@ def calls(files):
     ]
 
 
+def addresses(files):
+    """(line, what is asked for, and what can be asked for instead) of the calls that count."""
+
+    def said(one):
+        return f"{one.method} {one.host or ''}{one.path.template if one.path else None}"
+
+    found = final_calls(linked(files).facts)
+    return sorted((c.location.start_line, said(c), *map(said, c.candidates)) for c in found)
+
+
 def one_call(source):
     return calls({"a.ts": source})[-1][1:]
 
@@ -353,25 +363,61 @@ def test_a_base_in_another_file_is_part_of_the_path():
     assert found == {
         ("api/users.ts", "GET", "/api/users", host, "axios"),
         ("api/users.ts", "GET", "/api/users/{id}", host, "fetch"),
-        ("api/users.ts", "PUT", "/api/users/{id}", host, "fetch"),  # not PUT /users
-        ("api/users.ts", "POST", "/api/users", host, "fetch"),
+        ("api/users.ts", "PUT", "/api/users/{id}", host, "fetch"),
         ("pages/UserList.tsx", "GET", "/health", None, "fetch"),
         ("App.jsx", "GET", "/widgets/{name}", None, "unknown"),
     }
+    save = next(c for c in final_calls(facts) if c.method == "PUT")
+    others = [(a.method, a.path.raw, a.host, a.prefix_complete) for a in save.candidates]
+    assert others == [("POST", "/api/users", host, True)]  # and no PUT /users
     mounts = {(f.target.name, f.prefix.raw) for f in facts if isinstance(f, Mount)}
     assert mounts == {("http", "/api"), ("local", "/local")}
 
 
-def test_one_condition_turns_out_the_same_way_for_the_whole_call():
+def test_a_call_is_one_record_and_its_other_addresses_are_candidates():
     source = (
         f"{AXIOS}const save = edit ? axios.put : axios.post;\n"
         "save(edit ? `/a/${id}` : '/a');\naxios[edit ? 'put' : 'post']('/b');\n"
+        "fetch(id ? `/c/${id}` : other ? `/c/${other}` : '/c', edit ? { method: how } : {});\n"
     )
-    assert calls({"a.js": source}) == [
-        (3, "PUT", "/a/{}", None),
-        (3, "POST", "/a", None),
-        (4, "PUT", "/b", None),
-        (4, "POST", "/b", None),
+    assert addresses({"a.js": source}) == [
+        (3, "PUT /a/{}", "POST /a"),  # one condition turns out the same way for the whole call
+        (4, "PUT /b", "POST /b"),
+        # Each address once, and none that says less than another one does.
+        (5, "None /c/{}", "GET /c/{}", "GET /c"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        'typeof window === "undefined" ? "http://api:8000" : "/api"',
+        'typeof window !== "undefined" ? "/api" : "http://api:8000"',
+        '(!window ? "http://api:8000" : "/api")',
+        'import.meta.env.SSR ? "http://api:8000" : "/api"',
+        "onServer() ? 'http://api:8000' : '/api'",
+    ],
+)
+def test_the_address_of_the_browser_comes_first(base):
+    files = {
+        "base.ts": 'const isServer = typeof window === "undefined";\n'
+        f"export const onServer = () => isServer;\nexport const BASE = {base};\n",
+        "use.ts": 'import { BASE } from "./base";\nfetch(`${BASE}/a`);\n',
+    }
+    assert addresses(files) == [(2, "GET /api/a", "GET http://api:8000/a")]
+
+
+def test_the_default_of_a_parameter_is_not_all_a_function_asks_for():
+    source = (
+        'const load = (url = "/a") => fetch(url);\nload();\nload("/b");\n'
+        'const send = (body, method = "POST") => fetch("/c", { method, body });\n'
+        "const of = ({ id, kind = 'x' }) => fetch(`/d/${kind}/${id}`);\n"
+    )
+    assert addresses({"a.js": source}) == [
+        (1, "GET /a"),  # and nothing for line 2, which does not say an address
+        (3, "GET /b"),
+        (4, "POST /c"),
+        (5, "GET /d/x/{}", "GET /d/{}/{}"),
     ]
 
 
@@ -408,12 +454,16 @@ def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
         ('let u = "/a"; if (q) u += "?q=" + q;\nfetch(u)', ("GET", "/a", None)),
         ("fetch(`${process.env.API}/a`)", ("GET", "/a", None)),
         ('const B = process.env.API ?? "http://h:1/v1";\nfetch(B + "/a")', ("GET", "/v1/a", "http://h:1")),
+        ('const B = window.config?.API || "/v1";\nfetch(B + "/a")', ("GET", "/v1/a", None)),
         ('fetch(new URL("/a", "http://h/x"))', ("GET", "/a", "http://h")),
         ("fetch(`http://${host}:80/a`)", ("GET", "/a", None)),
         ('const P = { A: { LIST: "/a" } } as const;\nfetch(P.A.LIST)', ("GET", "/a", None)),
         ("fetch(["'"/a", id].join("/"))', ("GET", "/a/{}", None)),
         ("fetch(encodeURI(`/a/${encodeURIComponent(id)}`))", ("GET", "/a/{}", None)),
         ('fetch("/a", { method: how })', (None, "/a", None)),
+        ('fetch("/a", { method: request.method })', (None, "/a", None)),  # a proxy written by hand
+        ('fetch("/a", { ...options, credentials: "include" })', ("GET", "/a", None)),
+        ('fetch("/a", { method: options?.method || "GET" })', ("GET", "/a", None)),
         ("fetch(url)", ("GET", None, None)),
         ('const x = new XMLHttpRequest();\nx.open("PUT", "/a")', ("PUT", "/a", None)),
         (f'{AXIOS}axios({{ url: "/a", method: "patch" }})', ("PATCH", "/a", None)),

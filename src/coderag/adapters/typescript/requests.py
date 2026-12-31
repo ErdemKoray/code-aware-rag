@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from coderag.adapters.typescript.evaluate import (
     NULL,
     SAYS_PATH,
+    SPREAD,
     VERBS,
     Client,
     Context,
@@ -190,7 +191,8 @@ class Requests:
 
     def __init__(self, evaluator: Evaluator) -> None:
         self._eval = evaluator
-        self._inside: dict[Place, tuple[int, ...]] = {}  # function -> the sites its callers decide
+        # function -> the sites its callers decide, each with what it asks for when they say nothing
+        self._inside: dict[Place, dict[int, frozenset[str]]] = {}
         self._looking: set[Place] = set()
 
     def of_site(self, path: str, index: int) -> list[tuple[Request, frozenset[str]]]:
@@ -238,10 +240,12 @@ class Requests:
         inside = self._eval.inside(function, given)
         notes = self._eval.notes[function.path]
         found: dict[tuple, Request] = {}
-        for index in self._decided_by_callers(place):
+        for index, unasked in self._decided_by_callers(place).items():
             site = notes.sites[index]
             within = Context(function.path, site.scope, inside.frame)
             for request in self._sent(site.call, within, depth + 1):
+                if request.address.path in unasked:
+                    continue  # the default of the function, which stands there
                 made = replace(
                     request,
                     through=((function.path, index), *request.through),
@@ -251,27 +255,28 @@ class Requests:
                 found.setdefault(key, made)
         return list(found.values())
 
-    def _decided_by_callers(self, place: Place) -> tuple[int, ...]:
+    def _decided_by_callers(self, place: Place) -> dict[int, frozenset[str]]:
         """The calls inside a function that send a request to an address the function is given."""
         if place in self._inside:
             return self._inside[place]
         if place in self._looking:
-            return ()
+            return {}
         self._looking.add(place)
         path, scope = place
         notes = self._eval.notes[path]
-        found = []
+        found = {}
         for index, site in enumerate(notes.sites):
             if not self._is_in(path, site.scope, scope):
                 continue
             context = Context(path, site.scope)
             ways = self._eval.each_way(lambda s=site, c=context: self._sent(s.call, c, 1))
-            if any(place in request.address.given_to for way in ways for request in way):
-                found.append(index)
+            addresses = [request.address for way in ways for request in way]
+            if any(place in address.given_to for address in addresses):
+                found[index] = frozenset(a.path for a in addresses if a.path is not None)
         self._looking.discard(place)
         if not self._looking:  # inside a circle the answer is not whole yet
-            self._inside[place] = tuple(found)
-        return tuple(found)
+            self._inside[place] = found
+        return found
 
     def _is_in(self, path: str, scope: int | None, function: int) -> bool:
         scopes = self._eval.notes[path].scopes
@@ -386,7 +391,7 @@ def _method(value: Value) -> str | None:
     if literal is not None and re.fullmatch(r"[A-Za-z]+", literal):
         return literal.upper()
     # `...options` of the caller: whoever writes a method there writes it in the open
-    return "GET" if isinstance(value, Var) and value.name.endswith(".method") else None
+    return "GET" if isinstance(value, Var) and value.name.startswith(SPREAD) else None
 
 
 def base_of(client: Client) -> Address | None:
