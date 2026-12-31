@@ -15,6 +15,7 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 - [Ids](#ids) · [Confidence and resolution](#confidence-and-resolution) · [Versions](#versions)
 - [When a file changes](#when-a-file-changes)
 - [What the contract tests check](#what-the-contract-tests-check)
+- [The C# adapter](#the-c-adapter)
 - [Three adapters on paper](#three-adapters-on-paper): ASP.NET, React, Spring
 - [What is defined and not used yet](#what-is-defined-and-not-used-yet)
 
@@ -39,13 +40,13 @@ In a repository of the scope `all`, every text file goes to the first layer that
 
 | Layer | Readers | What they give |
 |---|---|---|
-| Adapter | `python-ast`, `markdown-sections`, `typescript` (also JavaScript, TSX and JSX) | everything the adapter of the language knows |
-| Basic | `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
+| Adapter | `python-ast`, `markdown-sections`, `typescript` (also JavaScript, TSX and JSX), `csharp` | everything the adapter of the language knows |
+| Basic | `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
 | Sections | `yaml-sections`, `json-sections`, `sql-statements`, `dockerfile-stages`, `text-blocks` | chunks of the kind `section`, in a collection of their own |
 
 **An adapter always wins.** Writing one for a language takes its files away from the basic reader; nothing
 has to be switched off. In the scope `adapters` only the adapters of Python
-and Markdown read. The tables of the basic reader for TypeScript and JavaScript are still used: the adapter takes its
+and Markdown read. The tables of the basic reader for TypeScript, JavaScript and C# are still used: the adapters take their
 chunks from them, and the calls tied by name (`CONTEXT_LINKS=names`).
 
 A basic reader is one table (`Spec` in `adapters/basic/languages.py`): the node types of definitions and
@@ -356,9 +357,42 @@ small sample project of its own:
   fact names sources that exist, also when the end of the chain is not resolved;
 - **change**: linking after one file changed equals linking everything from nothing.
 
+## The C# adapter
+
+`csharp` (S29), in `src/coderag/adapters/csharp/`, with three extractors. How well it finds things is in
+[eval/README.md](../eval/README.md#the-c-adapter-labelled-endpoints-registrations-and-data-access-sprint-29).
+
+| Extractor | Concept | What it reads |
+|---|---|---|
+| `aspnet-services` | Binding, `provide` | `AddScoped<I, C>()` and its relatives, factories, open generics (`typeof(IRepository<>)`), keyed services, descriptors, `AddDbContext`, hosted services; also in extension methods |
+| `aspnet` | Endpoint | actions of controllers (inherited routes, `[controller]`, `[action]`) and `MapGet` and its relatives, with the prefixes of `MapGroup` followed through variables, parameters and extension methods |
+| `efcore` | DataAccess | uses of sets (`db.Users`, `Set<T>()`, fields), entities handed to a context, `SaveChanges`, SQL as text, `DbSet` declarations |
+
+- **All facts are made when linking.** Whether `db.Users` is a set, or where a group is mounted, is mostly said in another file. So the facts are
+  in the graph and not on the chunks.
+- **A unit is a `.csproj` with the projects it refers to**, `Directory.Build.props` and implicit `using`s included. The parts of a `partial` class are one type.
+- **Types are looked up the way C# does it**, by namespace, `using` and nesting. A name that cannot be seen from its file is not guessed from
+  being the only one of its kind: it stays open.
+- **A call through an interface** has the method of the interface as `target`. What can run is in `candidates`: the registered class (`through` is `di`) or,
+  without a registration, all classes that implement it (`implementation`). Registrations of test projects do not count for the program.
+- **Generics carry their arguments.** A call of `IRepository<User>` whose set is `Set<T>()` in `Repository<T>` gives a DataAccess with the entity `User`,
+  `via` `call` and the use inside the class in `derived_from`. That use itself has no entity: `open` is `type_parameter`, the entities seen are its candidates.
+- **Mediators:** `Send` and `Publish` of `IMediator`, `ISender` and `IPublisher` lead to the handler of the message when there is exactly one; otherwise the call
+  stays open with the reason `mediator`, and several handlers are its candidates.
+
+| `open` | |
+|---|---|
+| Endpoint | `conventional`: only a route pattern reaches it; `computed`: a part of the address is not written; `uncalled`: nothing calls the method that maps it; `prefix`: what it is mapped on is not known |
+| Binding | `scan`: the types are found by looking through an assembly; `factory`: a function builds it; `none`: the call names nothing |
+| DataAccess | `type_parameter`; `untyped`: the type of what is handed over is not known |
+
+**What it does not do:** it runs no compiler, so an overload is chosen by number and evident types of the arguments. A method that only a framework calls
+(middleware, filters, `OnModelCreating`) has no caller. A change of a loaded entity (`user.Name = name`) is found as the read and the `SaveChanges` around it, not as
+a write. SQL in text names no table. A generic method of a class that is not generic itself gives no record for each entity it is called with.
+
 ## Three adapters on paper
 
-These are not written yet. They were used to try the contract on languages it was not made from.
+They were used to try the contract on languages it was not made from. Those for ASP.NET and React are written since; Spring is not.
 
 ### ASP.NET with Entity Framework
 
@@ -381,10 +415,10 @@ public DbSet<User> Users { get; set; }                        // AppDbContext.cs
 | DataAccess | write, collection `Users`, store `AppDbContext`, owner `UserService.Create` |
 | DataAccess | declare, entity `User`, collection `Users`, store `AppDbContext` |
 
-Three extractors (`aspnet`, `aspnet-di`, `efcore`) on one C# adapter. Where it strains:
+Written since as [the C# adapter](#the-c-adapter), which gives no `require` for constructors: the calls through the field lead to the class directly.
+Where it strained on paper:
 
-- `user.Name = name; await db.SaveChangesAsync();` writes something the line does not name: `entity` and
-  `collection` are empty and the confidence is `low`.
+- `user.Name = name; await db.SaveChangesAsync();` writes something the line does not name.
 - Services registered by scanning an assembly are not visible.
 - One interface can have several registrations; all of them are kept and the choice is left open.
 
@@ -448,7 +482,7 @@ Where it strains:
 | DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
 | `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
 
-The graph has schema version 3. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
+The graph has schema version 4. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
 bindings fill `depends`. Version 3 added:
 
 | Table | |
@@ -458,5 +492,15 @@ bindings fill `depends`. Version 3 added:
 | `named_files`, `name_calls` | the files an adapter reads that have, beside the resolved calls, calls tied by name alone, and those calls: what `CONTEXT_LINKS=names` follows |
 | `api_calls`, `mounts`, `ui_units`, `ui_routes` | the facts of a front end; a call that is not resolved is kept with the reason in `open`, and `final` marks the calls that count |
 
-They are empty for a repository without TypeScript or JavaScript. A graph of version 1 or 2 can still be read:
-one of version 1 is built again with the next index run, one of version 2 when a file or its reader has changed.
+Version 4 added what a back end says:
+
+| Table | |
+|---|---|
+| `call_candidates` | what can run behind a call, in order, with `through` |
+| `endpoints` | endpoints with candidates, prefix, handler and `open`; those of ASP.NET are in `routes` too |
+| `bindings`, `data_access` | the registrations of a container and the uses of a store |
+| `fact_candidates` | the symbols a fact can mean when there are several |
+
+The tables of version 3 are empty for a repository without TypeScript, JavaScript or C#, those of version 4 for one without C#; FastAPI's
+endpoints and dependencies stay in `routes` and `depends`. A graph of version 1, 2 or 3 can still be read:
+one of version 1 is built again with the next index run, a later one when a file or its reader has changed.

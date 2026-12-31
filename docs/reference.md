@@ -86,8 +86,8 @@ A repository has a **scope**, chosen when it is registered:
 
 In the scope `all` a file is read by the first layer that takes it:
 
-- **adapter**: Python and Markdown, as always, and TypeScript and JavaScript (with TSX and JSX). For these two, imports (with the aliases of `tsconfig.json` and the packages of a workspace), objects and hooks are followed, and the graph holds the API calls (`fetch`, `axios`, clients of the project's own), React components and hooks, and the routes of React Router and Next.js. Contexts do not follow these links by default ([`CONTEXT_LINKS`](#context-graph-expansion-and-packing));
-- **basic**: C#, Java, Go, Rust, PHP and Ruby are cut at their functions, classes and methods, and their calls and base classes are tied by name. No imports or types are followed, and a method called on an object stays open ([why](adapters.md#the-three-layers));
+- **adapter**: Python and Markdown, as always, and TypeScript and JavaScript (with TSX and JSX). For these two, imports (with the aliases of `tsconfig.json` and the packages of a workspace), objects and hooks are followed, and the graph holds the API calls (`fetch`, `axios`, clients of the project's own), React components and hooks, and the routes of React Router and Next.js. Contexts do not follow these links by default ([`CONTEXT_LINKS`](#context-graph-expansion-and-packing)). C# too: calls are followed by type, through interfaces and the dependency injection container, and the graph holds the endpoints of ASP.NET Core, the registered services and the uses of Entity Framework ([how](adapters.md#the-c-adapter));
+- **basic**: Java, Go, Rust, PHP and Ruby are cut at their functions, classes and methods, and their calls and base classes are tied by name. No imports or types are followed, and a method called on an object stays open ([why](adapters.md#the-three-layers));
 - **sections**: YAML and JSON by their top keys (a Kubernetes document by kind and name), SQL by statement, Dockerfiles by stage, all other text (Kotlin, Elixir, shell, TOML, ...) in blocks of lines.
 
 Code of every language goes into the code collection. Sections go into a collection of their own and enter a search or a context **only when they are asked for**: `--sources sections` (CLI) or `"sources": "sections"` (API). Whether and how they should be mixed in has not been measured yet.
@@ -357,7 +357,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
 | `CONTEXT_TOKEN_BUDGET` | 8000 | the most the code of the pack may hold (counted on the text that is printed); [documentation](#documentation) comes on top |
 | `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) below |
-| `CONTEXT_LINKS` | `names` | which calls are followed from TypeScript and JavaScript. `names`: tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects and hooks. `requests`: the same, with functions that send a request and hooks first. Other languages do not notice it; the rule that decides it is in [eval/README.md](../eval/README.md) |
+| `CONTEXT_LINKS` | `names` | which calls are followed from TypeScript, JavaScript and C#. `names`: tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects, hooks and types, with the classes behind an interface. `requests`: the same, with functions that send a request and hooks first. Other languages do not notice it; the rule that decides it is in [eval/README.md](../eval/README.md) |
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](../reports/context-eval.md), decisions in [notes/sprint-14.md](../notes/sprint-14.md).
 
@@ -540,7 +540,7 @@ uv run python -m coderag.eval.cross_stack_run memory --max-usd 0.05  # the same 
 uv run python -m coderag.eval.cross_stack_run report
 ```
 
-What the links of the front-end adapter would change in these contexts is measured by `python -m coderag.eval.front_links run` and `report` ([reports/front_links.md](../reports/front_links.md)), and the API calls it finds by `python -m coderag.eval.api_calls` ([reports](../reports/eval/api_calls/test.md)); both need no request.
+What the links of the front-end adapter would change in these contexts is measured by `python -m coderag.eval.front_links run` and `report` ([reports/front_links.md](../reports/front_links.md)), and the API calls it finds by `python -m coderag.eval.api_calls` ([reports](../reports/eval/api_calls/test.md)); both need no request. The endpoints, registrations and data access found in C# are measured by `python -m coderag.eval.aspnet` ([report](../reports/eval/aspnet/test.md)), and how far the links lead from an endpoint by `python -m coderag.eval.reach` ([report](../reports/eval/aspnet/reach.md)).
 
 `contexts` measures today's context, the first ten search results alone, and today's context with the sections of YAML, JSON and SQL, on top or inside the budget. No default was chosen from it. `scripts/isolated_session.py` runs the `claude -p` sessions that wrote and checked the questions without anything of this project in view.
 
@@ -587,6 +587,15 @@ src/coderag/
       modules.py  # file path <-> module name, standard library check
       syntax.py   # what the adapter and its extractors read off a file
       fastapi.py  # the `fastapi` extractor: routes and Depends / Security dependencies
+    typescript/   # `typescript`: TypeScript and JavaScript, and what a front end is made of
+    csharp/
+      adapter.py  # `csharp`: chunks of the basic reader, symbols and names of a C# file
+      syntax.py   # what is read off a file; model.py: the records of it
+      projects.py # `.csproj` files to project units
+      types.py    # looking a type up as C# does; library.py: types of .NET
+      evaluate.py # the type of an expression and the method a call means
+      link.py     # ties calls to definitions, through interfaces, the container and mediators
+      services.py, endpoints.py, efcore.py  # the three extractors
   repos/
     __init__.py   # the registry of repositories and the settings of each
     remove.py     # everything made of a repository, deleted
@@ -713,6 +722,10 @@ src/coderag/
     cross_stack.py # the cross-stack questions: places by layer, checks, the rule when writer and auditor differ
     cross_stack_run.py # their baseline: contexts, answers, answers from memory
     cross_stack_report.py # the report of the baseline
+    front_links.py # the contexts with each setting of CONTEXT_LINKS
+    api_calls.py  # the API calls found against labelled ones
+    aspnet.py     # endpoints, registrations and data access in C# against labelled ones
+    reach.py      # how far the links of the graph lead from an endpoint
 eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
 reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)

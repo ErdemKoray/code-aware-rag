@@ -34,3 +34,64 @@ farklı; bilerek bozulan etiketleri karşılaştırma yakalıyor. İkisi de ayn�
 kanıtlamaz. 15 yerine 12 oturum kullanıldı.
 
 **K6. Klon dışı okuma uyarısı alan üç oturum geçerli sayıldı.** Okudukları tek dosya, klonda yaptıkları kendi aramalarının araç tarafından kaydedilmiş çıktısıydı.
+
+**K7. Bütün olgular bağlama (`link`) sırasında üretilir.** `db.Users`'ın bir küme olup olmadığı ya da bir grubun nereye takıldığı çoğunlukla başka
+dosyada yazılı. Bunun sonucu: olgular grafikte duruyor, parçaların içinde değil; parçalar ve embedding metni değişmiyor.
+
+**K8. Tür adı C#'ın kurallarıyla aranır, tek eşleşme tahmini yok.** Dosyadan görünmeyen bir ad, repoda tek de olsa açık kalır. Yanlış bağ, eksik
+bağdan daha zararlı; derlenen kodda görünmeyen ad zaten olmaz.
+
+**K9. Arayüz çağrısının hedefi arayüzdeki metot, çalışabilecekler aday.** Gövdesiz metotlar bunun için sembol oldu (`held_in` ile kendi parçasına bağlı). Aday
+önce DI kaydından gelir (`di`), kayıt yoksa arayüzü uygulayan bütün sınıflardan (`implementation`). Test projelerindeki kayıtlar
+üretim kodu için sayılmaz; yoksa sahte servisler aday olurdu.
+
+**K10. Aracıda birden çok handler varsa hepsi aday kalır, neden `mediator`.** Tek handler'da doğrudan bağ kurulur; o durumda bağda aracıdan geçildiği yazmaz.
+
+**K11. ASP.NET'in kendi ayrıntılarına uyuldu:** `[action]`, metot adındaki `Async` ekini düşürür; başka bir metodun sarmaladığı `Map...` çağrısının yeri,
+handler'ın adının geçtiği satırdır.
+
+**K12. `IsModified = true` ve `SetValues` yazma sayılır.** İkisi de EF'e değişikliği bildirir. `user.Name = ad` ise yazma sayılmaz: okuma ve
+`SaveChanges` olarak görünür. Generic olmayan sınıfların generic metotları çağrı başına entity kaydı vermez; geliştirme repolarında örneği yoktu.
+
+**K13. Adaylar yalnız `CONTEXT_LINKS=resolved` ve `requests` ile izlenir.** Varsayılan `names` temel okuyucunun bağlarını izlemeyi sürdürür; şart "bağlam
+varsayılanı değişmez" idi.
+
+**K14. Tempo grafı `rag graph-build` ile kuruldu.** Docker kapalıydı ve parçalar değişmediği için `rag index` gerekmiyordu
+(`--dry-run`: 3.845 parça aynı, 0 token).
+
+**K15. Kör sette hiç hata çıkmayınca sonuç değil, ölçümün kendisi sınandı.** Puanlayıcıdan bağımsız karşılaştırma, bilerek bozulan kayıtlar ve
+etiketlere bakmayan düz metin araması aynı sonucu verdi. Çıkarıcı değiştirilmedi. Ne kanıtladığı ve ne kanıtlamadığı `eval/README.md` içinde.
+
+**K16. Ulaşılamayan yerin nedeni elle okunup dosyada tutulur** (`eval/aspnet/reach_causes.json`). Araç nedeni tahmin etmez; yeni bir eksik
+"not looked at" olarak görünür.
+
+## 2. Adımlar
+
+| Commit | Adım |
+|---|---|
+| `8fd016f` | Kural, tanımlar ve hedefler |
+| `945b0a8` | Örnekleme, etiket ve puanlama aracı; dosya örneği |
+| `27c006c` | Geliştirme etiketleri |
+| `cad3f2a` | Sözleşme 1.3: adaylar, nedenler, `mediator` ve `type_parameter` |
+| `4336d11` | Kör test etiketleri (12 yalıtılmış oturum) |
+| `648e69c` | C# dosyasının okunması |
+| `cabe865` | Adaptör ve üç çıkarıcı |
+| `3c127e2` | Grafik şeması 4 |
+| `2ddaa39` | Sarmalayıcılar, tür adından yol, varsayılan değerler |
+| `099073b` | Ulaşılabilirlik aracı; çıkarıcılar bu sürümde donduruldu |
+| `2d57599` | Geliştirme sonucu |
+| `1c8d60f` | Test setinin tek ölçümü |
+| `64dc58e` | Sonuçlar ve ulaşılabilirlik raporu |
+
+## 3. Sonuç
+
+| Kavram | Kör set, isabet / yakalama | Hedef |
+|---|---|---|
+| Endpoint | 187/187 · 187/187 | %95 / %90 |
+| DI kaydı | 121/121 · 121/121 | %95 / %90 |
+| Veri erişimi | 166/166 · 166/166 | %90 / %80 |
+
+- **Ulaşılabilirlik (tempo):** 15/15 endpoint bulundu. Veri bağlarıyla servis dosyalarının 18/19'una en çok 3, veri dosyalarının 18/18'ine en çok
+  4 adımda ulaşılıyor; satır bazında 17/19 ve 17/18. Eksik üç yerin hiçbiri adaptörden değil. Veri bağları bir dosya kazandırıyor ama iki adımda
+  ulaşılan dosya ortancasını 5'ten 19'a çıkarıyor.
+- **Aracı:** geliştirme repolarında 0. Kör repolardan RescueLink'te 28 endpoint'in 28'i aracıyla cevap veriyor; 31 çağrının 30'u tek handler'a bağlandı.
