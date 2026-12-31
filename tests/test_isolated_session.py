@@ -88,6 +88,23 @@ def test_a_look_outside_the_repository_is_found(tmp_path):
     assert len(isolated.check([init(), *looks], tmp_path)) == 3
 
 
+def test_a_session_may_read_a_long_result_of_its_own(tmp_path):
+    """The program keeps a result that is too long in a file and tells the session to read it."""
+    kept = tmp_path / ".claude" / "projects" / "Q--"
+    own = kept / "one" / "tool-results" / "a.txt"
+    started = {**init(), "session_id": "one"}
+    assert isolated.check([started, call("Read", file_path=str(own))], tmp_path / "repo") == []
+
+    others = [
+        call("Read", file_path=str(kept / "two" / "tool-results" / "a.txt")),
+        call("Read", file_path=str(own / ".." / ".." / ".." / "memory" / "MEMORY.md")),
+        call("Read", file_path=str(tmp_path / "one" / "tool-results" / "a.txt")),
+        call("Grep", pattern="x", path=str(own)),
+    ]
+    assert len(isolated.check([started, *others], tmp_path / "repo")) == len(others)
+    assert len(isolated.check([init(), call("Read", file_path=str(own))], tmp_path / "repo")) == 1
+
+
 def test_a_stream_that_does_not_say_what_was_loaded_is_not_trusted(tmp_path):
     assert isolated.check([], tmp_path) == ["the stream does not say what was loaded"]
 

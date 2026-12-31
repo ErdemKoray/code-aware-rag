@@ -98,6 +98,14 @@ def _outside(value: str, root: Path) -> bool:
     return not Path(os.path.normpath(whole)).is_relative_to(root)
 
 
+def _own_result(value: str, session: object) -> bool:
+    """Whether a file is where the program keeps a long tool result of this very session: what it
+    holds came from the repository."""
+    parts = Path(os.path.normpath(value)).parts
+    kept = parts[-6:-4] == (".claude", "projects") and parts[-3:-1] == (session, "tool-results")
+    return isinstance(session, str) and bool(session) and kept
+
+
 def check(events: Sequence[dict[str, Any]], root: Path) -> list[str]:
     """What in the stream breaks the isolation; empty when nothing does."""
     problems = []
@@ -118,9 +126,12 @@ def check(events: Sequence[dict[str, Any]], root: Path) -> list[str]:
         if installed:
             problems.append("plugins were loaded")
     root = Path(os.path.normpath(root.absolute()))
+    session = started[0].get("session_id")
     for name, given in tool_calls(events):
         for key in ("file_path", "path"):
-            if isinstance(given.get(key), str) and _outside(given[key], root):
+            if not isinstance(given.get(key), str) or not _outside(given[key], root):
+                continue
+            if name != "Read" or not _own_result(given[key], session):
                 problems.append(f"{name} asked for a place outside the repository: {given[key]}")
         pattern = given.get("pattern") if name == "Glob" else given.get("glob")
         if isinstance(pattern, str) and (".." in pattern or Path(pattern).is_absolute()):
