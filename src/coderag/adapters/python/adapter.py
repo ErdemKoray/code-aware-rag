@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from coderag.adapters.contract import Extractor, FileReading, Links, Project, ReadOptions
+from coderag.adapters.python.expressions import read_values
 from coderag.adapters.python.fastapi import FastApiExtractor
 from coderag.adapters.python.link import PythonNotes, link_project
 from coderag.adapters.python.modules import module_name
@@ -267,8 +268,11 @@ def _bases(symbols: Sequence[Symbol]) -> list[Reference]:
 
 def _notes(file: PythonFile, symbols: Sequence[Symbol], facts: dict[int, Fact]) -> PythonNotes:
     """What tells a name of the file's own from an unknown one, for the owners of facts."""
-    if file.tree is None or not facts:
+    if file.tree is None:
         return PythonNotes()
+    scopes = read_values(file.tree).scopes
+    if not facts:
+        return PythonNotes(scopes=scopes)
     wanted = {fact.owner for fact in facts.values()}
     functions = [s for s in symbols if s.id in wanted and s.kind in _FUNCTIONS]
     by_place = {(s.qualname, s.start_line): s.id for s in functions}
@@ -278,4 +282,4 @@ def _notes(file: PythonFile, symbols: Sequence[Symbol], facts: dict[int, Fact]) 
         owner = by_place.get((qualname, first))
         if owner is not None:
             local.setdefault(owner, declared_names(function))
-    return PythonNotes(module_variables(file.tree), local)
+    return PythonNotes(module_variables(file.tree), local, scopes)

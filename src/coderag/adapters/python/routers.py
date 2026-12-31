@@ -14,10 +14,9 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from coderag.adapters.python.evaluate import UNSET, Context, Evaluator, Tail, Thing, Value
+from coderag.adapters.python.evaluate import UNSET, Context, Tail, Thing, Value
 from coderag.adapters.python.expressions import (
     Expr,
-    FileValues,
     Member,
     Site,
     read_values,
@@ -26,14 +25,12 @@ from coderag.adapters.python.expressions import (
 from coderag.adapters.python.link import PythonLinker
 from coderag.adapters.python.syntax import PythonFile
 from coderag.adapters.records import (
-    MODULE,
     Confidence,
     Endpoint,
     Fact,
     Location,
     Mount,
     Ref,
-    Symbol,
     UrlPath,
 )
 from coderag.chunking.builtin_names import BUILTIN_NAMES
@@ -43,7 +40,7 @@ HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "pa
 ROUTE_DECORATORS = HTTP_METHODS | {"websocket", "api_route"}
 _ROUTE_CALLS = frozenset({"add_api_route", "add_api_websocket_route"})
 _INCLUDE, _MOUNT = "include_router", "mount"
-# A file without any of these has no router; only what its names are set to is kept.
+# A file without any of these has no router.
 _SIGNS = (b"fastapi", b"APIRouter", b"include_router")
 _MOST_PATHS = 16  # of one route
 
@@ -65,11 +62,10 @@ def _wanted(call: ast.Call, decorates: bool) -> bool:
     return not decorates and bool(call.args or call.keywords)
 
 
-def router_values(file: PythonFile) -> FileValues:
-    if file.tree is None:
-        return FileValues()
-    has_routers = any(sign in file.source for sign in _SIGNS)
-    return read_values(file.tree, _wanted if has_routers else None)
+def router_sites(file: PythonFile) -> tuple[Site, ...]:
+    if file.tree is None or not any(sign in file.source for sign in _SIGNS):
+        return ()
+    return read_values(file.tree, _wanted).sites
 
 
 # --- linking --------------------------------------------------------------------------------------
@@ -103,12 +99,13 @@ class _Included:
 class Routing:
     """The routers of a project and the routes on them."""
 
-    def __init__(self, linker: PythonLinker, files: dict[str, FileValues], framework: str) -> None:
+    def __init__(
+        self, linker: PythonLinker, sites: dict[str, tuple[Site, ...]], framework: str
+    ) -> None:
         self._linker = linker
-        self._files = files
+        self._written = sites
         self._framework = framework
-        self._symbols = {reading.path: reading.symbols for reading in linker.readings}
-        self._evaluator = Evaluator(files, linker.modules, linker.imports)
+        self._evaluator = linker.evaluator(sites)
         self._starts: dict[Thing, tuple[_Path, ...]] = {}
         self._included: dict[Thing, dict[_Included, None]] = defaultdict(dict)
         self._mounts: dict[tuple, Fact] = {}
@@ -127,8 +124,8 @@ class Routing:
                 yield from self._route(path, site, written.get((path, site.line), ()))
 
     def _sites(self, names: frozenset[str] | tuple[str, ...]) -> Iterator[tuple[str, Site]]:
-        for path, values in self._files.items():
-            for site in values.sites:
+        for path, sites in self._written.items():
+            for site in sites:
                 if isinstance(site.call.function, Member) and _name_of(site) in names:
                     yield path, site
 
@@ -155,7 +152,7 @@ class Routing:
 
     def _include(self, path: str, site: Site) -> None:
         """Note what an `include_router` or a `mount` puts on what."""
-        call, symbol = site.call, self._symbol_at(path, site.line, site.end_line)
+        call, symbol = site.call, self._linker.symbol_at(path, site.line, site.end_line)
         assert isinstance(call.function, Member)
         is_mount = call.function.name == _MOUNT
         what = call.argument(1, "app") if is_mount else call.argument(0, "router")
@@ -232,7 +229,7 @@ class Routing:
             else:
                 if not known:
                     continue  # `add_api_route` of something that is no router
-                symbol = self._symbol_at(path, site.line, site.end_line)
+                symbol = self._linker.symbol_at(path, site.line, site.end_line)
                 handler = site.decorates or shown(call.argument(1, "endpoint") or call.function)
                 source = symbol.id
                 made = Endpoint(
@@ -260,13 +257,6 @@ class Routing:
         value = self._evaluator.value(given, context)
         named = value if isinstance(value, tuple) else ()
         return list(dict.fromkeys(m.upper() for m in named if isinstance(m, str) and m))
-
-    def _symbol_at(self, path: str, line: int, end_line: int) -> Symbol:
-        """The innermost definition that holds some lines, else the file."""
-        around = [s for s in self._symbols[path] if s.start_line <= line <= end_line <= s.end_line]
-        module = self._linker.named(path, MODULE)[0]
-        inside = [symbol for symbol in around if symbol.id != module.id]
-        return min(inside, key=lambda s: s.end_line - s.start_line, default=module)
 
 
 def _name_of(site: Site) -> str:

@@ -35,9 +35,9 @@ from dataclasses import dataclass
 from tree_sitter import Node
 
 from coderag.adapters.contract import Extraction
-from coderag.adapters.python.expressions import FileValues
+from coderag.adapters.python.expressions import Site
 from coderag.adapters.python.link import PythonLinker
-from coderag.adapters.python.routers import ROUTE_DECORATORS, Routing, router_values
+from coderag.adapters.python.routers import ROUTE_DECORATORS, Routing, router_sites
 from coderag.adapters.python.syntax import (
     PythonFile,
     arguments_of,
@@ -386,7 +386,7 @@ class FastApiNotes:
     """What is looked at again when the project is linked."""
 
     annotations: tuple[AnnotationName, ...] = ()
-    values: FileValues = FileValues()
+    sites: tuple[Site, ...] = ()  # the calls that make and join routes
 
 
 def _annotation_names(file: PythonFile) -> tuple[AnnotationName, ...]:
@@ -407,7 +407,7 @@ class FastApiExtractor:
 
     def extract(self, file: PythonFile) -> Extraction:
         facts = (*find_routes(file), *find_dependencies(file))
-        return Extraction(facts, FastApiNotes(_annotation_names(file), router_values(file)))
+        return Extraction(facts, FastApiNotes(_annotation_names(file), router_sites(file)))
 
     def link(self, linker: PythonLinker) -> Iterator[Fact]:
         notes: dict[str, FastApiNotes] = {
@@ -416,8 +416,8 @@ class FastApiExtractor:
             if self.name in reading.notes
         }
         yield from self._aliases(linker, notes)
-        values = {path: note.values for path, note in notes.items() if note.values.scopes}
-        yield from Routing(linker, values, self.name).facts()
+        sites = {path: note.sites for path, note in notes.items() if note.sites}
+        yield from Routing(linker, sites, self.name).facts()
 
     @staticmethod
     def _aliases(linker: PythonLinker, notes: dict[str, FastApiNotes]) -> Iterator[Fact]:
