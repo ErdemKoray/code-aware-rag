@@ -186,3 +186,18 @@ def test_what_a_front_end_makes_has_concepts_of_its_own():
     assert [fact.concept for fact in (card, route)] == ["ui_unit", "ui_route"]
     assert card.says() == ("react", "name=Card", "role=component")
     assert route.says() == ("react", "path=/u/{id}")  # no component, so it says nothing of one
+
+
+def test_candidates_say_how_they_were_found_and_are_no_part_of_an_id():
+    with pytest.raises(ValueError):
+        Ref("a", candidates=("x",))
+    with pytest.raises(ValueError):
+        Ref("a", through="di")
+    interface = Ref("IUsers.Get", "symbol", "I.cs::IUsers.Get")
+    both = replace(interface, candidates=("A.cs::A.Get", "B.cs::B.Get"), through="di")
+    assert both.target == interface.target
+    (one,), (other,) = (
+        number_facts([endpoint()]),
+        number_facts([endpoint(candidates=(UrlPath.of("/other"),))]),
+    )
+    assert one.id == other.id

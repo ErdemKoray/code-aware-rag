@@ -176,7 +176,7 @@ def test_every_file_is_read_or_left_out_for_a_reason(tree: Path) -> None:
         "keep.log": R.DATA,
         "net/bin/": R.TOOL_DIRECTORY,
         "net/obj/": R.TOOL_DIRECTORY,
-        "net/Shop.cs": Tier.BASIC,
+        "net/Shop.cs": Tier.CODE,
         "net/shop.csproj": Tier.SECTIONS,
         "other/dist-web/a.js": Tier.CODE,
         "out/": R.GITIGNORED,

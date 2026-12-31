@@ -52,6 +52,14 @@ geçirilir.
      düzeltilirse sonuç onunla kanıtlanamaz.
   3. **Bağlar soruya göre izlenerek bağlama girer.** Her sonuca sabit sayıda komşu eklemek yetmedi (S28: satır bazında ui
      75/101, eşik 80); hangi bağın izleneceğini soru belirlemeli.
+- **S30 (bağlayıcı) — S29'dan (ASP.NET/C#) kalanlar** (ayrıntı `eval/README.md`; kör sette hata çıkmadı):
+  - **Aracı (MediatR):** üç geliştirme reposunda sayı 0. Kör repolardan RescueLink'te ise 28 endpoint'in 28'i `_sender.Send(...)` ile cevap
+    veriyor; test dışı 31 çağrının 30'u tek handler'a bağlandı, biri (`Publish`, türü bilinmeyen olay) `mediator` nedeniyle açık.
+  - **Yol eşleştirmesi harf büyüklüğüne bakmamalı:** ASP.NET bakmıyor; `[controller]` sınıf adını olduğu gibi veriyor (`/api/Users`).
+  - **Veri bağları seçilerek izlenmeli:** context sınıfı bütün entity'lere götürüyor. Tempo'da iki adımda ulaşılan dosya ortancası 5'ten 19'a
+    çıkıyor, kazanılan zorunlu dosya bir tane.
+  - **Bağın hiç olmadığı yerler:** ön uçtaki ardışık çağrılar (kayıttan sonra giriş) ve aynı entity'yi biri yazan, biri okuyan iki endpoint.
+  - S29'un test repoları artık kör değil; C# çıkarıcısı değişirse isabet yeni bir kör setle ölçülür.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?

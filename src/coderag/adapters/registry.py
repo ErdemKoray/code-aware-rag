@@ -14,6 +14,7 @@ from itertools import chain
 
 from coderag.adapters.basic.adapter import BASIC
 from coderag.adapters.contract import FileReading, LanguageAdapter, Links, Project, check_adapter
+from coderag.adapters.csharp.adapter import CSharpAdapter
 from coderag.adapters.markdown import MarkdownAdapter
 from coderag.adapters.python.adapter import PythonAdapter
 from coderag.adapters.sections.adapter import SECTIONS
@@ -23,7 +24,8 @@ PYTHON = PythonAdapter()
 MARKDOWN = MarkdownAdapter()
 CORE: tuple[LanguageAdapter, ...] = (PYTHON, MARKDOWN)
 TYPESCRIPT = TypeScriptAdapter()
-ADAPTERS: tuple[LanguageAdapter, ...] = (*CORE, TYPESCRIPT)
+CSHARP = CSharpAdapter()
+ADAPTERS: tuple[LanguageAdapter, ...] = (*CORE, TYPESCRIPT, CSHARP)
 # Where a reading keeps what the basic reader made of the same file (its notes), if it was asked.
 BY_NAME = BASIC_READING
 CONFIG = "config"  # the `adapter` of a reading that only holds the text of a configuration file

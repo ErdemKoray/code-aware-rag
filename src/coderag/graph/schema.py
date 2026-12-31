@@ -3,8 +3,9 @@
 Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an endpoint is),
 readers (what read each file, in which version) and meta. The database is built from scratch each
 time; there is no migration. Version 2 (S26) added `readers` and the kinds interface, struct and
-enum; version 3 (S28) what an adapter of a front end finds. A graph of version 1 or 2 can still be
-read, it only has less in it. Any other is refused.
+enum; version 3 (S28) what an adapter of a front end finds; version 4 (S29) endpoints, bindings and
+data access as the adapter contract has them, and the candidates of a call. An older graph can still
+be read, it only has less in it. Any other is refused.
 
 How a name was resolved is one of RESOLUTIONS (`coderag.adapters.records`): a definition of the
 repository, a builtin, the standard library, another library, or why there is no target.
@@ -15,8 +16,8 @@ from pathlib import Path
 
 from coderag.adapters.records import RESOLUTIONS
 
-SCHEMA_VERSION = 3
-READABLE = frozenset({"1", "2", "3"})
+SCHEMA_VERSION = 4
+READABLE = frozenset({"1", "2", "3", "4"})
 
 # alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
 # stands for dependencies. conditional: a definition inside an if or a try.
@@ -221,6 +222,89 @@ CREATE TABLE ui_routes (
     component_id INTEGER REFERENCES symbols (id),
     start_line   INTEGER NOT NULL,
     derived_from TEXT NOT NULL
+);
+
+-- Since version 4. Empty for a repository whose endpoints and bindings are all FastAPI's: those are
+-- in `routes` and `depends`.
+
+-- Other definitions a call can mean, in the order of the adapter, and how they were found.
+CREATE TABLE call_candidates (
+    call_id   INTEGER NOT NULL REFERENCES calls (id),
+    position  INTEGER NOT NULL,
+    target_id INTEGER NOT NULL REFERENCES symbols (id),
+    through   TEXT NOT NULL,
+    PRIMARY KEY (call_id, position)
+);
+CREATE INDEX call_candidates_by_target ON call_candidates (target_id);
+
+CREATE TABLE endpoints (
+    id              TEXT PRIMARY KEY,
+    symbol_id       INTEGER NOT NULL REFERENCES symbols (id),
+    framework       TEXT NOT NULL,
+    method          TEXT NOT NULL,
+    path            TEXT NOT NULL,
+    template        TEXT NOT NULL,
+    candidates      TEXT NOT NULL, -- a JSON list of templates of which only one is real
+    prefix_complete INTEGER NOT NULL CHECK (prefix_complete IN (0, 1)),
+    open            TEXT,
+    handler         TEXT NOT NULL,
+    handler_id      INTEGER REFERENCES symbols (id),
+    owner           TEXT,          -- the controller or the group
+    owner_id        INTEGER REFERENCES symbols (id),
+    confidence      TEXT NOT NULL,
+    start_line      INTEGER NOT NULL,
+    end_line        INTEGER NOT NULL,
+    derived_from    TEXT NOT NULL
+);
+CREATE INDEX endpoints_by_symbol ON endpoints (symbol_id);
+CREATE INDEX endpoints_by_template ON endpoints (template);
+
+CREATE TABLE bindings (
+    id           TEXT PRIMARY KEY,
+    symbol_id    INTEGER NOT NULL REFERENCES symbols (id),
+    framework    TEXT NOT NULL,
+    mechanism    TEXT NOT NULL,
+    role         TEXT NOT NULL,
+    key          TEXT,
+    key_id       INTEGER REFERENCES symbols (id),
+    provider     TEXT,
+    provider_id  INTEGER REFERENCES symbols (id),
+    lifetime     TEXT,
+    via          TEXT,
+    open         TEXT,
+    confidence   TEXT NOT NULL,
+    start_line   INTEGER NOT NULL,
+    end_line     INTEGER NOT NULL,
+    derived_from TEXT NOT NULL
+);
+CREATE INDEX bindings_by_key ON bindings (key_id);
+
+CREATE TABLE data_access (
+    id           TEXT PRIMARY KEY,
+    symbol_id    INTEGER NOT NULL REFERENCES symbols (id),
+    framework    TEXT NOT NULL,
+    operation    TEXT NOT NULL,
+    entity       TEXT,
+    entity_id    INTEGER REFERENCES symbols (id),
+    collection   TEXT,
+    store        TEXT,
+    store_id     INTEGER REFERENCES symbols (id),
+    via          TEXT,
+    open         TEXT,
+    confidence   TEXT NOT NULL,
+    start_line   INTEGER NOT NULL,
+    end_line     INTEGER NOT NULL,
+    derived_from TEXT NOT NULL
+);
+CREATE INDEX data_access_by_symbol ON data_access (symbol_id);
+CREATE INDEX data_access_by_entity ON data_access (entity_id);
+
+-- The definitions a binding or a use of data can mean besides the one it names.
+CREATE TABLE fact_candidates (
+    fact_id   TEXT NOT NULL,
+    position  INTEGER NOT NULL,
+    target_id INTEGER NOT NULL REFERENCES symbols (id),
+    PRIMARY KEY (fact_id, position)
 );
 """
 

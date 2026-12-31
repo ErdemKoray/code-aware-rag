@@ -161,7 +161,9 @@ def job_of(repo: str, job: str) -> dict[str, Any]:
 
 def check_jobs() -> None:
     compose("stop", "worker")  # from here on the stand-in is the only worker
-    for name in ("index", "service", "chunking", "eval"):
+    # Small folders: a job of the API may embed 100,000 tokens. The last one needs more than GROUP
+    # chunks, so that its worker can be killed between two groups.
+    for name in ("index", "service", "chunking", "embed"):
         compose("exec", "-T", "api", "rag", "repo", "add", name, f"data/repos/{REPO}/{name}",
                 capture=True)  # fmt: skip
 
@@ -178,30 +180,36 @@ def check_jobs() -> None:
     found = call("/repos/service/search", {"query": "job queue", "mode": "sparse"})
     expect(len(found["hits"]) > 0 and found["warning"] is None, "a new repository is searched")
 
-    refused = submit("eval")
+    refused = submit("embed")
     stand_in("drain", environment=("REPO_MAX_FILES=1",))
-    job = job_of("eval", refused)
+    job = job_of("embed", refused)
     expect(
         job["state"] == "failed" and job["error"]["code"] == "repo_too_large",
         f"a repository over a limit is refused: {job['error']['detail']}",
     )
 
-    waiting = submit("eval")
-    cancelled = call(f"/repos/eval/index/{waiting}/cancel", {})
+    waiting = submit("embed")
+    cancelled = call(f"/repos/embed/index/{waiting}/cancel", {})
     expect(cancelled["state"] == "cancelled", "a queued job is cancelled")
 
-    job_id = submit("eval")
+    job_id = submit("embed")
     container = stand_in("hang", detached=True)
     deadline = time.monotonic() + 120
-    while job_of("eval", job_id)["done"] < GROUP and time.monotonic() < deadline:
+    job = job_of("embed", job_id)
+    while job["done"] < GROUP and job["state"] != "failed" and time.monotonic() < deadline:
         time.sleep(0.5)
+        job = job_of("embed", job_id)
+    last = f"{job['state']}, {job['done']} of {job['total']}, {job['error']}"
     subprocess.run(["docker", "kill", container], check=True, capture_output=True)
     subprocess.run(["docker", "rm", container], check=True, capture_output=True)
-    job = job_of("eval", job_id)
-    expect(job["state"] == "running" and job["done"] == GROUP, "a worker is killed in mid-job")
+    job = job_of("embed", job_id)
+    expect(
+        job["state"] == "running" and job["done"] == GROUP,
+        f"a worker is killed in mid-job ({last})",
+    )
     time.sleep(6)  # the stand-in's lease
     stand_in("drain")
-    job = job_of("eval", job_id)
+    job = job_of("embed", job_id)
     result = job["result"]
     expect(
         job["state"] == "succeeded" and job["attempts"] == 2,
@@ -220,6 +228,8 @@ def main() -> int:
         check_jobs()
     except Exception as error:
         print(f"the smoke test failed: {type(error).__name__}: {error}", file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS"):  # shown beside the run, without opening its log
+            print(f"::error title=smoke test::{type(error).__name__}: {error}", flush=True)
         subprocess.run(
             ["docker", "compose", "-p", PROJECT, *FILES, "logs", "--tail", "60"],
             cwd=ROOT,

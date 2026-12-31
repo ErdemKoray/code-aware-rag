@@ -1,0 +1,293 @@
+{
+ "tempo": {
+  "likely": {
+   "files": 46,
+   "drawn": [
+    "api/Authentication/AuthCookie.cs",
+    "api/Data/SingletonRows.cs",
+    "api/Data/TempoDbContext.cs",
+    "api/Endpoints/HealthEndpoints.cs",
+    "api/Endpoints/SettingsEndpoints.cs",
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    "api/Services/ApiKeyService.cs",
+    "api/Services/BestEffortBackfillService.cs",
+    "api/Services/CadenceBackfillService.cs",
+    "api/Services/DatabaseMigrationHelper.cs",
+    "api/Services/DeviceLapBackfillService.cs",
+    "api/Services/ExportService.cs",
+    "api/Services/ImportJobWorker.cs",
+    "api/Services/ImportService.cs",
+    "api/Services/InsightsService.cs",
+    "api/Services/ShoeMileageService.cs",
+    "api/Services/SplitHeartRateBackfillService.cs",
+    "api/Services/StartupBackfills.cs",
+    "api/Services/StravaBulkImportOrchestrator.cs",
+    "api/Services/ZoneSecondsBackfillService.cs"
+   ]
+  },
+  "rest": {
+   "files": 93,
+   "drawn": [
+    "api/Models/CreateImportJobRequest.cs",
+    "api/Models/InsightsResponse.cs",
+    "api/Models/Responses/BestEffortsDocument.cs",
+    "api/Models/Responses/CurrentUserDocument.cs",
+    "api/Models/Responses/HrZoneTimeDocument.cs",
+    "api/Models/Responses/WeeklyRecapDocument.cs",
+    "api/Models/Responses/WorkoutTimeSeriesPointDocument.cs",
+    "api/Models/User.cs",
+    "api/Models/UserSettings.cs",
+    "api/Models/WorkoutTimeSeries.cs",
+    "api/Services/Cadence.cs",
+    "api/Services/DeviceLapMapper.cs",
+    "api/Services/ImportJobQueue.cs",
+    "api/Services/IntervalsIcuSyncWorker.cs",
+    "api/Services/MediaStorageConfig.cs",
+    "api/Services/PasswordService.cs",
+    "api/Services/SplitHeartRateService.cs",
+    "api/Services/UserPassword.cs",
+    "api/Services/WorkoutClocks.cs",
+    "api/Utils/LogSanitizer.cs"
+   ]
+  }
+ },
+ "ecommerce": {
+  "likely": {
+   "files": 11,
+   "drawn": [
+    "EcommerceApp/CronJobs/SyncProductsJob.cs",
+    "EcommerceApp/Data/EcommerceContext.cs",
+    "EcommerceApp/Filters/FromJwtUserIdAttribute.cs",
+    "EcommerceApp/Filters/HideJwtUserIdParameterFilter.cs",
+    "EcommerceApp/Filters/RequiresClaimAttribute.cs",
+    "EcommerceApp/Repositories/OrdersRepository.cs",
+    "EcommerceApp/Repositories/ProductsRepository.cs",
+    "EcommerceApp/Repositories/UserRepository.cs",
+    "EcommerceApp/Services/OrdersService.cs",
+    "EcommerceApp/Services/ProductsService.cs",
+    "EcommerceApp/Services/UserService.cs"
+   ]
+  },
+  "rest": {
+   "files": 40,
+   "drawn": [
+    "EcommerceApp/Constants/ProjectErrorCodes.cs",
+    "EcommerceApp/Controllers/ProductsController.cs",
+    "EcommerceApp/Data/Configurations/OrderConfiguration.cs",
+    "EcommerceApp/Data/Configurations/ProductConfiguration.cs",
+    "EcommerceApp/Models/DTO/TokenReq.cs",
+    "EcommerceApp/Models/Database/User.cs",
+    "EcommerceApp/Models/Responses/Base/APIResult.cs",
+    "EcommerceApp/Services/EmailService.cs",
+    "EcommerceApp/Services/Interfaces/IEmailService.cs",
+    "EcommerceApp/Services/Interfaces/IInvoiceGeneratorService.cs",
+    "EcommerceApp/Services/Interfaces/IJwtTokenService.cs",
+    "EcommerceApp/Services/Interfaces/IOrdersService.cs",
+    "EcommerceApp/Services/Interfaces/IPaymentService.cs",
+    "EcommerceApp/Services/Interfaces/IProductsService.cs",
+    "EcommerceApp/Services/InvoiceGeneratorService.cs",
+    "EcommerceApp/Services/JwtTokenService.cs",
+    "EcommerceApp/Services/PaymentService.cs",
+    "EcommerceApp/Utils/ConfigureSwaggerOptions.cs",
+    "EcommerceApp/Utils/EncryptionHandler.cs",
+    "EcommerceApp/Utils/EnumExtensions.cs"
+   ]
+  }
+ },
+ "boilerplate": {
+  "likely": {
+   "files": 8,
+   "drawn": [
+    "CoreWebApiBoilerPlate/Controllers/ApiBaseController.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Context/DefaultDBContext.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Impl/RepositoryBase.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Impl/RepositoryWrapper.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Impl/TodoRepository.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Impl/UserRepository.cs",
+    "CoreWebApiBoilerPlate/Infrastructure/Middlewares/ExceptionHandlerMiddleWare.cs",
+    "CoreWebApiBoilerPlate/Program.cs"
+   ]
+  },
+  "rest": {
+   "files": 34,
+   "drawn": [
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/ApiResponseModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/CommentRequestModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/RoleRequestModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/RoleResponseModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/TodoResponseModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/DTO/UserResponseModel.cs",
+    "CoreWebApiBoilerPlate/BusinessLogicLayer/Exceptions/AppException.cs",
+    "CoreWebApiBoilerPlate/Controllers/AuthController.cs",
+    "CoreWebApiBoilerPlate/Controllers/TodosController.cs",
+    "CoreWebApiBoilerPlate/Controllers/UsersController.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Entities/Base/IStatusEntity.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Entities/Todo.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Entities/TodoStatus.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Entities/User.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Interfaces/ITodoRepository.cs",
+    "CoreWebApiBoilerPlate/DataAccessLayer/Repository/Interfaces/IUserRepository.cs",
+    "CoreWebApiBoilerPlate/Infrastructure/AutoMapperProfile.cs",
+    "CoreWebApiBoilerPlate/Infrastructure/Configuration.cs",
+    "CoreWebApiBoilerPlate/Infrastructure/IdentityClientConfiguration.cs",
+    "CoreWebApiBoilerPlate/Infrastructure/RegisterDBDependency.cs"
+   ]
+  }
+ },
+ "worxforge": {
+  "likely": {
+   "files": 29,
+   "drawn": [
+    "src/WorxForge.API/Configuration/AuthenticationConfigurationExtensions.cs",
+    "src/WorxForge.API/Configuration/BearerSecurityOperationFilter.cs",
+    "src/WorxForge.API/Configuration/UploadConfigurationExtensions.cs",
+    "src/WorxForge.API/EndpointGroups/AssetsEndpointGroup.cs",
+    "src/WorxForge.API/EndpointGroups/ProfileEndpointGroup.cs",
+    "src/WorxForge.API/Middlewares/RequestBodyLimitMiddleware.cs",
+    "src/WorxForge.Infrastructure/Persistence/Seed/AssetTypeSeeder.cs",
+    "src/WorxForge.Infrastructure/Persistence/Seed/BusinessDomainSeeder.cs",
+    "src/WorxForge.Infrastructure/Persistence/Seed/UseCaseSeeder.cs",
+    "src/WorxForge.Infrastructure/Repositories/AssetRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/AssetTypeRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/BookmarkRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/CommentRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/NotificationRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/ReactionRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/ReportRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/TagRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/ToolRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/UseCaseRepository.cs",
+    "src/WorxForge.Infrastructure/Repositories/UserRepository.cs"
+   ]
+  },
+  "rest": {
+   "files": 322,
+   "drawn": [
+    "src/WorxForge.API/EndpointGroups/HomeEndpointGroup.cs",
+    "src/WorxForge.API/Models/Requests/Assets/PreviewAssetRequest.cs",
+    "src/WorxForge.Core/Handlers/Assets/GetMyAssetsQueryHandler.cs",
+    "src/WorxForge.Core/Handlers/Lookup/GetUseCasesQueryHandler.cs",
+    "src/WorxForge.Core/Interfaces/Repositories/ICommentRepository.cs",
+    "src/WorxForge.Core/Interfaces/Repositories/IUserRepository.cs",
+    "src/WorxForge.Core/Interfaces/Services/IAdminService.cs",
+    "src/WorxForge.Core/Validators/Admin/DeleteUserByAdminCommandValidator.cs",
+    "src/WorxForge.Core/Validators/Authentication/ResetPasswordCommandValidator.cs",
+    "src/WorxForge.Core/Validators/Library/GetSavedAssetsQueryValidator.cs",
+    "src/WorxForge.Core/Validators/Settings/VerifyUpdatedEmailCommandValidator.cs",
+    "src/WorxForge.Domain/Commands/Admin/DeleteCommentByAdminCommand.cs",
+    "src/WorxForge.Domain/Commands/Reports/ReportAssetCommand.cs",
+    "src/WorxForge.Domain/Constants/LookupEntry.cs",
+    "src/WorxForge.Domain/Dtos/Notifications/UnreadNotificationCountDto.cs",
+    "src/WorxForge.Domain/Entities/Notification.cs",
+    "src/WorxForge.Domain/Enums/AssetStatus.cs",
+    "src/WorxForge.Domain/Exceptions/WorxForgeException.cs",
+    "src/WorxForge.Domain/Queries/Admin/GetAdminCommentsQuery.cs",
+    "src/WorxForge.Infrastructure/Configuration/DependencyInjection.cs"
+   ]
+  }
+ },
+ "rescuelink": {
+  "likely": {
+   "files": 30,
+   "drawn": [
+    "src/RescueLink.API/Extensions/JwtBearerExtensions.cs",
+    "src/RescueLink.API/Extensions/MigrationExtensions.cs",
+    "src/RescueLink.API/Extensions/RateLimitingExtensions.cs",
+    "src/RescueLink.API/Extensions/SerilogExtensions.cs",
+    "src/RescueLink.Application/Abstractions/Persistence/IUnitOfWork.cs",
+    "src/RescueLink.Application/Features/Notifications/PetReportMatchConfirmedNotificationHandler.cs",
+    "src/RescueLink.Application/Features/PetReportMatches/Confirm/ConfirmPetReportMatchCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReportMatches/Reject/RejectPetReportMatchCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Archive/ArchivePetReportCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Cancel/CancelPetReportCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Create/CreatePetReportCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Matching/PetReportMatchConfirmedDomainEventHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Matching/PetReportUpdatedDomainEventHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Matching/Recalculate/RecalculatePetReportMatchesCommandHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/Restore/RestorePetReportCommandHandler.cs",
+    "src/RescueLink.Persistence/Identity/IdentityService.cs",
+    "src/RescueLink.Persistence/Outbox/OutboxMessageProcessor.cs",
+    "src/RescueLink.Persistence/Repositories/PetReportMatchRepository.cs",
+    "src/RescueLink.Persistence/Repositories/PetReportRepository.cs",
+    "src/RescueLink.Persistence/Repositories/UserNotificationRepository.cs"
+   ]
+  },
+  "rest": {
+   "files": 187,
+   "drawn": [
+    "src/RescueLink.API/Controllers/PetReportsController.cs",
+    "src/RescueLink.API/Program.cs",
+    "src/RescueLink.Application/Abstractions/Authentication/ICurrentUserService.cs",
+    "src/RescueLink.Application/Abstractions/Data/IPetReportMatchCandidateReadService.cs",
+    "src/RescueLink.Application/Abstractions/Data/IPetReportMatchReadService.cs",
+    "src/RescueLink.Application/Abstractions/Localization/NotificationContent.cs",
+    "src/RescueLink.Application/DependencyInjection.cs",
+    "src/RescueLink.Application/Features/Authentication/Login/LoginUserCommandHandler.cs",
+    "src/RescueLink.Application/Features/Notifications/MarkAllAsRead/MarkAllNotificationsAsReadCommand.cs",
+    "src/RescueLink.Application/Features/PetReportMatches/GetMine/GetMyPetReportMatchesQueryValidator.cs",
+    "src/RescueLink.Application/Features/PetReports/Nearby/GetNearbyPetReportsQuery.cs",
+    "src/RescueLink.Application/Features/PetReports/Nearby/GetNearbyPetReportsQueryHandler.cs",
+    "src/RescueLink.Application/Features/PetReports/PetReportErrors.cs",
+    "src/RescueLink.Application/Features/PetReports/Photos/SetPrimary/SetPrimaryPetReportPhotoCommandValidator.cs",
+    "src/RescueLink.Application/Features/Users/UpdateCurrent/UpdateCurrentUserProfileCommandHandler.cs",
+    "src/RescueLink.Application/Features/Users/UpdateCurrent/UpdateCurrentUserProfileCommandValidator.cs",
+    "src/RescueLink.Domain/Events/PetReportMatchSuggestedDomainEvent.cs",
+    "src/RescueLink.Domain/Services/PetReportMatchScoreCalculator.cs",
+    "src/RescueLink.Infrastructure/Authentication/JwtTokenGenerator.cs",
+    "src/RescueLink.Persistence/Configurations/PetReportPhotoConfiguration.cs"
+   ]
+  }
+ },
+ "university": {
+  "likely": {
+   "files": 24,
+   "drawn": [
+    "UniversityHousingSystem.Core/Middleware/ErrorHandlerMiddleware.cs",
+    "UniversityHousingSystem.Infrastructure/Context/AppDbContext.cs",
+    "UniversityHousingSystem.Infrastructure/GenericBases/GenericRepository.cs",
+    "UniversityHousingSystem.Infrastructure/GenericBases/IGenericRepositoryAsync.cs",
+    "UniversityHousingSystem.Infrastructure/Repositories/IRoomPhotoRepository .cs",
+    "UniversityHousingSystem.Infrastructure/Repositories/IRoomRepository.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/CitySeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/CollegeDepartmentsSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/CollegeSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/GovernorateSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/HighSchoolsSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/IssuesTypeSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/RoomsSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/Seeding/VillageSeeder.cs",
+    "UniversityHousingSystem.Infrastructure/implementation/CollegeDepartmentRepository.cs",
+    "UniversityHousingSystem.Infrastructure/implementation/CollegeRepository.cs",
+    "UniversityHousingSystem.Infrastructure/implementation/RoomPhotoRepository .cs",
+    "UniversityHousingSystem.Infrastructure/implementation/RoomRepository.cs",
+    "UniversityHousingSystem.Service/implementation/NotificationService .cs",
+    "UniversityHousingSystem.Service/implementation/UserService.cs"
+   ]
+  },
+  "rest": {
+   "files": 461,
+   "drawn": [
+    "UniversityHousingSystem.API/Controllers/AuthorizationController.cs",
+    "UniversityHousingSystem.API/Controllers/UsersController.cs",
+    "UniversityHousingSystem.API/Controllers/ViolationController.cs",
+    "UniversityHousingSystem.Core/Features/Buildings/Commands/Handler/BuildingCommandHandler.cs",
+    "UniversityHousingSystem.Core/Features/Buildings/Queries/Models/GetBuildingByIdQuery .cs",
+    "UniversityHousingSystem.Core/Features/CollegeDepartment/Commands/Models/UpdateCollegeDepartmentCommand .cs",
+    "UniversityHousingSystem.Core/Features/Guardian/Commands/Handler/GuardianCommandHandler.cs",
+    "UniversityHousingSystem.Core/Features/IssueTypes/Queries/Models/GetAllIssueTypeQuery .cs",
+    "UniversityHousingSystem.Core/Features/OldStudent/Queries/Handler/OldStudentQueryHandler.cs",
+    "UniversityHousingSystem.Core/Features/OldStudent/Queries/Models/GetAllOldStudentsQuery.cs",
+    "UniversityHousingSystem.Core/Features/OldStudent/Queries/Results/GetOldStudentByIdResponse.cs",
+    "UniversityHousingSystem.Core/Features/Users/Commands/Models/DeleteUserCommand.cs",
+    "UniversityHousingSystem.Core/Features/Users/Commands/Validators/ResetPasswordValidator.cs",
+    "UniversityHousingSystem.Core/Features/Violation/Commands/Models/CreateViolationCommand.cs",
+    "UniversityHousingSystem.Data/Entities/Room.cs",
+    "UniversityHousingSystem.Infrastructure/Config/EmployeeConfiguration.cs",
+    "UniversityHousingSystem.Infrastructure/implementation/RefreshTokenRepository.cs",
+    "UniversityHousingSystem.Infrastructure/implementation/StudentRepository.cs",
+    "UniversityHousingSystem.Service/Abstractions/ICollegeService.cs",
+    "UniversityHousingSystem.Service/Abstractions/INewStudentService.cs"
+   ]
+  }
+ }
+}
