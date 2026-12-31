@@ -43,6 +43,7 @@ A number seen once is no longer unseen, so every use is listed here:
 | 26 | did the universal core change any result of FastAPI or click? (parity at the start and at the end, rule below) | no: 0 differences in 126,531 values at the start and at the end; what the index and the graph are made of is the same too |
 | 27 | did the new repositories, the question set and its measurement change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values |
 | 28 | did the front-end adapter change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values; what the index and the graph are made of is the same too |
+| 29 | did the C# adapter change any result of FastAPI or click? (parity at the end, [rule](#what-must-not-change)) | no: 0 differences in 126,531 values; what the index and the graph are made of is the same too |
 
 **Rule of sprint 27, committed before measuring.** The sprint adds three repositories, a question set and
 its measurement; it changes nothing that search, context or answers give. Once, at its end,
@@ -773,6 +774,9 @@ choose from: the context class leads to every entity.
   repositories; `rag index --dry-run` must have nothing to do. *Any difference:* its cause is looked for in the makers and on the golden sets
   only and the code is corrected; nothing is indexed again to make it go away.
 - `cross_stack_heldout.jsonl` is not used.
+
+**Result: all the same.** The 45 contexts are byte for byte the same. FastAPI and click: 126,531 values, 0 differences; 40,115 lines of the makers,
+0 files differ; the new tables are empty for both; `rag index --dry-run` has nothing to do.
 
 ## Schema
 

@@ -95,3 +95,34 @@ etiketlere bakmayan düz metin araması aynı sonucu verdi. Çıkarıcı değiş
   4 adımda ulaşılıyor; satır bazında 17/19 ve 17/18. Eksik üç yerin hiçbiri adaptörden değil. Veri bağları bir dosya kazandırıyor ama iki adımda
   ulaşılan dosya ortancasını 5'ten 19'a çıkarıyor.
 - **Aracı:** geliştirme repolarında 0. Kör repolardan RescueLink'te 28 endpoint'in 28'i aracıyla cevap veriyor; 31 çağrının 30'u tek handler'a bağlandı.
+
+## 4. Denetimler
+
+- **FastAPI ve click:** parity 126.531 değer, 0 fark (`data/out/s28/parity-after` ile). Üreticiler 40.115 satır, 0 farklı dosya; yeni tablolar ikisinde de
+  boş. `rag index --dry-run` yapılacak iş bulmadı.
+- **Bağlam varsayılanı:** 45 golden sorusunun bağlamı `reports/eval/cross_stack/contexts.json` ile birebir aynı.
+- **Tempo:** yalnız grafik yeniden kuruldu; parçalar aynı, 0 token.
+- **Tam paket:** yerelde tek süreçle, 3.14 ve 3.12'de 3.180'er test geçti (6 `live` test seçilmedi). 3.14 paketi parity'nin son adımlarıyla aynı anda koştu.
+- **CI:** testler iki sürümde de geçti, ama compose işi sprint boyunca kırmızıydı ve bu ancak sonda görüldü. Duman testi örnek repo olarak
+  `src/coderag/eval`'ı indeksliyordu; yeni ölçüm araçlarıyla klasör 108.000 token'a çıktı ve API işinin 100.000 token sınırına takıldı. Sınır değişmedi;
+  test daha küçük bir klasör kullanıyor (`76c88a3`) ve düşünce nedenini CI'ın yanında gösteriyor (`3d635bc`).
+- **Tutma setleri:** FastAPI tutma seti yalnız parity içinde, önceden yazılan kuralla ölçüldü. `cross_stack_heldout.jsonl` kullanılmadı.
+
+## 5. Harcama
+
+| | Sınır | Harcanan |
+|---|---:|---:|
+| Voyage | 0 token | **0** |
+| Claude API | 0 $ | **0 $** |
+
+12 etiketleme oturumu abonelikle, ortamda API anahtarı olmadan çalıştı.
+
+## 6. Sınırlar
+
+- %100, "bu üç repodaki yazım biçimlerinde" demektir. Yalnız kalıplı rotayla ulaşılan controller, kendi action'ları olan taban controller ve iç içe
+  grup kör sette yok; bunlar yalnız küçük testlerle sınandı.
+- Etiketçi ile çıkarıcıyı yazan aynı model: ikisinin aynı biçimde yanlış okuduğu şey görünmez.
+- Kör örnekte 166 veri erişimi var (beklenen 250); %80 civarı bir oran ±9 puanla bilinirdi.
+- Ulaşılabilirlik geliştirme setindeki tek repoda ölçüldü, adaptörü olduğundan iyi gösterir.
+- Cevap yazılmadı: yeni bağların doğruluğa etkisi bilinmiyor.
+- Kör repolar artık kör değil; C# çıkarıcısı değişirse yeni bir set gerekir.
