@@ -120,8 +120,27 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
   eksiğin başlangıç yerinden mi, bağlardan mı, adaptörden mi geldiği görünmeli. bucketwise'da endpoint olmadığından son yürüyüş sorunun `api` yerlerinden başlıyor (elle verilmiş endpoint).
 - **Ulaşılamayan her yerin nedeni** kod okunarak yazıldı (`eval/links/reach_causes.json`).
 
-**Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
-çalıştırılıyor, bir daha olursa yeri görülecek.
+**K22. Dondurmadan önce bağlayıcı, kör olmayan 209 aday klonda denendi** (kör set aranırken elenen, FastAPI ve ön uç içeren repolar; etiketleri yok). Kör ölçüm bir kez yapılabildiği için, küçük etiketli
+kümelerin göstermediği sistematik hatalar önceden aranmalıydı. Endpoint'i bulunmayan, belirsiz ya da açık kalan çağrılar kaynağında okundu. Yalnız genel olanlar düzeltildi, her biri testli (`8b05d3d`):
+- **Durum değişkeni ilk değeri sanılıyordu:** `const [id, setId] = useState("")` ile kurulan adreste `id` boş metin oluyordu. `id ?? ""` için de aynısı. Artık yalnız adres söyleyen bir değer bilinmeyenin yerine geçer.
+- **Yeniden atanan değer:** `options = { ...options, headers }` sağdaki `options`'ı yeni değere bağlıyordu. Bir repoda bütün bağlama `RecursionError` ile çöktü, bir başkasında 12 çağrının metodu yanlışlıkla
+  `GET` okundu. Şimdi sağ taraf eski değeri görüyor. S28'den beri vardı.
+- **Adres parçaları:** `http://localhost:8000${path}` içinde `path` sunucu adının parçası sayılıyordu. Çağıranın yolunun ardına bir şey eklenince (`${path}/${id}`) sarmalayıcı tanınmıyordu. Başka adresin yanındaki
+  boş adres (`ready ? "/users" : ""`) istek sayılıyordu.
+- **`cache.put("/index.html", …)`** (servis çalışanı) `PUT` isteği sayılıyordu.
+- **Önbellek hatası:** aynı koşu içinde ikinci kez bakılan açık bir koşulun sonucu kalıcı sayılabiliyordu.
+- **Hız:** 231 KB'lık bir betik 75 saniyeden uzun sürüyordu, şimdi 13. Çağrıya verilen değerlere ancak içinden istek çıkabilecekse bakılıyor.
+
+Son hâliyle 9.879 çağrıdan 8.328'i bağlandı, 178'i belirsiz. Karşılığı olmayan 1.118 çağrının 1.009'u 16 repoda; hepsinde adaptörü olmayan bir arka uç (Express, Hono, NestJS, Spring, Next işleyicileri) ya da
+geçersiz Python var. **Bu sayılar başarı ölçüsü değil:** etiket yok, düzeltmeler de bu repolara bakarak yapıldı. Etiketli kümelerde sonuç aynı kaldı (altın set: 0/125 yanlış, 125/127 bulundu).
+Python tarafında düzeltilecek bir şey çıkmadı: 10.145 endpoint'in 91'inde yolun başı bilinmiyor (44'ü Flask `Blueprint`), dizgilerdeki 3.969 tablo adının 3.909'u bulundu, bakılan eksikler kaba aramanın hatası.
+Bilinen sınır: Flask'ın `@bp.get(...)` rotası da FastAPI rotası gibi, başı bilinmeyen bir endpoint olarak kaydediliyor (S26'dan beri).
+
+**K23. Geliştirme bilgisayarının belleği bozuk; projeden kaynaklanan bir çökme yok.** Ölçüm betikleri birkaç kez iz bırakmadan bitti (`0xC0000005`), her seferinde başka yerde; aynı girdi yeniden çalıştırılınca
+sorunsuzdu. S27'de şüphelenilen neden kanıtlandı: belleğe yalnız desen yazıp geri okuyan bir betik 10 turda 12 yanlış sözcük buldu, hep aynı bit (`0x20000000`) ve komşu adresler; bir mavi ekran kaydında da aynı
+bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse hepsi bellek kodlu. Alınan önlemler:
+- Bozuk sayfaları bulup iş süresince elinde tutan bir betik çalışıyor, böylece başka program onları almıyor (sistem ayarı değişmiyor, betik bitince serbest kalıyor).
+- Her ölçüm ayrı süreçlerde iki kez hesaplanıp karşılaştırılıyor; vektör indeksi yalnız gerektiğinde yazılıyor; testlerde son söz CI'nin.
 
 ## 2. Adımlar
 
@@ -145,3 +164,5 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 | `e741cc5` | Bağlar grafta (şema 5), kapsam raporunda, CLI ve API'de (K19) |
 | `de4a05f` | Maskeleyicinin çökmesi düzeltildi |
 | `9fe63ee` | Ölçüm programı: çağrı, endpoint, SQL ve bağlar etiketlerle karşılaştırılıyor (K20) |
+| `c40e7b7` | Ön uçtan ulaşılabilirlik raporunun programı (K21) |
+| `8b05d3d` | TypeScript çağrılarında aday repolarda bulunan hatalar düzeltildi (K22) |
