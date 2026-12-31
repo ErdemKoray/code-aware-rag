@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import ClassVar, Self
 
-CONTRACT_VERSION = "1.2"
+CONTRACT_VERSION = "1.3"
 MODULE = "<module>"  # the qualified name of the symbol that owns the module-level code of a file
 
 # How a name was resolved. The first four are answers, the others say why there is none.
@@ -31,6 +31,8 @@ UNRESOLVED = (
     # not defined there
     "expression",  # what is written is no name, such as partial(f, 1)
     "none",  # nothing to resolve: a bare Depends() without an annotation
+    "mediator",  # Send(command): what handles it is found by the type at run time (since 1.3)
+    "type_parameter",  # T.Map(app): depends on what the caller puts there (since 1.3)
 )
 RESOLUTIONS = RESOLVED + UNRESOLVED
 
@@ -43,8 +45,15 @@ class Ref:
     resolution: str | None = None  # None until the project is linked
     target: str | None = None  # the id of a symbol, when the resolution is "symbol"
     external: str | None = None  # the full name of something outside the repository
+    # Since 1.3: ids of other definitions that can be meant, in a fixed order, and how they were
+    # found: "di" (what the container gives for an interface), "implementation" (what implements
+    # it), "mediator" (what handles the message), "overload" or "either" (one of several cases).
+    candidates: tuple[str, ...] = ()
+    through: str | None = None
 
     def __post_init__(self) -> None:
+        if bool(self.candidates) != (self.through is not None):
+            raise ValueError("candidates say how they were found")
         if not self.name:
             raise ValueError("a reference needs the name that is written")
         if self.resolution is not None and self.resolution not in RESOLUTIONS:
@@ -253,9 +262,10 @@ class Fact:
 
     def says(self) -> tuple[str, ...]:
         """What it says, without where it stands and what its names were resolved to: what its id
-        is made from. Every field of a concept that has a value counts, so two facts that differ
-        have two ids, and a field that is added later changes no id until it is filled."""
-        common = {field.name for field in fields(Fact)}
+        is made from, and without its candidates. Every field of a concept that has a value counts,
+        so two facts that differ have two ids, and a field that is added later changes no id until
+        it is filled."""
+        common = {field.name for field in fields(Fact)} | {"candidates"}
         parts = [self.framework]
         for field in fields(self):
             if field.name in common:
@@ -289,6 +299,9 @@ class Endpoint(Fact):
     prefix_complete: bool = False  # False: another file may add a prefix
     request_type: Ref | None = None
     response_type: Ref | None = None
+    # Since 1.3. Other paths of which only one is real; two that are both served are two endpoints.
+    candidates: tuple[UrlPath, ...] = ()
+    open: str | None = None  # why the path is not known, or not all of it
 
     def __post_init__(self) -> None:
         _check_method(self.method)
@@ -327,6 +340,7 @@ class Binding(Fact):
     provider: Ref | None = None  # what supplies it
     lifetime: str | None = None
     via: str | None = None  # how it is written, in the extractor's words
+    open: str | None = None  # why the key or the provider is not known (since 1.3)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -339,6 +353,10 @@ class DataAccess(Fact):
     entity: Ref | None = None  # the class of what is stored
     collection: str | None = None  # the set or table as written
     store: Ref | None = None  # the context, session or repository it goes through
+    # Since 1.3. What kind of use it is, in the extractor's words; None: the store is named here.
+    via: str | None = None
+    open: str | None = None  # why there is no entity: "type_parameter", ...
+    candidates: tuple[str, ...] = ()  # ids of the entities it is used with, when it is one of them
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

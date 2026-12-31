@@ -1,6 +1,6 @@
 # The adapter contract
 
-Version **1.1** · code: `src/coderag/adapters/` · tests every adapter must pass:
+Version **1.3** · code: `src/coderag/adapters/` · tests every adapter must pass:
 `tests/adapter_contract.py`
 
 An adapter is what makes the program understand one language, and the frameworks used in it. This page
@@ -149,6 +149,10 @@ A name as written, and where it leads.
 | `resolution` | `None` until linked, then one of the list in [Resolution](#confidence-and-resolution) |
 | `target` | the id of a symbol; only, and always, when `resolution` is `symbol` |
 | `external` | the full name of something outside the repository: `fastapi.Depends` |
+| `candidates`, `through` | since 1.3: ids of other definitions that can be meant, and how they were found: `di`, `implementation`, `mediator`, `overload`, `either` |
+
+A call of an interface leads to the method the interface declares (`target`), which is certain; the methods of the
+classes behind it are its `candidates`, all of them when there are several.
 
 ### Symbol
 
@@ -196,8 +200,11 @@ Every fact has:
 | `group` | `Ref?`: the router, app or controller it is registered on |
 | `prefix_complete` | whether `path` is the whole path; false when a prefix may be added in another file |
 | `request_type`, `response_type` | `Ref?`: the type of the body and of the answer |
+| `candidates` | since 1.3: other paths of which only one is real |
+| `open` | since 1.3: why the path is not known, or not all of it |
 
-One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints.
+One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints. So do two addresses that are both served. An address
+that is uncertain is no second endpoint: it is a candidate in the same record.
 
 **ApiCall**: a request to an endpoint.
 
@@ -231,6 +238,7 @@ shown there.
 | `mechanism` | `fastapi.Depends`, `aspnet.services`, `spring.component`, `constructor` |
 | `lifetime` | `singleton`, `scoped`, ... when it is written |
 | `via` | how it is written, in words of the extractor's own (FastAPI: `default`, `annotated`, ...) |
+| `open` | since 1.3: why the key or the provider is not known |
 
 FastAPI names the supplier where it is asked for: `Depends(get_db)` is a `require` with a `provider` and no
 `key`. A container works in two halves: a `require` with a `key` in one file, a `provide` that ties the same
@@ -244,6 +252,8 @@ FastAPI names the supplier where it is asked for: `Depends(get_db)` is a `requir
 | `entity` | `Ref?`: the class of what is stored |
 | `collection` | the set or table as written: `Users`, `users` |
 | `store` | `Ref?`: the context, session or repository it goes through |
+| `via` | since 1.3: what kind of use it is, in words of the extractor's own; empty when the store is named here |
+| `open`, `candidates` | since 1.3: why there is no entity, and the ids of those it is used with |
 
 `declare` says where a collection is tied to its entity (`DbSet<User> Users`); the code that uses `Users`
 is usually in another file and does not name the entity.
@@ -290,7 +300,7 @@ FastAPI's facts are `medium`: `@app.get("/x")` is read without checking what `ap
 
 **Resolution** is about where a name leads. `symbol`, `builtin`, `stdlib` and `external` are answers.
 The others say why there is none: `instance`, `local`, `variable`, `chained`, `other`, `unknown`, `self`,
-`super`, `import`, `expression`, `none` (each explained in `coderag.adapters.records`).
+`super`, `import`, `expression`, `none` and, since 1.3, `mediator` and `type_parameter` (each explained in `coderag.adapters.records`).
 
 ## Versions
 
