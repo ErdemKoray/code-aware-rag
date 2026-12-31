@@ -677,6 +677,24 @@ once. Records of other files (tests; for data access, files outside the sample) 
 
 The goals stop nothing. When one is missed the kinds of errors are reported and the extractors stay as they are.
 
+### How the labels came about
+
+Development, by one session: 105 endpoints, 72 registrations and 172 uses of a set (142 of them in `tempo`); beside them 13 calls of generic
+classes, 22 declarations, 54 `SaveChanges` and 8 pieces of SQL. Test, by two isolated sessions for each repository:
+
+| Repository | Endpoints and registrations, first / second | Data access, first / second | Places that differ | Labels |
+|---|---|---|---:|---|
+| `worxforge` | 86 / 86 | 136 / 136 | 0 | 57 endpoints, 28 registrations, 1 scan; 111 uses, 23 `SaveChanges`, 2 SQL |
+| `rescuelink` | 51 / 51 | 40 / 40 | 0 | 28 endpoints, 23 registrations; 24 uses, 15 `SaveChanges`, 1 SQL |
+| `university` | 172 / 172 | 99 / 99 | 0 | 102 endpoints, 70 registrations; 31 uses, 7 calls of generic classes, 37 declarations, 18 `SaveChanges`, 6 SQL |
+
+- **The two sessions never differed, so the third had nothing to decide.** Because that was not expected it was checked without showing a label:
+  the sessions are separate ones with other tool calls and other quotes, and the comparison finds labels that are made wrong on purpose. Both sessions
+  are the same model with the same definitions, so this says that the definitions leave little open, not that every label is right.
+- The sample holds 166 uses, fewer than the 250 the size was reasoned with: a share near 80% is then known to about ±9 points, not ±7.
+- No API key was used. Three sessions opened a file outside the clone: the stored output of their own search in the clone, which was too long
+  to be shown at once. Nothing else was read there, so their answers count.
+
 ### How far the links of `tempo` reach
 
 For each of the 15 golden questions of `tempo` the walk starts at the endpoint its `entry` names, at the function that answers, and

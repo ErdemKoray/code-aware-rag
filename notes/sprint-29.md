@@ -28,3 +28,9 @@ Sahibinin plana eklediği üç madde: kapalı generic'lerde tür argümanının 
 
 **K4. Aracı (MediatR) geliştirme repolarında hiç yok:** tempo, ecommerce ve boilerplate'te `MediatR`, `IMediator`, `ISender`, `.Send(` ve `.Publish(` sayımı 0.
 Davranış bu yüzden yalnız fixture ile sınanıyor.
+
+**K5. Kör etiketçiler hiç ayrılmadı (309 + 275 etiket), hakem oturumu açılmadı.** Beklenmediği için denetlendi: oturum kimlikleri, araç çağrıları ve alıntılar
+farklı; bilerek bozulan etiketleri karşılaştırma yakalıyor. İkisi de aynı model olduğu için bu, tanımların açık olduğunu gösterir, etiketlerin doğruluğunu
+kanıtlamaz. 15 yerine 12 oturum kullanıldı.
+
+**K6. Klon dışı okuma uyarısı alan üç oturum geçerli sayıldı.** Okudukları tek dosya, klonda yaptıkları kendi aramalarının araç tarafından kaydedilmiş çıktısıydı.
