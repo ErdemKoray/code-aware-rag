@@ -21,6 +21,7 @@ from coderag.adapters.typescript.link import NAME, link_project
 from coderag.adapters.typescript.proxies import ViteExtractor
 from coderag.adapters.typescript.react import ReactExtractor
 from coderag.adapters.typescript.routes import NextExtractor, RouterExtractor
+from coderag.adapters.typescript.sql import SqlExtractor
 from coderag.adapters.typescript.syntax import ScriptFile
 from coderag.chunking.model import Chunk
 
@@ -48,6 +49,7 @@ class TypeScriptAdapter:
                 FetchExtractor(),
                 AxiosExtractor(),
                 ClientExtractor(),
+                SqlExtractor(),
             )
             if extractors is None
             else tuple(extractors)

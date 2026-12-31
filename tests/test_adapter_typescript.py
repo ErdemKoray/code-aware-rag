@@ -103,6 +103,7 @@ SAMPLE = {
     "web/src/pages/UserList.tsx": PAGE,
     "web/src/App.jsx": APP,
     "web/vite.config.ts": 'export default { server: { proxy: { "/api": "http://h:1" } } };\n',
+    "server/users.ts": 'export const all = (db) => db.query("SELECT * FROM users");\n',
 }
 
 AXIOS = 'import axios from "axios";\n'

@@ -64,7 +64,7 @@ FUNCTIONS = frozenset(
 _CLASSES = frozenset({"class_declaration", "abstract_class_declaration", "class"})
 _ELEMENTS = frozenset({"jsx_opening_element", "jsx_self_closing_element"})
 _FIELDS = frozenset({"public_field_definition", "field_definition"})
-_WRAPPED = frozenset(  # an expression with something around it that does not change its value
+WRAPPED = frozenset(  # an expression with something around it that does not change its value
     "parenthesized_expression as_expression satisfies_expression non_null_expression "
     "await_expression type_assertion instantiation_expression".split()
 )
@@ -131,6 +131,7 @@ class ScriptFile:
     def __init__(self, source: bytes, path: str, language: Language, basic: BasicFile) -> None:
         self.source = source
         self.path = path
+        self.language = language
         self.root = basic.root
         self._basic = basic
         self._scopes = [_Scope(None, basic.root)]
@@ -297,6 +298,13 @@ class ScriptFile:
             if byte < end:
                 found = symbol
         return found
+
+    def scope_at(self, node: Node) -> int:
+        """The number of the function a node stands in, 0 for the module."""
+        around = node.parent
+        while around is not None and around.id not in self._scope_of:
+            around = around.parent
+        return self._scope_of[around.id] if around is not None else 0
 
     # --- the functions and classes of the file ------------------------------------------------
 
@@ -824,16 +832,8 @@ class ScriptFile:
     def _binary(self, node: Node, depth: int) -> Expr:
         operator = _operator(node)
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
-        if operator == "+":  # a long sum is a tree that leans to the left
-            parts: list[Node | None] = []
-            current: Node | None = node
-            while current is not None and current.type == "binary_expression":
-                if _operator(current) != "+":
-                    break
-                parts.append(current.child_by_field_name("right"))
-                current = bare(current.child_by_field_name("left"))
-            parts.append(current)
-            return Join(tuple(self.expr(part, depth) for part in reversed(parts)))
+        if operator == "+":
+            return Join(tuple(self.expr(part, depth) for part in summands(node)))
         if operator in ("||", "??", "&&"):
             return Either(self.expr(left, depth), self.expr(right, depth), operator)
         if operator in ("==", "==="):
@@ -866,12 +866,26 @@ class ScriptFile:
 
 def bare(node: Node | None) -> Node | None:
     """An expression without brackets, `await` and what only the types need."""
-    while node is not None and node.type in _WRAPPED:
+    while node is not None and node.type in WRAPPED:
         inner = [child for child in node.named_children if child.type != "comment"]
         if not inner:
             return None
         node = inner[-1] if node.type == "type_assertion" else inner[0]
     return node
+
+
+def is_sum(node: Node) -> bool:
+    return node.type == "binary_expression" and _operator(node) == "+"
+
+
+def summands(node: Node) -> list[Node | None]:
+    """The parts of `a + b + c`, which is a tree that leans to the left."""
+    parts: list[Node | None] = []
+    current: Node | None = node
+    while current is not None and is_sum(current):
+        parts.append(current.child_by_field_name("right"))
+        current = bare(current.child_by_field_name("left"))
+    return [current, *reversed(parts)]
 
 
 def type_name(node: Node | None) -> str | None:

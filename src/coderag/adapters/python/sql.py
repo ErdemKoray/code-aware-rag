@@ -30,23 +30,22 @@ from coderag.adapters.python.expressions import (
 )
 from coderag.adapters.python.link import PythonLinker
 from coderag.adapters.python.syntax import PythonFile
-from coderag.adapters.records import Concept, Confidence, DataAccess, Fact, Location
+from coderag.adapters.records import Concept, Fact
 from coderag.adapters.sql import (
-    COMPUTED,
     LIKELY,
-    VIA,
+    NAME,
     Gap,
     Part,
     Piece,
     SqlText,
     TableUse,
+    data_access,
     read_sql,
     table_name,
     tables_of,
     unescaped,
 )
 
-NAME = "sql"
 # A file without any of these has no SQL.
 _SIGNS = re.compile(
     rb"\b(?:select|insert|update|delete|merge|replace|truncate|join)[\s\\]", re.IGNORECASE
@@ -285,20 +284,9 @@ class SqlExtractor:
         evaluator = linker.evaluator({path: note.sites for path, note in notes.items()})
         for path, note in notes.items():
             for site in note.tables:
-                line = site.use.line
-                owner = linker.symbol_at(path, line, line).id
+                owner = linker.symbol_at(path, site.use.line, site.use.line).id
                 for table in _tables(evaluator, path, site):
-                    yield DataAccess(
-                        location=Location(path, line, line),
-                        framework=self.name,
-                        confidence=Confidence.LOW if table is None else Confidence.MEDIUM,
-                        owner=owner,
-                        derived_from=(owner,),
-                        operation=site.use.operation,
-                        collection=table,
-                        via=VIA,
-                        open=COMPUTED if table is None else None,
-                    )
+                    yield data_access(path, owner, site.use, table)
 
 
 def _is_told(site: TableSite, scopes: tuple[Scope, ...]) -> str | None:

@@ -198,7 +198,30 @@ def test_values_and_comments_are_not_read() -> None:
         "read e",
     ]
     assert used("SELECT 1 -- FROM x\nFROM y /* JOIN z ON 1 */") == ["read y"]
-    assert used("DO $$ BEGIN DELETE FROM a; END $$") == []
+    function = (
+        "CREATE FUNCTION f() RETURNS trigger AS $x$ BEGIN DELETE FROM a; END $x$ LANGUAGE sql"
+    )
+    assert used(function) == []
+
+
+def test_a_block_runs_at_once() -> None:
+    block = """
+        DO $$ DECLARE name text; BEGIN
+          FOR name IN SELECT c.name FROM pg_class c JOIN pg_namespace n ON n.oid = c.x
+          LOOP EXECUTE format('DROP TABLE %I', name); END LOOP;
+          IF EXISTS (SELECT 1 FROM a) THEN UPDATE b SET c = 1; END IF;
+        END $$;
+        DELETE FROM d
+    """
+    assert used(block) == [
+        "read pg_class",
+        "read pg_namespace",
+        "read a",
+        "write b",
+        "delete d",
+    ]
+    lines = [use.line for use in read_sql([Piece(block, 1)]).uses]
+    assert lines == [3, 3, 5, 5, 7]
 
 
 def test_the_line_is_the_one_of_the_name() -> None:

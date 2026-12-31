@@ -15,7 +15,7 @@ from collections.abc import Collection, Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from coderag.adapters.records import Operation
+from coderag.adapters.records import Confidence, DataAccess, Location, Operation
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +57,7 @@ class SqlText:
     hides_parts: bool = False  # WITH {gap}: there are
 
 
-VIA = "sql"  # what kind of use a table in a text is
+NAME = "sql"  # of the extractors, and what kind of use a table in a text is (`via`)
 COMPUTED = "computed"  # why a table stays open: its name is put together by the code
 
 # Texts without any of this are not looked at.
@@ -116,6 +116,8 @@ _TOKEN = re.compile(
 )
 
 
+# DO $$ ... $$ runs at once; the body of a function is only a definition, and stays a text.
+_BLOCK = re.compile(r"(\bDO\s+(?:LANGUAGE\s+\w+\s+)?)(\$\w*\$)(.*?)(\2)", re.IGNORECASE | re.DOTALL)
 _IN_QUOTES = re.compile(rf"[ $#.-]*[\w{_GAP}][\w{_GAP} $#.-]*")
 
 
@@ -140,6 +142,8 @@ def _tokens(parts: Sequence[Part]) -> list[_Token]:
         if isinstance(part, Gap):
             gaps[len(text)] = part
         text += _GAP if isinstance(part, Gap) else part.text.replace(_GAP, " ")
+    # The marks of a block become ends of statements. The text stays as long as it is.
+    text = _BLOCK.sub(lambda b: f"{b[1]}{_ends(b[2])}{b[3]}{_ends(b[4])}", text)
 
     found: list[_Token] = []
     begun, end = 0, -1  # the part we are in; where the last word ended
@@ -162,6 +166,10 @@ def _tokens(parts: Sequence[Part]) -> list[_Token]:
         found.append(_Token(_Kind[kind], match[0], line, start == end, name))
         end = match.end()
     return found
+
+
+def _ends(mark: str) -> str:
+    return ";".ljust(len(mark))
 
 
 def _in_quotes(text: str, start: int, gaps: dict[int, Gap]) -> Name:
@@ -196,6 +204,7 @@ _AFTER_TABLES = frozenset(
 _BEFORE_A_TABLE = frozenset({"INTO", "LATERAL", "ONLY", "TABLE"})
 _BETWEEN_SELECTS = frozenset({"EXCEPT", "INTERSECT", "MINUS", "UNION"})
 _BEFORE_A_STATEMENT = _BETWEEN_SELECTS | {"ANALYZE", "EXPLAIN", "PLAN", "VERBOSE"}
+_BEFORE_A_STATEMENT_IN_A_BLOCK = frozenset({"BEGIN", "ELSE", "FOR", "IN", "LOOP", "THEN"})
 _INTO = frozenset({"INSERT", "MERGE", "REPLACE"})
 _VERBS = _INTO | {"DELETE", "SELECT", "TRUNCATE", "UPDATE"}
 # These use no rows of a table.
@@ -245,8 +254,9 @@ class _Level:
 class _Statement:
     """The tables of one statement, or of a part of one."""
 
-    def __init__(self, tokens: Sequence[_Token]) -> None:
+    def __init__(self, tokens: Sequence[_Token], in_block: bool = False) -> None:
         self._tokens = tokens
+        self._in_block = in_block
         self._levels = [_Level()]
         self._found: dict[tuple, TableUse] = {}
         self.parts: set[str] = set()  # names of WITH parts
@@ -318,6 +328,8 @@ class _Statement:
         last = level.seen[-1]
         if last.word in ("ALL", "DISTINCT") and len(level.seen) > 1:
             return level.seen[-2].word in _BETWEEN_SELECTS
+        if self._in_block and last.word in _BEFORE_A_STATEMENT_IN_A_BLOCK:
+            return True  # FOR row IN SELECT ..., IF a THEN UPDATE ...
         return last.kind is _Kind.GAP or last.text == ")" or last.word in _BEFORE_A_STATEMENT
 
     def _read(self, at: int, token: _Token, level: _Level) -> None:
@@ -466,7 +478,7 @@ def read_sql(parts: Sequence[Part]) -> SqlText:
         return SqlText()
     uses: list[TableUse] = []
     names: set[str] = set()
-    hides = in_trigger = False
+    hides = in_trigger = in_block = False
     tokens = _tokens(parts)
     statement: list[_Token] = []
     for token in (*tokens, _Token(_Kind.MARK, ";", 0, False)):
@@ -474,12 +486,13 @@ def read_sql(parts: Sequence[Part]) -> SqlText:
             statement.append(token)
             continue
         words = [one.word for one in statement]
+        in_block = words == ["DO"] or (in_block and words != ["END"])
         if in_trigger:
             in_trigger = "END" not in words
         elif words and words[0] in _OTHER_STATEMENTS:
             in_trigger = "TRIGGER" in words[:4] and "BEGIN" in words
         else:
-            read = _Statement(statement)
+            read = _Statement(statement, in_block)
             uses += read.uses
             names |= read.parts
             hides |= read.hides_parts
@@ -511,3 +524,18 @@ def tables_of(texts: Sequence[tuple[Hashable, SqlText]]) -> Iterator[tuple[int, 
         for use in text.uses:
             if not _is_part(use, parts - text.parts):
                 yield index, use
+
+
+def data_access(path: str, owner: str, use: TableUse, table: str | None) -> DataAccess:
+    """The fact of one use. `table` is what its name stands for, None when that cannot be told."""
+    return DataAccess(
+        location=Location(path, use.line, use.line),
+        framework=NAME,
+        confidence=Confidence.LOW if table is None else Confidence.MEDIUM,
+        owner=owner,
+        derived_from=(owner,),
+        operation=use.operation,
+        collection=table,
+        via=NAME,
+        open=COMPUTED if table is None else None,
+    )

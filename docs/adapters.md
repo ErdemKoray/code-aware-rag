@@ -439,8 +439,9 @@ framework and `via` `sql`, the `collection` without schema and quotes, no entity
 - **A name in a variable is looked up:** a constant of any file, an attribute, each item of a loop, what callers in the same file hand to a function. A name that only the running program knows
   leaves the record open: `open` is `computed`.
 - **Python** (`sql`): strings beside each other, f-strings, `+`, `%`, `.format()`, `" ".join([...])`, `sql.SQL(...)` with `sql.Identifier(...)`. Docstrings are not read.
-- **Left out:** statements that make or change tables (`CREATE TABLE ... AS SELECT` too), functions that give rows (`unnest(...)`), the body of a `DO $$`, and queries that an ORM or a query
-  builder makes. A record has no entity: which model stands for a table is not looked up.
+- **TypeScript** (`sql`): strings, templates, tagged templates (``sql`...` ``), `+`, `[...].join(" ")`; loops are `for (const table of tables)` and `tables.map((table) => ...)`.
+- **Left out:** statements that make or change tables (`CREATE TABLE ... AS SELECT` too), functions that give rows (`unnest(...)`), the body of a function
+  (that of a `DO $$` is read: it runs at once), and queries that an ORM or a query builder makes. A record has no entity: which model stands for a table is not looked up.
 
 ## The C# adapter
 

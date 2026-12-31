@@ -91,8 +91,12 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 - **Değişkendeki tablo adı** sabitlerden, özelliklerden, döngülerden ve aynı dosyadaki çağıranlardan bulunuyor; bulunamazsa kayıt açık (`computed`), tahmin yok. Başka dosyadaki çağıranlara bakılmıyor: aday
   repolardaki 8.800 metnin yalnız 36'sında ad bir parametreden geliyordu.
 - **`WITH` parçasının adı** aynı fonksiyonun başka bir metninde tanımlıysa da tablo sayılmıyor.
-- Geliştirme sonucu (kör set değil): OpenStudy'nin 50 etiketinin 50'si doğru, fazladan kayıt yok. Reddedilen adaylarda yaklaşık 15.500 kayıt; bakılan 260 rastgele kayıttan altısı tartışmalı (başka fonksiyonda
-  tanımlanan `WITH` adı ya da WMI sorgusu). Değişkendeki 210 addan 113'ü bulundu, 97'si gerçekten çalışma anında belli olan adlar.
+- **`DO $$ … $$` gövdesi okunuyor** (hemen çalışır), `CREATE FUNCTION` gövdesi okunmuyor (yalnız tanımdır).
+- Geliştirme sonucu (kör set değil): OpenStudy 50/50, bucketwise 66/66 etiket doğru, fazladan kayıt yok. Reddedilen adaylarda yaklaşık 15.500 kayıt var. Rastgele seçilip elle bakılan yaklaşık 200 kayıtta iki
+  tartışmalı ad çıktı; ayrıca yalnız şüpheli görünen adlara bakınca on kadar daha (başka fonksiyonda tanımlanan `WITH` adları, tek repoda WMI sorguları). Değişkendeki 210 addan 113'ü bulundu; açık kalanların
+  bakılan örnekleri gerçekten çalışma anında belli oluyor.
+- **TypeScript'teki SQL kör setle ölçülmüyor** (kör repolarda yok). Onun yerine 47 aday repoda 2.625 kayıt üretildi; bakılan 55 kayıttan ikisi arayüzdeki örnek metin (`placeholder`), biri demo verisi, tablo
+  adları doğru. SQL'e benzeyip kayıt olmayan 104 satırdan bakılan 35'i ya yorum, `CREATE TRIGGER` gövdesi ve gösterim için yazılmış kod ya da aynı tablonun ikinci geçişi.
 
 **Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
 çalıştırılıyor, bir daha olursa yeri görülecek.
@@ -113,3 +117,5 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 | `2ba6284` | Python'da mutlak import'ların başladığı klasör (K16) |
 | `7909d1c` | FastAPI route'larının tam yolları (K17) |
 | `60da754` | Python değerleri adaptörün ortak notlarında, bir kez okunuyor |
+| `eb4cdb6` | SQL metnini okuyan, dilden bağımsız çözümleyici (K18) |
+| `3f28c68` | Python projelerinin SQL'inden tablo ve işlem |
