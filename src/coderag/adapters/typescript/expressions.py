@@ -165,6 +165,15 @@ Expr = (
 NOTHING = Nothing()
 
 
+def dotted(text: str) -> Expr:
+    """`users.save` as an expression."""
+    first, *others = text.split(".")
+    made: Expr = Name(first)
+    for name in others:
+        made = Member(made, name)
+    return made
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scope:
     """A function, or the module (the first scope of a file)."""
@@ -184,11 +193,13 @@ class ClassNote:
     constructor: int | None = None  # its scope
     members: Mapping[str, Expr] = field(default_factory=dict)  # fields and methods
     assigned: Mapping[str, Expr] = field(default_factory=dict)  # this.x = ... in the constructor
+    types: Mapping[str, str] = field(default_factory=dict)  # of its fields, where one is written
 
 
 @dataclass(frozen=True, slots=True)
 class Site:
-    """A call as it stands in the file."""
+    """A call as it stands in the file. A tag, `<Form path="/users" />`, is one too: a call of the
+    component with an object."""
 
     scope: int
     call: Call | New
@@ -197,6 +208,7 @@ class Site:
     start: int  # byte
     owner: str  # the id of the symbol it is written in
     text: str  # what is called, as written
+    is_tag: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

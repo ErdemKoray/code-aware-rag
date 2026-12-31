@@ -351,6 +351,141 @@ def test_a_module_that_is_no_file_is_a_package():
     assert modules.of("main.ts", "node:fs/promises").package == "fs"
 
 
+# --- fields with a type ---------------------------------------------------------------------------
+
+REPOS = {
+    "domain/repo.ts": """
+export interface Reader<T> { find(id: string): Promise<T>; }
+export interface UserRepo extends Reader<User> { save(user: User): void; }
+export interface OrderRepo { save(order: Order): void; }
+export interface Clock { now(): Date; }
+export abstract class Base {
+  abstract load(): void;
+  close() {}
+}
+""",
+    "infra/pg.ts": """
+import type { OrderRepo, UserRepo } from "../domain/repo";
+import { Base } from "../domain/repo";
+export class PgUserRepo implements UserRepo {
+  find(id) {}
+  save(user) {}
+}
+export class PgOrderRepo extends Base implements OrderRepo {
+  save(order) {}
+  load() {}
+}
+""",
+    "infra/memory.ts": """
+import type { OrderRepo } from "../domain/repo";
+abstract class Kept {
+  save(order) {}
+}
+export class MemoryOrderRepo extends Kept implements OrderRepo {}
+""",
+    "infra/mail.ts": "export class Mailer {\n  send() {}\n}\n",
+    "mocks/clock.ts": """
+import { Clock, OrderRepo, UserRepo } from "../domain/repo";
+export class FixedClock implements Clock {
+  now() {}
+}
+""",
+    "infra/fake.ts": """
+import { UserRepo } from "../domain/repo";
+export class FakeUserRepo implements UserRepo {
+  find(id) {}
+  save(user) {}
+}
+""",
+    "app/save.ts": """
+import { Pool } from "pg";
+import type { Base, Clock, OrderRepo, Reader, UserRepo } from "../domain/repo";
+import { Mailer } from "../infra/mail";
+export class Save {
+  private readonly reader?: Reader<User>;
+  private late: OrderRepo | null = null;
+  constructor(
+    @Inject("users") private readonly users: UserRepo,
+    private orders: OrderRepo | undefined,
+    private readonly base: Base,
+    private readonly mailer: Mailer,
+    private readonly pool: Pool,
+    private readonly clock: Clock,
+    private readonly anything: any,
+    plain: UserRepo,
+  ) { this.reader = plain; }
+  run() {
+    this.users.save(user);
+    this.orders?.save(order);
+    this.base.load();
+    this.base.close();
+    this.mailer.send();
+    this.pool.query("select 1");
+    this.clock.now();
+    this.anything.save();
+    this.reader.find("1");
+    this.late!.save(order);
+    this.users.gone();
+  }
+}
+""",
+}
+
+
+def test_a_field_leads_to_the_class_behind_its_type():
+    refs = {r.ref.name: r.ref for r in linked(REPOS).references if r.owner.endswith("::Save.run")}
+    both = ("infra/memory.ts::Kept.save", "infra/pg.ts::PgOrderRepo.save")
+
+    def leads(name):
+        ref = refs[name]
+        return ref.target or ref.external or ref.resolution, ref.candidates, ref.through
+
+    # The one class that implements the interface; the fake one is none for this code.
+    assert leads("this.users.save") == ("infra/pg.ts::PgUserRepo.save", (), None)
+    assert leads("this.reader.find") == ("infra/pg.ts::PgUserRepo.find", (), None)
+    # Several: all of them stay, one with the method of its own base.
+    several = ("domain/repo.ts::OrderRepo", both, "implementation")
+    assert leads("this.orders.save") == several
+    assert leads("this.late.save") == several
+    # An abstract class: what it does not have itself is in the class below it.
+    assert leads("this.base.load") == ("infra/pg.ts::PgOrderRepo.load", (), None)
+    assert leads("this.base.close") == ("domain/repo.ts::Base.close", (), None)
+    assert leads("this.mailer.send") == ("infra/mail.ts::Mailer.send", (), None)
+    assert leads("this.pool.query") == ("pg.Pool.query", (), None)
+    # Only a mock implements it, the type says nothing, no class has the method.
+    for name in ("this.clock.now", "this.anything.save", "this.users.gone"):
+        assert leads(name) == ("local", (), None)
+
+
+def test_code_of_tests_can_mean_the_classes_of_tests():
+    files = {
+        **REPOS,
+        "tests/save.test.ts": """
+import type { Clock, UserRepo } from "../domain/repo";
+class Checks {
+  constructor(private users: UserRepo, private clock: Clock) {}
+  run() {
+    this.users.save(1);
+    this.clock.now();
+  }
+}
+""",
+    }
+    refs = {r.ref.name: r.ref for r in linked(files).references if r.owner.endswith("Checks.run")}
+    fake, real = "infra/fake.ts::FakeUserRepo.save", "infra/pg.ts::PgUserRepo.save"
+    assert refs["this.users.save"].candidates == (fake, real)
+    assert refs["this.clock.now"].target == "mocks/clock.ts::FixedClock.now"
+
+
+def test_a_request_goes_through_a_field_with_the_type_of_a_class():
+    files = {
+        "api.ts": "export class Api { get(path: string) { return fetch(`/api${path}`); } }\n",
+        "users.ts": 'import { Api } from "./api";\nexport class Users {\n'
+        '  constructor(private api: Api) {}\n  list() { return this.api.get("/users"); }\n}\n',
+    }
+    assert (4, "GET", "/api/users", None) in calls(files)
+
+
 # --- API calls ------------------------------------------------------------------------------------
 
 
@@ -511,6 +646,74 @@ def test_the_call_that_says_the_path_is_found_through_the_functions_of_the_proje
     found = calls({"use.ts": use, "w.ts": wrapper})
     assert (3, "GET", "/api/a/{}", None) in found
     assert all(path is None or path == "/api/a/{}" for _, _, path, _ in found)
+
+
+FORM = """import { useState } from "react";
+import { send } from "./send";
+
+export function Form({ path, method = "POST", onSaved }: Props) {
+  const [busy, setBusy] = useState(false);
+  const submit = async (values) => {
+    await send(path, method, values);
+  };
+  return <form onSubmit={submit}><Fields /></form>;
+}
+export const EditForm = ({ id, ...rest }) => <Form path={`/users/${id}`} method="PUT" {...rest} />;
+export const Anything = (props) => <Form {...props} />;
+"""
+TOLD = """import { Route } from "react-router-dom";
+import { Anything, EditForm, Form } from "./Form";
+
+export const Page = () => (
+  <>
+    <Form path="/users" onSaved={() => fetch("/seen")} />
+    <EditForm id={user.id} />
+    <Anything path="/orders" method="DELETE" />
+    <Route path="/users" element={<Page />} />
+  </>
+);
+"""
+
+
+def test_a_component_that_is_told_the_path_is_a_function_like_any_other():
+    files = {
+        "Form.tsx": FORM,
+        "Page.tsx": TOLD,
+        "send.ts": "export const send = (url, method, body) =>\n"
+        "  fetch(`/api${url}`, { method, body });\n",
+    }
+    facts = linked(files).facts
+    found = sorted(
+        (c.location.path, c.location.start_line, c.method, c.path.template)
+        for c in final_calls(facts)
+        if c.path
+    )
+    assert found == [
+        ("Form.tsx", 11, "PUT", "/api/users/{}"),
+        ("Page.tsx", 6, "GET", "/seen"),  # in the same line, and not lost
+        ("Page.tsx", 6, "POST", "/api/users"),
+        ("Page.tsx", 8, "DELETE", "/api/orders"),
+    ]
+    told = next(c for c in final_calls(facts) if c.method == "DELETE")
+    assert (told.base.name, told.base.target) == ("Anything", "Form.tsx::Anything")
+    assert told.owner == "Page.tsx::Page"
+
+
+def test_components_in_components_are_looked_into_once():
+    parts = [
+        f"const C{i} = ({{ url }}) => <><C{i + 1} url={{url}} /><C{i + 1} /></>;" for i in range(30)
+    ]
+    source = "\n".join([*parts, "const C30 = ({ url }) => { fetch(url); };", '<C28 url="/a" />;'])
+    assert (32, "GET", "/a", None) in calls({"a.tsx": source})
+
+
+def test_two_calls_in_one_line_are_two():
+    files = {
+        "base.ts": 'export const BASE = "/api";\n',
+        "a.ts": 'import { BASE } from "./base";\n'
+        'Promise.all([fetch("/a"), fetch(`${BASE}/b`), fetch(`${BASE}/c`)]);\n',
+    }
+    assert [path for _, _, path, _ in sorted(calls(files))] == ["/a", "/api/b", "/api/c"]
 
 
 def test_an_address_is_whole_or_gets_the_base():

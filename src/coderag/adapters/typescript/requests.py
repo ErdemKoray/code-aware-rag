@@ -194,6 +194,7 @@ class Requests:
         # function -> the sites its callers decide, each with what it asks for when they say nothing
         self._inside: dict[Place, dict[int, frozenset[str]]] = {}
         self._looking: set[Place] = set()
+        self._cut: set[Place] = set()  # those that were asked for again while looking
 
     def of_site(self, path: str, index: int) -> list[tuple[Request, frozenset[str]]]:
         """The different requests a call can send, each with the symbols that say so."""
@@ -260,8 +261,10 @@ class Requests:
         if place in self._inside:
             return self._inside[place]
         if place in self._looking:
+            self._cut.add(place)
             return {}
         self._looking.add(place)
+        cut, self._cut = self._cut, set()
         path, scope = place
         notes = self._eval.notes[path]
         found = {}
@@ -274,8 +277,10 @@ class Requests:
             if any(place in address.given_to for address in addresses):
                 found[index] = frozenset(a.path for a in addresses if a.path is not None)
         self._looking.discard(place)
-        if not self._looking:  # inside a circle the answer is not whole yet
+        self._cut.discard(place)
+        if not self._cut:  # inside a circle the answer is not whole yet
             self._inside[place] = found
+        self._cut |= cut
         return found
 
     def _is_in(self, path: str, scope: int | None, function: int) -> bool:

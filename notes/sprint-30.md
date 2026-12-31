@@ -54,6 +54,13 @@ bizim sayılıyor. Eşit uyan iki endpoint'ten biri seçilmiyor, ikisi de aday. 
 **K10. Varsayılanı olan parametre iki yol sayılıyor:** varsayılan ana adres, çağıranın verdiği ise onun kendi kaydı. Adres söylemeden yapılan `load()` çağrısı kayıt olmuyor; adres
 fonksiyonun içinde yazıyor.
 
+**K11. Türü yazılı alanlar** (`constructor(private readonly repo: DebtRepository)`): tür projenin bir sınıfıysa onun metoduna, arayüz ya da soyut sınıfsa onu uygulayan sınıfa gidiliyor. Tek
+uygulayan varsa çağrı doğrudan onun metoduna bağlı; birden çoksa hedef arayüzün kendisi, sınıfların metotları da sırası sabit adaylar (`through: implementation`). Test dosyasındaki, `mocks`/`fixtures`
+gibi klasörlerdeki ya da adında Mock, Fake, Stub, Dummy, Spy geçen sınıflar yalnız test koduna aday. Uygulayan sınıf bulunmuyorsa çağrı açık kalıyor; arayüzün kendisi yanıt sayılmıyor.
+
+**K12. JSX etiketi, bileşenin nesne alan bir çağrısı gibi okunuyor.** Böylece `<Form path="/users"/>` için ayrı bir kural gerekmedi; istek gönderen fonksiyonları izleyen kod bileşenleri de
+izliyor. Bileşenler iç içe olduğu için aynı fonksiyonun yeniden hesaplanmasını önleyen önbellek de düzeltildi (30 katlı örnek testte).
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -61,3 +68,6 @@ fonksiyonun içinde yazıyor.
 | `aa95d81` | CI denetimi: betik ve kalıcı kural |
 | `1d90825` | Tanımlar, hedefler, değişebilecek tablolar ve Aşama 2'nin karar kuralı |
 | `55151fa` | Üç kör repo, etiketleyicilerin yönergeleri, SQL örneklemi ve puanlama (`coderag.eval.links`) |
+| `accdc1f` | Sözleşme 1.4: çağrının aday adresleri, proxy kaydı, `final_endpoints` |
+| `00860c6` | Bağlayıcı (`coderag.linking`) ve uydurma bir dilin adaptörüyle testi |
+| `b213180` | TypeScript: çağrı başına tek kayıt, tarayıcının adresi önce, varsayılanı olan parametre, `request.method` |

@@ -8,7 +8,8 @@ others are its candidates.
 A file alone shows the calls of `fetch` and axios written in it. What it cannot show, the base of a
 client made in another file or the address a caller gives, is found when the project is linked, and
 given as a fact derived from what is written. A call that is seen to be a request and whose address
-cannot be told stays, without a path and with the reason.
+cannot be told stays, without a path and with the reason. A component that is told the path,
+`<Form path="/users" />`, is a function like any other.
 """
 
 from collections import defaultdict
@@ -198,19 +199,18 @@ def _derived(linker: ScriptLinker) -> Iterator[ApiCall]:
         if isinstance(fact, ApiCall):
             written[fact.location].append(fact)
     for path, notes in linker.evaluator.notes.items():
+        alone = Requests(Evaluator({path: notes}, Modules((path,), {})))
         for index, site in enumerate(notes.sites):
             found = requests.of_site(path, index)
             if not found:
                 continue
-            place = Location(path, site.first_line, site.last_line)
-            here = [
-                fact
-                for fact in written.get(place, ())
-                if fact.base is None or site.text.startswith(fact.base.name)
-            ]
             fact = _fact(path, site, [request for request, _ in found], notes)
-            if any(_said(fact) == _said(other) for other in here):
+            own = [request for request, _ in alone.of_site(path, index) if not request.through]
+            shown = _said(_fact(path, site, own, notes)) if own else None
+            if _said(fact) == shown:
                 continue
+            place = Location(path, site.first_line, site.last_line)
+            here = [other for other in written.get(place, ()) if _said(other) == shown]
             request, seen = found[0]
             sources = [other.id for other in here]
             for inner_path, inner in request.through[-1:]:

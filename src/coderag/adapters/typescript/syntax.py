@@ -7,6 +7,7 @@ by block: two variables of one name in two blocks of a function are read as one.
 
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import cache
 from itertools import count
@@ -52,6 +53,7 @@ from coderag.adapters.typescript.expressions import (
     Site,
     Text,
     Within,
+    dotted,
 )
 from coderag.parsing.python import capture, line_range
 
@@ -111,6 +113,7 @@ class _Class:
     constructor: int | None = None
     members: dict[str, Expr] = field(default_factory=dict)
     assigned: dict[str, Expr] = field(default_factory=dict)
+    types: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +164,7 @@ class ScriptFile:
                     constructor=c.constructor,
                     members=c.members,
                     assigned=c.assigned,
+                    types=c.types,
                 )
                 for c in self._classes
             ),
@@ -483,7 +487,10 @@ class ScriptFile:
             self._bind(pattern, value, scope.values, 0)
             if scope.node.type == "method_definition" and scope.within is not None:
                 if any(c.type in ("accessibility_modifier", "readonly") for c in child.children):
-                    self._classes[scope.within].assigned.setdefault(name, value)
+                    held_by = self._classes[scope.within]
+                    held_by.assigned.setdefault(name, value)
+                    if (of := type_name(child.child_by_field_name("type"))) is not None:
+                        held_by.types.setdefault(name, of)
 
     def _declare(self, node: Node, scope: int) -> None:
         value = node.child_by_field_name("value")
@@ -563,13 +570,15 @@ class ScriptFile:
 
     def _field(self, node: Node) -> None:
         name = node.child_by_field_name("name") or node.child_by_field_name("property")
-        value = node.child_by_field_name("value")
         body = node.parent
-        if name is None or value is None or body is None or body.parent is None:
+        index = self._class_of.get(body.parent.id) if body and body.parent else None
+        if name is None or index is None:
             return
-        index = self._class_of.get(body.parent.id)
-        if index is not None:
+        value, of = node.child_by_field_name("value"), type_name(node.child_by_field_name("type"))
+        if value is not None:
             self._classes[index].members[key_of(name) or ""] = self.expr(value)
+        if of is not None:
+            self._classes[index].types[key_of(name) or ""] = of
 
     # --- modules ---------------------------------------------------------------------------------
 
@@ -670,7 +679,27 @@ class ScriptFile:
         text = written(name)
         self.elements.append(Element(node, scope, text))
         if text[:1].isupper() or "." in text:
-            self._use(scope, ReferenceKind.CALL, text, name, _dotted(text))
+            self._use(scope, ReferenceKind.CALL, text, name, dotted(text))
+            given = Call(dotted(text), (Object(tuple(self._attributes(node))),))
+            owner = self.owner_at(node.start_byte).id
+            first, last = line_range(node)
+            self.sites.append(
+                Site(scope, given, first, last, node.start_byte, owner, text[:_MAX_CALLEE], True)
+            )
+
+    def _attributes(self, node: Node) -> Iterator[tuple[str | None, Expr]]:
+        """The properties a tag gives to its component: `path="/users"`, `{...rest}`."""
+        for child in node.named_children:
+            if child.type == "jsx_attribute" and child.named_children:
+                key, *values = child.named_children
+                value = values[0] if values else None
+                if value is not None and value.type == "jsx_expression":
+                    value = next((c for c in value.named_children if c.type != "comment"), None)
+                yield text_of(key), Flag(True) if not values else self.expr(value)
+            elif child.type == "jsx_expression" and child.named_children:
+                spread = child.named_children[0]
+                if spread.type == "spread_element" and spread.named_children:
+                    yield None, self.expr(spread.named_children[0])
 
     def _passed(self, node: Node | None, scope: int) -> None:
         """A name of the module that is handed on, not called: perhaps a function."""
@@ -682,7 +711,7 @@ class ScriptFile:
         text = written(node)
         if re.fullmatch(r"[\w$]+(?:\.[\w$]+)*", text) is None:
             return
-        self._use(scope, ReferenceKind.PASSED, text, node, _dotted(text))
+        self._use(scope, ReferenceKind.PASSED, text, node, dotted(text))
 
     def _references(self) -> tuple[tuple[Reference, ...], tuple[tuple[int, Expr], ...]]:
         """What each symbol calls, passes on and is based on; a name it uses twice is listed once.
@@ -697,7 +726,7 @@ class ScriptFile:
                 made[key] = (reference, (scope, value))
         found = list(made.values())
         found += [
-            (replace(reference, ref=Ref(reference.ref.name)), (0, _dotted(reference.ref.name)))
+            (replace(reference, ref=Ref(reference.ref.name)), (0, dotted(reference.ref.name)))
             for reference in self._basic.reading.references
             if reference.kind is ReferenceKind.BASE
         ]
@@ -845,6 +874,32 @@ def bare(node: Node | None) -> Node | None:
     return node
 
 
+def type_name(node: Node | None) -> str | None:
+    """The name of the type of something: `Repository` of `: Repository<User> | null`; None for a
+    type without one name."""
+    while node is not None and node.type in ("type_annotation", "parenthesized_type"):
+        node = next(iter(node.named_children), None)
+    if node is None:
+        return None
+    if node.type == "generic_type":
+        node = node.child_by_field_name("name")
+    elif node.type == "union_type":
+        cases = [c for c in _cases(node) if text_of(c) not in ("null", "undefined")]
+        return type_name(cases[0]) if len(cases) == 1 else None
+    if node is not None and node.type in ("type_identifier", "nested_type_identifier"):
+        return "".join(text_of(node).split())
+    return None
+
+
+def _cases(node: Node) -> Iterator[Node]:
+    """The types of `A | B | C`, which is a tree."""
+    for child in node.named_children:
+        if child.type == "union_type":
+            yield from _cases(child)
+        else:
+            yield child
+
+
 def _operator(node: Node) -> str:
     operator = node.child_by_field_name("operator")
     return text_of(operator) if operator is not None else ""
@@ -869,14 +924,6 @@ def key_of(node: Node | None) -> str | None:
     if node is None or node.type == "computed_property_name":
         return None
     return _string(node) if node.type == "string" else text_of(node)
-
-
-def _dotted(text: str) -> Expr:
-    first, *others = text.split(".")
-    made: Expr = Name(first)
-    for name in others:
-        made = Member(made, name)
-    return made
 
 
 def _required(node: Node) -> str | None:

@@ -44,6 +44,7 @@ from coderag.adapters.typescript.expressions import (
     ScriptNotes,
     Text,
     Within,
+    dotted,
 )
 from coderag.adapters.typescript.modules import Modules
 
@@ -59,6 +60,15 @@ Place = tuple[str, int]  # a function: (path, its scope)
 
 
 @dataclass(frozen=True, slots=True)
+class OfType:
+    """What a type says of something unknown: it is a `Repository`, or the `save` of one."""
+
+    path: str  # of the file the type is written in
+    type: str
+    member: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Var:
     """Something unknown. `why` is one of the words of `Ref.resolution`, or "environment"."""
 
@@ -66,6 +76,7 @@ class Var:
     why: str = "variable"
     given_to: Place | None = None  # the function that gets it as a parameter
     package: str | None = None  # where it comes from, when that is another package
+    of_type: OfType | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +164,7 @@ class Cls:
 class Instance:
     of: Cls
     arguments: tuple["Value", ...] | None = None  # None: made elsewhere
+    by_type: bool = False  # only its type is known: it can be one of a class below that
 
 
 @dataclass(frozen=True, slots=True)
@@ -584,7 +596,11 @@ class Evaluator:
                 return of if name in ("default", "axios") else Var(name, "instance")
             case Instance(cls):
                 found = self._in_class(cls, name, of)
-                return found if found is not None else Var(f"this.{name}", "self")
+                if found is not None:
+                    return found
+                known = (self.class_note(cls).symbol or "").partition("::")[2]
+                promised = OfType(cls.path, known, name) if of.by_type and known else None
+                return Var(f"this.{name}", "self", of_type=promised)
             case Cls():
                 found = self._in_class(of, name, of)
                 return found if found is not None else Var(name, "self")
@@ -599,7 +615,9 @@ class Evaluator:
             case Var():
                 package = of.package
                 why = of.why if of.why in ("environment", "local", "import") else "instance"
-                return Var(f"{of.name}.{name}", why, of.given_to, package)
+                typed = of.of_type if of.of_type and of.of_type.member is None else None
+                asked = replace(typed, member=name) if typed is not None else None
+                return Var(f"{of.name}.{name}", why, of.given_to, package, asked)
             case Fn() if name in ("bind", "call", "apply"):
                 return of
             case Null():
@@ -611,23 +629,39 @@ class Evaluator:
     def _in_class(self, cls: Cls, name: str, this: Value, depth: int = 0) -> Value | None:
         note = self.class_note(cls)
         around = Context(cls.path, note.scope, cls.frame)
+        value: Value | None = None
         if name in note.members:
             written = note.members[name]
             if isinstance(written, Function):
                 return Fn(cls.path, written.scope, cls.frame, this)
             made = Frame((cls.path, -1 - cls.index), (), this, cls.frame)
             value = self.value(written, replace(around, frame=made))
-            return replace(value, this=this) if isinstance(value, Fn) else value
-        if name in note.assigned and note.constructor is not None:
+            value = replace(value, this=this) if isinstance(value, Fn) else value
+        elif name in note.assigned and note.constructor is not None:
             frame = cls.frame
             if isinstance(this, Instance) and this.arguments is not None:
                 frame = Frame((cls.path, note.constructor), this.arguments, this, cls.frame)
-            return self.value(note.assigned[name], Context(cls.path, note.constructor, frame))
+            value = self.value(note.assigned[name], Context(cls.path, note.constructor, frame))
+        if name in note.types and (value is None or isinstance(value, Var | Null)):
+            unknown = value if isinstance(value, Var) else Var(f"this.{name}", "self")
+            return self._typed(unknown, note.types[name], around)
+        if value is not None:
+            return value
         if note.base is not None and depth < 8:
             base = self.value(note.base, around)
             if isinstance(base, Cls):
                 return self._in_class(base, name, this, depth + 1)
         return None
+
+    def _typed(self, unknown: Var, written: str, context: Context) -> Value:
+        """What the type of a value says of it: an instance, when that is a class of the project."""
+        if unknown.of_type is not None:
+            return unknown
+        of = self.value(dotted(written), context)
+        if isinstance(of, Cls):
+            return Instance(of, by_type=True)
+        package = of.package if isinstance(of, External) else unknown.package
+        return replace(unknown, package=package, of_type=OfType(context.path, written))
 
     def class_note(self, cls: Cls) -> ClassNote:
         return self.notes[cls.path].classes[cls.index]
