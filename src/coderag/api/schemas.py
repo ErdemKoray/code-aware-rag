@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from coderag.chunking.model import ChunkKind
 from coderag.context.docs import SourceChoice
+from coderag.linking import Reason, Status, Through
 
 Mode = Literal["hybrid", "dense", "sparse"]
 Tier = Literal["dev", "final"]
@@ -295,6 +296,62 @@ class CoverageFile(BaseModel):
     masked: int
 
 
+class CallCoverage(Response):
+    """How many calls to an API have their endpoint in the repository."""
+
+    calls: int = Field(description="Without wrappers and without the calls of tests.")
+    matched: int = Field(description="Their endpoint is known.")
+    ambiguous: int = Field(description="Several endpoints may answer, or one that is a guess.")
+    unmatched: int
+    reasons: dict[str, int] = Field(description="Why nothing answers: calls by reason.")
+    wrappers: int = Field(
+        description="Their path is a parameter: what calls the function around them is counted."
+    )
+    in_tests: int
+
+
+class CallEndpoint(Response):
+    method: str
+    url: str = Field(description="The path it serves.")
+    path: str = Field(description="The file it is declared in.")
+    line: int
+
+
+class ApiCallOut(Response):
+    """A call to an API and what is known of its other end."""
+
+    path: str = Field(description="The file it stands in.")
+    line: int
+    symbol: str
+    is_test: bool
+    method: str | None = Field(description="null when the code does not say it.")
+    url: str | None = Field(description="The path it asks for; null when it is not known.")
+    host: str | None
+    status: Status
+    reason: Reason | None = Field(
+        description=(
+            "Why nothing answers. `open`: the path is not known. `external`: another server. "
+            "`no_endpoints`: no adapter reads the endpoints of this repository. `method`: the "
+            "path is there for other methods. `missing`: no endpoint has the path."
+        )
+    )
+    open: str | None = Field(description="Why the path is not known.")
+    through: Through | None = Field(
+        description=(
+            "What brought the two paths together. `path`: they are the same. `proxy`: a proxy of "
+            "the front end. `prefix`: a beginning that other calls need too."
+        )
+    )
+    endpoints: list[CallEndpoint] = Field(
+        description="What answers a matched call, or may answer an ambiguous one."
+    )
+
+
+class ApiCallList(BaseModel):
+    id: str
+    calls: list[ApiCallOut]
+
+
 class CoverageResponse(BaseModel):
     """What became of every file of a repository at its last index run."""
 
@@ -304,6 +361,11 @@ class CoverageResponse(BaseModel):
     languages: list[CoverageLanguage]
     reasons: dict[str, int] = Field(description="Files and folders left out, by reason.")
     entries: list[CoverageFile] | None = Field(description="With `entries=true`: every file.")
+    calls: CallCoverage | None = Field(
+        description=(
+            "Calls to an API; null while an index job runs, and without a graph that links them."
+        )
+    )
 
 
 class JobResponse(BaseModel):

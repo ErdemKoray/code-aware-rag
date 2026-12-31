@@ -33,6 +33,9 @@ from coderag.adapters.records import (
     final_endpoints,
 )
 
+# Raised when a call can get another answer: a graph made with another version is built again.
+VERSION = 1
+
 _VARIABLE, _REST, _ANY = "{}", "{**}", "ANY"
 _LONGEST_WAY = 3  # parts of a path that are taken off or put before it
 _ENOUGH = 2  # different paths a way has to explain

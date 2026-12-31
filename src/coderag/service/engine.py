@@ -57,6 +57,7 @@ from coderag.generate.cache import AnswerCache, WriteOnlyCache
 from coderag.generate.ledger import Ledger, LedgerError
 from coderag.generate.sources import source_blocks, source_citations
 from coderag.generate.spend import use_guard
+from coderag.graph.api_links import LinkedCall, linked_calls
 from coderag.graph.query import SymbolDetails, describe, find_symbols, format_symbol
 from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.fusion import FusedHit, FusionParams
@@ -381,6 +382,21 @@ class Engine:
         with self._registry() as registry:
             registry.get(repo_id)
             return registry.coverage(repo_id)
+
+    def api_calls(self, repo_id: str) -> list[LinkedCall]:
+        """The calls to an API in the code, each with what answers it or why nothing does."""
+        settings = self.settings_of(repo_id)
+        with self._reading(settings):
+            connection = self._graph(settings)
+            try:
+                found = linked_calls(connection)
+            finally:
+                connection.close()
+        if found is None:
+            raise ServiceError(
+                "no_graph", "the symbol graph is from before calls were linked; start an index job"
+            )
+        return found
 
     def health(self) -> Health:
         settings = self.settings

@@ -15,6 +15,8 @@ from coderag.api.page import router as page_router
 from coderag.api.sse import HEADERS, job_events, stream_events
 from coderag.coverage import LAYERS, FileCoverage, language_shown
 from coderag.coverage import report as coverage_report
+from coderag.graph.api_links import report_calls
+from coderag.linking import Reason, Status
 from coderag.observe.logs import RequestLog
 from coderag.service.engine import AskOptions, Engine
 from coderag.service.errors import ServiceError
@@ -339,8 +341,9 @@ def coverage(
         str | None, Query(max_length=32, description="List only what was left out for this.")
     ] = None,
 ) -> schemas.CoverageResponse:
-    """What the repository holds, by language: what read the files, and why others were left out.
-    Before the first index run it is empty."""
+    """What the repository holds, by language: what read the files, and why others were left out;
+    and how many of its calls to an API have their endpoint. Before the first index run it is
+    empty."""
     found = engine.coverage(repo_id)
     made = coverage_report(found)
     listed = [entry for entry in found if reason is None or entry.reason == reason]
@@ -353,6 +356,38 @@ def coverage(
         entries=[_coverage_file(entry) for entry in listed]
         if entries or reason is not None
         else None,
+        calls=_call_coverage(engine, repo_id),
+    )
+
+
+def _call_coverage(engine: Engine, repo_id: str) -> schemas.CallCoverage | None:
+    try:
+        calls = engine.api_calls(repo_id)
+    except ServiceError as error:
+        if error.code in ("no_graph", "indexing"):  # the files are known all the same
+            return None
+        raise
+    return schemas.CallCoverage.model_validate(report_calls(calls))
+
+
+@repo_router.get("/coverage/calls", responses=_errors(404, 409, 503))
+def api_calls(
+    repo_id: str,
+    engine: EngineDep,
+    status: Annotated[Status | None, Query(description="Only calls with this status.")] = None,
+    reason: Annotated[
+        Reason | None, Query(description="Only calls without an endpoint for this.")
+    ] = None,
+) -> schemas.ApiCallList:
+    """Every call to an API in the code, with the endpoints of this repository that answer it, or
+    the reason why none does. Those of tests are in the list too."""
+    return schemas.ApiCallList(
+        id=repo_id,
+        calls=[
+            schemas.ApiCallOut.model_validate(call)
+            for call in engine.api_calls(repo_id)
+            if status in (None, call.status) and reason in (None, call.reason)
+        ],
     )
 
 

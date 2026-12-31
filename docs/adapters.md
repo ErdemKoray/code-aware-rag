@@ -345,6 +345,9 @@ framework or client, so **an adapter that gives these records is linked without 
 
 What an adapter should therefore say honestly: `prefix_complete`, on both sides; `None` for a method or a path it cannot read; `host` when it is written.
 
+The [graph](#what-is-defined-and-not-used-yet) keeps the result, and `rag repo coverage` and `GET /repos/{repo}/coverage` [show it](reference.md#calls-to-an-api). The linker has a
+version of its own; a graph made with another one is built again by the next `rag index`, which costs no tokens. Contexts do not follow these links yet.
+
 ## Versions
 
 - **The contract** has `MAJOR.MINOR`. A new optional field, kind or concept raises MINOR. Removing or
@@ -569,7 +572,7 @@ Where it strains:
 | Proxy; `candidates` of an ApiCall; endpoints derived from a route and its prefixes | S30 |
 | `request_type` and `response_type` | not yet |
 
-The graph has schema version 4. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
+The graph has schema version 5. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
 bindings fill `depends`. Version 3 added:
 
 | Table | |
@@ -588,6 +591,13 @@ Version 4 added what a back end says:
 | `bindings`, `data_access` | the registrations of a container and the uses of a store |
 | `fact_candidates` | the symbols a fact can mean when there are several |
 
-The tables of version 3 are empty for a repository without TypeScript, JavaScript or C#, those of version 4 for one without C#; only `mounts` and `endpoints`
-are filled for FastAPI too. Its dependencies stay in `depends`. A graph of version 1, 2 or 3 can still be read:
-one of version 1 is built again with the next index run, a later one when a file or its reader has changed.
+Version 5 added what answers the calls to an API ([the linker](#from-a-call-to-its-endpoint)):
+
+| Table | |
+|---|---|
+| `proxies`, `api_call_candidates` | the proxies of a front end; the other addresses a call can ask for |
+| `api_links` | one row for every final call: `matched`, `ambiguous` or `unmatched`, with the reason, and what brought the two paths together |
+| `api_link_endpoints` | the endpoints of a call, in order |
+
+Python alone fills only `mounts`, `endpoints` and, where it holds SQL, `data_access` of the tables since version 3; the dependencies of FastAPI stay in `depends`. A graph
+of an older version can still be read, with less in it. The next index run builds it again, because the version of the linker is not in it.

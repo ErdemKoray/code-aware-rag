@@ -8,7 +8,8 @@ build the graph again, into a new file that replaces the old one only when it is
 a deleted file had in the graph (its symbols, its calls, the calls that pointed into it) is gone
 with it, and a file that changed brings the calls into it up to date. So does another
 version of what reads a file (S26): the graph keeps it, and is built again when it differs. The
-configuration files that decide where an import leads (S28) count like the others.
+configuration files that decide where an import leads (S28) count like the others, and so does the
+version of the linker that ties calls to endpoints (S30).
 """
 
 import os
@@ -17,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from coderag import linking
 from coderag.adapters.versions import Reader
 from coderag.graph.build import SourceFile, build_graph
 from coderag.graph.schema import SchemaVersionError, has_table, open_graph
@@ -29,6 +31,7 @@ class GraphSync:
     files_changed: int
     files_removed: int
     files_outdated: int = 0  # the same file, read by another version of its reader
+    links_outdated: bool = False  # made by another version of the linker
 
 
 def readers_in(connection: sqlite3.Connection) -> dict[str, Reader]:
@@ -41,8 +44,9 @@ def readers_in(connection: sqlite3.Connection) -> dict[str, Reader]:
     return {path: Reader(name, version) for path, name, version in rows}
 
 
-def _stored(db_path: Path) -> tuple[dict[str, str], dict[str, Reader]] | None:
-    """{path: sha256} and {path: reader} of the graph, or None when there is no usable graph."""
+def _stored(db_path: Path) -> tuple[dict[str, str], dict[str, Reader], str | None] | None:
+    """{path: sha256}, {path: reader} and the version of the linker of the graph, or None when
+    there is no usable graph."""
     try:
         connection = open_graph(db_path)
     except (FileNotFoundError, SchemaVersionError):
@@ -51,7 +55,8 @@ def _stored(db_path: Path) -> tuple[dict[str, str], dict[str, Reader]] | None:
         files = dict(connection.execute("SELECT path, sha256 FROM files"))
         if has_table(connection, "config_files"):
             files.update(connection.execute("SELECT path, sha256 FROM config_files"))
-        return files, readers_in(connection)
+        row = connection.execute("SELECT value FROM meta WHERE key = 'linker'").fetchone()
+        return files, readers_in(connection), row[0] if row is not None else None
     finally:
         connection.close()
 
@@ -62,7 +67,7 @@ def graph_difference(files: Sequence[SourceFile], db_path: Path) -> GraphSync:
     found = _stored(db_path)
     if found is None:
         return GraphSync("created", len(now), 0, 0)
-    stored, readers = found
+    stored, readers, linker = found
     added = len(now.keys() - stored.keys())
     removed = len(stored.keys() - now.keys())
     changed = sum(1 for path in now.keys() & stored.keys() if now[path] != stored[path])
@@ -73,8 +78,10 @@ def graph_difference(files: Sequence[SourceFile], db_path: Path) -> GraphSync:
         and stored.get(file.path) == file.sha256
         and readers.get(file.path) != file.reader
     )
-    status = "unchanged" if not (added or removed or changed or outdated) else "rebuilt"
-    return GraphSync(status, added, changed, removed, outdated)
+    relink = linker != str(linking.VERSION)
+    differs = added or removed or changed or outdated or relink
+    status = "rebuilt" if differs else "unchanged"
+    return GraphSync(status, added, changed, removed, outdated, relink)
 
 
 def sync_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> GraphSync:

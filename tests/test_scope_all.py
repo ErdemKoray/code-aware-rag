@@ -306,7 +306,8 @@ def test_the_report_names_language_layer_and_reason(shop, client) -> None:
     assert shown["files"] == len(recorded()) == sum(row["files"] for row in rows.values())
 
     body = client.get("/repos/shop/coverage").json()
-    assert {key: body[key] for key in ("files", "folders", "languages", "reasons")} == shown
+    parts = ("files", "folders", "languages", "reasons", "calls")
+    assert {key: body[key] for key in parts} == shown
     assert body["entries"] is None
     everything = client.get("/repos/shop/coverage", params={"entries": True}).json()["entries"]
     assert len(everything) == shown["files"]

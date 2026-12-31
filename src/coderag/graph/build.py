@@ -13,7 +13,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from coderag import redact
+from coderag import linking, redact
 from coderag.adapters.contract import FileReading, ReadOptions
 from coderag.adapters.records import (
     ApiCall,
@@ -23,6 +23,7 @@ from coderag.adapters.records import (
     Fact,
     Import,
     Mount,
+    Proxy,
     Ref,
     Reference,
     ReferenceKind,
@@ -53,6 +54,17 @@ from coderag.scan import is_test_path, scan
 # another mechanism get a table of their own with the first adapter that finds them.
 _DEPENDS_KIND = {"fastapi.Depends": "Depends", "fastapi.Security": "Security"}
 _IN_SCHEMA_1 = "fastapi"  # its routes, as they are written, are in `routes`
+# Of these tables nothing is said when they are empty.
+_MAY_BE_EMPTY = (
+    "api_calls",
+    "proxies",
+    "ui_units",
+    "ui_routes",
+    "endpoints",
+    "bindings",
+    "data_access",
+    "api_links",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +202,7 @@ class GraphBuilder:
         self.add_api_calls(links.facts)
         self.add_ui(links.facts)
         self.add_facts(links.facts)
+        self.add_links(links.facts)
 
     def _insert(self, table: str, values: dict[str, object], *, ignore: bool = False) -> int:
         """A new row; with `ignore` none, and 0, when it is there already."""
@@ -403,6 +416,18 @@ class GraphBuilder:
                     **sources,
                 }
                 self._insert("api_calls", row)
+                for position, address in enumerate(fact.candidates):
+                    whole = address.prefix_complete
+                    row = {
+                        "call_id": fact.id,
+                        "position": position,
+                        "method": address.method,
+                        "path": address.path.raw,
+                        "template": address.path.template,
+                        "host": address.host,
+                        "prefix_complete": int(whole) if whole is not None else None,
+                    }
+                    self._insert("api_call_candidates", row)
             elif isinstance(fact, Mount):
                 row = {
                     **self._fact(fact),
@@ -412,6 +437,16 @@ class GraphBuilder:
                     **sources,
                 }
                 self._insert("mounts", row)
+            elif isinstance(fact, Proxy):
+                row = {
+                    **self._fact(fact),
+                    "prefix": fact.prefix.raw,
+                    "target": fact.target.raw if fact.target is not None else None,
+                    "host": fact.host,
+                    "open": fact.open,
+                    **self._placed(fact),
+                }
+                self._insert("proxies", row)
 
     def add_ui(self, facts: Sequence[Fact]) -> None:
         for fact in facts:
@@ -490,6 +525,31 @@ class GraphBuilder:
                 row = {"fact_id": fact.id, "position": position}
                 self._insert("fact_candidates", {**row, "target_id": self._symbol_rows[target]})
 
+    # --- what answers the calls ------------------------------------------------------------------
+
+    def add_links(self, facts: Sequence[Fact]) -> None:
+        """The endpoints behind the calls to an API, of whatever language and framework."""
+        self._insert("meta", {"key": "linker", "value": str(linking.VERSION)})
+        tests = {file.path for file in self.files if file.is_test}
+        for link in linking.link_calls(facts, tests.__contains__):
+            row = {
+                "call_id": link.call,
+                "status": link.status.value,
+                "reason": link.reason.value if link.reason is not None else None,
+                "through": link.through.value if link.through is not None else None,
+            }
+            self._insert("api_links", row)
+            for position, endpoint in enumerate(link.endpoints):
+                row = {"call_id": link.call, "position": position, "endpoint_id": endpoint}
+                self._insert("api_link_endpoints", row)
+
+
+def graph_in_memory(files: Sequence[SourceFile]) -> sqlite3.Connection:
+    """The graph of files that is written nowhere. The caller closes it."""
+    connection = create(None)
+    GraphBuilder(connection, files).build()
+    return connection
+
 
 def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> dict[str, int]:
     """Build the graph of files into a new database at db_path; returns the rows per table."""
@@ -501,9 +561,9 @@ def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "")
             table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             for table in ("files", "symbols", "imports", "calls", "inherits", "routes", "depends")
         }
-        for table in ("api_calls", "ui_units", "ui_routes", "endpoints", "bindings", "data_access"):
+        for table in _MAY_BE_EMPTY:
             found = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            if found:  # nothing is said of what is not there
+            if found:
                 counts[table] = found
     finally:
         connection.close()

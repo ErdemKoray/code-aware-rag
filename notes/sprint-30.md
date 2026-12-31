@@ -98,6 +98,14 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 - **TypeScript'teki SQL kör setle ölçülmüyor** (kör repolarda yok). Onun yerine 47 aday repoda 2.625 kayıt üretildi; bakılan 55 kayıttan ikisi arayüzdeki örnek metin (`placeholder`), biri demo verisi, tablo
   adları doğru. SQL'e benzeyip kayıt olmayan 104 satırdan bakılan 35'i ya yorum, `CREATE TRIGGER` gövdesi ve gösterim için yazılmış kod ya da aynı tablonun ikinci geçişi.
 
+**K19. Bağlar graf kurulurken yapılıyor ve grafta duruyor (şema 5).** Dört yeni tablo var: `api_links` (her çağrının durumu, nedeni, yolu), `api_link_endpoints`, `proxies`, `api_call_candidates`.
+- **Bağlayıcının kendi sürümü var** (`linking.VERSION`, grafta `meta`). Adaptör sürümü değişmeden yalnız bağlayıcı değişirse graf eski bağlarla kalırdı; şimdi sonraki `rag index` grafı 0 token ile yeniden kuruyor.
+- **Kapsam raporu** (`rag repo coverage`, `GET /repos/{repo}/coverage`) sayıları gösteriyor, `--calls` ve `GET .../coverage/calls` her çağrıyı. Yolu parametre olan sarmalayıcılar ve testlerin çağrıları ayrı
+  sayılıyor (ölçüm tanımındaki kural): OpenStudy'nin `api.get(path)` satırı bilinmeyen bir çağrı değil, onu kullanan 64 çağrı zaten sayılıyor.
+- **İndeks işi sürerken** kapsam isteği hata vermiyor, yalnız `calls` boş (`null`) geliyor; önceden çalışan bir istek bozulmasın diye.
+- İlk sayılar (ölçüm değil): tempo 65 çağrının 65'i, OpenStudy 63'ün 60'ı eşleşti (2 `open`, 1 `external`), bucketwise 32'nin 32'si `no_endpoints`. FastAPI ve click'te yalnız izin verilen tablolar değişti
+  (FastAPI `endpoints` 0 → 1.031, `mounts` 0 → 113), yeni tablolar ikisinde de boş.
+
 **Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
 çalıştırılıyor, bir daha olursa yeri görülecek.
 
@@ -119,3 +127,4 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 | `60da754` | Python değerleri adaptörün ortak notlarında, bir kez okunuyor |
 | `eb4cdb6` | SQL metnini okuyan, dilden bağımsız çözümleyici (K18) |
 | `3f28c68` | Python projelerinin SQL'inden tablo ve işlem |
+| `3c3fbed` | TypeScript projelerinin SQL'inden tablo ve işlem |

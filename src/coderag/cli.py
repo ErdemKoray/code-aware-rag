@@ -5,6 +5,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Sequence
+from contextlib import closing, suppress
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -97,7 +98,14 @@ from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.ledger import Ledger
 from coderag.generate.prompt import PROMPT_VERSION
 from coderag.generate.spend import SpendGuard, SpendLimitError, eval_guard, use_guard
-from coderag.graph.build import SourceFile, build_graph, read_repository, repository_revision
+from coderag.graph.api_links import LinkedCall, linked_calls, report_calls
+from coderag.graph.build import (
+    SourceFile,
+    build_graph,
+    graph_in_memory,
+    read_repository,
+    repository_revision,
+)
 from coderag.graph.query import format_callees, format_callers, format_symbol
 from coderag.graph.report import measure_build, measure_graph, render_graph_report
 from coderag.graph.schema import SchemaVersionError, open_graph
@@ -116,6 +124,7 @@ from coderag.index.pipeline import select_chunks
 from coderag.index.plan import Plan
 from coderag.index.reencode import reencode_sparse
 from coderag.index.store import ChunkStore, Hit, IndexMismatchError, connect
+from coderag.linking import Reason, Status, Through
 from coderag.observe.events import Event, fill_answer, observed
 from coderag.observe.logs import configure as configure_logs
 from coderag.parsing.python import ParseResult, line_range, parse
@@ -720,6 +729,7 @@ def _graph_line(difference: GraphSync, dry: bool) -> str:
             if difference.files_outdated
             else ""
         )
+        + (", linked by another version" if difference.links_outdated else "")
         + ")"
     )
 
@@ -1729,11 +1739,19 @@ def repo_coverage(
     reason: Annotated[
         str | None,
         typer.Option(
-            "--reason", help="List the files left out for this reason (translation, ...)."
+            "--reason",
+            help="List the files left out for this reason (translation, ...); with --calls the "
+            "calls of this status or reason (ambiguous, no_endpoints, ...).",
         ),
     ] = None,
     files: Annotated[
         bool, typer.Option("--files", help="List every file with its tier or reason.")
+    ] = False,
+    calls: Annotated[
+        bool,
+        typer.Option(
+            "--calls", help="List every call to an API with the endpoint that answers it."
+        ),
     ] = False,
     scan: Annotated[
         bool,
@@ -1749,6 +1767,9 @@ def repo_coverage(
 
     adapter: by an adapter that knows the language. basic: cut at the definitions by rules many
     languages share. sections: configuration, SQL, Dockerfiles and other text.
+
+    Where the code calls an API, the report also says how many calls have their endpoint in the
+    repository (matched), how many may have it (ambiguous), and why the others have none.
     """
     settings = Settings()
     registry = _registry(settings)
@@ -1756,20 +1777,36 @@ def repo_coverage(
         repo = registry.get(repo_id)
     except RepoError as error:
         _fail(str(error))
+    linked: list[LinkedCall] | None = None
     if scan:
         if not Path(repo.root).is_dir():
             _fail(f"{repo.root} is not a directory")
         try:
-            entries = read_sources(settings_for(settings, repo)).coverage
+            sources = read_sources(settings_for(settings, repo))
         except IndexRefused as error:
             _fail(str(error))
+        entries = sources.coverage
+        with closing(graph_in_memory(sources.files)) as graph:
+            linked = linked_calls(graph)
     else:
         entries = registry.coverage(repo_id)
+        with suppress(FileNotFoundError, SchemaVersionError):  # there may be no graph
+            with closing(open_graph(settings_for(settings, repo).graph_db_path)) as graph:
+                linked = linked_calls(graph)
     if not entries:
         _fail(
             f"nothing is recorded yet; run `rag index --repo {repo_id}`, or look with --scan",
             code=1,
         )
+    if calls:
+        if linked is None:
+            _fail(f"no calls are linked yet; run `rag index --repo {repo_id}`", code=1)
+        shown = [c for c in linked if reason is None or reason in (c.status, c.reason)]
+        if as_json:
+            typer.echo(json.dumps([asdict(call) for call in shown], indent=2))
+        for call in shown if not as_json else ():
+            typer.echo(_call_line(call))
+        return
     if reason is not None or files:
         for entry in entries:
             if reason is None or (entry.reason is not None and entry.reason.value == reason):
@@ -1777,8 +1814,10 @@ def repo_coverage(
                 typer.echo(f"{label:<22}{entry.path}")
         return
     made = coverage_report(entries)
+    linking = report_calls(linked) if linked is not None else None
     if as_json:
-        typer.echo(json.dumps(asdict(made), indent=2))
+        about_calls = asdict(linking) if linking is not None else None
+        typer.echo(json.dumps({**asdict(made), "calls": about_calls}, indent=2))
         return
     columns = ("files", "adapter", "basic", "sections", "excluded", "chunks", "masked")
     typer.echo(f"{'language':<18}" + "".join(f"{name:>10}" for name in columns))
@@ -1792,6 +1831,29 @@ def repo_coverage(
     typer.echo("")
     for label, count in coverage_summary(entries).items():
         typer.echo(f"{label:<32}{count}")
+    if linking is not None and linked:
+        typer.echo("")
+        typer.echo(f"{'calls to an API':<32}{linking.calls}")
+        for status in (Status.MATCHED, Status.AMBIGUOUS):
+            typer.echo(f"{status.value:<32}{getattr(linking, status.value)}")
+        for why, count in linking.reasons.items():
+            typer.echo(f"{f'unmatched:{why}':<32}{count}")
+        if linking.wrappers or linking.in_tests:
+            typer.echo(
+                f"(not counted above: {linking.wrappers} whose path is a parameter of the function "
+                f"around them, {linking.in_tests} in tests)"
+            )
+
+
+def _call_line(call: LinkedCall) -> str:
+    """A call and what answers it, or why nothing does."""
+    label = call.status.value + (f":{call.reason.value}" if call.reason is not None else "")
+    asked = f"{call.method or '?'} {call.host or ''}{call.url or '?'}"
+    answers = [f"{one.method} {one.url} {one.path}:{one.line}" for one in call.endpoints]
+    answered = f" -> {' | '.join(answers)}" if answers else ""
+    why = call.open if call.reason is Reason.OPEN else call.through
+    note = f" ({why})" if why is not None and why is not Through.PATH else ""
+    return f"{label:<24}{call.path}:{call.line}  {asked}{answered}{note}"
 
 
 @repo_app.command("remove")

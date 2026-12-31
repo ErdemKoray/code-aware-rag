@@ -142,6 +142,31 @@ Every index run records what became of every file: how it was read (`code`, `doc
 
 In the scope `all` every `.gitignore` of the repository counts, and an ignored folder is one record; `target`, `bin`, `obj` and `vendor` are tool folders when the project file that makes them (`Cargo.toml`, `*.csproj`, `go.mod`, ...) stands beside them.
 
+#### Calls to an API
+
+Where the code of a front end calls an API, the report also says how many of these calls have their endpoint in the same repository, and why the others have none ([how they are tied](adapters.md#from-a-call-to-its-endpoint)):
+
+```
+calls to an API                 63
+matched                         60
+ambiguous                       0
+unmatched:open                  2
+unmatched:external              1
+(not counted above: 7 whose path is a parameter of the function around them, 0 in tests)
+```
+
+`--calls` lists every call with its place, the endpoints that answer it or the reason, and what brought the two paths together (a proxy, a prefix); `--calls --reason ambiguous` shows only the calls with that status or reason, `--json` gives the list as JSON.
+
+| Reason | Nothing answers the call because |
+|---|---|
+| `no_endpoints` | no adapter finds endpoints in this repository (an Express back end, for example) |
+| `external` | it goes to another server |
+| `open` | its path is not known; the reason stands beside it (`computed`, `parameter`, ...) |
+| `method` | the path is there, for other methods |
+| `missing` | no endpoint has the path |
+
+In the API the numbers are in `calls` of `GET /repos/{repo}/coverage` (`null` while an index job runs, and without a graph that links calls), the list is `GET /repos/{repo}/coverage/calls` with `?status=` and `?reason=`. Calls are read in the scope `all` only, since the scope `adapters` leaves the front end out. Python code that sends requests (`httpx`, `requests`) is not read for them.
+
 ## Index jobs
 
 `POST /repos/{repo}/index` and `rag index --queue` make a **job**: a row of the `jobs` table of the [database](#events-and-the-database) with its options, state and progress. A repository has at most one job that is queued or running.
@@ -278,7 +303,7 @@ uv run rag phase1-report --output reports/phase1.md
 
 ### The symbol graph
 
-`rag graph-build` builds a SQLite graph (`graph.sqlite` in the repository's data folder; for the first repository `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed.
+`rag graph-build` builds a SQLite graph (`graph.sqlite` in the repository's data folder; for the first repository `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed, or when a reader or the linker of calls has another version.
 
 ```bash
 uv run rag graph-build
@@ -427,7 +452,8 @@ Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` fo
 |---|---|
 | `GET /repos` | The registered repositories and which is the default |
 | `GET /repos/{repo}` | Its state: indexing, whether there is an index and a graph, points of code, documentation and sections, its scope, files per tier and reason |
-| `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons; `?entries=true` lists every file |
+| `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons, [calls to an API](#calls-to-an-api) in numbers; `?entries=true` lists every file |
+| `GET /repos/{repo}/coverage/calls` | Every call to an API with the endpoints that answer it, or the reason why none does; `?status=`, `?reason=` |
 | `POST /repos/{repo}/query` | The answer of `rag ask`, streamed as server-sent events |
 | `POST /repos/{repo}/search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
 | `POST /repos/{repo}/context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
@@ -572,11 +598,13 @@ src/coderag/
   triage.py       # the rules for leaving a file out: generated, minified, lock, data, ...
   redact.py       # takes secrets out of a file before it is read
   languages.py    # the language of a file, by its name
+  linking.py      # ties the calls to an API to the endpoints that answer them
   adapters/       # what understands a language or a framework (docs/adapters.md)
     records.py    # what adapters give: symbols, references, endpoints, bindings, ...; ids
     contract.py   # the interfaces of adapters and extractors, a file's reading, a project's links
     registry.py   # which reader takes a file (adapter, basic, sections); linking a repository
     versions.py   # which reader, in which version, made what is stored of a file
+    sql.py        # the tables that SQL in a text uses, for the extractors of every language
     basic/        # languages without an adapter: a table each, one chunker and linker by name
     sections/     # YAML, JSON, SQL, Dockerfiles and text, cut into sections
     markdown.py   # `markdown-sections`: the documentation adapter
@@ -587,7 +615,17 @@ src/coderag/
       modules.py  # file path <-> module name, standard library check
       syntax.py   # what the adapter and its extractors read off a file
       fastapi.py  # the `fastapi` extractor: routes and Depends / Security dependencies
-    typescript/   # `typescript`: TypeScript and JavaScript, and what a front end is made of
+      routers.py  # the whole paths of the routes, through routers and their prefixes
+      sql.py      # the `sql` extractor: strings that hold SQL
+      expressions.py, evaluate.py  # what a name stands for: constants, settings, loops, callers
+    typescript/
+      adapter.py  # `typescript`: TypeScript and JavaScript, on the chunks of the basic reader
+      syntax.py   # what is read off a file; expressions.py: the values in it
+      modules.py  # imports, with the aliases of tsconfig.json and the packages of a workspace
+      link.py     # ties names and typed fields to definitions; evaluate.py: values to texts
+      calls.py, requests.py  # the extractors of API calls: fetch, axios, clients of the project
+      react.py, routes.py    # components and hooks; the routes of React Router and Next.js
+      proxies.py, sql.py     # proxies of Next.js and Vite; strings that hold SQL
     csharp/
       adapter.py  # `csharp`: chunks of the basic reader, symbols and names of a C# file
       syntax.py   # what is read off a file; model.py: the records of it
@@ -648,6 +686,7 @@ src/coderag/
     report.py     # measures the graph and renders the report
     sync.py       # keeps the graph in step with the repository
     related.py    # the symbols near a symbol: class, dependencies, callees, callers
+    api_links.py  # the calls to an API with their endpoints, for the coverage report
   context/
     expand.py     # the results plus what the graph adds, as prioritised pieces
     pack.py       # merges and orders the pieces within a token budget

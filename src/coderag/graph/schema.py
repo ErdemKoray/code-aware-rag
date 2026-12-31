@@ -4,8 +4,9 @@ Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an 
 readers (what read each file, in which version) and meta. The database is built from scratch each
 time; there is no migration. Version 2 (S26) added `readers` and the kinds interface, struct and
 enum; version 3 (S28) what an adapter of a front end finds; version 4 (S29) endpoints, bindings and
-data access as the adapter contract has them, and the candidates of a call. An older graph can still
-be read, it only has less in it. Any other is refused.
+data access as the adapter contract has them, and the candidates of a call; version 5 (S30) which
+endpoint answers a call to an API. An older graph can still be read, it only has less in it. Any
+other is refused.
 
 How a name was resolved is one of RESOLUTIONS (`coderag.adapters.records`): a definition of the
 repository, a builtin, the standard library, another library, or why there is no target.
@@ -15,9 +16,10 @@ import sqlite3
 from pathlib import Path
 
 from coderag.adapters.records import RESOLUTIONS
+from coderag.linking import Status
 
-SCHEMA_VERSION = 4
-READABLE = frozenset({"1", "2", "3", "4"})
+SCHEMA_VERSION = 5
+READABLE = frozenset({"1", "2", "3", "4", "5"})
 
 # alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
 # stands for dependencies. conditional: a definition inside an if or a try.
@@ -306,6 +308,52 @@ CREATE TABLE fact_candidates (
     target_id INTEGER NOT NULL REFERENCES symbols (id),
     PRIMARY KEY (fact_id, position)
 );
+
+-- Since version 5. Empty for a repository that calls no API.
+
+-- What else a call can ask for, in the order of the adapter.
+CREATE TABLE api_call_candidates (
+    call_id         TEXT NOT NULL REFERENCES api_calls (id),
+    position        INTEGER NOT NULL,
+    method          TEXT,
+    path            TEXT NOT NULL,
+    template        TEXT NOT NULL,
+    host            TEXT,
+    prefix_complete INTEGER CHECK (prefix_complete IN (0, 1)),
+    PRIMARY KEY (call_id, position)
+);
+
+-- What sends requests on, between the browser and the server.
+CREATE TABLE proxies (
+    id           TEXT PRIMARY KEY,
+    symbol_id    INTEGER NOT NULL REFERENCES symbols (id),
+    framework    TEXT NOT NULL,
+    prefix       TEXT NOT NULL,
+    target       TEXT,          -- what it puts in the place of the prefix
+    host         TEXT,
+    open         TEXT,
+    confidence   TEXT NOT NULL,
+    start_line   INTEGER NOT NULL,
+    end_line     INTEGER NOT NULL,
+    derived_from TEXT NOT NULL
+);
+
+-- What is known of the other end of every final call (`coderag.linking`).
+CREATE TABLE api_links (
+    call_id TEXT PRIMARY KEY REFERENCES api_calls (id),
+    status  TEXT NOT NULL CHECK (status IN ({_in(tuple(Status))})),
+    reason  TEXT, -- why nothing answers
+    through TEXT  -- what brought the two paths together
+);
+
+-- What answers a matched call, or may answer an ambiguous one.
+CREATE TABLE api_link_endpoints (
+    call_id     TEXT NOT NULL REFERENCES api_links (call_id),
+    position    INTEGER NOT NULL,
+    endpoint_id TEXT NOT NULL REFERENCES endpoints (id),
+    PRIMARY KEY (call_id, position)
+);
+CREATE INDEX api_link_endpoints_by_endpoint ON api_link_endpoints (endpoint_id);
 """
 
 
@@ -313,14 +361,15 @@ class SchemaVersionError(Exception):
     """The database file is not a symbol graph of this schema version."""
 
 
-def create(db_path: Path, *, source: str = "") -> sqlite3.Connection:
-    """A new, empty graph at db_path, replacing any file that is there.
+def create(db_path: Path | None, *, source: str = "") -> sqlite3.Connection:
+    """A new, empty graph at db_path, replacing any file that is there; None: only in memory.
 
     source describes what the graph is built from (for example the commit); it is kept in meta.
     """
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    db_path.unlink(missing_ok=True)
-    connection = sqlite3.connect(db_path)
+    if db_path is not None:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        db_path.unlink(missing_ok=True)
+    connection = sqlite3.connect(db_path if db_path is not None else ":memory:")
     connection.execute("PRAGMA foreign_keys = ON")
     connection.executescript(_DDL)
     connection.executemany(
