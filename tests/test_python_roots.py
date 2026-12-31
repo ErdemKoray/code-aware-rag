@@ -81,16 +81,29 @@ def test_examples_do_not_change_what_the_rest_is_called():
     assert imported(links, "examples/shop/shop/pay.py") == {"tool": "tool/__init__.py", "run": None}
 
 
-def test_the_root_that_explains_most_is_taken_for_all_of_a_folder():
-    """`helpers` is beside the tests, `app` below the program: one file can only start from one."""
-    files = {
+def helped(tests: int) -> dict[str, str]:
+    """A program and tests of it that also import a file beside them."""
+    test = "from app.db import connect\nfrom app import main\nfrom helpers import make\n"
+    return {
         "backend/app/db.py": "def connect(): ...\n",
         "backend/app/main.py": "from app.db import connect\n",
         "backend/tests/helpers.py": "def make(): ...\n",
-        "backend/tests/test_a.py": "from app.db import connect\nfrom app import main\n",
-        "backend/tests/test_b.py": "from app.db import connect\nfrom helpers import make\n",
+    } | {f"backend/tests/test_{number}.py": test for number in range(tests)}
+
+
+def test_a_second_folder_counts_when_three_files_need_it():
+    needed, coincidence = linked(helped(3)), linked(helped(2))
+
+    assert imported(needed, "backend/tests/test_1.py") == {
+        "connect": "backend/app/db.py",
+        "main": "backend/app/main.py",
+        "make": "backend/tests/helpers.py",
     }
+    assert imported(coincidence, "backend/tests/test_1.py")["make"] is None
 
-    found = imported(linked(files), "backend/tests/test_b.py")
 
-    assert found == {"connect": "backend/app/db.py", "make": None}
+def test_a_file_does_not_import_itself():
+    links = linked({"app/setup/fastapi.py": "from fastapi import FastAPI\n\napp = FastAPI()\n"})
+
+    [row] = links.imports
+    assert (row.module, row.target_path) == ("fastapi", None)

@@ -6,10 +6,11 @@ A route is a decorator of the form `@<receiver>.<method>("<path>", ...)` on a fu
 `@app.get("/items")`, `@router.post("/users/", response_model=User)`, `@app.websocket("/ws")`,
 `@app.api_route("/x", methods=["GET", "POST"])`. Only the spelling is read, the receiver is
 not checked to be a FastAPI or APIRouter, so a look-alike such as `@cache.get("key")` would be
-taken for a route too (the corpus has none). The path is taken as written; a router's prefix
-(`APIRouter(prefix=...)`, `include_router(..., prefix=...)`) is not applied, since it is not
-visible from the decorator. A path that is not a plain string literal (an f-string, a
-variable) gives no route, and neither does an api_route whose methods cannot be read.
+taken for a route too (the corpus has none). The path is taken as written: a router's prefix
+(`APIRouter(prefix=...)`, `include_router(..., prefix=...)`) is not visible from the decorator. A
+path that is not a plain string literal (an f-string, a variable) gives no route, and neither does
+an api_route whose methods cannot be read. When the project is linked every route gets the whole
+paths it has (`routers`), also those that a file alone does not show.
 
 A dependency is a call of Depends(...) or Security(...) in one of four places: the default of
 a parameter (`db = Depends(get_db)`), an `Annotated[T, Depends(f)]` annotation, a
@@ -33,7 +34,10 @@ from dataclasses import dataclass
 
 from tree_sitter import Node
 
-from coderag.adapters.contract import Extraction, Linker
+from coderag.adapters.contract import Extraction
+from coderag.adapters.python.expressions import FileValues
+from coderag.adapters.python.link import PythonLinker
+from coderag.adapters.python.routers import ROUTE_DECORATORS, Routing, router_values
 from coderag.adapters.python.syntax import (
     PythonFile,
     arguments_of,
@@ -62,7 +66,6 @@ from coderag.parsing.python import capture, compile_query, line_range
 
 NAME = "fastapi"
 
-_HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 _DECORATORS = compile_query("(decorator) @decorator")
 _CALLS = compile_query("(call) @call")
 _PARAMETERS = compile_query("[(typed_parameter) (typed_default_parameter)] @parameter")
@@ -119,7 +122,7 @@ def _endpoints_of(decorator: Node, handler: str, path: str) -> list[Endpoint]:
         return []
     name = _text(function.child_by_field_name("attribute"))
     receiver = function.child_by_field_name("object")
-    if receiver is None or not (name in _HTTP_METHODS or name in ("websocket", "api_route")):
+    if receiver is None or name not in ROUTE_DECORATORS:
         return []
     url = _path_of(arguments)
     if url is None:
@@ -378,6 +381,14 @@ class AnnotationName:
     line: int
 
 
+@dataclass(frozen=True, slots=True)
+class FastApiNotes:
+    """What is looked at again when the project is linked."""
+
+    annotations: tuple[AnnotationName, ...] = ()
+    values: FileValues = FileValues()
+
+
 def _annotation_names(file: PythonFile) -> tuple[AnnotationName, ...]:
     if file.tree is None:
         return ()
@@ -391,14 +402,25 @@ def _annotation_names(file: PythonFile) -> tuple[AnnotationName, ...]:
 
 class FastApiExtractor:
     name = NAME
-    version = 1
-    capabilities = frozenset({Concept.ENDPOINT, Concept.BINDING})
+    version = 2  # whole paths, mounts and `add_api_route`
+    capabilities = frozenset({Concept.ENDPOINT, Concept.BINDING, Concept.MOUNT})
 
     def extract(self, file: PythonFile) -> Extraction:
         facts = (*find_routes(file), *find_dependencies(file))
-        return Extraction(facts, _annotation_names(file))
+        return Extraction(facts, FastApiNotes(_annotation_names(file), router_values(file)))
 
-    def link(self, linker: Linker) -> Iterator[Fact]:
+    def link(self, linker: PythonLinker) -> Iterator[Fact]:
+        notes: dict[str, FastApiNotes] = {
+            reading.path: reading.notes[self.name]
+            for reading in linker.readings
+            if self.name in reading.notes
+        }
+        yield from self._aliases(linker, notes)
+        values = {path: note.values for path, note in notes.items() if note.values.scopes}
+        yield from Routing(linker, values, self.name).facts()
+
+    @staticmethod
+    def _aliases(linker: PythonLinker, notes: dict[str, FastApiNotes]) -> Iterator[Fact]:
         """A parameter annotated with an alias of another file depends on what the alias stands
         for (the same-file case is found in the file itself). The alias is found through the
         import, never by its name."""
@@ -406,7 +428,7 @@ class FastApiExtractor:
         if not stands_for:
             return
         for reading in linker.readings:
-            for use in reading.notes.get(self.name, ()):
+            for use in notes[reading.path].annotations if reading.path in notes else ():
                 alias = linker.resolve(reading.path, use.function, use.name).target
                 bindings = stands_for.get(alias or "", ())
                 if not bindings or linker.symbol(alias or "").path == reading.path:
@@ -428,7 +450,7 @@ class FastApiExtractor:
                     )
 
 
-def _alias_bindings(linker: Linker) -> dict[str, list[Binding]]:
+def _alias_bindings(linker: PythonLinker) -> dict[str, list[Binding]]:
     """The id of each alias -> the dependencies written in it."""
     of_module: dict[str, list[Binding]] = defaultdict(list)
     for fact in linker.facts:
@@ -447,7 +469,7 @@ def _alias_bindings(linker: Linker) -> dict[str, list[Binding]]:
     return found
 
 
-def _function_at(linker: Linker, path: str, use: AnnotationName) -> Symbol | None:
+def _function_at(linker: PythonLinker, path: str, use: AnnotationName) -> Symbol | None:
     """The function a parameter belongs to; the last one of its name when none is on its line."""
     owners = [
         symbol

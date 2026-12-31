@@ -121,13 +121,17 @@ def test_names_follows_what_was_followed_before_there_was_an_adapter(
     before.close()
 
 
-def test_nothing_new_is_said_of_a_repository_of_python(tmp_path):
+def test_a_repository_of_python_has_only_the_whole_paths_of_its_routes_there(tmp_path):
     root = write_repo(tmp_path / "repo")
     build_graph(read_repository(root, *SIZES), tmp_path / "g.sqlite")
     connection = open_graph(tmp_path / "g.sqlite")
     for table in NEW:
-        assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,), table
+        rows = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        assert bool(rows) == (table == "endpoints"), table
+    written = connection.execute("SELECT method, path FROM routes").fetchall()
+    whole = connection.execute("SELECT method, path, prefix_complete FROM endpoints").fetchall()
     connection.close()
+    assert sorted(whole) == sorted((*route, 1) for route in written)
 
 
 def test_a_graph_of_version_3_can_still_be_read(root, tmp_path):

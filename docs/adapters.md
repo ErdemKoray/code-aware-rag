@@ -398,6 +398,28 @@ small sample project of its own:
   fact names sources that exist, also when the end of the chain is not resolved;
 - **change**: linking after one file changed equals linking everything from nothing.
 
+## The Python adapter
+
+`python-ast`, in `src/coderag/adapters/python/`, with the extractor `fastapi`. Two things are found only when a project is linked.
+
+**Where absolute imports start (S30).** The code of `backend/` imports `app.main` and means `backend/app/main.py`. For each file the folder above it is
+taken that explains most absolute imports of the code below that folder; the root of the repository is one of them and wins a tie. A second folder counts when at least
+three files need it. An import that leads nowhere stays an external name.
+
+**The whole path of a route (S30).** Its file shows only the end of it, so a route has two records: as it is written, and derived from that with each whole path it has.
+
+| Followed | |
+|---|---|
+| Prefixes | `APIRouter(prefix=...)`, `include_router(router, prefix=...)` on any number of levels, `mount("/admin", app)` |
+| Values | constants of any file, `+` and f-strings, settings with a default (`api_prefix: str = "/api"`, `Field(default=...)`, `os.getenv("PREFIX", "/api")`), nested settings, properties |
+| Ways to write it | loops over routers, a function that makes a router or is handed the application, `self.router` of a class, `add_api_route`, a path in a constant |
+
+- A router that is included twice serves its routes at both places: two endpoints. One that is included nowhere, or under a prefix that cannot be read, has `prefix_complete` false and the
+  part of the path that is known.
+- What a test puts together counts for the routes of the test only.
+- **Not followed:** a setting without a default, a value that depends on a condition, routers found with `importlib`. `root_path` and what a server in front of the application changes are no part of
+  the path.
+
 ## The C# adapter
 
 `csharp` (S29), in `src/coderag/adapters/csharp/`, with three extractors. How well it finds things is in
@@ -539,10 +561,10 @@ Version 4 added what a back end says:
 | Table | |
 |---|---|
 | `call_candidates` | what can run behind a call, in order, with `through` |
-| `endpoints` | endpoints with candidates, prefix, handler and `open`; those of ASP.NET are in `routes` too |
+| `endpoints` | endpoints with candidates, prefix, handler and `open`; those of ASP.NET are in `routes` too, and since S30 the whole paths of FastAPI are here, its routes as they are written in `routes` |
 | `bindings`, `data_access` | the registrations of a container and the uses of a store |
 | `fact_candidates` | the symbols a fact can mean when there are several |
 
-The tables of version 3 are empty for a repository without TypeScript, JavaScript or C#, those of version 4 for one without C#; FastAPI's
-endpoints and dependencies stay in `routes` and `depends`. A graph of version 1, 2 or 3 can still be read:
+The tables of version 3 are empty for a repository without TypeScript, JavaScript or C#, those of version 4 for one without C#; only `mounts` and `endpoints`
+are filled for FastAPI too. Its dependencies stay in `depends`. A graph of version 1, 2 or 3 can still be read:
 one of version 1 is built again with the next index run, a later one when a file or its reader has changed.

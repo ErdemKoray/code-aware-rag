@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from coderag.adapters.contract import Extractor, FileReading, Links, Project
-from coderag.adapters.python.modules import ModuleMap, from_root, source_roots
+from coderag.adapters.python.modules import ModuleMap, from_their_roots
 from coderag.adapters.python.resolve import Resolver, Target
 from coderag.adapters.records import (
     MODULE,
@@ -59,9 +59,8 @@ class PythonLinker:
                 by_name.setdefault(symbol.qualname, []).append(symbol)
                 self._by_id[symbol.id] = symbol
         self.modules = ModuleMap(reading.path for reading in self.readings)
-        rows = [row for reading in self.readings for row in reading.imports]
-        roots = source_roots(self.modules, rows)
-        rows = [from_root(r, roots[r.path], self.modules) if r.path in roots else r for r in rows]
+        written = (row for reading in self.readings for row in reading.imports)
+        rows = from_their_roots(self.modules, written)
         self.imports = tuple(replace(row, target_path=self._file_of(row)) for row in rows)
         self.resolver = Resolver(self.modules, self._symbols, self.imports)
         self.bases = tuple(self._link_bases())  # before anything that looks up a member

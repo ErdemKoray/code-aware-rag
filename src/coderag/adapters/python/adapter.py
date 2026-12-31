@@ -54,7 +54,7 @@ _FUNCTIONS = (SymbolKind.FUNCTION, SymbolKind.METHOD)
 class PythonAdapter:
     name = "python-ast"
     version = 2  # imports that start from a folder of the repository
-    contract = "1.0"
+    contract = "1.4"
     language = "python"
     grammars = ("tree-sitter-python",)
 

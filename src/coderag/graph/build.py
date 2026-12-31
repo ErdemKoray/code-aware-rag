@@ -31,6 +31,7 @@ from coderag.adapters.records import (
     UiRoute,
     UiUnit,
     final_calls,
+    final_endpoints,
 )
 from coderag.adapters.registry import (
     BY_NAME,
@@ -51,7 +52,7 @@ from coderag.scan import is_test_path, scan
 # The `depends` table of schema 1 holds the bindings of FastAPI: mechanism -> its kind. Bindings of
 # another mechanism get a table of their own with the first adapter that finds them.
 _DEPENDS_KIND = {"fastapi.Depends": "Depends", "fastapi.Security": "Security"}
-_IN_SCHEMA_1 = "fastapi"  # its endpoints are all in `routes`
+_IN_SCHEMA_1 = "fastapi"  # its routes, as they are written, are in `routes`
 
 
 @dataclass(frozen=True, slots=True)
@@ -313,8 +314,12 @@ class GraphBuilder:
     # --- endpoints and bindings -------------------------------------------------------------------
 
     def add_routes(self, facts: Sequence[Fact]) -> None:
+        """The routes; those of schema 1 as their files show them, without the whole paths they
+        have, which are in `endpoints`."""
         for fact in facts:
             if not isinstance(fact, Endpoint) or fact.owner is None:
+                continue
+            if fact.framework == _IN_SCHEMA_1 and fact.derived_from:
                 continue
             is_function = self._symbols[fact.owner].kind in (SymbolKind.FUNCTION, SymbolKind.METHOD)
             self._insert(
@@ -435,9 +440,12 @@ class GraphBuilder:
         }
 
     def add_facts(self, facts: Sequence[Fact]) -> None:
+        final = {endpoint.id for endpoint in final_endpoints(facts)}
         for fact in facts:
             others: tuple[str, ...] = ()
-            if isinstance(fact, Endpoint) and fact.framework != _IN_SCHEMA_1:
+            if isinstance(fact, Endpoint):
+                if fact.framework == _IN_SCHEMA_1 and fact.id not in final:
+                    continue
                 row = {
                     **self._fact(fact),
                     "method": fact.method,

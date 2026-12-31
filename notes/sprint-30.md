@@ -75,8 +75,15 @@ kod olduğu için okunmuyor.
 
 **K16. Python'da mutlak import'ların başladığı klasör import'lardan bulunuyor.** Reddedilen adaylarda ölçüldü (kör set değil): Python içeren 196 reponun 148'inde kod repo kökünden değil bir alt
 klasörden (çoğunlukla `backend/`) başlatılıyor; bağlayıcı bunların hiçbir mutlak import'unu çözemiyordu, ön ekler de bulunamazdı. Her dosya için, altındaki kodun mutlak import'larını en
-çok açıklayan üst klasör seçiliyor; repo kökü de adaylardan biri ve eşitlikte o kazanıyor. Kütüphaneyle aynı adı taşıyan komşu dosya (`app/redis.py`) bu yüzden kütüphanenin yerine geçmiyor. Dosya
-başına tek kök var: `tests/helpers.py` gibi ikinci bir kök isteyen dosyalar (%4, neredeyse hepsi test) açık kalıyor. FastAPI ve click'in grafında **0 fark**.
+çok açıklayan üst klasör seçiliyor; repo kökü de adaylardan biri ve eşitlikte o kazanıyor. İkinci bir kök ancak **en az üç dosya** isterse sayılıyor. Eşik ölçümden: 102.950 import'un 814'ü
+tek kökle açık kalıyordu; test dışında üç ve daha çok dosyanın istediği beş kökün beşi de gerçek, bir iki dosyanınki ise çoğunlukla kütüphaneyle aynı adı taşıyan komşu (`app/redis.py`, `jwt.py`).
+FastAPI ve click'in grafında **0 fark**.
+
+**K17. Route'un iki kaydı var: yazıldığı gibi ve tam yoluyla.** Tam yol bağlama sırasında türetiliyor (`derived_from` route'un kendisi ve onu ekleyen fonksiyon); dosya okunurken üretilseydi parçalar değişir
+ve yeniden gömülmeleri gerekirdi. `routes` tablosu eskisi gibi, tam yollar `endpoints` tablosunda. Değerler program gibi izleniyor (sabit, ayar varsayılanı, f-string, döngü, router üreten ya da uygulamayı
+parametre alan fonksiyon); koşula bağlı ya da varsayılanı olmayan bir ön ek **tahmin edilmiyor**, yolun bilinen sonu `prefix_complete = false` ile kalıyor. Bir testin kendi uygulamasına eklediği router, route'un
+sunulduğu yer sayılmıyor. Geliştirme sonucu: OpenStudy'de elle etiketlenen 75 endpoint'in 75'i doğru; reddedilen 75 aday repoda 3.993 route tam, 16'sı açık (Flask ya da hiçbir uygulamaya eklenmemiş); rastgele
+14 tam yolun 14'ü kodla karşılaştırılınca doğru.
 
 ## 2. Adımlar
 

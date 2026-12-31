@@ -7,7 +7,7 @@ Files are named the way Python would import them from the repository root:
 
 A repository that holds more than a Python program is seldom started from its root: the code of
 `backend/` imports `app.main` and means `backend/app/main.py`. Nothing in the code says so, but its
-imports show it (`source_roots`, decision K16 of notes/sprint-30.md).
+imports show it (`from_their_roots`, decision K16 of notes/sprint-30.md).
 """
 
 from collections import Counter, defaultdict
@@ -19,6 +19,7 @@ from coderag.adapters.python.stdlib_names import STDLIB_MODULES
 from coderag.adapters.records import Import
 
 SOURCE_ROOT = "src"  # the folder of a src layout, left out of the installed module names
+_ENOUGH = 3  # files that need a second folder to start from
 
 
 def module_name(path: str) -> str:
@@ -72,9 +73,19 @@ class ModuleMap:
             for path in ordered:  # after all real names, which win over these
                 if path.startswith(f"{SOURCE_ROOT}/"):
                     self._by_module.setdefault(module_name(path[len(SOURCE_ROOT) + 1 :]), path)
+        self._folders: set[str] = set()
+        for module in self._by_module:
+            while module := module.rpartition(".")[0]:
+                if module in self._folders:
+                    break
+                self._folders.add(module)
 
     def __contains__(self, module: str) -> bool:
         return module in self._by_module
+
+    def holds(self, module: str) -> bool:
+        """Whether a name is a module of the repository, or a folder of modules."""
+        return module in self._by_module or module in self._folders
 
     def path_of(self, module: str) -> str | None:
         return self._by_module.get(module)
@@ -87,57 +98,67 @@ class ModuleMap:
         return 0
 
 
-def source_roots(modules: ModuleMap, imports: Iterable[Import]) -> dict[str, str]:
-    """The folder the absolute imports of a file start from, as a dotted name, for every file where
-    that is not the root of the repository.
+def from_their_roots(modules: ModuleMap, imports: Iterable[Import]) -> list[Import]:
+    """The imports with their modules named from the root of the repository.
 
-    It is the folder above the file that explains the most absolute imports of the code below it.
-    The root of the repository is one of them and wins a tie, so a file of examples that has a
-    package of its own beside it does not change what the rest of the repository is called.
+    The absolute imports of a file start from the folder above it that explains the most of them in
+    the code below that folder. The root of the repository is one of these folders and wins a tie,
+    so a file of examples with a package of its own beside it does not change what the rest is
+    called. A file can start from a second folder too (`tests/`, `apps/api/`), but only when enough
+    files need it: what one or two of them seem to find there is mostly a library whose name a
+    neighbour happens to have (`app/redis.py`).
     """
-    # folder -> how many imports each root explains in the files below it
-    explained: dict[str, Counter[str]] = defaultdict(Counter)
-    explaining: dict[str, None] = {}  # the folders that explain anything
-    asked = {(i.path, i.module, i.imported) for i in imports if i.level == 0 and i.module}
-    seen = set()
-    for path, module, imported in sorted(asked, key=lambda row: (row[0], row[1], row[2] or "")):
-        if is_stdlib(module):
-            continue
-        above = _folders_above(path)
-        for root in above:
-            if (path, module, root) not in seen and _is_there(modules, root, module, imported):
-                seen.add((path, module, root))
-                explaining.setdefault(root)
-                for folder in above:
-                    explained[folder][root] += 1
-    if not any(explaining):
-        return {}
-    found = {}
-    for path in {path for path, _, _ in asked}:
-        best = ""
-        for root in _folders_above(path):
-            if root in explaining and explained[root][root] > explained[root][best]:
-                best = root
-        if best:
-            found[path] = best
+    rows = list(imports)
+    asked = {
+        (row.path, row.module, row.imported): _explained_by(modules, row)
+        for row in rows
+        if row.level == 0 and row.module is not None and not is_stdlib(row.module)
+    }
+    best = _best_roots(asked)
+    needed_by: dict[str, set[str]] = defaultdict(set)
+    for (path, _, _), explaining in asked.items():
+        if explaining and not {best[path], ""} & explaining.keys():
+            for root in explaining:
+                needed_by[root].add(path)
+    found = []
+    for row in rows:
+        explaining = asked.get((row.path, row.module or "", row.imported), {})
+        choice = [best.get(row.path, ""), ""]
+        choice += sorted(explaining, key=lambda root: (-len(needed_by[root]), root))
+        for position, root in enumerate(choice):
+            if root in explaining and (position < 2 or len(needed_by[root]) >= _ENOUGH):
+                row = replace(row, module=f"{root}.{row.module}") if root else row
+                break
+        found.append(row)
     return found
 
 
-def _folders_above(path: str) -> list[str]:
-    """The folders a file is in, as dotted names, from the root of the repository down."""
-    parts = PurePosixPath(path).parts[:-1]
-    return [".".join(parts[:count]) for count in range(len(parts) + 1)]
+def _explained_by(modules: ModuleMap, row: Import) -> dict[str, None]:
+    """The folders above a file from which an import of it leads to another file."""
+    parts = PurePosixPath(row.path).parts[:-1]
+    found = {}
+    for root in (".".join(parts[:count]) for count in range(len(parts) + 1)):
+        module = f"{root}.{row.module}" if root else row.module or ""
+        names = (module,) if row.imported is None else (module, f"{module}.{row.imported}")
+        if any(modules.path_of(name) not in (None, row.path) for name in names):
+            found[root] = None
+    return found
 
 
-def _is_there(modules: ModuleMap, root: str, module: str, imported: str | None) -> bool:
-    """Whether an import leads to a module of the repository when it starts from a folder."""
-    whole = f"{root}.{module}" if root else module
-    return whole in modules or (imported is not None and f"{whole}.{imported}" in modules)
-
-
-def from_root(row: Import, root: str, modules: ModuleMap) -> Import:
-    """An import with its module named from the root of the repository, when it is found below
-    `root`, the folder the imports of its file start from."""
-    if row.level or row.module is None or not _is_there(modules, root, row.module, row.imported):
-        return row
-    return replace(row, module=f"{root}.{row.module}")
+def _best_roots(asked: dict[tuple[str, str, str | None], dict[str, None]]) -> dict[str, str]:
+    """For each file the folder above it that explains most imports of the code below it."""
+    below: dict[str, Counter[str]] = defaultdict(Counter)  # folder -> how many each root explains
+    once = {(path, module, root) for (path, module, _), roots in asked.items() for root in roots}
+    for path, _, root in once:
+        parts = PurePosixPath(path).parts[:-1]
+        for count in range(len(parts) + 1):
+            below[".".join(parts[:count])][root] += 1
+    best = {}
+    for path in {path for path, _, _ in asked}:
+        parts = PurePosixPath(path).parts[:-1]
+        chosen = ""
+        for folder in (".".join(parts[:count]) for count in range(1, len(parts) + 1)):
+            if below[folder][folder] > below[folder][chosen]:
+                chosen = folder
+        best[path] = chosen
+    return best
