@@ -63,6 +63,11 @@ geçirilir.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?
+- **S31 ve S32 — golden setin tavanı 37/45** (S30'da ölçüldü): sekiz sorunun tam zinciri bugünkü ayarlarla tamamlanamaz.
+  - **3 soru `.sql` dosyası istiyor:** `o07`, `o10`, `o11`. Zorunlu yerleri göç (migration) dosyalarında; bölüm parçaları bağlama girmiyor.
+  - **5 soru 8.000 token'a sığmıyor:** `t08`, `t10`, `b04`, `b08`, `b11`. Zorunlu yerlerin parçaları tek başına bütçeyi aşıyor.
+  - S30 bütçeyi büyütmedi ve bölüm koleksiyonunu eklemedi (sahibinin kararı). S31'in izleyicisi bu soruları birden çok adımda okuyarak
+    aşabilir; S32'nin hedefi tavanı hesaba katmalı.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.

@@ -778,6 +778,164 @@ choose from: the context class leads to every entity.
 **Result: all the same.** The 45 contexts are byte for byte the same. FastAPI and click: 126,531 values, 0 differences; 40,115 lines of the makers,
 0 files differ; the new tables are empty for both; `rag index --dry-run` has nothing to do.
 
+## The universal linker: calls, whole paths, SQL and links (sprint 30)
+
+Committed before the test repositories were chosen, before anything was labelled, before any code was written and before anything was
+measured. The sprint has two stages. Stage 1 makes the links; stage 2, which starts only when the owner has seen the results of
+stage 1 and agrees, tries to bring the chain into the context.
+
+### The repositories
+
+| Set | Repositories | For |
+|---|---|---|
+| development | `tempo`, `openstudy`, `bucketwise` (golden set of sprint 27) | everything |
+| development | `booklogr`, `easy-quick-form`, `hirenest`, `worxforge` (seen in sprints 28 and 29) | calls, proxies, links |
+| **test** | three new ones, listed below once they are chosen | everything |
+
+**How the test repositories are chosen.** By a program that prints counts only; no line of them is shown to the session that writes the
+extractors. Each has:
+
+- a front end in TypeScript or JavaScript that calls a back end in the same repository, with 25 to 250 lines that look like a request;
+- at least 20 lines that look like an endpoint, in a framework that has an adapter (FastAPI, ASP.NET);
+- no endpoints written as route files of the front end itself (`app/**/route.ts`, `pages/api/`): nothing reads them, so
+  they would measure a missing adapter and not the linker;
+- a licence that allows its lines to be quoted (MIT, Apache-2.0, BSD), and no part in an earlier sprint.
+
+**One has a FastAPI back end with SQL written by hand, one an ASP.NET back end.** The third has a FastAPI back end; one whose TypeScript holds SQL
+too is preferred. Where none is found SQL in TypeScript is not measured blind, and the report says so.
+
+- **Development set:** labelled by the session that writes the extractors, before they exist. It may be looked at while they are written.
+- **Test set:** as in sprints 28 and 29: two isolated `claude -p` sessions for each task (`scripts/isolated_session.py`, the subscription, no
+  API key) label on their own, a third decides where they differ without knowing who said what. The session that writes the extractors sees
+  counts only until the one measurement. **Nothing is corrected in the extractors because of the test set.** When the subscription
+  reaches its limit the labelling waits; it never goes to the API.
+
+### What is labelled
+
+The definitions the labellers get, word for word, are in [links/prompts/](links/prompts/). In short:
+
+- **API call:** as in sprint 28, but **one label for each call site**. `method` and `path` are what the browser asks for. When the code can ask for
+  other addresses at the same place (a condition, a parameter with a default, a base for the server), they are listed in `others`: the
+  first one written is the answer.
+- **Link:** in the same label, the endpoints of this repository that answer the call, as file and line of the decorator, attribute or
+  `Map...`; with none the reason: `external` (another server), `missing` (the server is here and has no such endpoint) or `unknown` (the code does not say).
+- **Python endpoint:** one label for each method and whole path FastAPI serves, with the prefixes of its routers, of every `include_router` and of mounted
+  applications. A route on a router that is included nowhere is labelled `unserved` and reported apart.
+- **SQL:** one label for each table and operation (`read`, `write`, `delete`) in one text of SQL that is given to the database. `INSERT`, `UPDATE`, `MERGE` and
+  `REPLACE` write, `DELETE` and `TRUNCATE` delete, everything else that names a table reads it; an upsert is one `write`. The name of a `WITH` part is
+  no table. `null` when the name is a variable. Not labelled: `CREATE`, `ALTER`, `DROP`, and queries made by an ORM or a query builder.
+
+Calls, links and endpoints are labelled in every file that is not a test. **SQL is labelled in a sample**, and its precision and recall are computed in these files
+only. For each repository with SQL by hand, from the files in Python, TypeScript and JavaScript that are neither tests nor migrations: 20 files that hold
+something like SQL (`LIKELY_SQL` in `coderag.eval.links`) and 20 of the rest, or all when there are fewer; those with the smallest SHA-256
+of `30:<repo>:<path>`. The list is committed before the first label. The reasons for the two strata and their size are those of sprint 29.
+
+### How it is scored
+
+A label and a record belong together when they are in the same file and the line of the label is in the lines of the record; each is used once.
+
+| Concept | Right when the same | Precision, goal | Recall, goal |
+|---|---|---:|---:|
+| API call | method and path | 95% | 80% |
+| Python endpoint | method and whole path | 95% | 90% |
+| SQL | operation and table, without schema and case | 90% | 80% |
+
+- **Precision:** right records among the records that name an answer. **Recall:** right records among the labels that name one.
+- **One record for one call.** Its other addresses are candidates in the same record. A record whose own answer is wrong while a candidate is right counts
+  as **wrong** and is also reported as *among the candidates*.
+- *Left open:* found without an answer, with the reason that was given. *Dropped:* nothing was given.
+
+| Link | Definition | Goal |
+|---|---|---:|
+| **Wrong links** | links of calls with the status `matched` that the label does not have, among all links of such calls | at most 2% |
+| **Found** | labelled links that a call with the status `matched` has, among all labelled links, also those of calls whose path the extractor leaves open | at least 90% |
+
+The unit is one call and one endpoint, so a call that really asks for two addresses has two links. A call with the status `ambiguous` counts as not
+found. Given apart: how often the right endpoint is among its candidates, the links found among the calls whose method and path are right (that is the linker
+alone), and a table of the reasons given against those labelled.
+
+**The rate of wrong links is measured on the golden repositories too:** one isolated session gets every call of `tempo` and `openstudy` as file, line and quote and names
+the endpoint that answers it. Where it differs from the linker the code is read, and each such place is listed. `bucketwise` has no endpoints (no
+adapter for Express), so there is nothing to be wrong: all its calls must be `unmatched` with the reason `no_endpoints`.
+
+The goals stop nothing. When one is missed the kinds of errors are reported and the extractors stay as they are.
+
+### What the linker is allowed to know
+
+It reads the records of the contract (calls, endpoints, mounts, proxies) and never the name of a language, a framework or a client. A test gives it an adapter of an
+invented language that is in no list of the linker; its calls and endpoints must be linked without a change there. It says one of three things about a call:
+
+| Status | When |
+|---|---|
+| `matched` | the address the browser asks for leads to one endpoint, and every other address of the call to one or to none |
+| `ambiguous` | several endpoints fit equally well, or one fits only with a beginning of the path that no other call supports: they stay as candidates |
+| `unmatched` | with the reason `no_endpoints` (no adapter gives endpoints here), `external` (another server), `open` (the path is not known, with the reason of the call), `method` (the path exists for other methods) or `missing` (no endpoint has the path) |
+
+A fixed path goes before one with a parameter. Case does not count. Calls inside a wrapper, whose path is a parameter, are counted apart.
+
+### How far the links lead from the front end
+
+For each of the 45 golden questions the walk starts at the first `ui` place of `required`: in all of them the component or handler where the user begins. It
+follows resolved calls and references with what can run behind an interface, the link from a call to its endpoint (`matched` only), and the links of data.
+
+- Asked for are the required files of `service` (48) and `data` (57), for each repository, by file and by lines.
+- **Steps are counted from the endpoint, as in sprint 29, and step 0 is reported apart:** the file of the endpoint itself. How many questions reach the endpoint of
+  their `entry` from the front end, and in how many steps, is given beside it.
+- Any endpoint the front end leads to counts (a page that signs in after registering). How many there are, and how many files are reached
+  after each step, is given too: a walk that reaches everything says nothing.
+- Everything not reached gets one cause, found by reading the code, as in sprint 29.
+
+The golden set may be used to look for causes, so the numbers flatter the linker. It is a report without a goal; the owner decides about stage 2 with it.
+
+**Typed fields.** `this.repo.save()` in TypeScript leads to the class its type names, and through an interface or an abstract class to the class that implements it: to the
+one there is, or to all of them as candidates; classes of tests and mocks are no candidates for other code. Reported is how many of the 141 calls of
+`bucketwise` that are open today (`this.<field>.<method>()` with the reason `local`) reach a real class.
+
+### What must not change
+
+- **`CONTEXT_LINKS=names` stays the baseline:** with everything of stage 1 in place the contexts of the 45 golden questions must be **byte for byte** those of
+  `reports/eval/cross_stack/contexts.json`. The gain of stage 2 is counted against them.
+- **FastAPI and click:** 0 differences in search and context (`python -m coderag.eval.parity run`, compared with `data/out/s29/parity-after`, *same* as in sprint 22).
+  New facts are made while a project is linked and not while a file is read, so chunks, their facts and what is embedded stay as they are. Against a dump of the makers
+  from before the first change (`data/out/s30/makers-before`) **only the tables below may differ**, tables that are new in the graph must be empty for both, and
+  `rag index --dry-run` must have nothing to embed. *Any other difference:* its cause is looked for in the makers and on the golden sets only and the code is corrected;
+  nothing is indexed again to make it go away.
+- `heldout.jsonl` is used by the parity run only, `cross_stack_heldout.jsonl` not at all.
+
+| Repository | Tables that may differ | Why |
+|---|---|---|
+| FastAPI | `endpoints`, `mounts` | whole paths and prefixes of its own routers, mostly in its tests |
+| FastAPI | `meta`, `readers` | versions of schema, adapters and extractors |
+| click | `meta`, `readers` | the same; it has no router |
+
+### Stage 2: may the chain enter the context?
+
+**The way**, a value `chain` of `CONTEXT_LINKS`: it starts from the first 10 results and follows the links of the chain only (component, request, endpoint, service, data), upwards along
+the same links and never to callers in general. At a fork the question chooses, by the vectors already stored in the index and by words: no new embedding, no model. Table,
+entity and context class are ends, helpers called from many places are not walked through, and it takes at most 4 steps and 12 chunks. The budget of 8,000 tokens stays and is
+filled with the first 5 results, then at least one piece of the chain for each layer, then the rest. It is active only where the graph has calls of a front end.
+
+**Measured** are the contexts of the 45 golden questions against `names`. It **passes** when all of these hold:
+
+| | At least | `names` |
+|---|---:|---:|
+| 1a. full chains | **16 of 45** | 10 |
+| 1b. and the one-sided sign test over the questions whose full chain is gained or lost | **p ≤ 0.0167** | |
+| 2. connected chains | 24 of 45 | 20 |
+| 3. required files | 175 of 238 | 169 |
+| 4. required places by lines | 148 of 238 | 148 |
+| 5. each layer, by files and by lines | loses at most 1 | |
+
+**Both parts of 1 are needed.** 6 gained and none lost is p = 0.0156 and passes with 16. When one is lost 16 is not enough: 7 gained and 1 lost is p = 0.035, 8 and 1 is 0.0195;
+9 and 1 is 0.011, which makes 18. The bound is 0.05 divided by the three rounds.
+
+- **At most three rounds** are measured, each recorded with its numbers. Between them causes may be looked for on this golden set.
+- **Passed:** `chain` becomes the default, provisionally, until sprint 32 confirms it on the held-out set. **Not passed:** the default stays `names` and the
+  links stay in the graph.
+- A **control**, the same walk without a look at the question, is measured once. It shows what the question adds and cannot be chosen.
+- **The ceiling is 37 of 45** with these settings: `o07`, `o10` and `o11` need a `.sql` file, which is not in the context, and the chunks of the required places of `t08`, `t10`, `b04`, `b08` and
+  `b11` alone are over 8,000 tokens. Neither the budget nor the kinds of chunks change in this sprint.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.
