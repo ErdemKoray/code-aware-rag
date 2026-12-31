@@ -878,6 +878,13 @@ A label and a record belong together when they are in the same file and the line
   as **wrong** and is also reported as *among the candidates*.
 - *Left open:* found without an answer, with the reason that was given. *Dropped:* nothing was given.
 
+**How a record is read** (added when the measuring program was written, before the test set was measured):
+
+- The repositories are read as `rag index` reads them in the scope `all`, with their secrets masked. What the program does not read, or cannot parse after masking, counts as *dropped*.
+- A FastAPI route whose beginning is not known (`prefix_complete` false) does not say its whole path: it is *left open* with the reason `prefix`, also when the part it gives happens to be all of it.
+- The endpoint of a link is the lines of its record: the decorator, the attribute or the `Map...` call.
+- `python -m coderag.eval.links test` refuses to run twice, and to run on extractors that are not committed.
+
 | Link | Definition | Goal |
 |---|---|---:|
 | **Wrong links** | links of calls with the status `matched` that the label does not have, among all links of such calls | at most 2% |

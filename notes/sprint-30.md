@@ -106,6 +106,14 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 - İlk sayılar (ölçüm değil): tempo 65 çağrının 65'i, OpenStudy 63'ün 60'ı eşleşti (2 `open`, 1 `external`), bucketwise 32'nin 32'si `no_endpoints`. FastAPI ve click'te yalnız izin verilen tablolar değişti
   (FastAPI `endpoints` 0 → 1.031, `mounts` 0 → 113), yeni tablolar ikisinde de boş.
 
+**K20. Ölçüm, programın kendi okumasından geçiyor** (`coderag.eval.links`): kapsam `all`, sırlar maskeli. Çıkarıcıyı ham dosyada ölçmek daha iyi görünürdü ama kullanıcının aldığı bu değil. Üç şey çıktı:
+- **Maskeleyici bazı dosyalarda çöküyordu** (`"password = "` gibi, adın ardından yalnız boşluk gelen metin). 94 aday reponun yaklaşık 8'inde `rag index` baştan sona dururdu. Düzeltildi; maskelenen hiçbir
+  dosyanın sonucu değişmediği için sürümü artmadı.
+- **Maskeleyici f-string'deki `token={...}` ifadesini de sır sanıyor**, dosya geçerli Python olmaktan çıkıyor: 23.688 dosyada 29. OpenStudy'nin SQL etiketlerinden 3'ü bu yüzden düşüyor (47/50). Düzeltme
+  parça metnini değiştirir ve gömme ister; bütçe 0 olduğu için yol haritasına yazıldı.
+- **Başı bilinmeyen FastAPI route'u** tam yol söylemiyor sayılıyor (`prefix` nedeniyle açık), verdiği parça doğru olsa bile. Ölçümden önce eval/README.md'ye yazıldı.
+- Altın set: tempo 65/65, OpenStudy 60/62 bağ bulundu, 125 bağın hiçbiri yanlış değil. Bulunmayan ikisi, adresini çalışma anında sunucunun verdiği imzalı URL'ler.
+
 **Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
 çalıştırılıyor, bir daha olursa yeri görülecek.
 
@@ -128,3 +136,4 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 | `eb4cdb6` | SQL metnini okuyan, dilden bağımsız çözümleyici (K18) |
 | `3f28c68` | Python projelerinin SQL'inden tablo ve işlem |
 | `3c3fbed` | TypeScript projelerinin SQL'inden tablo ve işlem |
+| `e741cc5` | Bağlar grafta (şema 5), kapsam raporunda, CLI ve API'de (K19) |

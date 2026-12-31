@@ -2,12 +2,17 @@
 as the rule in eval/README.md says."""
 
 import json
+from pathlib import Path
 
 import pytest
+from test_graph_api_links import SHOP
 
+from coderag.adapters.registry import link_all
+from coderag.eval import links
 from coderag.eval.links import (
     CALL,
     CLONES,
+    ENDPOINT,
     LIKELY_SQL,
     REVISIONS,
     SAMPLE,
@@ -15,18 +20,24 @@ from coderag.eval.links import (
     SQL,
     Found,
     Label,
+    Measured,
+    compare,
     concept_of,
     file_of,
+    found_in,
     load_labels,
     load_sample,
     misplaced,
     parse_label,
+    record,
+    render,
     sample_of,
     save_labels,
     score,
     score_links,
 )
-from coderag.graph.build import repository_revision
+from coderag.graph.api_links import CallReport
+from coderag.graph.build import read_repository, repository_revision
 
 FILES = [
     (name, concept)
@@ -232,3 +243,107 @@ def test_nothing_is_no_rate() -> None:
     assert one.wrong_rate is None
     assert one.recall is None
     assert CALL in SETS["test"]
+
+
+# --- from a repository to a report ----------------------------------------------------------------
+
+SERVER = (
+    SHOP["server/main.py"]
+    + """
+
+lost = APIRouter()
+
+
+@lost.get("/lost")
+def nobody_includes_it():
+    db.execute("DELETE FROM users")
+"""
+)
+
+
+@pytest.fixture
+def records(tmp_path) -> list[Found]:
+    for path, text in {**SHOP, "server/main.py": SERVER}.items():
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8", newline="\n")
+    files = read_repository(tmp_path, 500_000, 4_000, "all")
+    facts = link_all([file.reading for file in files]).facts
+    return found_in(facts, (file.path for file in files if file.is_test))
+
+
+def test_the_records_of_a_repository(records) -> None:
+    calls = {one.start: one for one in records if one.concept == CALL}
+    assert set(calls) == {2, *range(5, 11)}  # not the call of the test
+    user = calls[6]
+    assert user.says == ("GET", "/api/users/{}", None) and user.status == "matched"
+    assert user.links == (("server/main.py", 11, 11),)
+    assert calls[10].others == (("GET", "/api/people", None),)
+    assert (calls[2].open, calls[8].reason) == ("parameter", "missing")
+    served = {
+        one.says[2]: (one.kind, one.says[1], one.open) for one in records if one.concept == ENDPOINT
+    }
+    assert served == {
+        "every_user": ("endpoint", "/api/users", None),
+        "one_user": ("endpoint", "/api/users/{}", None),
+        "nobody_includes_it": ("unserved", "/lost", "prefix"),  # its whole path is not known
+    }
+    assert [(one.says, one.kind) for one in records if one.concept == SQL] == [
+        (("delete", "users", None), "sql")
+    ]
+
+
+def test_the_report_and_its_numbers(records) -> None:
+    def labelled(file: str, line: int, kind: str, *says: str | None, **more: object) -> Label:
+        said = (*says, *(None,) * (3 - len(says)))
+        return Label(concept_of(kind), file, line, "quoted", kind, said, "shop-pulse", **more)  # type: ignore[arg-type]
+
+    web, server = "web/src/api.ts", "server/main.py"
+    labels = [
+        labelled(web, 5, "call", "GET", "/api/users", endpoints=((server, 6),)),
+        labelled(web, 6, "call", "GET", "/api/users/{}", endpoints=((server, 6),)),  # another one
+        labelled(web, 9, "call", "GET", "/repos/a/b", why="external"),
+        labelled(server, 6, "endpoint", "GET", "/api/users", "every_user"),
+        labelled(server, 11, "endpoint", "GET", "/api/users/{}", "one_user"),
+        labelled(server, 25, "sql", "delete", "users"),
+    ]
+    scores, said = compare("test", "shop-pulse", labels, records, drawn=[server])
+    assert said is not None and (said.given, said.wrong, said.labelled, said.found) == (3, 2, 2, 1)
+    assert scores[ENDPOINT].precision == scores[ENDPOINT].recall == 1
+    assert (
+        scores[SQL].right == 1
+        and compare("test", "shop-pulse", labels, records, [])[0][SQL].right == 0
+    )
+
+    calls = {"shop-pulse": CallReport(6, 3, 0, 3, {"external": 1, "missing": 2}, 1, 1)}
+    made = Measured(
+        {c: {"shop-pulse": one} for c, one in scores.items()}, {"shop-pulse": said}, calls
+    )
+    sample = {"shop-pulse": {"likely": {"files": 1, "drawn": [server]}}}
+    text = render("test", made, sample, "abc1234")
+    assert "Reached: 66.7% wrong, 50.0% found" in text
+    assert (
+        "`web/src/api.ts:6` | wrong link | server/main.py:6 | matched (server/main.py:11)" in text
+    )
+    assert "| shop-pulse | 6 | 3/6 (50%) | 0 | 1 | 2 | 1 |" in text
+    assert "Weighted by the size of the strata: precision 100.0%, recall 100.0%." in text
+    kept = json.loads(json.dumps(record(made, "abc1234")))
+    assert kept["links"]["shop-pulse"]["said"]["external -> unmatched: external"] == 1
+    assert len(kept["links"]["shop-pulse"]["errors"]) == 2
+
+
+def test_the_test_set_is_measured_once(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(links, "REPORTS", tmp_path)
+    monkeypatch.setattr(links, "measure", lambda name: Measured())
+    changed = ["M src/x.py"]
+    monkeypatch.setattr(links, "_git", lambda *words: changed[0] if words[0] == "status" else "abc")
+    assert links.main(["test"]) == 1 and "commit the extractors first" in capsys.readouterr().err
+    changed[0] = ""
+    assert links.main(["test"]) == 0
+    assert "as of `abc`" in (tmp_path / "test.md").read_text(encoding="utf-8")
+    assert json.loads((tmp_path / "test.json").read_text(encoding="utf-8"))["revision"] == "abc"
+    assert links.main(["test"]) == 1 and "measured once" in capsys.readouterr().err
+
+    assert links.main(["development"]) == 0  # printed only
+    assert [file.name for file in tmp_path.iterdir()] == ["test.json", "test.md"]
+    assert links.main(["golden", "--write"]) == 0 and Path(tmp_path / "golden.md").is_file()

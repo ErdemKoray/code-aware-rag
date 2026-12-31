@@ -68,6 +68,8 @@ geçirilir.
   - **5 soru 8.000 token'a sığmıyor:** `t08`, `t10`, `b04`, `b08`, `b11`. Zorunlu yerlerin parçaları tek başına bütçeyi aşıyor.
   - S30 bütçeyi büyütmedi ve bölüm koleksiyonunu eklemedi (sahibinin kararı). S31'in izleyicisi bu soruları birden çok adımda okuyarak
     aşabilir; S32'nin hedefi tavanı hesaba katmalı.
+- **Bir sonraki yeniden gömmede — maskeleyici ve f-string:** `f"...?token={quote(x)}"` içindeki `{...}` sır sanılıyor ve değiştiriliyor; dosya geçerli Python olmaktan çıkıyor, o dosyada
+  hiçbir çıkarıcı çalışmıyor. S30'da sayıldı: 23.688 Python dosyasında 29 (OpenStudy'de bir dosya). Düzeltme o dosyaların parça metnini değiştirir ve gömme ister; S30'un Voyage bütçesi 0 olduğu için ertelendi.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.
