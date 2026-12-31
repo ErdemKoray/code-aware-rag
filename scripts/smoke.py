@@ -193,12 +193,18 @@ def check_jobs() -> None:
     job_id = submit("eval")
     container = stand_in("hang", detached=True)
     deadline = time.monotonic() + 120
-    while job_of("eval", job_id)["done"] < GROUP and time.monotonic() < deadline:
+    job = job_of("eval", job_id)
+    while job["done"] < GROUP and job["state"] != "failed" and time.monotonic() < deadline:
         time.sleep(0.5)
+        job = job_of("eval", job_id)
+    last = f"{job['state']}, {job['done']} of {job['total']}, {job['error']}"
     subprocess.run(["docker", "kill", container], check=True, capture_output=True)
     subprocess.run(["docker", "rm", container], check=True, capture_output=True)
     job = job_of("eval", job_id)
-    expect(job["state"] == "running" and job["done"] == GROUP, "a worker is killed in mid-job")
+    expect(
+        job["state"] == "running" and job["done"] == GROUP,
+        f"a worker is killed in mid-job ({last})",
+    )
     time.sleep(6)  # the stand-in's lease
     stand_in("drain")
     job = job_of("eval", job_id)
@@ -220,6 +226,8 @@ def main() -> int:
         check_jobs()
     except Exception as error:
         print(f"the smoke test failed: {type(error).__name__}: {error}", file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS"):  # shown beside the run, without opening its log
+            print(f"::error title=smoke test::{type(error).__name__}: {error}", flush=True)
         subprocess.run(
             ["docker", "compose", "-p", PROJECT, *FILES, "logs", "--tail", "60"],
             cwd=ROOT,
