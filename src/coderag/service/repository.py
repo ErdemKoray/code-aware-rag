@@ -31,7 +31,7 @@ from coderag.coverage import FileCoverage, Tier, cover
 from coderag.embed.base import Embedder
 from coderag.embed.text import embedding_text
 from coderag.embed.tokens import estimate_tokens
-from coderag.graph.build import SourceFile, read_masked, read_repository
+from coderag.graph.build import SourceFile, read_configs, read_masked, read_repository
 from coderag.index.pipeline import select_chunks
 from coderag.index.store import ChunkStore
 from coderag.repos import Registry
@@ -180,7 +180,7 @@ def _read_all(
     code = sorted([*of_tier[Tier.CODE], *of_tier[Tier.BASIC]], key=lambda file: file.path)
     sources = Sources(
         root,
-        code,
+        code + read_configs(root, entries),
         select_chunks(code, include_tests=include_tests),
         chunks(of_tier[Tier.DOCS]),
         coverage,

@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import ClassVar, Self
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 MODULE = "<module>"  # the qualified name of the symbol that owns the module-level code of a file
 
 # How a name was resolved. The first four are answers, the others say why there is none.
@@ -95,6 +95,7 @@ class Symbol:
     docstring: str | None = None
     decorators: tuple[str, ...] = ()
     chunk_id: str | None = None
+    held_in: str | None = None  # the chunk it stands in, when it has none of its own (since 1.2)
 
     @property
     def name(self) -> str:
@@ -124,11 +125,13 @@ class Import:
 class ReferenceKind(StrEnum):
     CALL = "call"
     BASE = "base"
+    PASSED = "passed"  # a function given to something else by its name: `queryFn: getUsers` (1.2)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reference:
-    """A name used by a symbol: something it calls, or a base of a class."""
+    """A name used by a symbol: something it calls or passes on, or a base of a
+    class."""
 
     kind: ReferenceKind
     owner: str  # the id of the symbol
@@ -201,6 +204,8 @@ class Concept(StrEnum):
     BINDING = "binding"
     DATA_ACCESS = "data_access"
     MOUNT = "mount"  # a helper of endpoints and API calls: a prefix for everything on a group
+    UI_UNIT = "ui_unit"  # since 1.2
+    UI_ROUTE = "ui_route"  # since 1.2
 
 
 class Confidence(StrEnum):
@@ -212,6 +217,11 @@ class Confidence(StrEnum):
 class Role(StrEnum):
     REQUIRE = "require"  # the owner asks for it
     PROVIDE = "provide"  # it is registered as a supplier
+
+
+class UiRole(StrEnum):
+    COMPONENT = "component"
+    HOOK = "hook"
 
 
 class Operation(StrEnum):
@@ -294,8 +304,11 @@ class ApiCall(Fact):
     method: str | None = None  # None when it cannot be read
     path: UrlPath | None = None  # None when the URL is computed
     host: str | None = None
-    base: Ref | None = None  # the client object that may add a prefix
+    base: Ref | None = None  # the client object or the function of the project it goes through
     request_type: Ref | None = None
+    # Since 1.2. False: a base that is not written may stand before the path; None: not said.
+    prefix_complete: bool | None = None
+    open: str | None = None  # why there is no path: "parameter", "computed", ...
 
     def __post_init__(self) -> None:
         if self.method is not None:
@@ -337,6 +350,34 @@ class Mount(Fact):
     prefix: UrlPath
     target: Ref  # what gets the prefix
     group: Ref | None = None  # what it is mounted on
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UiUnit(Fact):
+    """A definition that makes a part of the user interface, or that such a part is made with."""
+
+    concept: ClassVar[Concept] = Concept.UI_UNIT
+
+    name: str
+    role: UiRole
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UiRoute(Fact):
+    """An address of the front end and what is shown there."""
+
+    concept: ClassVar[Concept] = Concept.UI_ROUTE
+
+    path: UrlPath
+    component: Ref | None = None  # None: only what stands around the routes below it
+
+
+def final_calls(facts: Iterable[Fact]) -> list[ApiCall]:
+    """The API calls without those that another one says better: a call whose URL needs a second
+    file is given as it is written and, derived from that, as the project shows it."""
+    calls = [fact for fact in facts if isinstance(fact, ApiCall)]
+    better = {(source, call.location) for call in calls for source in call.derived_from}
+    return [call for call in calls if (call.id, call.location) not in better]
 
 
 @dataclass(frozen=True, slots=True)

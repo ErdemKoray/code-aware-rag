@@ -14,7 +14,7 @@ An adapter written for a language takes its files before these readers see them
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import PurePosixPath
 
@@ -49,7 +49,17 @@ VARIABLE = "variable"  # $f()
 OWN = "own"  # p.f() in Go, where p is the receiver of the method
 
 
+@dataclass(frozen=True, slots=True)
+class BasicFile:
+    """A file as the basic reader parsed it, for an adapter that builds on it."""
+
+    root: Node
+    definitions: tuple[Definition, ...]  # those that are symbols: the symbols after the first
+    reading: FileReading
+
+
 class BasicAdapter:
+    # The adapter for TypeScript has its chunks from here: raise its version with this one.
     version = 1
     contract = "1.1"
     extractors: tuple[Extractor, ...] = ()
@@ -64,6 +74,9 @@ class BasicAdapter:
         return PurePosixPath(path).suffix.lower() in self.spec.suffixes
 
     def read(self, source: bytes, path: str, options: ReadOptions) -> FileReading:
+        return self.parse(source, path, options).reading
+
+    def parse(self, source: bytes, path: str, options: ReadOptions) -> BasicFile:
         suffix = PurePosixPath(path).suffix.lower()
         grammar = grammar_of(SPECS.index(self.spec), self.spec.suffixes[suffix])
         root = Parser(grammar.language).parse(source).root_node
@@ -73,13 +86,14 @@ class BasicAdapter:
         receivers = _receivers(definitions, symbols[1:])
         names = _Names(self.spec, grammar, root, symbols, receivers)
         references = names.references(units.definitions)
-        return FileReading(
+        reading = FileReading(
             path=path,
             adapter=self.name,
             chunks=_with_calls(units.chunks, references),
             symbols=symbols,
             references=references,
         )
+        return BasicFile(root, tuple(definitions), reading)
 
     def link(self, project: Project) -> Links:
         readings = sorted(project.readings, key=lambda reading: reading.path)
@@ -134,9 +148,9 @@ def _receivers(definitions: Sequence[Definition], symbols: Sequence[Symbol]) -> 
     """What the methods of Go call the object they are called on, by the id of the method."""
     found = {}
     for definition, symbol in zip(definitions, symbols, strict=True):
-        written = definition.node.child_by_field_name("receiver")
-        if written is not None and written.type == "parameter_list" and written.named_children:
-            name = written.named_children[0].child_by_field_name("name")
+        held = definition.node.child_by_field_name("receiver")
+        if held is not None and held.type == "parameter_list" and held.named_children:
+            name = held.named_children[0].child_by_field_name("name")
             if name is not None:
                 found[symbol.id] = text_of(name)
     return found
@@ -165,7 +179,7 @@ def _with_calls(chunks: Sequence[Chunk], references: Sequence[Reference]) -> tup
 # --- names as they are written --------------------------------------------------------------------
 
 
-def _written(node: Node) -> str:
+def written(node: Node) -> str:
     """A name on one line, with "." for whatever the language puts between its parts."""
     text = "".join(text_of(node).split())
     previous = None
@@ -223,16 +237,16 @@ class _Names:
                 found.append((node, *self._callee(node)))
             elif "method" in captured:
                 receiver, method = captured["receiver"][0], captured["method"][0]
-                before, after = _written(receiver), _written(method)
+                before, after = written(receiver), written(method)
                 hint = MEMBER if _DOTTED.fullmatch(before) else CHAINED
                 if self._spec.language == "ruby" and after == "new":
                     found.append((method, before, NEW))
                 else:
                     found.append((method, f"{before}.{after}", hint))
             elif "new" in captured:
-                found.append((captured["new"][0], _written(captured["new"][0]), NEW))
+                found.append((captured["new"][0], written(captured["new"][0]), NEW))
             elif "element" in captured:  # <Card />; a lower case name is a tag of HTML
-                name = _written(captured["element"][0])
+                name = written(captured["element"][0])
                 if name[:1].isupper():
                     found.append(
                         (captured["element"][0], name, BARE if "." not in name else MEMBER)
@@ -262,7 +276,7 @@ class _Names:
         return list(made.values())
 
     def _callee(self, node: Node) -> tuple[str, str]:
-        text = _written(node)
+        text = written(node)
         if text_of(node).startswith("$"):
             return text, VARIABLE
         if _DOTTED.fullmatch(text) is None:

@@ -16,7 +16,11 @@ from coderag.adapters.records import (
     Role,
     Symbol,
     SymbolKind,
+    UiRole,
+    UiRoute,
+    UiUnit,
     UrlPath,
+    final_calls,
     number_facts,
     symbol_id,
 )
@@ -157,3 +161,28 @@ def test_equal_facts_are_numbered_in_order_and_past_the_ids_that_are_taken():
     (third,) = number_facts([endpoint()], taken=[first.id, second.id])
     assert third.id == f"{first.id}-3"
     assert replace(third, id="") == endpoint()
+
+
+def call(line: int, path: str | None, **more) -> ApiCall:
+    written = {"framework": "axios", "confidence": Confidence.MEDIUM, "client": "axios"}
+    url = UrlPath.of(path) if path is not None else None
+    return ApiCall(location=Location("a.ts", line, line), path=url, **written, **more)
+
+
+def test_a_call_completed_from_another_file_stands_for_the_one_that_is_written():
+    written = call(4, "/users", id="api_call:1", base=Ref("api"))
+    whole = call(4, "/api/users", id="api_call:2", derived_from=("api_call:1", "mount:1"))
+    wrapper = call(9, None, id="api_call:3", open="parameter")
+    through = call(20, "/debts", id="api_call:4", derived_from=("api_call:3",))
+
+    assert final_calls([endpoint(), written, whole, wrapper, through]) == [whole, wrapper, through]
+
+
+def test_what_a_front_end_makes_has_concepts_of_its_own():
+    place = {"location": Location("a.tsx", 1, 5), "framework": "react"}
+    card = UiUnit(**place, confidence=Confidence.HIGH, name="Card", role=UiRole.COMPONENT)
+    route = UiRoute(**place, confidence=Confidence.HIGH, path=UrlPath.of("/u/{id}"))
+
+    assert [fact.concept for fact in (card, route)] == ["ui_unit", "ui_route"]
+    assert card.says() == ("react", "name=Card", "role=component")
+    assert route.says() == ("react", "path=/u/{id}")  # no component, so it says nothing of one

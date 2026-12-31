@@ -15,7 +15,7 @@ from typer.testing import CliRunner
 
 from coderag import cli, redact, triage
 from coderag.adapters import registry as readers
-from coderag.adapters.registry import MARKDOWN, PYTHON, Layer, reader_for
+from coderag.adapters.registry import MARKDOWN, PYTHON, TYPESCRIPT, Layer, reader_for
 from coderag.api.app import create_app
 from coderag.config import Settings
 from coderag.coverage import FileCoverage, Tier, cover
@@ -255,7 +255,8 @@ def test_a_generic_reader_never_takes_a_file_from_an_adapter(monkeypatch) -> Non
               for layer, all_ in readers._LAYERS]  # fmt: skip
     monkeypatch.setattr(readers, "_LAYERS", tuple(layers))
     assert reader_for("a.py") == (Layer.ADAPTER, PYTHON)
-    assert reader_for("a.ts")[0] is Layer.BASIC
+    assert reader_for("a.ts") == (Layer.ADAPTER, TYPESCRIPT)
+    assert reader_for("a.go")[0] is Layer.BASIC
 
 
 def test_python_is_read_as_before_in_the_wide_scope(source) -> None:

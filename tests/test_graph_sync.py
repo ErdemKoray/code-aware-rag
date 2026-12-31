@@ -162,3 +162,31 @@ def test_looking_at_the_difference_changes_nothing(root, tmp_path):
 
     assert (result.status, result.files_removed) == ("rebuilt", 1)
     assert db.read_bytes() == before
+
+
+def test_another_alias_in_the_configuration_builds_the_graph_again(tmp_path):
+    root, db = tmp_path / "web", tmp_path / "g.sqlite"
+    for folder in ("old", "new"):
+        (root / folder).mkdir(parents=True)
+        (root / folder / "api.ts").write_text("export function load() {}\n")
+    (root / "main.ts").write_text('import { load } from "@/api";\nload();\n')
+
+    def aliased(folder):
+        text = f'{{"compilerOptions": {{"paths": {{"@/*": ["./{folder}/*"]}}}}}}'
+        (root / "tsconfig.json").write_text(text)
+        return read_repository(root, *SIZES, "all")
+
+    query = (
+        "SELECT f.path FROM calls c JOIN symbols s ON s.id = c.target_id"
+        " JOIN files f ON f.id = s.file_id"
+    )
+    sync_graph(aliased("old"), db)
+    assert rows(db, query) == [("old/api.ts",)]
+    assert sync_graph(aliased("old"), db).status == "unchanged"
+
+    result = sync_graph(aliased("new"), db)
+
+    assert (result.status, result.files_changed) == ("rebuilt", 1)
+    assert rows(db, query) == [("new/api.ts",)]
+    assert rows(db, "SELECT path FROM config_files") == [("tsconfig.json",)]
+    assert ("tsconfig.json",) not in rows(db, "SELECT path FROM files")

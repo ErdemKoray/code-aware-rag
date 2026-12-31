@@ -58,3 +58,13 @@ def test_a_missing_file_and_an_empty_dump_are_differences(tmp_path: Path) -> Non
 
     assert compare(tmp_path / "a", tmp_path / "b")[1] == ["graph.calls.jsonl: only in one dump"]
     assert compare(tmp_path / "x", tmp_path / "y")[1]
+
+
+def test_a_new_table_with_nothing_in_it_is_not_a_difference(tmp_path: Path) -> None:
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "graph.calls.jsonl").write_text("[1]\n", encoding="utf-8")
+    (tmp_path / "b/graph.new.jsonl").write_text("", encoding="utf-8")
+    assert compare(tmp_path / "a", tmp_path / "b")[1] == []
+    (tmp_path / "b/graph.new.jsonl").write_text("[1]\n", encoding="utf-8")
+    assert compare(tmp_path / "a", tmp_path / "b")[1] == ["graph.new.jsonl: only in one dump"]

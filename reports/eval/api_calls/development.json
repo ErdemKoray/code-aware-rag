@@ -1,0 +1,81 @@
+{
+ "tempo": {
+  "right": 65,
+  "named": 65,
+  "wanted": 65,
+  "method_right": 65,
+  "path_right": 65,
+  "both_named": 65,
+  "left_open": 0,
+  "dropped": 0,
+  "pathless": {
+   "wrapper: without a path": 1
+  },
+  "errors": []
+ },
+ "openstudy": {
+  "right": 60,
+  "named": 61,
+  "wanted": 61,
+  "method_right": 61,
+  "path_right": 60,
+  "both_named": 61,
+  "left_open": 0,
+  "dropped": 0,
+  "pathless": {
+   "call: without a path": 2,
+   "wrapper: without a path": 5
+  },
+  "errors": [
+   {
+    "kind": "wrong path",
+    "label": {
+     "file": "web/src/routes/landing.tsx",
+     "line": 156,
+     "quote": "fetch(`https://api.github.com/repos/${GH_REPO}`)",
+     "kind": "call",
+     "method": "GET",
+     "path": "/repos/{}",
+     "host": "https://api.github.com",
+     "repo": "openstudy"
+    },
+    "extracted": {
+     "file": "web/src/routes/landing.tsx",
+     "start": 156,
+     "end": 156,
+     "method": "GET",
+     "path": "/repos/openstudy-dev/OpenStudy",
+     "client": "fetch"
+    }
+   }
+  ]
+ },
+ "bucketwise": {
+  "right": 32,
+  "named": 32,
+  "wanted": 32,
+  "method_right": 32,
+  "path_right": 32,
+  "both_named": 32,
+  "left_open": 0,
+  "dropped": 0,
+  "pathless": {
+   "wrapper: without a path": 3
+  },
+  "errors": []
+ },
+ "booklogr": {
+  "right": 46,
+  "named": 46,
+  "wanted": 46,
+  "method_right": 46,
+  "path_right": 46,
+  "both_named": 46,
+  "left_open": 0,
+  "dropped": 0,
+  "pathless": {
+   "call: without a path": 1
+  },
+  "errors": []
+ }
+}

@@ -137,7 +137,7 @@ from coderag.rerank.voyage import VoyageReranker
 from coderag.scan import ScanResult, scan
 from coderag.service.engine import Engine
 from coderag.service.errors import ServiceError
-from coderag.service.indexing import IndexRefused, plan_dry_run, run_index
+from coderag.service.indexing import IndexRefused, code_files, plan_dry_run, run_index
 from coderag.service.queue import Job, JobBusy, Lost, Queue
 from coderag.service.repository import (
     Sources,
@@ -664,7 +664,9 @@ def _dry_run(settings: Settings, sources: Sources, recreate: bool) -> None:
     report = planned.code
     plan, reconciled = report.plan, report.reconciled
     files, chunks = sources.files, sources.code
-    typer.echo(f"Dry run: {len(chunks)} chunks from {len(files)} files; nothing was changed.")
+    typer.echo(
+        f"Dry run: {len(chunks)} chunks from {code_files(files)} files; nothing was changed."
+    )
     for line in _plan_lines(plan):
         typer.echo(line)
     adopted = len(reconciled.adopt)
@@ -806,7 +808,7 @@ def index(
         return
     embedder = _open_embedder(settings)
     typer.echo(
-        f"{len(chunks)} chunks from {len(files)} files"
+        f"{len(chunks)} chunks from {code_files(files)} files"
         f"{' (tests left out)' if no_tests else ''}; model {embedder.model}"
     )
     if sources.documents:
@@ -1202,6 +1204,7 @@ def _context_params(
                 if no_expand
                 else (per_result if per_result is not None else settings.context_expand_per_result),
                 fill_to=fill if fill is not None else settings.context_fill_results,
+                links=settings.context_links,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )
@@ -1960,7 +1963,9 @@ def migrate_sparse(
     try:
         old = open_source(client, source)
         new = ChunkStore(client, target_name, old.dim, old.model)
-        typer.echo(f"{len(chunks)} chunks from {len(files)} files; {source!r} -> {target_name!r}")
+        typer.echo(
+            f"{len(chunks)} chunks from {code_files(files)} files; {source!r} -> {target_name!r}"
+        )
         if not verify_only:
 
             def progress(done: int, total: int) -> None:
@@ -2417,6 +2422,7 @@ def eval_context(
                 per_result=per_result
                 if per_result is not None
                 else settings.context_expand_per_result,
+                links=settings.context_links,
             ),
             budget=budget if budget is not None else settings.context_token_budget,
         )

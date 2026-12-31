@@ -26,6 +26,7 @@ class ContextParams:
                 seeds=settings.context_seed_results,
                 per_result=settings.context_expand_per_result,
                 fill_to=settings.context_fill_results,
+                links=settings.context_links,
             ),
             budget=settings.context_token_budget,
         )

@@ -1,0 +1,613 @@
+"""The adapter of TypeScript and JavaScript (S28): the contract, and what it reads and ties."""
+
+import pytest
+from adapter_contract import OPTIONS, AdapterContract
+
+from coderag.adapters.basic.adapter import BASIC
+from coderag.adapters.contract import Project
+from coderag.adapters.records import ApiCall, Mount, UiRoute, UiUnit, final_calls
+from coderag.adapters.registry import (
+    TYPESCRIPT,
+    Layer,
+    adapter_for,
+    config_reading,
+    link_all,
+    projects_of,
+    reader_for,
+)
+from coderag.adapters.typescript.adapter import TypeScriptAdapter
+from coderag.adapters.typescript.modules import Modules, read_json
+from coderag.adapters.typescript.routes import next_path, url_path
+
+CLIENT = """import axios from "axios";
+import { API_URL } from "./config";
+
+export const http = axios.create({ baseURL: API_URL });
+export const local = axios.create({ baseURL: "/local" });
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const answer = await fetch(`${API_URL}${path}`, { ...init, credentials: "include" });
+  return answer.json();
+}
+"""
+API = """import { http, request } from "./client";
+
+export interface User extends Named { id: string }
+interface Named { name: string }
+
+export const users = {
+  list: () => http.get<User[]>("/users"),
+  one: (id: string) => request<User>(`/users/${id}`),
+  async save(id: string | null, user: User) {
+    const url = id ? `/users/${id}` : "/users";
+    const method = id ? "PUT" : "POST";
+    return request<User>(url, { method, body: JSON.stringify(user) });
+  },
+};
+
+export function useUsers() {
+  return { users, reload: users.list, missing: gone.there };
+}
+"""
+PAGE = """import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useUsers, users } from "@/api/users";
+import { nowhere } from "./nowhere";
+
+/** One line of the list. */
+function Row({ user }) {
+  return <li>{user.name}</li>;
+}
+
+export default function UserList({ onPick }: { onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { reload } = useUsers();
+  const answer = useQuery({ queryKey: ["users"], queryFn: users.list });
+  useEffect(() => {
+    reload();
+    fetch("/health");
+    nowhere();
+    onPick("1");
+    setOpen(true);
+    window.scrollTo(0, 0);
+  }, [reload, onPick]);
+  return (
+    <ul>
+      {answer.data.map((user) => (
+        <Row key={user.id} user={user} onClick={() => users.save(null, user)} />
+      ))}
+    </ul>
+  );
+}
+"""
+APP = """import { lazy } from "react";
+import { Route, Routes } from "react-router-dom";
+import { widget } from "./widget";
+
+const Users = lazy(() => import("@/pages/UserList"));
+
+export const App = () => (
+  <Routes>
+    <Route path="/users" element={<Users />}>
+      <Route path=":id" element={<Missing />} />
+    </Route>
+  </Routes>
+);
+
+export const load = (name) => widget.get("/widgets/" + name);
+"""
+SAMPLE = {
+    "web/src/api/config.ts": 'export const API_URL = import.meta.env.API || "http://localhost:5000/api";\n',
+    "web/src/api/client.ts": CLIENT,
+    "web/src/api/users.ts": API,
+    "web/src/pages/UserList.tsx": PAGE,
+    "web/src/App.jsx": APP,
+}
+
+AXIOS = 'import axios from "axios";\n'
+
+
+def read(files, configs=None):
+    readings = [TYPESCRIPT.read(text.encode(), path, OPTIONS) for path, text in files.items()]
+    return [*readings, *(config_reading(p, t.encode()) for p, t in (configs or {}).items())]
+
+
+def linked(files, configs=None):
+    return link_all(read(files, configs))
+
+
+def calls(files):
+    """(line, method, path, host) of the calls that count."""
+    return [
+        (c.location.start_line, c.method, c.path and c.path.template, c.host)
+        for c in final_calls(linked(files).facts)
+    ]
+
+
+def one_call(source):
+    return calls({"a.ts": source})[-1][1:]
+
+
+class TestTypeScript(AdapterContract):
+    make = TypeScriptAdapter
+    files = SAMPLE
+    edit = (
+        "web/src/api/config.ts",
+        'export const API_URL = "http://localhost:5000/v2";\n',
+    )
+    derives = True
+
+
+# --- its place among the readers ------------------------------------------------------------------
+
+
+def test_it_reads_the_wide_scope_and_never_the_narrow_one():
+    for path in ("a.ts", "b.tsx", "c.js", "d.jsx", "e.mjs", "f.cts"):
+        assert reader_for(path) == (Layer.ADAPTER, TYPESCRIPT)
+        assert adapter_for(path) is None
+    assert reader_for("a.vue")[0] is Layer.SECTIONS
+
+
+@pytest.mark.parametrize("path", SAMPLE)
+def test_the_chunks_are_those_of_the_basic_reader(path):
+    source = SAMPLE[path].encode()
+    basic = next(reader for reader in BASIC if reader.claims(path)).read(source, path, OPTIONS)
+    reading = TYPESCRIPT.read(source, path, OPTIONS)
+
+    plain = [{**dict_of(chunk), "facts": ()} for chunk in reading.chunks]
+    assert plain == [dict_of(chunk) for chunk in basic.chunks]
+    kept = reading.notes["basic"]
+    assert (kept.symbols, kept.references) == (basic.symbols, basic.references)
+    assert reading.symbols[: len(basic.symbols)] == basic.symbols
+
+
+def dict_of(chunk):
+    return {name: getattr(chunk, name) for name in type(chunk).__slots__}
+
+
+# --- symbols and names ----------------------------------------------------------------------------
+
+
+def test_the_functions_of_an_object_are_symbols_that_stand_in_the_chunk_around_them():
+    reading = TYPESCRIPT.read(API.encode(), "a.ts", OPTIONS)
+    held = {s.qualname: s for s in reading.symbols if s.held_in is not None}
+
+    assert list(held) == ["users.list", "users.one", "users.save"]
+    save = held["users.save"]
+    assert (save.start_line, save.end_line, save.chunk_id) == (9, 13, None)
+    around = next(chunk for chunk in reading.chunks if chunk.id == save.held_in)
+    assert around.start_line <= 9 <= around.end_line and around.qualname is None
+
+
+def ends(files, configs=None):
+    """{(file::owner, text): where it leads} of the calls and of what is passed on."""
+    return {
+        (r.owner.rpartition("/")[2], r.text): r.ref.target.rpartition("/")[2]
+        if r.ref.target
+        else r.ref.external or r.ref.resolution
+        for r in linked(files, configs).references
+    }
+
+
+def test_a_name_leads_through_imports_hooks_and_objects():
+    config = {
+        "web/package.json": '{"name": "web"}',
+        "web/tsconfig.json": '{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}',
+    }
+    found = ends(SAMPLE, config)
+    page = "UserList.tsx::UserList"
+
+    assert found[page, "useUsers"] == "users.ts::useUsers"
+    assert found[page, "reload"] == "users.ts::users.list"  # through what the hook returns
+    assert found[page, "users.list"] == "users.ts::users.list"  # handed to useQuery
+    assert found[page, "users.save"] == "users.ts::users.save"
+    assert found[page, "Row"] == "UserList.tsx::Row"
+    assert found[page, "useQuery"] == "@tanstack/react-query.useQuery"
+    assert found[page, "nowhere"] == "import"
+    assert found[page, "onPick"] == "local"
+    assert found[page, "setOpen"] == "other"
+    assert found[page, "window.scrollTo"] == found[page, "fetch"] == "builtin"
+    assert found["App.jsx::App", "Users"] == page  # lazy(() => import(...))
+    assert found["users.ts::users.list", "http.get"] == "axios.get"
+    assert found["users.ts::User", "Named"] == "users.ts::Named"
+
+
+def test_a_name_leads_through_re_exports_classes_and_commonjs():
+    files = {
+        "lib/index.ts": 'export * from "./a";\nexport { b as c } from "./b";\n'
+        'export { default as Store } from "./store";\n',
+        "lib/a.ts": "export function a() {}\n",
+        "lib/b.ts": "export const b = () => 1;\n",
+        "lib/store.ts": "class Base {\n  open() {}\n  shut() {}\n}\n"
+        "export default class Store extends Base {\n  load() { return this.open(); }\n}\n",
+        "lib/old.js": 'const x = require("./plain");\nfunction run() { x.go(); }\n',
+        "lib/plain.js": "function go() {}\nmodule.exports = { go };\n",
+        "use.ts": 'import * as lib from "./lib";\nimport { c, Store } from "./lib";\n'
+        "function use() { lib.a(); c(); const s = new Store(); s.load(); s.open(); }\n",
+    }
+    found = ends(files)
+
+    assert found["use.ts::use", "lib.a"] == "a.ts::a"
+    assert found["use.ts::use", "c"] == "b.ts::b"
+    assert found["use.ts::use", "Store"] == "store.ts::Store"
+    assert found["use.ts::use", "s.load"] == "store.ts::Store.load"
+    assert found["use.ts::use", "s.open"] == "store.ts::Base.open"
+    assert found["store.ts::Store.load", "this.open"] == "store.ts::Base.open"
+    assert found["old.js::run", "x.go"] == "plain.js::go"
+
+
+def test_what_is_made_by_a_call_is_found_by_its_name():
+    files = {
+        "store.ts": 'import { create } from "zustand";\n'
+        "export const useCart = create((set) => ({ add: () => set({}) }));\n",
+        "a.tsx": 'import { useCart } from "./store";\nexport function A() { return useCart(); }\n',
+    }
+    assert ends(files)["a.tsx::A", "useCart"] == "store.ts::useCart"
+
+
+# --- project units --------------------------------------------------------------------------------
+
+
+def units_of(files, configs):
+    return [
+        (unit.root, unit.manifest, sorted(r.path for r in unit.readings))
+        for adapter, unit in projects_of(read(files, configs))
+        if adapter is TYPESCRIPT
+    ]
+
+
+def test_every_package_json_is_a_unit_of_its_own():
+    files = dict.fromkeys(("web/a.ts", "api/src/b.ts", "tools/c.ts"), "export const x = 1;\n")
+    configs = {"web/package.json": "{}", "api/package.json": "{}"}
+
+    assert units_of(files, configs) == [
+        ("", None, ["tools/c.ts"]),
+        ("api", "api/package.json", ["api/src/b.ts"]),
+        ("web", "web/package.json", ["web/a.ts"]),
+    ]
+
+
+def test_packages_of_a_workspace_and_files_that_import_each_other_are_one_unit():
+    files = {
+        "apps/web/a.ts": 'import { b } from "@shop/shared";\nb();\n',
+        "packages/shared/src/index.ts": "export function b() {}\n",
+        "one/c.ts": 'import { d } from "../two/d";\nd();\n',
+        "two/d.ts": "export function d() {}\n",
+    }
+    configs = {
+        "package.json": '{"workspaces": ["apps/*", "packages/*"]}',
+        "apps/web/package.json": "{}",
+        "packages/shared/package.json": '{"name": "@shop/shared"}',
+        "one/package.json": "{}",
+        "two/package.json": "{}",
+    }
+
+    assert [(root, paths) for root, _, paths in units_of(files, configs)] == [
+        ("", ["apps/web/a.ts", "packages/shared/src/index.ts"]),
+        ("one", ["one/c.ts", "two/d.ts"]),
+    ]
+    found = ends(files, configs)
+    assert found["a.ts::<module>", "b"] == "index.ts::b"
+    assert found["c.ts::<module>", "d"] == "d.ts::d"
+
+
+def test_a_configuration_may_have_comments_and_commas_and_say_nothing():
+    text = '{\n  // paths\n  "a": "http://x", /* b */\n  "c": [1, 2,],\n}'
+    assert read_json(text) == {"a": "http://x", "c": [1, 2]}
+    assert read_json("{") == read_json("[1]") == read_json("") == {}
+
+
+@pytest.mark.parametrize(
+    ("configs", "module", "leads"),
+    [
+        (
+            {"tsconfig.json": '{"compilerOptions": {"paths": {"@/*": ["src/*"]}}}'},
+            "@/a",
+            "src/a.ts",
+        ),
+        (
+            {
+                "tsconfig.json": '{"references": [{"path": "./tsconfig.app.json"}]}',
+                "tsconfig.app.json": '{"compilerOptions": {"paths": {"#x/*": ["./src/x/*"]}}}',
+            },
+            "#x/b",
+            "src/x/b.tsx",
+        ),
+        (
+            {
+                "tsconfig.json": '{"extends": "./base.tsconfig"}',
+                "base.tsconfig.json": "{}",
+                "conf/tsconfig.json": "{}",
+            },
+            "@/a",
+            "src/a.ts",
+        ),
+        ({"jsconfig.json": '{"compilerOptions": {"baseUrl": "src"}}'}, "x/b", "src/x/b.tsx"),
+        ({"package.json": "{}"}, "~/x", "src/x/index.js"),
+        ({}, "./src/a.js", "src/a.ts"),
+        ({}, "../outside", None),
+        ({}, "@/none", None),
+    ],
+)
+def test_where_a_module_leads(configs, module, leads):
+    modules = Modules(("main.ts", "src/a.ts", "src/x/b.tsx", "src/x/index.js"), configs)
+    found = modules.of("main.ts", module)
+    assert (found.path, found.package) == (leads, None)
+
+
+def test_a_module_that_is_no_file_is_a_package():
+    modules = Modules(("main.ts",), {})
+    assert modules.of("main.ts", "@scope/kit/sub").package == "@scope/kit"
+    assert modules.of("main.ts", "node:fs/promises").package == "fs"
+
+
+# --- API calls ------------------------------------------------------------------------------------
+
+
+def test_a_base_in_another_file_is_part_of_the_path():
+    facts = linked(SAMPLE).facts
+    host = "http://localhost:5000"
+    found = {(c.location.path[8:], c.method, c.path.raw, c.host, c.client)
+             for c in final_calls(facts) if c.path}  # fmt: skip
+
+    assert found == {
+        ("api/users.ts", "GET", "/api/users", host, "axios"),
+        ("api/users.ts", "GET", "/api/users/{id}", host, "fetch"),
+        ("api/users.ts", "PUT", "/api/users/{id}", host, "fetch"),  # not PUT /users
+        ("api/users.ts", "POST", "/api/users", host, "fetch"),
+        ("pages/UserList.tsx", "GET", "/health", None, "fetch"),
+        ("App.jsx", "GET", "/widgets/{name}", None, "unknown"),
+    }
+    mounts = {(f.target.name, f.prefix.raw) for f in facts if isinstance(f, Mount)}
+    assert mounts == {("http", "/api"), ("local", "/local")}
+
+
+def test_one_condition_turns_out_the_same_way_for_the_whole_call():
+    source = (
+        f"{AXIOS}const save = edit ? axios.put : axios.post;\n"
+        "save(edit ? `/a/${id}` : '/a');\naxios[edit ? 'put' : 'post']('/b');\n"
+    )
+    assert calls({"a.js": source}) == [
+        (3, "PUT", "/a/{}", None),
+        (3, "POST", "/a", None),
+        (4, "PUT", "/b", None),
+        (4, "POST", "/b", None),
+    ]
+
+
+def test_a_client_of_another_file_that_is_called_axios_too():
+    files = {
+        "lib/axios.js": f'{AXIOS}const api = axios.create({{ baseURL: "/api/v1/" }});\n'
+        "api.interceptors.request.use((c) => c);\nexport default api;\n",
+        "a.js": 'import axios from "./lib/axios";\naxios.get("jobs");\n',
+    }
+    assert calls(files) == [(2, "GET", "/api/v1/jobs", None)]
+
+
+def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
+    facts = linked(SAMPLE).facts
+    inner = next(f for f in facts if isinstance(f, ApiCall) and f.open == "parameter")
+    one = next(c for c in final_calls(facts) if c.path and c.path.params == ("id",))
+
+    assert (inner.path, inner.confidence, inner.framework) == (None, "low", "fetch")
+    assert (one.framework, one.base.name) == ("http-client", "request")
+    assert one.base.target == "web/src/api/client.ts::request"
+    assert one.owner == "web/src/api/users.ts::users.one"
+    assert {inner.id, "web/src/api/client.ts::request"} <= set(one.derived_from)
+
+
+@pytest.mark.parametrize(
+    ("source", "said"),
+    [
+        ('fetch("/a")', ("GET", "/a", None)),
+        ('window.fetch("https://x.io/a/?q=1", { method: "post" })', ("POST", "/a", "https://x.io")),
+        ("fetch(`/a/${id}/b?q=${q}`)", ("GET", "/a/{}/b", None)),
+        ('fetch("/a/" + id + ".json")', ("GET", "/a/{}.json", None)),
+        ('fetch(`/a${q ? `?q=${q}` : ""}`)', ("GET", "/a", None)),
+        ("const q = params.toString();\nfetch(`/a${q}`)", ("GET", "/a", None)),
+        ('let u = "/a"; if (q) u += "?q=" + q;\nfetch(u)', ("GET", "/a", None)),
+        ("fetch(`${process.env.API}/a`)", ("GET", "/a", None)),
+        ('const B = process.env.API ?? "http://h:1/v1";\nfetch(B + "/a")', ("GET", "/v1/a", "http://h:1")),
+        ('fetch(new URL("/a", "http://h/x"))', ("GET", "/a", "http://h")),
+        ("fetch(`http://${host}:80/a`)", ("GET", "/a", None)),
+        ('const P = { A: { LIST: "/a" } } as const;\nfetch(P.A.LIST)', ("GET", "/a", None)),
+        ("fetch(["'"/a", id].join("/"))', ("GET", "/a/{}", None)),
+        ("fetch(encodeURI(`/a/${encodeURIComponent(id)}`))", ("GET", "/a/{}", None)),
+        ('fetch("/a", { method: how })', (None, "/a", None)),
+        ("fetch(url)", ("GET", None, None)),
+        ('const x = new XMLHttpRequest();\nx.open("PUT", "/a")', ("PUT", "/a", None)),
+        (f'{AXIOS}axios({{ url: "/a", method: "patch" }})', ("PATCH", "/a", None)),
+        (f'{AXIOS}axios.post("/a", {{}}, {{ baseURL: "/b" }})', ("POST", "/b/a", None)),
+        (f'{AXIOS}axios.defaults.baseURL = "/v1";\naxios.get("/a")', ("GET", "/v1/a", None)),
+        (f'{AXIOS}axios[how]("/a")', (None, "/a", None)),
+        (f'{AXIOS}axios["put"]("/a")', ("PUT", "/a", None)),
+        ('$.ajax({ url: "/a", type: "DELETE" })', ("DELETE", "/a", None)),
+        ('$.getJSON("/a")', ("GET", "/a", None)),
+        ('import ky from "ky";\nky.put("/a")', ("PUT", "/a", None)),
+    ],
+)  # fmt: skip
+def test_what_a_call_asks_for(source, said):
+    assert one_call(f"{source};\n") == said
+
+
+WRAPPERS = {
+    "a function": "export const go = (path) => fetch(`/api${path}`);",
+    "a method as a parameter": (
+        "const send = (method, path) => fetch(`/api${path}`, { method });\n"
+        'export const go = (path) => send("GET", path);'
+    ),
+    "a class": (
+        "class Api { constructor(private base: string) {}\n"
+        "  url(p) { return this.base + p; }\n  go(path) { return fetch(this.url(path)); } }\n"
+        'const api = new Api("/api");\nexport const go = (path) => api.go(path);'
+    ),
+    "a factory": (
+        "const make = (base) => ({ go: (path) => fetch(base + path) });\n"
+        'const api = make("/api");\nexport const go = api.go;'
+    ),
+    "a hook": (
+        "const useApi = () => { const go = useCallback(async (path) => fetch(`/api${path}`), []);\n"
+        "  return { go }; };\nexport const go = (p) => useApi().go(p);"
+    ),
+    "whole addresses let through": (
+        'export const go = (url) => fetch(url.startsWith("http") ? url : `/api${url}`);'
+    ),
+}
+
+
+@pytest.mark.parametrize("wrapper", WRAPPERS.values(), ids=WRAPPERS)
+def test_the_call_that_says_the_path_is_found_through_the_functions_of_the_project(wrapper):
+    use = 'import { go } from "./w";\n\ngo(`/a/${id}`);\n'
+    found = calls({"use.ts": use, "w.ts": wrapper})
+    assert (3, "GET", "/api/a/{}", None) in found
+    assert all(path is None or path == "/api/a/{}" for _, _, path, _ in found)
+
+
+def test_an_address_is_whole_or_gets_the_base():
+    source = (
+        "const go = (url) => fetch(/^https?:/.test(url) ? url : `/api${url}`);\n"
+        "go('https://x.io/a');\ngo('/b');\n"
+    )
+    assert calls({"a.ts": source})[1:] == [
+        (2, "GET", "/a", "https://x.io"),
+        (3, "GET", "/api/b", None),
+    ]
+
+
+def test_a_function_that_takes_an_object():
+    source = (
+        "export const go = ({ path, method = 'GET', ...rest }) =>\n"
+        "  fetch(`/api${path}`, { method, ...rest });\n"
+        "go({ path: `/a`, method: 'DELETE' });\ngo({ path: '/b' });\n"
+    )
+    assert calls({"a.ts": source})[1:] == [
+        (3, "DELETE", "/api/a", None),
+        (4, "GET", "/api/b", None),
+    ]
+
+
+def test_a_call_that_cannot_be_told_stays_with_its_reason():
+    source = "export const go = (path) => fetch(path);\ngo(next.url);\nfetch(other());\n"
+    facts = final_calls(linked({"a.ts": source}).facts)
+    found = sorted((c.location.start_line, c.path, c.open) for c in facts)
+    assert found == [(1, None, "parameter"), (2, None, "computed"), (3, None, "computed")]
+
+
+def test_functions_that_call_each_other_end():
+    source = "const a = (p) => b(p);\nconst b = (p) => (p ? a(p) : fetch(p));\na(`/x`);\n"
+    assert (3, "GET", "/x", None) in calls({"a.ts": source})
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'const app = express();\napp.get("/users", (q, s) => s.json([]));\n',
+        'import { Router } from "express";\nconst r = Router();\nr.get("/users", list);\n',
+        'const cache = new Map();\ncache.get("/users");\n',
+        'export default (server) => { server.get("/users", list); };\nfunction list() {}\n',
+        'navigate("/users");\n',
+        "getUsers();\n",
+    ],
+)
+def test_what_is_no_request(source):
+    assert calls({"a.js": source}) == []
+
+
+# --- components and routes ------------------------------------------------------------------------
+
+
+def test_components_and_hooks():
+    source = """
+export const Card = memo(({ a }) => <p>{a}</p>);
+export class Old extends React.Component { render() { return <Card />; } }
+export default () => <Card />;
+export const useThing = () => 1;
+function helper() { return 1; }
+function NotShown() { return 1; }
+const user = () => <i />;
+"""
+    units = [
+        (f.name, f.role.value)
+        for f in linked({"ui/thing.jsx": source}).facts
+        if isinstance(f, UiUnit)
+    ]
+    assert units == [
+        ("Card", "component"),
+        ("Old", "component"),
+        ("thing", "component"),
+        ("useThing", "hook"),
+    ]
+
+
+def routes(files, configs=None):
+    return [
+        (r.path.template, r.component and (r.component.target or r.component.name))
+        for r in linked(files, configs).facts
+        if isinstance(r, UiRoute)
+    ]
+
+
+def test_routes_written_as_elements_and_as_objects():
+    files = {
+        "App.jsx": APP.replace("@/pages/UserList", "./Users"),
+        "Users.jsx": "export default function Users() { return <p />; }\n",
+        "router.tsx": 'import { createBrowserRouter } from "react-router-dom";\n'
+        'import Users from "./Users";\n'
+        "export const router = createBrowserRouter([\n"
+        '  { path: "/", element: <Layout><Users /></Layout>, children: [\n'
+        "    { index: true, element: <Users /> },\n"
+        '    { path: "files/*", lazy: () => import("./Users") },\n'
+        '    { path: "u/:id?", children: [{ path: "edit", Component: Users }] },\n'
+        "  ] },\n]);\n"
+        'const notARoute = { path: "/x", size: 1 };\n',
+    }
+    users = "Users.jsx::Users"
+    assert routes(files) == [
+        ("/users", users),
+        ("/users/{}", "Missing"),
+        ("/", users),
+        ("/", users),
+        ("/files/{**}", users),
+        ("/u/{}", None),
+        ("/u/{}/edit", users),
+    ]
+
+
+def test_the_files_of_next_are_routes_only_where_next_is_used():
+    files = {
+        "app/(shop)/items/[id]/page.tsx": "export default function Item() { return <p />; }\n",
+        "app/layout.tsx": "export default function Layout() { return <p />; }\n",
+    }
+    item = "app/(shop)/items/[id]/page.tsx::Item"
+    assert routes(files, {"package.json": '{"dependencies": {"next": "15"}}'}) == [
+        ("/items/{}", item)
+    ]
+    assert routes(files, {"package.json": '{"dependencies": {"react": "19"}}'}) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "address"),
+    [
+        ("src/app/page.tsx", "/"),
+        ("app/blog/[...slug]/page.jsx", "/blog/{**slug}"),
+        ("app/@side/a/page.tsx", "/a"),
+        ("app/feed/(.)photo/page.tsx", None),
+        ("app/a/route.ts", None),
+        ("pages/index.tsx", "/"),
+        ("src/pages/users/[id].tsx", "/users/{id}"),
+        ("pages/_app.tsx", None),
+        ("pages/api/users.ts", None),
+    ],
+)
+def test_the_address_of_a_file_of_next(path, address):
+    assert next_path(path) == address
+
+
+def test_the_variables_of_a_route():
+    assert url_path("/a/:id/b/:rest*").template == "/a/{}/b/{}"
+    assert url_path("*").template == "/{**}"
+
+
+def test_linking_a_project_without_its_configuration_still_works():
+    readings = read(SAMPLE)
+    assert TYPESCRIPT.link(Project(readings)).facts

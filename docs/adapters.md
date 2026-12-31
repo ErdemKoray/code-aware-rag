@@ -39,12 +39,14 @@ In a repository of the scope `all`, every text file goes to the first layer that
 
 | Layer | Readers | What they give |
 |---|---|---|
-| Adapter | `python-ast`, `markdown-sections` | everything the adapter of the language knows |
-| Basic | `basic-typescript`, `basic-javascript`, `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
+| Adapter | `python-ast`, `markdown-sections`, `typescript` (also JavaScript, TSX and JSX) | everything the adapter of the language knows |
+| Basic | `basic-csharp`, `basic-java`, `basic-go`, `basic-rust`, `basic-php`, `basic-ruby` | chunks at the definitions, symbols, calls and bases tied by name |
 | Sections | `yaml-sections`, `json-sections`, `sql-statements`, `dockerfile-stages`, `text-blocks` | chunks of the kind `section`, in a collection of their own |
 
 **An adapter always wins.** Writing one for a language takes its files away from the basic reader; nothing
-has to be switched off. In the scope `adapters` only the first layer reads.
+has to be switched off. In the scope `adapters` only the adapters of Python
+and Markdown read. The tables of the basic reader for TypeScript and JavaScript are still used: the adapter takes its
+chunks from them, and the calls tied by name (`CONTEXT_LINKS=names`).
 
 A basic reader is one table (`Spec` in `adapters/basic/languages.py`): the node types of definitions and
 bodies, queries for calls, bases and local names. It follows no import and knows no type. A name leads to
@@ -88,7 +90,9 @@ class Extractor(Protocol):
 of a concept it does not declare. What an adapter covers is what its extractors cover.
 
 An adapter may also have `grammars` (since 1.1): the names of the packages its grammars come from. Their
-installed versions become part of the version that is kept with every file.
+installed versions become part of the version that is kept with every file. Two more are optional since 1.2:
+`configures(path)` says which configuration files linking needs (`package.json`, `tsconfig.json`), and
+`units(readings, configs)` divides the files of the adapter into project units.
 
 No adapter is ever given a file that is known to hold secrets (`.env` and the like).
 
@@ -111,9 +115,10 @@ imports, references and facts, resolved, and the facts that only several files t
 
 **The unit is a project, not a repository.** A name means something inside the package that a
 `pyproject.toml`, `package.json` or `.csproj` describes, and a repository can hold several of these.
-`Project` has a `root` (relative to the repository, empty for all of it), a `manifest` and its readings.
-Today all the files of one adapter are one unit with an empty root; finding the units is work for S28 and
-S29. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
+`Project` has a `root` (relative to the repository, empty for all of it), a `manifest`, its readings and, since
+1.2, `configs`: the text of the configuration files the adapter asked for, secrets taken out. The core reads
+them, so `link` still opens no file, and a change of one of them builds the graph again. An adapter
+without `units` gets all its files as one unit with an empty root. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
 work but the linker's of S30 and S31, which reads the records described here.
 
 - **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
@@ -163,11 +168,12 @@ inside an `if` or a `try`.
 ### Import and Reference
 
 An `Import` is one name that an import statement binds (`name`, `module`, `imported`, `scope`, `line`);
-`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, or a
-`base` of a class, whose `position` is its place among the bases. `hint` is what the file itself says
+`link` fills `target_path`. A `Reference` is a name (`ref`) used by a symbol (`owner`): a `call`, a
+`base` of a class, whose `position` is its place among the bases, or, since 1.2, `passed`: a function handed to
+something else by its name (`queryFn: getUsers`). `hint` is what the file itself says
 about the name (a parameter, a builtin, ...), in words of the adapter's own.
 
-### Facts: the four concepts
+### Facts
 
 Every fact has:
 
@@ -200,9 +206,20 @@ One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints.
 | `method` | upper case; `None` when it cannot be read |
 | `path` | `UrlPath?`: `None` when the URL is computed |
 | `host` | `https://api.example.com` when it is written |
-| `base` | `Ref?`: the client object that may add a prefix, such as an axios instance |
+| `base` | `Ref?`: what the call goes through and may add a prefix: an axios instance, a function of the project |
 | `client` | `fetch`, `axios`, `httpx`, ... |
 | `request_type` | `Ref?`: the type of the body |
+| `prefix_complete` | since 1.2: false when a base that the code does not show may stand before the path |
+| `open` | since 1.2: why there is no path: `parameter` (the callers say it) or `computed` |
+
+A call whose URL needs another file is given twice: as it is written, and derived from that with the whole
+path. `final_calls` leaves the first out. A call of a project's own function that sends the request
+(`request("/users")`) is derived from the call inside that function, which stays without a path.
+
+**UiUnit** (since 1.2): a definition the user interface is made of: `name` and `role`, `component` or `hook`.
+
+**UiRoute** (since 1.2): an address of the front end: `path`, a `UrlPath`, and `component`, a `Ref?` to what is
+shown there.
 
 **Binding**: who supplies what is asked for.
 
@@ -254,7 +271,7 @@ Ids do not hold line numbers, so code that only moves keeps them.
 | Record | Id | Same name or text again |
 |---|---|---|
 | Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
-| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
 | Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
 
 An id is unique within a repository. Repositories are kept apart by the store.
@@ -380,7 +397,8 @@ Where it strains:
 - The prefix is in another file. That is why `base` is a `Ref`: it is followed through the import.
 - The value of `env.API` is not known: `host` stays empty.
 - A URL in a variable gives a call without a `path`, `low`.
-- A wrapper of the project's own, `request("/users")`, is not recognised by an extractor for axios.
+- A wrapper of the project's own, `request("/users")`, is not recognised by an extractor for axios. (Since
+  sprint 28 the extractor `http-client` reads such calls: linking follows the wrapper to the request it sends.)
 
 ### Spring
 
@@ -416,9 +434,19 @@ Where it strains:
 | Endpoint and Binding, by `fastapi` | S25 |
 | Readers for languages without an adapter; file names of tests per language; the kinds `interface`, `struct` and `enum` | S26 |
 | Several project units in a repository | S28 |
-| ApiCall and Mount; tables for them in the graph | S28 |
+| ApiCall, Mount, UiUnit and UiRoute; tables for them in the graph; `held_in` | S28 |
 | DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
 | `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
 
-The graph has schema version 2, which added the table of readers: endpoints fill `routes` and FastAPI's
-bindings fill `depends`. A graph of version 1 can still be read; it counts as stale.
+The graph has schema version 3. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
+bindings fill `depends`. Version 3 added:
+
+| Table | |
+|---|---|
+| `config_files` | the configuration files an adapter reads; a change in one rebuilds the graph |
+| `held_in` | functions without a chunk of their own (those of an object), with the chunk they stand in |
+| `named_files`, `name_calls` | the files an adapter reads that have, beside the resolved calls, calls tied by name alone, and those calls: what `CONTEXT_LINKS=names` follows |
+| `api_calls`, `mounts`, `ui_units`, `ui_routes` | the facts of a front end; a call that is not resolved is kept with the reason in `open`, and `final` marks the calls that count |
+
+They are empty for a repository without TypeScript or JavaScript. A graph of version 1 or 2 can still be read:
+one of version 1 is built again with the next index run, one of version 2 when a file or its reader has changed.

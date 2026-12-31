@@ -3,7 +3,8 @@
 Tables: files, symbols, imports, calls, inherits, depends, plus routes (what an endpoint is),
 readers (what read each file, in which version) and meta. The database is built from scratch each
 time; there is no migration. Version 2 (S26) added `readers` and the kinds interface, struct and
-enum, so a graph of version 1 can still be read: it is only out of date. Any other is refused.
+enum; version 3 (S28) what an adapter of a front end finds. A graph of version 1 or 2 can still be
+read, it only has less in it. Any other is refused.
 
 How a name was resolved is one of RESOLUTIONS (`coderag.adapters.records`): a definition of the
 repository, a builtin, the standard library, another library, or why there is no target.
@@ -14,8 +15,8 @@ from pathlib import Path
 
 from coderag.adapters.records import RESOLUTIONS
 
-SCHEMA_VERSION = 2
-READABLE = frozenset({"1", "2"})
+SCHEMA_VERSION = 3
+READABLE = frozenset({"1", "2", "3"})
 
 # alias: SessionDep = Annotated[Session, Depends(get_session)], a module-level name that
 # stands for dependencies. conditional: a definition inside an if or a try.
@@ -57,6 +58,12 @@ CREATE TABLE readers (
     file_id INTEGER PRIMARY KEY REFERENCES files (id),
     reader  TEXT NOT NULL,
     version TEXT NOT NULL
+);
+
+-- What the names were resolved with besides the code (package.json, tsconfig.json).
+CREATE TABLE config_files (
+    path   TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL
 );
 
 CREATE TABLE symbols (
@@ -136,6 +143,85 @@ CREATE TABLE depends (
 );
 CREATE INDEX depends_by_owner ON depends (owner_id);
 CREATE INDEX depends_by_target ON depends (target_id);
+
+-- Since version 3. All of these are empty for a repository without a front end that has an adapter.
+
+-- The chunk a symbol stands in that has none of its own (a function of an object).
+CREATE TABLE held_in (
+    symbol_id INTEGER PRIMARY KEY REFERENCES symbols (id),
+    chunk_id  TEXT NOT NULL
+);
+
+-- What the basic reader would say of the calls of a file that an adapter reads: `named_files` are
+-- those files, `name_calls` the edges between them, tied by name alone (CONTEXT_LINKS=names).
+CREATE TABLE named_files (
+    file_id INTEGER PRIMARY KEY REFERENCES files (id)
+);
+CREATE TABLE name_calls (
+    id         INTEGER PRIMARY KEY,
+    caller_id  INTEGER NOT NULL REFERENCES symbols (id),
+    callee     TEXT NOT NULL,
+    resolution TEXT NOT NULL CHECK (resolution IN ({_in(RESOLUTIONS)})),
+    target_id  INTEGER REFERENCES symbols (id),
+    external   TEXT,
+    UNIQUE (caller_id, callee)
+);
+CREATE INDEX name_calls_by_target ON name_calls (target_id);
+
+-- The facts of the adapter contract, by their ids; derived_from is a JSON list of ids.
+CREATE TABLE api_calls (
+    id              TEXT PRIMARY KEY,
+    symbol_id       INTEGER NOT NULL REFERENCES symbols (id),
+    framework       TEXT NOT NULL,
+    client          TEXT NOT NULL,
+    method          TEXT,
+    path            TEXT,
+    template        TEXT,
+    host            TEXT,
+    prefix_complete INTEGER CHECK (prefix_complete IN (0, 1)),
+    open            TEXT,
+    base            TEXT,
+    base_id         INTEGER REFERENCES symbols (id),
+    confidence      TEXT NOT NULL,
+    start_line      INTEGER NOT NULL,
+    end_line        INTEGER NOT NULL,
+    final           INTEGER NOT NULL CHECK (final IN (0, 1)),
+    derived_from    TEXT NOT NULL
+);
+CREATE INDEX api_calls_by_symbol ON api_calls (symbol_id);
+CREATE INDEX api_calls_by_template ON api_calls (template);
+
+CREATE TABLE mounts (
+    id           TEXT PRIMARY KEY,
+    symbol_id    INTEGER NOT NULL REFERENCES symbols (id),
+    framework    TEXT NOT NULL,
+    prefix       TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    target_id    INTEGER REFERENCES symbols (id),
+    start_line   INTEGER NOT NULL,
+    derived_from TEXT NOT NULL
+);
+
+CREATE TABLE ui_units (
+    id        TEXT PRIMARY KEY,
+    symbol_id INTEGER NOT NULL REFERENCES symbols (id),
+    framework TEXT NOT NULL,
+    name      TEXT NOT NULL,
+    role      TEXT NOT NULL CHECK (role IN ('component', 'hook'))
+);
+CREATE INDEX ui_units_by_symbol ON ui_units (symbol_id);
+
+CREATE TABLE ui_routes (
+    id           TEXT PRIMARY KEY,
+    symbol_id    INTEGER NOT NULL REFERENCES symbols (id),
+    framework    TEXT NOT NULL,
+    path         TEXT NOT NULL,
+    template     TEXT NOT NULL,
+    component    TEXT,
+    component_id INTEGER REFERENCES symbols (id),
+    start_line   INTEGER NOT NULL,
+    derived_from TEXT NOT NULL
+);
 """
 
 
@@ -178,3 +264,9 @@ def open_graph(db_path: Path) -> sqlite3.Connection:
             f"{db_path} has schema version {found}, expected {SCHEMA_VERSION}; rebuild it"
         )
     return connection
+
+
+def has_table(connection: sqlite3.Connection, name: str) -> bool:
+    """Whether the graph is of a version that has the table."""
+    query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?"
+    return connection.execute(query, (name,)).fetchone() is not None

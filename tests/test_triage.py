@@ -129,6 +129,7 @@ TREE: dict[str, bytes] = {
     "rust/Cargo.toml": b"[package]\n",
     "rust/target/debug/x.txt": b"x",
     "guide/target/x.txt": b"no Cargo.toml beside it\n",
+    "net/Shop.cs": b"class Shop { }\n",
     "net/shop.csproj": b"<Project />\n",
     "net/bin/x.txt": b"x",
     "net/obj/y.txt": b"x",
@@ -175,8 +176,9 @@ def test_every_file_is_read_or_left_out_for_a_reason(tree: Path) -> None:
         "keep.log": R.DATA,
         "net/bin/": R.TOOL_DIRECTORY,
         "net/obj/": R.TOOL_DIRECTORY,
+        "net/Shop.cs": Tier.BASIC,
         "net/shop.csproj": Tier.SECTIONS,
-        "other/dist-web/a.js": Tier.BASIC,
+        "other/dist-web/a.js": Tier.CODE,
         "out/": R.GITIGNORED,
         "rust/Cargo.toml": Tier.SECTIONS,
         "rust/target/": R.TOOL_DIRECTORY,
@@ -186,7 +188,7 @@ def test_every_file_is_read_or_left_out_for_a_reason(tree: Path) -> None:
         "web/dist-web/": R.GITIGNORED,
         "web/node_modules/": R.TOOL_DIRECTORY,
         "web/secret.txt": Tier.SECTIONS,
-        "web/src/a.ts": Tier.BASIC,
+        "web/src/a.ts": Tier.CODE,
     }
 
 

@@ -331,7 +331,7 @@ def from_memory(
 # --- the runs ------------------------------------------------------------------------------------
 
 
-def _save(path: Path, data: Any) -> None:
+def save(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, indent=1)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
@@ -344,7 +344,7 @@ def by_repo(questions: Sequence[CrossQuestion]) -> dict[str, list[CrossQuestion]
 def run_contexts(runs: Path) -> None:
     with searched() as repos:
         records = [repos[q.repo].measure(q) for q in load_cross(GOLDEN)]
-    _save(runs / "contexts.json", [asdict(record) for record in records])
+    save(runs / "contexts.json", [asdict(record) for record in records])
 
 
 @contextmanager
@@ -404,7 +404,7 @@ def run_answers(runs: Path, max_usd: float) -> None:
         settings={"arm": ARMS[0], "context_budget": base.context_token_budget},
         records=tuple(records),
     )
-    _save(runs / "answers.json", section_to_data(section))
+    save(runs / "answers.json", section_to_data(section))
     print(f"paid in this run: ${section.paid_usd:.4f}")
 
 
@@ -424,7 +424,7 @@ def run_memory(runs: Path, max_usd: float) -> None:
                         from_memory(question, notes[question.id], generator, params, tools)
                     )
                     show(number, len(questions))
-    _save(runs / "memory.json", [asdict(record) for record in records])
+    save(runs / "memory.json", [asdict(record) for record in records])
     print(f"paid in this run: ${sum(record.paid_usd for record in records):.4f}")
 
 

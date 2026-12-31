@@ -1,0 +1,212 @@
+"""What a file of TypeScript or JavaScript says about its values, without its syntax tree (S28).
+
+A URL is seldom written where the request is sent: `fetch(url)`, `request("/users")`, a `baseURL` in
+another file. Linking has to follow the values, but it gets readings and no source. So reading a
+file turns the expressions that can matter into the small records of this module: what each
+function calls a name, what it returns and what it calls. Whatever has no record here is an `Other`.
+
+The records are compared by value, as the readings they are part of.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True, slots=True)
+class Text:
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
+class Flag:
+    value: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Nothing:
+    """`undefined` and `null`."""
+
+
+@dataclass(frozen=True, slots=True)
+class Name:
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class Param:
+    """What a function is given at a position."""
+
+    scope: int
+    position: int
+    name: str
+    rest: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class From:
+    """A name of another module; `name` is None for the module itself."""
+
+    module: str
+    name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Member:
+    of: "Expr"
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class Item:
+    of: "Expr"
+    index: "Expr"
+
+
+@dataclass(frozen=True, slots=True)
+class Join:
+    """A template string or a sum."""
+
+    parts: tuple["Expr", ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Either:
+    left: "Expr"
+    right: "Expr"
+    operator: str  # "||", "??" or "&&"
+
+
+@dataclass(frozen=True, slots=True)
+class If:
+    test: "Expr"
+    then: "Expr"
+    other: "Expr"
+
+
+@dataclass(frozen=True, slots=True)
+class Same:
+    left: "Expr"
+    right: "Expr"
+
+
+@dataclass(frozen=True, slots=True)
+class Not:
+    of: "Expr"
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    function: "Expr"
+    arguments: tuple["Expr", ...]
+
+
+@dataclass(frozen=True, slots=True)
+class New:
+    function: "Expr"
+    arguments: tuple["Expr", ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Object:
+    entries: tuple[tuple[str | None, "Expr"], ...]  # None: `...value`
+
+
+@dataclass(frozen=True, slots=True)
+class Array:
+    items: tuple["Expr", ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Function:
+    scope: int
+
+
+@dataclass(frozen=True, slots=True)
+class Class:
+    index: int
+
+
+@dataclass(frozen=True, slots=True)
+class Within:
+    """A value that is written in another scope of the file than the name that has it."""
+
+    scope: int
+    of: "Expr"
+
+
+@dataclass(frozen=True, slots=True)
+class Other:
+    text: str
+
+
+Expr = (
+    Text
+    | Flag
+    | Nothing
+    | Name
+    | Param
+    | From
+    | Member
+    | Item
+    | Join
+    | Either
+    | If
+    | Same
+    | Not
+    | Call
+    | New
+    | Object
+    | Array
+    | Function
+    | Class
+    | Within
+    | Other
+)
+NOTHING = Nothing()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Scope:
+    """A function, or the module (the first scope of a file)."""
+
+    parent: int | None = None
+    symbol: str | None = None  # the id of the symbol that is this function
+    within: int | None = None  # the class whose `this` it sees
+    values: Mapping[str, Expr] = field(default_factory=dict)
+    returns: Expr | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClassNote:
+    symbol: str | None
+    scope: int  # the scope it is written in
+    base: Expr | None = None
+    constructor: int | None = None  # its scope
+    members: Mapping[str, Expr] = field(default_factory=dict)  # fields and methods
+    assigned: Mapping[str, Expr] = field(default_factory=dict)  # this.x = ... in the constructor
+
+
+@dataclass(frozen=True, slots=True)
+class Site:
+    """A call as it stands in the file."""
+
+    scope: int
+    call: Call | New
+    first_line: int
+    last_line: int
+    start: int  # byte
+    owner: str  # the id of the symbol it is written in
+    text: str  # what is called, as written
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScriptNotes:
+    """What linking wants to know of a file."""
+
+    scopes: tuple[Scope, ...]
+    classes: tuple[ClassNote, ...] = ()
+    sites: tuple[Site, ...] = ()
+    exports: Mapping[str, Expr] = field(default_factory=dict)
+    stars: tuple[str, ...] = ()  # export * from "..."
+    names: tuple[tuple[int, Expr], ...] = ()  # (scope, name) of each reference, in their order
+    defaults: tuple[tuple[Expr, Expr], ...] = ()  # X.defaults.baseURL = ...: (X, the value)
