@@ -34,7 +34,19 @@ yanlış ya da görünmez olurdu.
 **K4. Ulaşılabilirlik ilk `ui` yerinden başlıyor.** 45 sorunun hepsinde ilk zorunlu yer kullanıcının başladığı bileşen. Adımlar yine endpoint'ten
 sayılıyor ki S29'un sayılarıyla karşılaştırılabilsin; ön uçtaki adımlar ayrı veriliyor.
 
+**K5. Kör repolar sayımla ve karma (hash) sırasıyla seçildi.** 336 aday sığ klonlanıp yalnız desenleri sayıldı. FastAPI + elle SQL için 5, ASP.NET için 8 aday ölçütlere
+uydu; ikisinde de `30:<ad>` karması en küçük olan alındı (`shop-pulse`, `FinanceTracker`). Üçüncüde kalan elle SQL adaylarından istek satırı en çok olan alındı
+(`NetShield-AI`): az istekli bir repo bağ ölçümüne az şey katardı, ikinci bir SQL biçimi de gerekliydi. Seçilmeyen klonlar yalnız geliştirme için kullanılabilir.
+
+**K6. TypeScript'teki SQL kör ölçülmüyor.** FastAPI ile birlikte TypeScript'te elle SQL yazan ve ölçütlere uyan aday çıkmadı; en yakını 17 endpoint'le sınırın altında.
+Ölçüt esnetilmedi, dördüncü bir repo da eklenmedi (onay üç repo için). Bu biçim yalnız bucketwise'da, geliştirme setinde ölçülüyor.
+
+**K7. Bileşene özellik olarak verilen yol (`<Form path="/x"/>`) çağrının yeri sayılıyor.** S28 etiketleri içerideki çağrıyı işaretliyordu. Yolu alan bir fonksiyon için kural zaten
+"yolu söyleyen yer" idi; bileşen de aynı kurala girdi. Böylece bağ, yolu bilen sayfadan çıkıyor.
+
 ## 2. Adımlar
 
 | Commit | Adım |
 |---|---|
+| `aa95d81` | CI denetimi: betik ve kalıcı kural |
+| `1d90825` | Tanımlar, hedefler, değişebilecek tablolar ve Aşama 2'nin karar kuralı |

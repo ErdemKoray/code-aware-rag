@@ -1,0 +1,207 @@
+{
+ "openstudy": {
+  "likely": {
+   "files": 26,
+   "drawn": [
+    "app/auth.py",
+    "app/ratelimit.py",
+    "app/routers/files.py",
+    "app/services/courses.py",
+    "app/services/deliverables.py",
+    "app/services/events.py",
+    "app/services/exams.py",
+    "app/services/file_index.py",
+    "app/services/lectures.py",
+    "app/services/oauth.py",
+    "app/services/slots.py",
+    "app/services/totp.py",
+    "scripts/seed_operator_password.py",
+    "web/src/components/dashboard/deadlines-list.tsx",
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    "web/src/components/dashboard/task-inbox.tsx",
+    "web/src/components/dashboard/weekly-grid.tsx",
+    "web/src/components/layout/sidebar.tsx",
+    "web/src/routes/activity.tsx",
+    "web/src/routes/course-detail.tsx"
+   ]
+  },
+  "rest": {
+   "files": 116,
+   "drawn": [
+    "app/db.py",
+    "app/intents/__init__.py",
+    "app/intents/deliverables.py",
+    "app/intents/slots.py",
+    "app/routers/dashboard.py",
+    "app/routers/tasks.py",
+    "app/schemas.py",
+    "app/services/dashboard.py",
+    "app/tools/__init__.py",
+    "scripts/index_files.py",
+    "web/src/components/forms/deliverable-form.tsx",
+    "web/src/components/forms/slot-form.tsx",
+    "web/src/components/layout/app-shell.tsx",
+    "web/src/components/layout/terminal-sidebar.tsx",
+    "web/src/main.tsx",
+    "web/src/routes/courses.tsx",
+    "web/src/routes/forgot-password.tsx",
+    "web/src/routes/login.tsx",
+    "web/src/routes/reset-password.tsx",
+    "web/src/routes/signup.tsx"
+   ]
+  }
+ },
+ "bucketwise": {
+  "likely": {
+   "files": 17,
+   "drawn": [
+    "backend/scripts/backfill-fortnight-timezone-bounds.ts",
+    "backend/scripts/backfill-timezone-boundaries.ts",
+    "backend/scripts/migrate-to-multi-user.ts",
+    "backend/src/application/use-cases/delete-transaction.use-case.ts",
+    "backend/src/application/use-cases/export-data.use-case.ts",
+    "backend/src/infrastructure/database/migrations.ts",
+    "backend/src/infrastructure/database/pg.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-budget-profile.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-debt-balance-adjustment.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-fortnight-snapshot.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-skipped-debt-payment.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    "frontend/src/components/transactions/AddTransactionModal.tsx",
+    "frontend/src/components/transactions/EditTransactionModal.tsx",
+    "frontend/src/views/ProfileView.tsx"
+   ]
+  },
+  "rest": {
+   "files": 218,
+   "drawn": [
+    "backend/src/application/dtos/debt-payoff-plan.dto.ts",
+    "backend/src/application/dtos/schemas/mortgage.schema.ts",
+    "backend/src/application/dtos/schemas/skip-debt-payment.schema.ts",
+    "backend/src/application/use-cases/get-mortgage.use-case.ts",
+    "backend/src/application/use-cases/upsert-profile.use-case.ts",
+    "backend/src/domain/model/allocation.entity.ts",
+    "backend/src/domain/model/currency-code.ts",
+    "backend/src/domain/model/debt.entity.ts",
+    "backend/src/domain/repositories/debt-balance-adjustment.repository.interface.ts",
+    "backend/src/domain/services/debt-payoff-calculator.ts",
+    "backend/src/infrastructure/persistence/memory/memory-skipped-debt-payment.repository.ts",
+    "backend/src/presentation/http/controllers/base.controller.ts",
+    "frontend/src/api/client.ts",
+    "frontend/src/components/FortnightSelector.tsx",
+    "frontend/src/components/LoadingSpinner.tsx",
+    "frontend/src/components/transactions/SummaryCards.tsx",
+    "frontend/src/contexts/PageContextProvider.tsx",
+    "frontend/src/contexts/usePageDataContext.ts",
+    "frontend/src/views/FortnightView.tsx",
+    "frontend/src/views/OwnHomeView.tsx"
+   ]
+  }
+ },
+ "shop-pulse": {
+  "likely": {
+   "files": 27,
+   "drawn": [
+    "backend/app/collector_api.py",
+    "backend/app/funds_store.py",
+    "backend/app/industry_collection.py",
+    "backend/app/industry_daily.py",
+    "backend/app/industry_db.py",
+    "backend/app/industry_sync.py",
+    "backend/app/intel/collection_categories.py",
+    "backend/app/intel/engine.py",
+    "backend/app/intel/providers.py",
+    "backend/app/jd.py",
+    "backend/app/library.py",
+    "backend/app/live.py",
+    "backend/app/mobile_ingest.py",
+    "backend/app/pdd_mobile.py",
+    "backend/app/pipeline.py",
+    "backend/app/shop_ingest.py",
+    "backend/app/shop_insights.py",
+    "backend/app/storage.py",
+    "backend/app/taobao_list.py",
+    "collector/industry/mobile/pdd.py"
+   ]
+  },
+  "rest": {
+   "files": 101,
+   "drawn": [
+    "backend/app/intel/local_store.py",
+    "backend/app/mcp_server.py",
+    "collector/chats/adapters/pdd/collect.mjs",
+    "collector/chats/adapters/qianniu/collect.mjs",
+    "collector/industry/__init__.py",
+    "collector/industry/mobile/taobao.py",
+    "collector/industry/runner.py",
+    "collector/industry/scripts/taotian.cjs",
+    "collector/shops/__init__.py",
+    "collector/shops/adapters/pdd/snapshot.mjs",
+    "collector/shops/adapters/tmall/report.mjs",
+    "collector/shops/runner.py",
+    "collector/ui/src/main.tsx",
+    "frontend/src/Dashboard.tsx",
+    "frontend/src/Highlights.tsx",
+    "frontend/src/Industry.tsx",
+    "frontend/src/IndustryIntel.tsx",
+    "frontend/src/auth.tsx",
+    "frontend/src/chatTrend.ts",
+    "frontend/src/main.tsx"
+   ]
+  }
+ },
+ "netshield": {
+  "likely": {
+   "files": 34,
+   "drawn": [
+    "backend/app/dependencies.py",
+    "backend/app/repositories/incident_management_repo.py",
+    "backend/app/repositories/notification_repo.py",
+    "backend/app/repositories/team_repo.py",
+    "backend/app/repositories/token_repo.py",
+    "backend/app/repositories/user_repo.py",
+    "backend/app/routers/analytics.py",
+    "backend/app/services/anomaly_service.py",
+    "backend/app/services/auth_service.py",
+    "backend/app/services/capture_service.py",
+    "backend/app/services/dashboard_service.py",
+    "backend/app/services/network_service.py",
+    "backend/app/services/team_service.py",
+    "backend/scripts/import_packets.py",
+    "backend/scripts/verify_stage1_authorization.py",
+    "backend/scripts/verify_stage3_capture.py",
+    "frontend/src/pages/AIDetection.jsx",
+    "frontend/src/pages/AuditLogs.jsx",
+    "frontend/src/pages/Dashboard.jsx",
+    "frontend/src/pages/IntrusionPrediction.jsx"
+   ]
+  },
+  "rest": {
+   "files": 76,
+   "drawn": [
+    "backend/app/__init__.py",
+    "backend/app/models/schemas.py",
+    "backend/app/modules/ai_detection/behavior.py",
+    "backend/app/modules/ai_detection/config.py",
+    "backend/app/modules/ai_detection/loaders.py",
+    "backend/app/modules/ai_detection/prediction.py",
+    "backend/app/rate_limit.py",
+    "backend/app/routers/ai_detection.py",
+    "backend/app/routers/teams.py",
+    "backend/app/routers/users.py",
+    "backend/app/services/live_flow_evaluator.py",
+    "backend/app/services/notification_service.py",
+    "backend/scripts/migrate.py",
+    "backend/scripts/train_intrusion_model.py",
+    "frontend/src/components/AlertManagementPreview.jsx",
+    "frontend/src/components/StatCard.jsx",
+    "frontend/src/pages/AnalyticsDashboard.jsx",
+    "frontend/src/pages/ChangePassword.jsx",
+    "frontend/src/pages/Login.jsx",
+    "frontend/src/pages/Roles.jsx"
+   ]
+  }
+ }
+}

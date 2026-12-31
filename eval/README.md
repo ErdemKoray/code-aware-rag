@@ -790,7 +790,7 @@ stage 1 and agrees, tries to bring the chain into the context.
 |---|---|---|
 | development | `tempo`, `openstudy`, `bucketwise` (golden set of sprint 27) | everything |
 | development | `booklogr`, `easy-quick-form`, `hirenest`, `worxforge` (seen in sprints 28 and 29) | calls, proxies, links |
-| **test** | three new ones, listed below once they are chosen | everything |
+| **test** | `shop-pulse`, `financetracker`, `netshield` (below) | everything |
 
 **How the test repositories are chosen.** By a program that prints counts only; no line of them is shown to the session that writes the
 extractors. Each has:
@@ -804,7 +804,21 @@ extractors. Each has:
 **One has a FastAPI back end with SQL written by hand, one an ASP.NET back end.** The third has a FastAPI back end; one whose TypeScript holds SQL
 too is preferred. Where none is found SQL in TypeScript is not measured blind, and the report says so.
 
-- **Development set:** labelled by the session that writes the extractors, before they exist. It may be looked at while they are written.
+**The three that were chosen** (added in a second commit, after the criteria above and before the first label). Of 336 candidates found by searching for
+names of frameworks, 5 have FastAPI, SQL by hand and no ORM, and 8 have ASP.NET. From each of these two lists the one with the smallest SHA-256 of
+`30:<owner>/<name>` was taken, and as the third the one of the other four with the most lines that look like a request.
+
+| Id | Repository | Commit | Requests | Endpoints | SQL, in files |
+|---|---|---|---:|---:|---:|
+| `shop-pulse` | [shop-pulse](https://github.com/XXm222/shop-pulse) (MIT) | `a3a080b089f158e0d14de4af1c26874cafe5f3c8` | 42, `fetch` | 57, FastAPI | 339 in 27 |
+| `financetracker` | [FinanceTracker](https://github.com/loganthompson96/FinanceTracker) (MIT) | `89bf86f5f98b71dc01d68cebb9aa0ecaac81c745` | 49, a client | 55, ASP.NET | none |
+| `netshield` | [NetShield-AI](https://github.com/SailakshmiGudipati/NetShield-AI) (MIT) | `963aaf4a9a17cf49c952e483c687d950f95c2c03` | 95, a client | 89, FastAPI | 265 in 29 |
+
+The numbers are counts of patterns, not of labels. **No candidate had FastAPI and SQL in TypeScript and met the other criteria** (the nearest has 17 endpoints), so SQL in
+TypeScript is not measured blind: only on `bucketwise`, which is in the development set.
+
+- **Development set:** the endpoints of `openstudy` are labelled by the session that writes the extractors, before they exist; the SQL of `openstudy` and `bucketwise` by one isolated
+  session each. It may be looked at while they are written.
 - **Test set:** as in sprints 28 and 29: two isolated `claude -p` sessions for each task (`scripts/isolated_session.py`, the subscription, no
   API key) label on their own, a third decides where they differ without knowing who said what. The session that writes the extractors sees
   counts only until the one measurement. **Nothing is corrected in the extractors because of the test set.** When the subscription

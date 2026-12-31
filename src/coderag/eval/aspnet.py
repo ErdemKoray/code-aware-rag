@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -69,15 +69,22 @@ def code_files(clone: Path) -> list[str]:
     )
 
 
-def draw(repo: str, texts: Mapping[str, str], count: int = DRAWN) -> dict[str, Any]:
+def draw(
+    repo: str,
+    texts: Mapping[str, str],
+    count: int = DRAWN,
+    *,
+    likely: re.Pattern[str] = LIKELY,
+    salt: str = "29",
+) -> dict[str, Any]:
     """The files of a repository in which data access is labelled: of the files that look like it
     and of the others, those with the smallest hash."""
     strata: dict[str, list[str]] = {"likely": [], "rest": []}
     for path, text in texts.items():
-        strata["likely" if LIKELY.search(text) else "rest"].append(path)
+        strata["likely" if likely.search(text) else "rest"].append(path)
 
     def order(path: str) -> str:
-        return hashlib.sha256(f"29:{repo}:{path}".encode()).hexdigest()
+        return hashlib.sha256(f"{salt}:{repo}:{path}".encode()).hexdigest()
 
     return {
         name: {"files": len(paths), "drawn": sorted(sorted(paths, key=order)[:count])}
@@ -269,6 +276,10 @@ def answers(concept: str, kind: str, says: Sequence[str | None]) -> bool:
     return says[0] is not None or (kind == "declare" and says[1] is not None)
 
 
+KeyOf = Callable[[str, Sequence[str | None]], tuple[str | None, ...]]
+Answers = Callable[[str, str, Sequence[str | None]], bool]
+
+
 @dataclass(slots=True)
 class Score:
     """The counts of one kind in one repository."""
@@ -309,21 +320,18 @@ def _once(found: Iterable[Found]) -> list[Found]:
     return list(seen.values())
 
 
-def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
-    """Compare the records of one kind in one repository. Each label and each record is used once;
-    among several on the same lines those that say the same go together first."""
-    result = Score()
-    free: dict[str, list[Found]] = defaultdict(list)
-    for item in sorted(_once(found), key=lambda f: (f.file, f.start, f.end)):
+def pair[L: Label, F: Found](
+    labels: Sequence[L], found: Iterable[F], key_of: KeyOf = key_of
+) -> tuple[dict[int, F], list[F]]:
+    """The record that belongs to each label, by the place of the label in `labels`, and the records
+    that are left. Each is used once; among several on the same lines those that say the same go
+    together first."""
+    free: dict[str, list[F]] = defaultdict(list)
+    for item in sorted(found, key=lambda f: (f.file, f.start, f.end)):
         free[item.file].append(item)
-        named = answers(item.concept, item.kind, item.says)
-        result.named += named
-        result.files[item.file][1] += named
-        if item.open is not None:
-            result.reasons[item.open] += 1
-    pairs: dict[int, Found] = {}
+    pairs: dict[int, F] = {}
 
-    def same(label: Label, item: Found) -> bool:
+    def same(label: L, item: F) -> bool:
         return key_of(label.concept, label.says) == key_of(item.concept, item.says)
 
     for exact in (True, False):
@@ -337,6 +345,25 @@ def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
                 chosen = min(here, key=lambda f: (f.end - f.start, -f.start))
                 free[label.file].remove(chosen)
                 pairs[index] = chosen
+    return pairs, [item for items in free.values() for item in items]
+
+
+def score(
+    labels: Sequence[Label],
+    found: Sequence[Found],
+    key_of: KeyOf = key_of,
+    answers: Answers = answers,
+) -> Score:
+    """Compare the records of one kind in one repository."""
+    result = Score()
+    kept = _once(found)
+    for item in sorted(kept, key=lambda f: (f.file, f.start, f.end)):
+        named = answers(item.concept, item.kind, item.says)
+        result.named += named
+        result.files[item.file][1] += named
+        if item.open is not None:
+            result.reasons[item.open] += 1
+    pairs, left = pair(labels, kept, key_of)
     for index, label in enumerate(labels):
         item = pairs.get(index)
         if not answers(label.concept, label.kind, label.says):
@@ -367,10 +394,9 @@ def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
             among = any(key_of(label.concept, other) == wanted for other in item.others)
             result.among += among
             result.errors.append(("among the candidates" if among else "wrong", label, item))
-    for items in free.values():
-        for item in items:
-            if answers(item.concept, item.kind, item.says):
-                result.errors.append(("not labelled", None, item))
+    for item in left:
+        if answers(item.concept, item.kind, item.says):
+            result.errors.append(("not labelled", None, item))
     return result
 
 
