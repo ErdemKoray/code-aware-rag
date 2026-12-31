@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -20,6 +21,9 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from coderag.adapters.contract import FileReading, Links, ReadOptions
+from coderag.adapters.csharp.adapter import CSharpAdapter
+from coderag.adapters.records import Binding, DataAccess, Endpoint, Fact, Operation, Ref
 from coderag.config import Settings
 from coderag.coverage import Tier, cover
 from coderag.eval.markdown import table
@@ -41,6 +45,7 @@ REVISIONS = {
     "university": "34d049b3697ccb5cc11001052a2d440df26df126",
 }
 MIN_QUOTE = 6
+CSHARP = CSharpAdapter()
 
 
 # --- the files -----------------------------------------------------------------------------------
@@ -567,10 +572,96 @@ def drawn_files(sample: Mapping[str, Any], repo: str) -> list[str]:
     return [path for stratum in sample[repo].values() for path in stratum["drawn"]]
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m coderag.eval.aspnet")
-    parser.add_argument("what", choices=("sample",))
-    parser.parse_args(argv)
+# --- the records ---------------------------------------------------------------------------------
+
+
+def _type_name(ref: Ref | None) -> str | None:
+    return ref.name if ref is not None else None
+
+
+def found_of(fact: Fact, symbols: Mapping[str, str]) -> Found | None:
+    """A record as it is compared with a label. `symbols` are the names of the definitions."""
+    place = fact.location
+    where = (place.path, place.start_line, place.end_line)
+    if isinstance(fact, Endpoint):
+        is_method = fact.handler.resolution != "expression"
+        handler = fact.handler.name if is_method else None
+        if fact.open == "conventional":
+            return Found(
+                ENDPOINT, *where, "conventional", (fact.method, None, handler), (), fact.open
+            )
+        says = (fact.method, fact.path.template, handler)
+        others = tuple((fact.method, path.template, handler) for path in fact.candidates)
+        return Found(ENDPOINT, *where, "endpoint", says, others, fact.open)
+    if isinstance(fact, Binding):
+        key, provider = _type_name(fact.key), _type_name(fact.provider)
+        kind = "scan" if fact.open == "scan" else "registration"
+        ids = fact.provider.candidates if fact.provider is not None else ()
+        others = tuple((key, symbols.get(one), fact.lifetime) for one in ids)
+        return Found(REGISTRATION, *where, kind, (key, provider, fact.lifetime), others, fact.open)
+    if isinstance(fact, DataAccess):
+        entity = _type_name(fact.entity)
+        others = tuple((fact.operation.value, symbols.get(c), None) for c in fact.candidates)
+        if fact.operation is Operation.DECLARE:
+            says = (None, entity, fact.collection)
+            return Found(ACCESS, *where, "declare", says, others, fact.open)
+        if fact.via in ("save", "sql"):
+            return Found(ACCESS, *where, fact.via, (None, None, None), (), fact.open)
+        kind = "generic" if fact.via == "call" else "access"
+        says = (fact.operation.value, entity, fact.collection)
+        return Found(ACCESS, *where, kind, says, others, fact.open)
+    return None
+
+
+def links_of(clone: Path) -> tuple[list[FileReading], Links]:
+    """The readings of the C# files of a clone and what linking makes of them."""
+    settings = Settings()
+    options = ReadOptions(settings.max_chunk_bytes, clone)
+    readings, configs = [], {}
+    for entry in cover(clone, settings.max_file_size_bytes, "all"):
+        if CSHARP.configures(entry.path):
+            text = (clone / entry.path).read_bytes().decode("utf-8-sig", errors="replace")
+            configs[entry.path] = text
+        elif CSHARP.claims(entry.path) and entry.tier in (Tier.CODE, Tier.BASIC):
+            readings.append(CSHARP.read((clone / entry.path).read_bytes(), entry.path, options))
+    links = [CSHARP.link(project) for project in CSHARP.units(readings, configs)]
+    return readings, Links(
+        references=tuple(r for part in links for r in part.references),
+        facts=tuple(fact for part in links for fact in part.facts),
+    )
+
+
+def extracted(repo: str) -> list[Found]:
+    """The records of a repository in the files that are labelled."""
+    clone = CLONES / repo
+    readings, links = links_of(clone)
+    symbols = {symbol.id: symbol.name for reading in readings for symbol in reading.symbols}
+    kept = set(code_files(clone))
+    made = (found_of(fact, symbols) for fact in links.facts if fact.location.path in kept)
+    return [one for one in made if one is not None]
+
+
+def check_revision(repo: str) -> None:
+    git = ["git", "-C", str(CLONES / repo), "rev-parse", "HEAD"]
+    head = subprocess.run(git, capture_output=True, text=True, check=True).stdout.strip()
+    if head != REVISIONS[repo]:
+        raise SystemExit(f"{repo} is at {head}, the labels are for {REVISIONS[repo]}")
+
+
+def measure(name: str) -> tuple[dict[str, dict[str, Score]], dict[str, Any]]:
+    """The scores of a set, by group and repository."""
+    sample = load_sample()
+    labels = [label for concept in CONCEPTS for label in load_labels(file_of(name, concept))]
+    scores: dict[str, dict[str, Score]] = {group: {} for group in GROUPS}
+    for repo in SETS[name]:
+        check_revision(repo)
+        own = [label for label in labels if label.repo == repo]
+        for group, one in compare(own, extracted(repo), drawn_files(sample, repo)).items():
+            scores[group][repo] = one
+    return scores, sample
+
+
+def draw_all() -> int:
     if SAMPLE.exists():
         print(f"{SAMPLE.as_posix()} is there already: it is drawn once", file=sys.stderr)
         return 1
@@ -580,6 +671,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     for repo, strata in drawn.items():
         told = ", ".join(f"{n} {len(s['drawn'])} of {s['files']}" for n, s in strata.items())
         print(f"{repo}: {told}")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m coderag.eval.aspnet")
+    parser.add_argument("what", choices=("sample", *SETS))
+    parser.add_argument("-o", "--output", type=Path, help="write the report to this file")
+    parser.add_argument("--json", type=Path, help="write the numbers and the errors to this file")
+    args = parser.parse_args(argv)
+    if args.what == "sample":
+        return draw_all()
+    if args.output is not None and args.output.exists() and args.what == "test":
+        print(f"{args.output.as_posix()} is there already: the test set is measured once")
+        return 1
+    scores, sample = measure(args.what)
+    report = render(args.what, scores, sample)
+    if args.json is not None:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(record(scores), ensure_ascii=False, indent=1) + "\n"
+        args.json.write_text(text, encoding="utf-8", newline="\n")
+    if args.output is None:
+        print(report)
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(report, encoding="utf-8", newline="\n")
+        print(f"wrote {args.output.as_posix()}")
     return 0
 
 

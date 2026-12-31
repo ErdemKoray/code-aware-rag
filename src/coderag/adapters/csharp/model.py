@@ -200,6 +200,7 @@ class Value:
     fixed: bool = False  # const, or static readonly
     scope: int | None = None  # where the value is written, if not where the name is
     static: bool = False
+    line: int = 0  # of the name of a field or a property
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,6 +306,7 @@ class Use:
     owner: str
     after: tuple[str, ...] = ()
     kept: bool = False
+    target: bool = False  # `db.Users = value`
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

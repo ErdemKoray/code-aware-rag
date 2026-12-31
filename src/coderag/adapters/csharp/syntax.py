@@ -567,6 +567,7 @@ class CSharpFile:
             fixed="static" in said and not _has_setter(node),
             static="static" in said,
             scope=scope,
+            line=line_range(name)[0],
         )
 
     def _getter(self, node: Node, place: _Place) -> tuple[Node | None, int | None]:
@@ -598,6 +599,7 @@ class CSharpFile:
                         self._expr(value, place.scope, None) if value is not None else None,
                         fixed="const" in said or {"static", "readonly"} <= set(said),
                         static="const" in said or "static" in said,
+                        line=line_range(name)[0],
                     )
 
     def _variables(self, node: Node, place: _Place) -> None:
@@ -753,6 +755,7 @@ class CSharpFile:
                 owner=self.owner(line).id,
                 after=place.after,
                 kept=place.kept,
+                target=place.assigned is not None and not place.after,
             )
         )
 
