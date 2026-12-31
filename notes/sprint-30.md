@@ -84,3 +84,4 @@ kod olduğu için okunmuyor.
 | `00860c6` | Bağlayıcı (`coderag.linking`) ve uydurma bir dilin adaptörüyle testi |
 | `b213180` | TypeScript: çağrı başına tek kayıt, tarayıcının adresi önce, varsayılanı olan parametre, `request.method` |
 | `fc55121` | TypeScript: türü yazılı alanlar, yolu özellik olarak alan bileşenler |
+| `e60c968`, `c93d585` | Oturum denetiminin düzeltmesi; Next ve Vite proxy kuralları |

@@ -844,6 +844,25 @@ only. For each repository with SQL by hand, from the files in Python, TypeScript
 something like SQL (`LIKELY_SQL` in `coderag.eval.links`) and 20 of the rest, or all when there are fewer; those with the smallest SHA-256
 of `30:<repo>:<path>`. The list is committed before the first label. The reasons for the two strata and their size are those of sprint 29.
 
+### The labels (added when they were made, before the extractors for Python and SQL were written)
+
+| Set | Repository | Calls | of them wrappers | Links | External | Endpoints | SQL |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **test** | `shop-pulse` | 127 | 21 | 80 | 35 | 81 | 298 |
+| **test** | `financetracker` | 65 | 2 | 64 | – | – | – |
+| **test** | `netshield` | 97 | 1 | 102 | – | 89, one of them on a router that is not included | 168 |
+| development | `openstudy` | – | – | – | – | 75 | 50 |
+| development | `bucketwise` | – | – | – | – | – | 66 |
+| golden, the endpoint only | `tempo` | 66 | 1 | 65 | – | – | – |
+| golden, the endpoint only | `openstudy` | 68 | 5 | 62 | 1 | – | – |
+
+Two sessions labelled each part of the test set. They agreed at 839 of the 847 places; 8, all in `shop-pulse`, went to an arbiter, who took the first label 7 times and none once. Files:
+[links/test_call.jsonl](links/test_call.jsonl), [test_endpoint.jsonl](links/test_endpoint.jsonl), [test_sql.jsonl](links/test_sql.jsonl), and the same for `development` and `golden`.
+
+**Ten of the first eighteen sessions were thrown away and run again.** The script that maps a clone to a drive letter did not free the letter, so the later sessions read the clone of an earlier one. It was seen
+because one of them wrote that its files were not there; the files each session had opened were then compared with the clones. The script now compares the commit under the letter with the pinned one before it starts. Four
+sessions that the usage limit of the subscription cut off were run from the start as well; nothing of them was used.
+
 ### How it is scored
 
 A label and a record belong together when they are in the same file and the line of the label is in the lines of the record; each is used once.
