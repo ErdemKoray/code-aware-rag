@@ -765,6 +765,8 @@ src/coderag/
     api_calls.py  # the API calls found against labelled ones
     aspnet.py     # endpoints, registrations and data access in C# against labelled ones
     reach.py      # how far the links of the graph lead from an endpoint
+    links.py      # calls, endpoints, SQL and the links between them against labelled ones
+    reach_front.py # how far the links lead from the front end
 eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
 reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)

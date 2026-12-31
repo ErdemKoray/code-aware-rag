@@ -8,8 +8,9 @@ few.
 
     python -m coderag.eval.reach --graph data/index/repos/tempo/graph.sqlite -o report.md
 
-A link is a call that was resolved, a method that can run behind an interface, or the entity and the
-context of a use of the database. Nothing is searched and nothing is sent.
+A link is a call that was resolved, a method that can run behind an interface, what FastAPI runs
+before a function (`Depends`), or the entity and the context of a use of the database. Nothing is
+searched and nothing is sent. The way from the front end is measured by `coderag.eval.reach_front`.
 """
 
 import argparse
@@ -30,6 +31,8 @@ QUESTIONS = Path("eval/cross_stack.jsonl")
 LAYERS = ("service", "data")
 CALLS, ALL = "calls", "calls and data"
 _MAX_STEPS = 12
+# How a method that builds an object is called: in C#, in TypeScript and in Python.
+_MAKERS = ("{name}", "constructor", "__init__")
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +82,10 @@ class Links:
                 " JOIN files f ON f.id = s.file_id"
             )
         }
+        self._in_file: dict[str, list[Node]] = defaultdict(list)
+        for node in self.nodes.values():
+            if node.kind != "module":
+                self._in_file[node.path].append(node)
         self.tests = {row[0] for row in connection.execute("SELECT path FROM files WHERE is_test")}
         self._out: dict[int, dict[int, None]] = defaultdict(dict)
         self._into: dict[str, dict[str, None]] = defaultdict(dict)
@@ -86,6 +93,7 @@ class Links:
             "SELECT caller_id, target_id FROM calls WHERE target_id IS NOT NULL ORDER BY id",
             "SELECT c.caller_id, o.target_id FROM call_candidates o JOIN calls c"
             " ON c.id = o.call_id ORDER BY o.call_id, o.position",
+            "SELECT owner_id, target_id FROM depends WHERE target_id IS NOT NULL ORDER BY id",
         ]
         if with_data:
             edges += [
@@ -100,9 +108,13 @@ class Links:
         # A class that is built runs its constructor.
         named = {(n.path, n.qualname): n.id for n in self.nodes.values() if n.kind == "method"}
         for node in list(self.nodes.values()):
-            maker = named.get((node.path, f"{node.qualname}.{node.qualname.rpartition('.')[2]}"))
-            if maker is not None and node.kind in ("class", "struct"):
-                self._out[node.id][maker] = None
+            if node.kind not in ("class", "struct"):
+                continue
+            own = node.qualname.rpartition(".")[2]
+            for name in _MAKERS:
+                maker = named.get((node.path, f"{node.qualname}.{name.format(name=own)}"))
+                if maker is not None:
+                    self._out[node.id][maker] = None
 
     def _add(self, source: int, target: int) -> None:
         self._out[source][target] = None
@@ -110,12 +122,20 @@ class Links:
         if one.path != other.path and one.path not in self.tests:
             self._into[other.path][f"{one.path}::{one.qualname}"] = None
 
+    def in_file(self, path: str) -> Sequence[Node]:
+        return self._in_file.get(path, ())
+
     def into(self, path: str) -> tuple[str, ...]:
         return tuple(self._into.get(path, ()))
 
     def from_(self, start: int) -> dict[int, Reached]:
-        found = {start: Reached(0, (self.nodes[start].qualname,))}
-        edge = [start]
+        return self.follow({start: (self.nodes[start].qualname,)})
+
+    def follow(self, starts: Mapping[int, tuple[str, ...]]) -> dict[int, Reached]:
+        """Everything the links lead to from these symbols, given with the names on the way to
+        them, the nearest first."""
+        found = {start: Reached(0, via) for start, via in starts.items()}
+        edge = list(found)
         for step in range(1, _MAX_STEPS + 1):
             following = []
             for source in edge:
@@ -147,12 +167,45 @@ def _first(found: Mapping[int, Reached], ids: Iterable[int]) -> Reached | None:
     return min((found[i] for i in ids if i in found), key=lambda one: one.step, default=None)
 
 
+def sizes_of(links: Links, found: Mapping[int, Reached]) -> list[int]:
+    """How many files are reached within each number of steps."""
+    steps: dict[str, int] = {}
+    for symbol, reached in found.items():
+        path = links.nodes[symbol].path
+        steps[path] = min(steps.get(path, reached.step), reached.step)
+    return [sum(step <= limit for step in steps.values()) for limit in range(_MAX_STEPS + 1)]
+
+
+def places_of(links: Links, question: Any, found: Mapping[int, Reached]) -> list[Place]:
+    """The places a question needs behind the API, with how they are reached."""
+    wanted: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
+    for item in question["required"]:
+        if item["layer"] in LAYERS:
+            wanted[item["layer"], item["file"]].append((item["start"], item["end"]))
+    places = []
+    for (layer, file), lines in wanted.items():
+        nodes = links.in_file(file)
+        inside = [
+            n.id
+            for n in nodes
+            if any(n.start <= end and start <= n.end for start, end in lines)
+            and not any(o is not n and n.start <= o.start and o.end <= n.end for o in nodes)
+        ]
+        place = Place(
+            question["id"],
+            layer,
+            file,
+            tuple(lines),
+            _first(found, (n.id for n in nodes)),
+            _first(found, inside),
+            links.into(file),
+        )
+        places.append(place)
+    return places
+
+
 def measure(connection: sqlite3.Connection, questions: Sequence[Any], with_data: bool) -> Result:
     links = Links(connection, with_data)
-    by_file: dict[str, list[Node]] = defaultdict(list)
-    for node in links.nodes.values():
-        if node.kind != "module":
-            by_file[node.path].append(node)
     result = Result(ALL if with_data else CALLS)
     for question in questions:
         start = endpoint_of(connection, question["entry"])
@@ -160,39 +213,12 @@ def measure(connection: sqlite3.Connection, questions: Sequence[Any], with_data:
         if start is not None:
             node = links.nodes[start]
             result.starts[question["id"]] = f"{node.path}::{node.qualname}"
-        steps: dict[str, int] = {}
-        for symbol, reached in found.items():
-            path = links.nodes[symbol].path
-            steps[path] = min(steps.get(path, reached.step), reached.step)
-        result.sizes[question["id"]] = [
-            sum(step <= limit for step in steps.values()) for limit in range(_MAX_STEPS + 1)
-        ]
-        wanted: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
-        for item in question["required"]:
-            if item["layer"] in LAYERS:
-                wanted[item["layer"], item["file"]].append((item["start"], item["end"]))
-        for (layer, file), lines in wanted.items():
-            nodes = by_file.get(file, [])
-            inside = [
-                n.id
-                for n in nodes
-                if any(n.start <= end and start <= n.end for start, end in lines)
-                and not any(o is not n and n.start <= o.start and o.end <= n.end for o in nodes)
-            ]
-            place = Place(
-                question["id"],
-                layer,
-                file,
-                tuple(lines),
-                _first(found, (n.id for n in nodes)),
-                _first(found, inside),
-                links.into(file),
-            )
-            result.places.append(place)
+        result.sizes[question["id"]] = sizes_of(links, found)
+        result.places += places_of(links, question, found)
     return result
 
 
-def _share(part: int, whole: int) -> str:
+def share(part: int, whole: int) -> str:
     return f"{part}/{whole} ({100 * part / whole:.0f}%)" if whole else "–"
 
 
@@ -204,7 +230,7 @@ def _steps(result: Result, by_lines: bool) -> str:
     for layer in LAYERS:
         own = [r for p, r in zip(result.places, reached, strict=True) if p.layer == layer]
         cells = [
-            _share(sum(one is not None and one.step <= step for one in own), len(own))
+            share(sum(one is not None and one.step <= step for one in own), len(own))
             for step in range(last + 1)
         ]
         rows.append([layer, *cells])
@@ -220,8 +246,21 @@ def _sizes(result: Result) -> str:
     return table(["Steps", *map(str, range(7))], [["Files, median (range)", *cells]])
 
 
-def _place(place: Place) -> str:
+def place_name(place: Place) -> str:
     return f"{place.question} · {place.layer} · `{place.file}`"
+
+
+def missing(places: Iterable[Place], causes: Mapping[str, str]) -> str:
+    """The places that are not reached, each with the cause that was found by reading the code."""
+    rows = []
+    for place in places:
+        what = "the file" if place.by_file is None else "the lines"
+        cause = causes.get(f"{place.question} {place.file}", "not looked at")
+        shown = [f"`{name.rpartition('/')[2]}`" for name in place.linked_from[:4]]
+        more = len(place.linked_from) - len(shown)
+        others = ", ".join(shown) + (f" and {more} more" if more > 0 else "")
+        rows.append([place_name(place), what, cause, others or "nothing"])
+    return table(["Needed", "Not reached", "Why", "Linked to from"], rows) if rows else ""
 
 
 def render(results: Sequence[Result], causes: Mapping[str, str]) -> str:
@@ -252,22 +291,10 @@ def render(results: Sequence[Result], causes: Mapping[str, str]) -> str:
         one = place.by_file
         way = " → ".join(one.via) if one is not None else "–"
         at = place.by_lines.step if place.by_lines is not None else "–"
-        rows.append([_place(place), str(one.step if one else "–"), str(at), way])
+        rows.append([place_name(place), str(one.step if one else "–"), str(at), way])
     parts.append(table(["Needed", "Steps", "To the lines", "Way to the file"], rows))
     parts.append("## What is not reached")
-    rows = []
-    for place in whole.places:
-        if place.by_lines is not None:
-            continue
-        key = f"{place.question} {place.file}"
-        what = "the file" if place.by_file is None else "the lines"
-        shown = [f"`{name.rpartition('/')[2]}`" for name in place.linked_from[:4]]
-        more = len(place.linked_from) - len(shown)
-        others = ", ".join(shown) + (f" and {more} more" if more > 0 else "")
-        rows.append([_place(place), what, causes.get(key, "not looked at"), others or "nothing"])
-    parts.append(
-        table(["Needed", "Not reached", "Why", "Linked to from"], rows) if rows else "Nothing."
-    )
+    parts.append(missing([p for p in whole.places if p.by_lines is None], causes) or "Nothing.")
     return "\n\n".join(parts) + "\n"
 
 

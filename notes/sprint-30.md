@@ -114,6 +114,12 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 - **Başı bilinmeyen FastAPI route'u** tam yol söylemiyor sayılıyor (`prefix` nedeniyle açık), verdiği parça doğru olsa bile. Ölçümden önce eval/README.md'ye yazıldı.
 - Altın set: tempo 65/65, OpenStudy 60/62 bağ bulundu, 125 bağın hiçbiri yanlış değil. Bulunmayan ikisi, adresini çalışma anında sunucunun verdiği imzalı URL'ler.
 
+**K21. Ön uçtan ulaşılabilirlik** (`coderag.eval.reach_front`), S29'un yürüyüşünün üstüne kuruldu; S29 raporu bayt bayt aynı çıkıyor. Üç ayrıntı:
+- **`Depends` bir bağ sayılıyor** (FastAPI fonksiyondan önce onu çalıştırır), sınıfın kurucusu Python ve TypeScript'te de izleniyor (S29'da yalnız C#). Tempo'da ikisi de bir şey değiştirmiyor.
+- **Tanımın dışında dört yürüyüş daha raporda,** tanımdan ayrı: veri bağları olmadan, yalnız sorunun endpoint'i üzerinden, bütün `ui` yerlerinden ve endpoint'in kendisinden. Neden: Aşama 2 kararı için
+  eksiğin başlangıç yerinden mi, bağlardan mı, adaptörden mi geldiği görünmeli. bucketwise'da endpoint olmadığından son yürüyüş sorunun `api` yerlerinden başlıyor (elle verilmiş endpoint).
+- **Ulaşılamayan her yerin nedeni** kod okunarak yazıldı (`eval/links/reach_causes.json`).
+
 **Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
 çalıştırılıyor, bir daha olursa yeri görülecek.
 
@@ -137,3 +143,5 @@ cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan ekle
 | `3f28c68` | Python projelerinin SQL'inden tablo ve işlem |
 | `3c3fbed` | TypeScript projelerinin SQL'inden tablo ve işlem |
 | `e741cc5` | Bağlar grafta (şema 5), kapsam raporunda, CLI ve API'de (K19) |
+| `de4a05f` | Maskeleyicinin çökmesi düzeltildi |
+| `9fe63ee` | Ölçüm programı: çağrı, endpoint, SQL ve bağlar etiketlerle karşılaştırılıyor (K20) |
