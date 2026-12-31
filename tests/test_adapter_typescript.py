@@ -5,7 +5,7 @@ from adapter_contract import OPTIONS, AdapterContract
 
 from coderag.adapters.basic.adapter import BASIC
 from coderag.adapters.contract import Project
-from coderag.adapters.records import ApiCall, Mount, UiRoute, UiUnit, final_calls
+from coderag.adapters.records import ApiCall, Mount, Proxy, UiRoute, UiUnit, final_calls
 from coderag.adapters.registry import (
     TYPESCRIPT,
     Layer,
@@ -102,6 +102,7 @@ SAMPLE = {
     "web/src/api/users.ts": API,
     "web/src/pages/UserList.tsx": PAGE,
     "web/src/App.jsx": APP,
+    "web/vite.config.ts": 'export default { server: { proxy: { "/api": "http://h:1" } } };\n',
 }
 
 AXIOS = 'import axios from "axios";\n'
@@ -764,6 +765,81 @@ def test_functions_that_call_each_other_end():
 )
 def test_what_is_no_request(source):
     assert calls({"a.js": source}) == []
+
+
+# --- what stands between the browser and the server -----------------------------------------------
+
+NEXT, VITE = "web/next.config.ts", "web/vite.config.ts"
+PROXIES = {
+    "a list that a function gives": (
+        NEXT,
+        "const nextConfig: NextConfig = {\n  async rewrites() {\n"
+        '    const api = process.env.API ?? (isProd ? "http://api:1" : "http://localhost:5001");\n'
+        '    return [{ source: "/api/:path*", destination: `${api}/:path*` }];\n  },\n};\n'
+        "export default nextConfig;",
+        [("/api", "http://api:1", "/", None)],
+    ),
+    "three lists, inside a plugin": (
+        "web/next.config.js",
+        "const config = { rewrites: async () => ({\n"
+        '  beforeFiles: [{ source: "/login", destination: "/auth/login" }],\n'
+        '  fallback: [{ source: "/v1/:id/(.*)", destination: "https://x.io/api/:id/$1" }],\n'
+        '}) };\nmodule.exports = withPlugin({ option: 1 })(config, "x");',
+        [("/login", None, "/auth/login", None), ("/v1/{id}", "https://x.io", "/api/{id}", None)],
+    ),
+    "only in development, and a page for everything else": (
+        NEXT,
+        'export default { rewrites() {\n  if (process.env.NODE_ENV !== "development") return [];\n'
+        '  return [{ source: "/api/:path*", destination: "http://h:1/api/:path*" },\n'
+        '    { source: "/:path*", destination: "/index.html" }];\n} };',
+        [("/api", "http://h:1", "/api", None)],
+    ),
+    "a text, and options that keep the path": (
+        VITE,
+        'export default { server: { proxy: {\n  "/api": "http://h:1",\n'
+        '  "/auth": { target: "http://h:2" },\n} } };',
+        [("/api", "http://h:1", "/api", None), ("/auth", "http://h:2", "/auth", None)],
+    ),
+    "a prefix that is taken away or becomes another": (
+        VITE,
+        "export default defineConfig({ server: { proxy: {\n"
+        '  "/api": { target: "http://h:1", rewrite: (path) => path.replace(/^\\/api/, "") },\n'
+        '  "/old": { target: "http://h:1", rewrite: (p) => p.replace("/old", "/v2") },\n'
+        '  "/odd": { target: "http://h:1", rewrite: changed },\n} } });',
+        [
+            ("/api", "http://h:1", "/", None),
+            ("/old", "http://h:1", "/v2", None),
+            ("/odd", "http://h:1", None, "computed"),
+        ],
+    ),
+    "a function of the mode, a pattern and a base in the target": (
+        VITE,
+        "const common = { \"/files\": \"http://h:3\" };\n"
+        "export default defineConfig(({ mode }) => {\n"
+        "  const env = loadEnv(mode, process.cwd());\n  return { server: { proxy: { ...common,\n"
+        '    "^/api/.*": { target: env.VITE_API || "http://h:1/base" },\n  } } };\n});',
+        [("/files", "http://h:3", "/files", None), ("/api", "http://h:1", "/base/api", None)],
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("path", "source", "rules"), PROXIES.values(), ids=PROXIES)
+def test_the_proxies_of_a_front_end(path, source, rules):
+    facts = linked({path: f"{source}\n", "web/config.ts": f"{source}\n"}).facts
+    found = [f for f in facts if isinstance(f, Proxy)]
+    said = [(f.prefix.raw, f.host, f.target and f.target.raw, f.open) for f in found]
+    assert (said, {f.location.path for f in found}) == (rules, {path})
+
+
+def test_a_proxy_stands_where_its_rule_is_written():
+    path, source, _ = PROXIES["a prefix that is taken away or becomes another"]
+    found = [f for f in linked({path: source}).facts if isinstance(f, Proxy)]
+    assert [(f.location.start_line, f.framework, f.confidence) for f in found] == [
+        (2, "vite", "high"),
+        (3, "vite", "high"),
+        (4, "vite", "low"),
+    ]
+    assert all(f.owner == f"{path}::<module>" for f in found)
 
 
 # --- components and routes ------------------------------------------------------------------------

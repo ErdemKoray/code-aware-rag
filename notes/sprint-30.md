@@ -61,6 +61,18 @@ gibi klasörlerdeki ya da adında Mock, Fake, Stub, Dummy, Spy geçen sınıflar
 **K12. JSX etiketi, bileşenin nesne alan bir çağrısı gibi okunuyor.** Böylece `<Form path="/users"/>` için ayrı bir kural gerekmedi; istek gönderen fonksiyonları izleyen kod bileşenleri de
 izliyor. Bileşenler iç içe olduğu için aynı fonksiyonun yeniden hesaplanmasını önleyen önbellek de düzeltildi (30 katlı örnek testte).
 
+**K13. On etiketleme oturumu yeniden çalıştırıldı; ilk çıktıları atıldı.** Klonu sürücü harfine eşleyen betik harfi boşaltamıyordu (`subst Q: /D`, Git Bash'te `D:/` oluyor), sonraki oturumlar
+önceki klonu okudu. Fark edilme yolu: `tempo` oturumu dosyaların orada olmadığını yazdı. Oturumların açtığı dosyalar klonlarla karşılaştırıldı: `shop-pulse` (6) ve `financetracker` (2) doğru klonda,
+`netshield` (6), `openstudy` (2), `bucketwise` ve `tempo` (1'er) yanlış klondaydı. Betik artık başlamadan önce sürücüdeki commit'i bekleneniyle karşılaştırıyor. Yeniden çalıştırma abonelikle, ek
+ücret yok. 5 saatlik kullanım sınırında (429) kesilen dört oturumun çıktısı da kullanılmadı, baştan çalıştırıldı.
+
+**K14. Oturum denetimi, oturumun kendi uzun sonucunu okumasını ihlal saymıyor.** Uzun bir `Grep` sonucunu program oturumun kendi klasöründe saklayıp okumasını söylüyor; bir `netshield` oturumu bu yüzden
+"depo dışı" diye işaretlendi. İstisna yalnız `Read` için ve yalnız o oturumun kendi kimliğini taşıyan `tool-results` klasörü için; karar etiketlere bakılmadan verildi, testi var.
+
+**K15. Proxy kuralları Next'in `rewrites` ve Vite'ın `server.proxy` ayarından okunuyor**, bağlama sırasında (dosya okunurken üretilseydi yapılandırma dosyasının parçası değişirdi). Aynı kuralın başka ortamdaki
+sunucusu ikinci kayıt olmuyor. Her şeyi tek sayfaya gönderen kural (`/:path*` → `/index.html`) proxy değil. `package.json` içindeki `proxy` alanı yolu değiştirmediği için, `setupProxy.js` serbest
+kod olduğu için okunmuyor.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -71,3 +83,4 @@ izliyor. Bileşenler iç içe olduğu için aynı fonksiyonun yeniden hesaplanma
 | `accdc1f` | Sözleşme 1.4: çağrının aday adresleri, proxy kaydı, `final_endpoints` |
 | `00860c6` | Bağlayıcı (`coderag.linking`) ve uydurma bir dilin adaptörüyle testi |
 | `b213180` | TypeScript: çağrı başına tek kayıt, tarayıcının adresi önce, varsayılanı olan parametre, `request.method` |
+| `fc55121` | TypeScript: türü yazılı alanlar, yolu özellik olarak alan bileşenler |
