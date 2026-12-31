@@ -217,7 +217,10 @@ def _parts(text: str, start: int, end: int) -> Iterator[Span]:
         if text[first] == "'":
             first, last = first + 1, last - 1
         elif not several:  # host=x password=y user=z
-            last = first + len(text[first:last].split(maxsplit=1)[0])
+            words = text[first:last].split(maxsplit=1)
+            if not words:
+                continue  # "password= " and nothing after it
+            last = first + len(words[0])
         span = _value_span(text, first, last)
         if span is not None:
             yield span
