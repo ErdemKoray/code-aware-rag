@@ -13,6 +13,7 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 - [Linking a project](#linking-a-project)
 - [Records](#records): symbols, references, the four concepts
 - [Ids](#ids) · [Confidence and resolution](#confidence-and-resolution) · [Versions](#versions)
+- [From a call to its endpoint](#from-a-call-to-its-endpoint): what the linker does with the records
 - [When a file changes](#when-a-file-changes)
 - [What the contract tests check](#what-the-contract-tests-check)
 - [The C# adapter](#the-c-adapter)
@@ -120,7 +121,7 @@ imports, references and facts, resolved, and the facts that only several files t
 1.2, `configs`: the text of the configuration files the adapter asked for, secrets taken out. The core reads
 them, so `link` still opens no file, and a change of one of them builds the graph again. An adapter
 without `units` gets all its files as one unit with an empty root. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
-work but the linker's of S30 and S31, which reads the records described here.
+work but [the linker's](#from-a-call-to-its-endpoint), which reads the records described here.
 
 - **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
   nothing between calls and does not change what it is given.
@@ -321,6 +322,27 @@ FastAPI's facts are `medium`: `@app.get("/x")` is read without checking what `ap
 **Resolution** is about where a name leads. `symbol`, `builtin`, `stdlib` and `external` are answers.
 The others say why there is none: `instance`, `local`, `variable`, `chained`, `other`, `unknown`, `self`,
 `super`, `import`, `expression`, `none` and, since 1.3, `mediator` and `type_parameter` (each explained in `coderag.adapters.records`).
+
+## From a call to its endpoint
+
+`coderag.linking.link_calls` ties the API calls of a repository to its endpoints (S30). It reads ApiCall, Endpoint and Proxy and knows no language,
+framework or client, so **an adapter that gives these records is linked without a change there**. A test does that with a language that does not exist.
+
+| Status | When |
+|---|---|
+| `matched` | the address the browser asks for leads to one endpoint, and every other address of the call to one or to none |
+| `ambiguous` | several endpoints fit equally well, or one fits only with a beginning of the path that no other call supports; they stay as candidates |
+| `unmatched` | with a reason: `no_endpoints` (no adapter gives endpoints here), `external` (another server), `open` (the path is not known), `method` (the path is there for other methods) or `missing` |
+
+1. The path of a call is sent through the proxies of the nearest folder above its file, the one with the longest prefix.
+2. It is compared part by part with those that are served: a fixed part goes before a variable one, `{**}` comes last, upper and lower case are the same. An
+   endpoint that takes every path (`/{**}`) shows the page of the front end and answers nothing.
+3. When nothing fits, or when the beginning is not known on one side (`prefix_complete` false), up to three parts are taken off the beginning or put before it. That
+   counts only when it explains at least two different addresses.
+4. A host that is the name of another machine is `external`, unless most of what is asked of it is served here.
+5. Endpoints in tests answer only calls of tests.
+
+What an adapter should therefore say honestly: `prefix_complete`, on both sides; `None` for a method or a path it cannot read; `host` when it is written.
 
 ## Versions
 
