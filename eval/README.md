@@ -716,6 +716,53 @@ Everything not reached gets one cause, found by reading the code: *open call* (a
 causes, so the result flatters the adapter. It is a report without a goal. The last run is made with the extractors as they were
 measured on the test set.
 
+### Results
+
+Extractors as of `099073b`, frozen before the measurement ([test](../reports/eval/aspnet/test.md),
+[development](../reports/eval/aspnet/development.md)). The test set was measured once. **Every goal is reached.**
+
+| Concept | Development, precision / recall | **Test, precision / recall** | Goal |
+|---|---|---|---|
+| Endpoints | 105/105 / 105/105 | **187/187 / 187/187 (100% / 100%)** | 95% / 90% |
+| Registrations | 72/72 / 72/72 | **121/121 / 121/121 (100% / 100%)** | 95% / 90% |
+| Data access | 172/172 / 172/172 | **166/166 / 166/166 (100% / 100%)** | 90% / 80% |
+
+Weighted by the strata the numbers are the same. Apart, on the test set: calls of generic classes 7/7, declarations 37/37, places with
+`SaveChanges` 56/56 and with SQL 9/9 (for these two only whether they were found). Two registrations have no whole answer, with a reason: one `scan`
+of an assembly and one `factory`. Seven uses have no entity because it is a type parameter, as labelled.
+
+**No error at all was not expected, so the measurement itself was checked** (afterwards, changing nothing):
+
+- Other code than the scorer's compared the raw records with the raw labels, file by file: the same result.
+- Records made wrong on purpose are counted as wrong (17 of 17), and records left out as dropped.
+- A text search that uses neither labels nor adapter (`.MapGet(`, `[HttpGet`, `.AddScoped`, `context.Users`, ...) found no line in the
+  test repositories without its record.
+
+**What the result does not say.** Three repositories, each written in one style: 187 endpoints are not 187 independent cases. They do have
+routes from constants of another project (`university`), registrations in extension methods and mediators; none has a controller that only a
+conventional route reaches, a base controller with actions of its own or a group in a group. The
+development repositories were labelled by the session that wrote the extractors, and the labellers are the same model as that session, so
+what both misread the same way does not show. Code that gives an address in a way not seen here is expected to be left open, which
+the tests check with small examples only. **The test set is used up**: it was looked at after the measurement.
+
+**Mediators.** The development repositories have none, so only a fixture tried them. `rescuelink` has them everywhere: all of its 28 endpoints answer through
+`_sender.Send(...)`. Of its 31 calls to a mediator outside the tests 30 lead to the one handler of the message, all checked against the code; one, `Publish` of an event
+whose type is not known there, stays open with the reason `mediator`. This was counted after the measurement and is in no goal.
+
+**Reachability** ([report](../reports/eval/aspnet/reach.md), graph of `tempo` as indexed). All 15 endpoints are found. Required files reached, by steps:
+
+| Links | Layer | 0 | ≤ 1 | ≤ 2 | ≤ 3 | ≤ 4 | Files reached altogether, median, at 1 / 2 / 3 steps |
+|---|---|---:|---:|---:|---:|---:|---|
+| calls | service (19) | 0 | 13 | 17 | 18 | 18 | 4 / 5 / 5 |
+| calls | data (18) | 9 | 14 | 15 | 16 | 17 | |
+| calls and data | service (19) | 0 | 13 | 17 | 18 | 18 | 6 / 19 / 20 |
+| calls and data | data (18) | 9 | 15 | 16 | 17 | 18 | |
+
+By lines 17 of 19 and 17 of 18, within 5 steps. Three places are missing and none because of the adapter or an open call: `JwtService` for
+registering (*no link*: the page calls login afterwards), `OnModelCreating` (*framework*: Entity Framework calls it) and the calculation of the best efforts
+(*no link* from the endpoint that reads the stored results). The links of data bring one file more and, from the second step on, about four times as many files to
+choose from: the context class leads to every entity.
+
 ### What must not change
 
 - The chunks of C# stay those of the basic reader, and `CONTEXT_LINKS=names` stays the default and follows its links in C# too: the contexts
