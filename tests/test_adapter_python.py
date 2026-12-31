@@ -103,6 +103,10 @@ except ImportError:
 
 app = FastAPI()
 app.include_router(router, prefix="/api")
+
+
+def count_items(session):
+    return session.execute("SELECT count(*) FROM items")
 """
 
 

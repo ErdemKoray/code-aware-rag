@@ -472,18 +472,19 @@ class Evaluator:
 
     # --- where code runs -------------------------------------------------------------------------
 
-    def contexts(self, path: str, site: Site) -> list[Context]:
+    def contexts(self, path: str, scope: int, loops: Sequence[Loop] = ()) -> list[Context]:
         """Every call and every round of a loop the code of a place runs in."""
-        found = [Context(path, site.scope, frame) for frame in self._frames_of(path, site.scope)]
-        return self._rounds(site.loops, found)
+        found = [Context(path, scope, frame) for frame in self._frames_of(path, scope)]
+        return self._rounds(loops, found)
 
     def _rounds(self, loops: Sequence[Loop], contexts: list[Context]) -> list[Context]:
         for loop in loops:
             rounds = []
             for context in contexts:
                 of = self.value(loop.of, context)
-                items = [key for key, _ in of.pairs] if isinstance(of, Table) else of
-                for item in items if isinstance(items, tuple | list) else (None,):
+                items = tuple(key for key, _ in of.pairs) if isinstance(of, Table) else of
+                # What is in a list that is empty where it is made is not known: it is filled later.
+                for item in items if isinstance(items, tuple) and items else (None,):
                     names = (*_unpacked(loop.names, item), *context.loop)
                     rounds.append(replace(context, loop=names))
             contexts = rounds[:_MOST_CONTEXTS]
@@ -516,7 +517,7 @@ class Evaluator:
 
     def _called_with(self, place: Place) -> Iterable[int]:
         for path, site in self._callers_of(place):
-            for context in self.contexts(path, site):
+            for context in self.contexts(path, site.scope, site.loops):
                 function = self.value(site.call.function, context)
                 if isinstance(function, Fn) and (function.path, function.scope) == place:
                     yield self.frame(function, *self._given(site.call, context))
@@ -554,7 +555,7 @@ class Evaluator:
             made = [
                 self._given(site.call, context)
                 for at, site in self._callers_of((path, scope.outer))
-                for context in self.contexts(at, site)
+                for context in self.contexts(at, site.scope, site.loops)
             ]
             self._looking.discard((path, index))
             if len(set(made)) == 1:

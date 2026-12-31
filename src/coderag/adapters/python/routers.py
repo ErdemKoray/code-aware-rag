@@ -157,7 +157,7 @@ class Routing:
         is_mount = call.function.name == _MOUNT
         what = call.argument(1, "app") if is_mount else call.argument(0, "router")
         before = call.argument(0, "path") if is_mount else dict(call.named).get("prefix")
-        for context in self._evaluator.contexts(path, site):
+        for context in self._evaluator.contexts(path, site.scope, site.loops):
             child = self._group(what, context)
             if child is None or not (self._is(child, "APIRouter") or self._is(child, "FastAPI")):
                 continue
@@ -205,7 +205,7 @@ class Routing:
         assert isinstance(call.function, Member)
         found: dict[tuple[str, str], _Path] = {}
         known = False
-        for context in self._evaluator.contexts(path, site):
+        for context in self._evaluator.contexts(path, site.scope, site.loops):
             group = self._group(call.function.of, context)
             if group is None:
                 continue

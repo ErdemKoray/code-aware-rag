@@ -85,6 +85,18 @@ parametre alan fonksiyon); koşula bağlı ya da varsayılanı olmayan bir ön e
 sunulduğu yer sayılmıyor. Geliştirme sonucu: OpenStudy'de elle etiketlenen 75 endpoint'in 75'i doğru; reddedilen 75 aday repoda 3.993 route tam, 16'sı açık (Flask ya da hiçbir uygulamaya eklenmemiş); rastgele
 14 tam yolun 14'ü kodla karşılaştırılınca doğru.
 
+**K18. SQL, metnin biçiminden tanınıyor; hangi fonksiyona verildiğine bakılmıyor.** Projelerin çoğu kendi yardımcı fonksiyonunu yazıyor (`db.fetch`, `self._query`), sürücü listesi eksik kalırdı. Çözümleyici
+(`coderag.adapters.sql`) dili bilmiyor; bir dilin çıkarıcısı metni parçalara ve boşluklara (kodun doldurduğu yerlere) ayırıyor. Büyük harfli sözcükler SQL sayılıyor, küçük harfli ya da karışık yazım ise ancak
+cümle olamayacak biçimdeyse ("Select one from the list" elenir). Sonradan eklenen parçalar (`query += " JOIN …"`) da sayılıyor. Kayıtlar K13'teki gibi **bağlama sırasında** üretiliyor, parçalar değişmiyor.
+- **Değişkendeki tablo adı** sabitlerden, özelliklerden, döngülerden ve aynı dosyadaki çağıranlardan bulunuyor; bulunamazsa kayıt açık (`computed`), tahmin yok. Başka dosyadaki çağıranlara bakılmıyor: aday
+  repolardaki 8.800 metnin yalnız 36'sında ad bir parametreden geliyordu.
+- **`WITH` parçasının adı** aynı fonksiyonun başka bir metninde tanımlıysa da tablo sayılmıyor.
+- Geliştirme sonucu (kör set değil): OpenStudy'nin 50 etiketinin 50'si doğru, fazladan kayıt yok. Reddedilen adaylarda yaklaşık 15.500 kayıt; bakılan 260 rastgele kayıttan altısı tartışmalı (başka fonksiyonda
+  tanımlanan `WITH` adı ya da WMI sorgusu). Değişkendeki 210 addan 113'ü bulundu, 97'si gerçekten çalışma anında belli olan adlar.
+
+**Tek seferlik çökme.** İki ölçüm betiği aynı anda çalışırken ikinci kez biri iz bırakmadan bitti; aynı girdi tek başına sorunsuz çalıştı. Neden bilinmiyor. Bundan sonra ölçümler `PYTHONFAULTHANDLER=1` ile
+çalıştırılıyor, bir daha olursa yeri görülecek.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -98,3 +110,6 @@ sunulduğu yer sayılmıyor. Geliştirme sonucu: OpenStudy'de elle etiketlenen 7
 | `fc55121` | TypeScript: türü yazılı alanlar, yolu özellik olarak alan bileşenler |
 | `e60c968`, `c93d585` | Oturum denetiminin düzeltmesi; Next ve Vite proxy kuralları |
 | `900886e` | Etiketler: çağrı, bağ, endpoint ve SQL; ölçümden ve Python/SQL çıkarıcılarından önce |
+| `2ba6284` | Python'da mutlak import'ların başladığı klasör (K16) |
+| `7909d1c` | FastAPI route'larının tam yolları (K17) |
+| `60da754` | Python değerleri adaptörün ortak notlarında, bir kez okunuyor |

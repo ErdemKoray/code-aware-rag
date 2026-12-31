@@ -16,6 +16,7 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 - [From a call to its endpoint](#from-a-call-to-its-endpoint): what the linker does with the records
 - [When a file changes](#when-a-file-changes)
 - [What the contract tests check](#what-the-contract-tests-check)
+- [The Python adapter](#the-python-adapter) · [SQL as text](#sql-as-text)
 - [The C# adapter](#the-c-adapter)
 - [Three adapters on paper](#three-adapters-on-paper): ASP.NET, React, Spring
 - [What is defined and not used yet](#what-is-defined-and-not-used-yet)
@@ -400,7 +401,8 @@ small sample project of its own:
 
 ## The Python adapter
 
-`python-ast`, in `src/coderag/adapters/python/`, with the extractor `fastapi`. Two things are found only when a project is linked.
+`python-ast`, in `src/coderag/adapters/python/`, with the extractors `fastapi` and `sql` ([SQL as text](#sql-as-text)). Three things are found only when a project is linked: where
+absolute imports start, the whole paths of routes and the tables that SQL uses.
 
 **Where absolute imports start (S30).** The code of `backend/` imports `app.main` and means `backend/app/main.py`. For each file the folder above it is
 taken that explains most absolute imports of the code below that folder; the root of the repository is one of them and wins a tie. A second folder counts when at least
@@ -419,6 +421,26 @@ three files need it. An import that leads nowhere stays an external name.
 - What a test puts together counts for the routes of the test only.
 - **Not followed:** a setting without a default, a value that depends on a condition, routers found with `importlib`. `root_path` and what a server in front of the application changes are no part of
   the path.
+
+## SQL as text
+
+`src/coderag/adapters/sql.py` (S30) says which tables a text of SQL uses. It knows neither the language of the code nor a database driver: SQL is recognised by its shape, so it does not matter
+which function gets the text. An extractor of a language cuts its texts into pieces and gaps (what the code fills in) and gets the tables with their lines; it makes a DataAccess of each, with the
+framework and `via` `sql`, the `collection` without schema and quotes, no entity, and the function around the text as owner.
+
+| Operation | Tables |
+|---|---|
+| `read` | after `FROM` and `JOIN`, also in subqueries, WITH parts, the `SELECT` of an `INSERT`, the `FROM` of an `UPDATE` and the `USING` of a `DELETE` |
+| `write` | `INSERT INTO`, `UPDATE`, `MERGE INTO`, `REPLACE INTO`; an `INSERT` with `ON CONFLICT DO UPDATE` is one write |
+| `delete` | `DELETE FROM`, `TRUNCATE` |
+
+- **One record for each table and operation of a statement**, on the line of the name.
+- **Parts of a statement count too:** `query += " JOIN orders o ON o.id = i.order_id"`. The names of WITH parts are no tables, also when they are defined in another text of the same function.
+- **A name in a variable is looked up:** a constant of any file, an attribute, each item of a loop, what callers in the same file hand to a function. A name that only the running program knows
+  leaves the record open: `open` is `computed`.
+- **Python** (`sql`): strings beside each other, f-strings, `+`, `%`, `.format()`, `" ".join([...])`, `sql.SQL(...)` with `sql.Identifier(...)`. Docstrings are not read.
+- **Left out:** statements that make or change tables (`CREATE TABLE ... AS SELECT` too), functions that give rows (`unnest(...)`), the body of a `DO $$`, and queries that an ORM or a query
+  builder makes. A record has no entity: which model stands for a table is not looked up.
 
 ## The C# adapter
 

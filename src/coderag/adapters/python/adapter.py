@@ -15,6 +15,7 @@ from coderag.adapters.python.expressions import read_values
 from coderag.adapters.python.fastapi import FastApiExtractor
 from coderag.adapters.python.link import PythonNotes, link_project
 from coderag.adapters.python.modules import module_name
+from coderag.adapters.python.sql import SqlExtractor
 from coderag.adapters.python.syntax import (
     PythonFile,
     annotated_names,
@@ -61,7 +62,7 @@ class PythonAdapter:
 
     def __init__(self, extractors: Sequence[Extractor] | None = None) -> None:
         self.extractors: tuple[Extractor, ...] = (
-            (FastApiExtractor(),) if extractors is None else tuple(extractors)
+            (FastApiExtractor(), SqlExtractor()) if extractors is None else tuple(extractors)
         )
 
     def claims(self, path: str) -> bool:

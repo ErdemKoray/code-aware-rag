@@ -251,7 +251,7 @@ def expression(node: ast.AST | None, depth: int = 0) -> Expr:
         case ast.JoinedStr(values=values):
             return Join(tuple(map(read, values)))
         case ast.BinOp(op=ast.Add()):
-            return Join(tuple(map(read, _summands(node))))
+            return Join(tuple(map(read, summands(node))))
         case ast.BoolOp(op=ast.Or(), values=values):
             return Either(tuple(map(read, values)))
         case ast.IfExp(test=test, body=then, orelse=other):
@@ -269,7 +269,7 @@ def expression(node: ast.AST | None, depth: int = 0) -> Expr:
     return OTHER
 
 
-def _summands(node: ast.expr) -> list[ast.expr]:
+def summands(node: ast.expr) -> list[ast.expr]:
     """The parts of `a + b + c`: a long text can be a sum of hundreds of them."""
     parts = []
     while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -326,20 +326,25 @@ class _Place:
 
 # Whether an extractor wants a call; the second argument says that it stands above a definition.
 Wanted = Callable[[ast.Call, bool], bool]
+# Is given the expressions of a file, each with its scope and the loops around it.
+Seen = Callable[[ast.expr, int, tuple[Loop, ...]], None]
 
 
-def read_values(tree: ast.Module, wanted: Wanted | None = None) -> FileValues:
+def read_values(
+    tree: ast.Module, wanted: Wanted | None = None, seen: Seen | None = None
+) -> FileValues:
     """The values of a file, and the calls in it that are `wanted`."""
-    reader = _Reader(wanted)
+    reader = _Reader(wanted, seen)
     reader.read(tree)
     return FileValues(tuple(scope.closed() for scope in reader.scopes), tuple(reader.sites))
 
 
 class _Reader:
-    def __init__(self, wanted: Wanted | None) -> None:
+    def __init__(self, wanted: Wanted | None, seen: Seen | None) -> None:
         self.scopes: list[_Open] = [_Open(ScopeKind.MODULE, "", None, None)]
         self.sites: list[Site] = []
         self._wanted = wanted
+        self._seen = seen
 
     def read(self, tree: ast.Module) -> None:
         self._body(tree.body, _Place(0))
@@ -368,7 +373,7 @@ class _Reader:
             case ast.Return(value=value):
                 scope.returns.append(expression(value) if value is not None else Nothing())
             case ast.For(target=target, iter=of) | ast.AsyncFor(target=target, iter=of):
-                loops = (*place.loops, Loop(_pattern(target), expression(of)))
+                loops = (*place.loops, Loop(pattern(target), expression(of)))
                 self._sites(statement, place)
                 self._body(statement.body, _Place(place.scope, loops, False, False))
                 self._body(statement.orelse, inside)
@@ -455,14 +460,19 @@ class _Reader:
 
     def _sites(self, statement: ast.stmt, place: _Place) -> None:
         """The wanted calls in a statement, without those in the statements inside it."""
-        if self._wanted is not None:
-            for child in ast.iter_child_nodes(statement):
-                if isinstance(child, ast.expr):
-                    self._expression(child, place)
-                elif isinstance(child, ast.withitem):
-                    self._expression(child.context_expr, place)
+        if self._wanted is None and self._seen is None:
+            return
+        if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant):
+            return  # a docstring
+        for child in ast.iter_child_nodes(statement):
+            if isinstance(child, ast.expr):
+                self._expression(child, place)
+            elif isinstance(child, ast.withitem):
+                self._expression(child.context_expr, place)
 
     def _expression(self, node: ast.expr, place: _Place, decorates: str | None = None) -> None:
+        if self._seen is not None:
+            self._seen(node, place.scope, place.loops)
         if self._wanted is None:
             return
         calls = [inner for inner in ast.walk(node) if isinstance(inner, ast.Call)]
@@ -476,9 +486,10 @@ class _Reader:
             self.sites.append(Site(place.scope, place.loops, record, call.lineno, end, above))
 
 
-def _pattern(target: ast.expr) -> Pattern:
+def pattern(target: ast.expr) -> Pattern:
+    """The names a loop gives a value."""
     if isinstance(target, ast.Tuple | ast.List):
-        return tuple(map(_pattern, target.elts))
+        return tuple(map(pattern, target.elts))
     return target.id if isinstance(target, ast.Name) else ""
 
 
