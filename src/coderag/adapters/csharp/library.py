@@ -59,6 +59,9 @@ _SERVICES = frozenset(
     "GetRequiredService GetService GetRequiredKeyedService GetKeyedService CreateInstance "
     "GetServiceOrCreateInstance".split()
 )
+# Calls that turn something into the type that is named last: `mapper.Map<UserDto>(user)`,
+# `configuration.GetSection("Jwt").Get<JwtSettings>()`.
+_INTO = frozenset({"Map", "Adapt", "Deserialize", "Get", "GetValue"})
 _MEMBERS = {
     ("WebApplicationBuilder", "Services"): "IServiceCollection",
     ("HostApplicationBuilder", "Services"): "IServiceCollection",
@@ -70,6 +73,7 @@ _MEMBERS = {
     ("IServiceScope", "ServiceProvider"): "IServiceProvider",
     ("AsyncServiceScope", "ServiceProvider"): "IServiceProvider",
     ("DbContext", "Database"): "DatabaseFacade",
+    ("TimeProvider", "System"): "TimeProvider",
     ("DbContext", "ChangeTracker"): "ChangeTracker",
     ("ControllerBase", "HttpContext"): "HttpContext",
     ("Controller", "HttpContext"): "HttpContext",
@@ -174,6 +178,8 @@ def call(
         return Type("IEnumerable", types[:1])
     if name in _BY_NAME:
         return Type(_BY_NAME[name])
+    if name in _INTO and types and (name != "Get" or of is None or "Config" in of.name):
+        return types[-1]
     if of is None:
         return None
     if name in _FLUENT:

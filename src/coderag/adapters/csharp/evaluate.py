@@ -466,6 +466,8 @@ class Evaluator:
                 return 2
             return 0 if given.args and wanted.args else 1
         if wanted.name in PRIMITIVES:
+            if given.name in DELEGATES:
+                return 0
             both = given.name in NUMBERS and wanted.name in NUMBERS
             return 1 if both or (given.key is None and given.name not in PRIMITIVES) else 0
         if given.key is not None:
@@ -474,6 +476,8 @@ class Evaluator:
             definition = self.types.definition(given)
             closed = all(one.key is not None for one in self.types.lineage(given))
             return 0 if closed and definition is not None else 1
+        if DELEGATES & {given.name, wanted.name}:
+            return 0  # the one is a function and the other is not
         if given.name in PRIMITIVES:
             return 0 if wanted.name in SEQUENCES and given.name.lower() != "string" else 1
         first, second = library.element(given), library.element(wanted)

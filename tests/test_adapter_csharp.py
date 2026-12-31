@@ -452,6 +452,14 @@ def test_what_is_sent_through_a_mediator_leads_to_its_only_handler():
         ),
         ("services.AddDbContext<Db>(o => o.X());", ("Db", "Db", "scoped", None)),
         ("services.AddDbContextPool<IA, A>(o => o.X());", ("IA", "A", "scoped", None)),
+        (
+            'var a = config.GetSection("x").Get<A>(); services.AddSingleton(a);',
+            ("A", "A", "singleton", None),
+        ),
+        (
+            "services.AddSingleton<Func<IA>>(sp => () => new A());",
+            ("Func<IA>", None, "singleton", "factory"),
+        ),
         ("services.AddHttpClient<IA, A>();", ("IA", "A", "transient", None)),
         ("services.AddHostedService<A>();", ("IHostedService", "A", "singleton", None)),
         (
@@ -664,6 +672,59 @@ def test_an_address_that_is_not_all_written_says_so():
     )
 
 
+CLEAN = """public abstract class EndpointGroupBase { public abstract void Map(WebApplication app); }
+public class Todos : EndpointGroupBase {
+    public override void Map(WebApplication app) {
+        app.MapGroup(this)
+            .MapGet(All)
+            .MapPost(Create, "x/{id}"); }
+    public int All() => 1; public int Create() => 1; }
+public static class X {
+    public static RouteGroupBuilder MapGroup(this WebApplication app, EndpointGroupBase group) {
+        var name = group.GetType().Name;
+        return app.MapGroup($"/api/{name}").WithTags(name); }
+    public static IEndpointRouteBuilder MapGet(
+        this IEndpointRouteBuilder builder, Delegate handler, string pattern = "") {
+        builder.MapGet(pattern, handler).WithName(handler.Method.Name); return builder; }
+    public static IEndpointRouteBuilder MapPost(
+        this IEndpointRouteBuilder builder, Delegate handler, string pattern = "") {
+        builder.MapPost(pattern, handler); return builder; } }"""
+
+
+def test_an_endpoint_mapped_through_a_wrapper_is_where_its_handler_is_named():
+    found = facts(CLEAN, Endpoint)
+    assert [(e.path.template, e.handler.name, e.location.start_line) for e in found] == [
+        ("/api/Todos", "All", 5),
+        ("/api/Todos/x/{}", "Create", 6),
+    ]
+
+
+def test_an_address_from_constants_of_nested_classes():
+    source = """namespace N.Meta { public static class Router {
+    public const string Root = "api"; public const string Rule = Root + "/v1/";
+    public static class Student {
+        public const string Prefix = Rule + "student";
+        public const string One = Prefix + "/{id}"; } } }
+namespace N.Api { using N.Meta;
+    public class StudentController : ControllerBase {
+        [HttpGet(Router.Student.One)] public int One() => 1; } }"""
+    assert paths(source) == [("GET", "/api/v1/student/{}")]
+
+
+def test_an_address_in_a_startup_and_in_a_module_of_a_library():
+    source = """public class Startup { public void Configure(IApplicationBuilder app) {
+    app.UseEndpoints(endpoints => { endpoints.MapGet("/a", H); endpoints.MapThings(); }); } }
+static class T { public static void MapThings(this IEndpointRouteBuilder e) {
+    e.MapDelete("/t", H); } }
+public class M : ICarterModule { public void AddRoutes(IEndpointRouteBuilder app) {
+    app.MapGroup("api/m").MapGet("{id}", H); } }"""
+    assert [(m, p, o) for m, p, _, o in endpoints(source)] == [
+        ("GET", "/a", None),
+        ("DELETE", "/t", None),
+        ("GET", "/api/m/{}", None),
+    ]
+
+
 def test_controllers_on_a_group_and_the_place_of_an_action():
     source = """using X;
 var app = WebApplication.CreateBuilder(args).Build();
@@ -707,6 +768,20 @@ public DbSet<Order> Orders => Set<Order>(); }
             [("delete", "User", None, None, None)],
         ),
         ("db.SaveChanges();", [("write", None, None, "save", None)]),
+        ("db.Update(mapper.Map<User>(x));", [("write", "User", None, None, None)]),
+        ("db.Entry(new User()).CurrentValues.SetValues(x);", [("write", "User", None, None, None)]),
+        (
+            "db.Entry(new User()).Property(u => u.Id).IsModified = true;",
+            [("write", "User", None, None, None)],
+        ),
+        (
+            "await foreach (var u in db.Users.AsAsyncEnumerable()) { }",
+            [("read", "User", "Users", None, None)],
+        ),
+        (
+            "IQueryable<User> q = db.Users; q = q.Where(u => u.Ok);",
+            [("read", "User", "Users", None, None)],
+        ),
         ('db.Database.ExecuteSqlRaw("x");', [("write", None, None, "sql", None)]),
         (
             "var q = from u in db.Users join o in db.Orders on u.Id equals o.Id select u;",
@@ -802,6 +877,23 @@ class S { UserRepo _repo; IRepo<Order> _orders; void M() { _repo.Put(x); _orders
     ]
     assert sorted(called) == [("read", "Order"), ("read", "User"), ("write", "User")]
     assert calls(source)["_orders.Get"] == ("IRepo.Get", ["Repo.Get"], "di")
+
+
+def test_a_repository_from_a_unit_of_work():
+    source = (
+        REPOSITORY
+        + """interface IUow { IRepo<User> Users { get; } IRepo<TE> Of<TE>(); }
+class Uow : IUow { Db _db; public IRepo<User> Users { get; set; }
+    public IRepo<TE> Of<TE>() => new Repo<TE>(_db); }
+interface IUserRepo : IRepo<User> { } class UserRepo : Repo<User>, IUserRepo { }
+class S { IUow _uow; IUserRepo _own; void M() {
+    _uow.Users.Get(1); _uow.Of<Order>().Put(x); _own.Drop(1); } }"""
+    )
+    assert [u[:2] for u in used(source) if u[3] == "call"] == [
+        ("read", "User"),
+        ("write", "Order"),
+        ("delete", "User"),
+    ]
 
 
 def test_a_method_that_is_generic_itself_has_no_entity_of_its_own():

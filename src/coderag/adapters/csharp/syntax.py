@@ -426,14 +426,17 @@ class CSharpFile:
                 if name is None:
                     continue
                 said = _modifiers(child)
+                value = child.named_children[-1]
+                has_default = value.id != name.id
                 marks = [a for a in child.named_children if a.type == "attribute_list"]
                 found.append(
                     Param(
                         text_of(name),
                         type_of(child.child_by_field_name("type")),
-                        optional=_has(child, "=") or child.named_children[-1].id != name.id,
+                        optional=has_default,
                         many="params" in said,
                         this="this" in said,
+                        default=self._expr(value, 0, None) if has_default else None,
                         attributes=tuple(
                             _attribute_name(mark)
                             for held in marks
@@ -700,7 +703,7 @@ class CSharpFile:
             of = function.child_by_field_name("expression")
             if function.type == "member_access_expression":
                 after = (made.name, *place.after)[:_MAX_AFTER]
-                self._go(of, replace(place, after=after, assigned=None, kept=False))
+                self._go(of, replace(place, after=after, kept=False))
             elif function.type not in _NAMES and function.type != "member_binding_expression":
                 self._go(function, place.inner())
             for position, argument in enumerate(held.named_children if held is not None else ()):
@@ -802,11 +805,13 @@ class CSharpFile:
     ) -> tuple[Argument, ...]:
         found = []
         for child in _named(node) if node is not None else ():
-            if child.type not in ("argument", "attribute_argument") or not child.named_children:
+            if child.type not in ("argument", "attribute_argument"):
                 continue
             name = child.child_by_field_name("name")
-            value = child.named_children[-1]
-            made = self._expr(value, scope, binding, depth)
+            value = child.named_children[-1] if child.named_children else None
+            made: Expr = This()  # `this` is no node of its own
+            if value is not None and (name is None or value.id != name.id):
+                made = self._expr(value, scope, binding, depth)
             found.append(Argument(made, text_of(name) if name is not None else None))
         return tuple(found)
 

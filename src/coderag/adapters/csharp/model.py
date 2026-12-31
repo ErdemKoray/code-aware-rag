@@ -186,6 +186,7 @@ class Param:
     optional: bool = False
     many: bool = False  # `params`
     this: bool = False  # what an extension method extends
+    default: Expr | None = None
     attributes: tuple[str, ...] = ()
 
 

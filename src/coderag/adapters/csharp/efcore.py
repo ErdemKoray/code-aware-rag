@@ -15,7 +15,7 @@ from typing import Any
 from coderag.adapters.contract import Extraction
 from coderag.adapters.csharp.library import IDENTITY_CONTEXTS, IDENTITY_SETS, element
 from coderag.adapters.csharp.link import CSharpLinker
-from coderag.adapters.csharp.model import Call, Expr, Member, Name, Site, This, Use
+from coderag.adapters.csharp.model import Call, Expr, Member, Name, Other, Site, This, Use
 from coderag.adapters.csharp.services import location
 from coderag.adapters.csharp.types import At, Definition, Method, MethodKey, Type
 from coderag.adapters.records import (
@@ -278,7 +278,10 @@ class _Data:
             operation = Operation.READ
             if site.after[:1] == ("State",) and isinstance(site.assigned, Member):
                 operation = _STATES.get(site.assigned.name, Operation.READ)
-            elif "SetValues" in site.after:  # Entry(x).CurrentValues.SetValues(y)
+            elif "SetValues" in site.after or (
+                site.after[-1:] == ("IsModified",) and site.assigned == Other("true")
+            ):
+                # Entry(x).CurrentValues.SetValues(y), Entry(x).Property(p).IsModified = true
                 operation = Operation.WRITE
         else:
             operation = operation_of((name,))

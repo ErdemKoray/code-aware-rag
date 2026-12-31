@@ -35,6 +35,7 @@ from coderag.adapters.csharp.model import (
     Site,
     Text,
     This,
+    TypeOf,
 )
 from coderag.adapters.csharp.services import location
 from coderag.adapters.csharp.types import At, Definition, Method, MethodKey, Type
@@ -257,7 +258,8 @@ class _Routes:
         given = frame.call.arguments
         if position < len(given) and given[position].name is None:
             return given[position].value, frame.at
-        return None
+        default = next((param.default for param in params if param.name == name), None)
+        return (default, At(at.path, 0)) if default is not None else None
 
     # --- strings ---------------------------------------------------------------------------------
 
@@ -284,10 +286,34 @@ class _Routes:
             case Cast(_, of) | Await(of):
                 return self.text(of, at, frame, depth + 1)
             case Name() | Member():
+                of_type = self._name_of_type(expr, at, frame) if isinstance(expr, Member) else None
+                if of_type is not None:
+                    return Said((of_type,))
                 return self._named_text(expr, at, frame, depth) or unknown
             case Call():
                 return self._called_text(expr, at, frame, depth) or unknown
         return unknown
+
+    def _name_of_type(self, expr: Member, at: At, frame: Frame | None) -> str | None:
+        """`typeof(T).Name` and `group.GetType().Name`."""
+        if expr.name != "Name":
+            return None
+        of = expr.of
+        found: Type | None = None
+        if isinstance(of, TypeOf):
+            found = self._types.resolve(of.type, at)
+            if found.parameter and frame is not None:
+                env = dict(self._evaluator.env_of_call(Method(frame.method), frame.call, frame.at))
+                found = env.get(found.name, found)
+        elif isinstance(of, Call) and isinstance(of.function, Member) and of.name == "GetType":
+            value: Expr = of.function.of
+            while isinstance(value, Name) and frame is not None:
+                given = self.argument(value.name, at, frame)
+                if given is None:
+                    break
+                (value, at), frame = given, frame.outer
+            found = self._evaluator.type_of(value, at)
+        return found.name if found is not None and not found.parameter else None
 
     def _held(self, expr: Name | Member, at: At) -> Held | None:
         if isinstance(expr, Name):
@@ -437,27 +463,31 @@ class _Routes:
         call = site.expr
         assert isinstance(call, Call) and isinstance(call.function, Member)
         pattern, verbs, handler = given
-        found: dict[tuple[str, str], _Found] = {}
+        found: dict[tuple[str, str, Location], _Found] = {}
         for frame in self.frames(path, site.scope):
             before = self.prefix(call.function.of, at, frame)
             route = self.text(pattern, at, frame)
             paths = {joined(a, b): None for a, b in product(before.values, route.values)}
-            ref, sources = self._handler(handler, at, frame)
+            ref, sources, given_by = self._handler(handler, at, frame)
+            place, owner = location(path, site), site.owner
+            if given_by is not None and (outside := self._sites.get(id(given_by.call))) is not None:
+                # A wrapper of the project maps it: the endpoint is where its handler is named.
+                place, owner = location(*outside), outside[1].owner
             for method in self._verbs(call.name, verbs, at, frame):
                 # Two calls of the method around it that give two addresses are two endpoints; the
                 # values one call can have are candidates of one.
                 one = _Found(
-                    location(path, site),
-                    site.owner,
+                    place,
+                    owner,
                     method,
                     ref,
                     None,
-                    tuple(dict.fromkeys((*sources, *self._through(frame), site.owner))),
+                    tuple(dict.fromkeys((*sources, *self._through(frame), owner))),
                     paths,
                     before.open or route.open,
                     before.open is None,
                 )
-                found.setdefault((method, "|".join(paths)), one)
+                found.setdefault((method, "|".join(paths), place), one)
         yield from found.values()
 
     def _through(self, frame: Frame | None) -> Iterator[str]:
@@ -486,8 +516,16 @@ class _Routes:
         said = self.text(item, at, frame)
         return said.values[0].upper() if said.open is None else None
 
-    def _handler(self, expr: Expr, at: At, frame: Frame | None) -> tuple[Ref, tuple[str, ...]]:
-        """What answers: a method given by its name, or a function written in place."""
+    @cached_property
+    def _sites(self) -> dict[int, tuple[str, Site]]:
+        return {id(site.expr): (path, site) for path, site, _ in self._linker.sites()}
+
+    def _handler(
+        self, expr: Expr, at: At, frame: Frame | None
+    ) -> tuple[Ref, tuple[str, ...], Frame | None]:
+        """What answers: a method given by its name, or a function written in place; and the call
+        that passes it on, when it comes from outside."""
+        given_by = None
         for _ in range(_MAX_DEPTH):
             if isinstance(expr, Cast):
                 expr = expr.of
@@ -496,13 +534,16 @@ class _Routes:
                 break
             given = self.argument(expr.name, at, frame)
             if given is not None and frame is not None:
-                (expr, at), frame = given, frame.outer
+                (expr, at), given_by, frame = given, frame, frame.outer
                 continue
             held = self._evaluator.lookup(expr.name, at)
             if isinstance(held, Held) and held.local and held.value.value is not None:
                 expr, at = held.value.value, held.at
                 continue
             break
+        return (*self._answer(expr, at), given_by)
+
+    def _answer(self, expr: Expr, at: At) -> tuple[Ref, tuple[str, ...]]:
         if isinstance(expr, Name):
             local = self._evaluator.lookup(expr.name, at)
             if isinstance(local, LocalFunction):

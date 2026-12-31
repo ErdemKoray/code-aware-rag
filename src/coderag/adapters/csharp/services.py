@@ -23,6 +23,7 @@ from coderag.adapters.csharp.model import (
     Member,
     Name,
     New,
+    Other,
     Site,
     Text,
     TypeOf,
@@ -250,6 +251,9 @@ class _Registration:
             yield value, at
             return
         for scope, one in returns:
+            if isinstance(one, Lambda):  # what is made is a function
+                yield Other(), at
+                continue
             yield from self._results(one, At(at.path, scope, at.env), depth + 1)
 
     def _class_of(self, value: Expr, at: At) -> tuple[str, Type] | None:
