@@ -1,6 +1,6 @@
 # The adapter contract
 
-Version **1.3** · code: `src/coderag/adapters/` · tests every adapter must pass:
+Version **1.4** · code: `src/coderag/adapters/` · tests every adapter must pass:
 `tests/adapter_contract.py`
 
 An adapter is what makes the program understand one language, and the frameworks used in it. This page
@@ -207,6 +207,9 @@ Every fact has:
 One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints. So do two addresses that are both served. An address
 that is uncertain is no second endpoint: it is a candidate in the same record.
 
+A route whose prefix stands in another file is given as it is written, with `prefix_complete` false, and once more, derived from that,
+for every whole path it is served at. `final_endpoints` (since 1.4) leaves the first out.
+
 **ApiCall**: a request to an endpoint.
 
 | Field | |
@@ -219,6 +222,11 @@ that is uncertain is no second endpoint: it is a candidate in the same record.
 | `request_type` | `Ref?`: the type of the body |
 | `prefix_complete` | since 1.2: false when a base that the code does not show may stand before the path |
 | `open` | since 1.2: why there is no path: `parameter` (the callers say it) or `computed` |
+| `candidates` | since 1.4: what the call can ask for instead, an `Address` each: `method`, `path`, `host` and `prefix_complete` |
+
+**One call is one record**, also when it can ask for several addresses: `fetch(id ? "/users/" + id : "/users")`, or a client whose base is
+another one on the server. Its own address is the one the browser asks for, else the one that is written first; of a parameter with a
+default that is the default. The others are its candidates, and one that says less than another is left out.
 
 A call whose URL needs another file is given twice: as it is written, and derived from that with the whole
 path. `final_calls` leaves the first out. A call of a project's own function that sends the request
@@ -263,6 +271,16 @@ is usually in another file and does not name the entity.
 on a group (`prefix`, `target`, `group`), such as `include_router(router, prefix="/users")`, `MapGroup("/api")`
 or `axios.create({baseURL: "/api"})`.
 
+**Proxy** (since 1.4) is a helper of API calls: something between the browser and the server that sends requests on under another
+address, such as the development server of a front end. It counts for the calls of the files beside it and below.
+
+| Field | |
+|---|---|
+| `prefix` | a `UrlPath`: the paths it takes begin with this |
+| `target` | `UrlPath?`: what it puts in the place of the prefix; `None` when that is not known |
+| `host` | where it sends them, when that is written |
+| `open` | why the target is not known |
+
 ### UrlPath
 
 Both ends of a request are compared by `template`, whatever the framework calls its variables.
@@ -273,7 +291,8 @@ Both ends of a request are compared by `template`, whatever the framework calls 
 | `/files/{path:path}` · `{**path}` · `{*path}` | `/files/{**}` | `path` |
 | `items/` | `/items` | |
 
-`raw` keeps the text as written. The template starts with `/` and has no `/` at the end.
+`raw` keeps the text as written. The template starts with `/` and has no `/` at the end. When the last variable may be missing (`/users/{id?}`,
+`{page=1}`), `shorter` (since 1.4) is the template without it: both addresses are served.
 
 ## Ids
 
@@ -282,7 +301,7 @@ Ids do not hold line numbers, so code that only moves keeps them.
 | Record | Id | Same name or text again |
 |---|---|---|
 | Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
-| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`, `proxy`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
 | Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
 
 An id is unique within a repository. Repositories are kept apart by the store.
@@ -480,7 +499,8 @@ Where it strains:
 | Several project units in a repository | S28 |
 | ApiCall, Mount, UiUnit and UiRoute; tables for them in the graph; `held_in` | S28 |
 | DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
-| `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
+| Proxy; `candidates` of an ApiCall; endpoints derived from a route and its prefixes | S30 |
+| `request_type` and `response_type` | not yet |
 
 The graph has schema version 4. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
 bindings fill `depends`. Version 3 added:

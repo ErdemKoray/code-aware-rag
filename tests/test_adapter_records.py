@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError, replace
 import pytest
 
 from coderag.adapters.records import (
+    Address,
     ApiCall,
     Binding,
     Concept,
@@ -12,6 +13,7 @@ from coderag.adapters.records import (
     Location,
     Mount,
     Operation,
+    Proxy,
     Ref,
     Role,
     Symbol,
@@ -21,6 +23,7 @@ from coderag.adapters.records import (
     UiUnit,
     UrlPath,
     final_calls,
+    final_endpoints,
     number_facts,
     symbol_id,
 )
@@ -201,3 +204,53 @@ def test_candidates_say_how_they_were_found_and_are_no_part_of_an_id():
         number_facts([endpoint(candidates=(UrlPath.of("/other"),))]),
     )
     assert one.id == other.id
+
+
+def test_the_other_addresses_of_a_call_are_candidates_and_no_part_of_its_id():
+    server = Address("GET", UrlPath.of("/jobs"), "http://localhost:8000", True)
+    one, other = call(4, "/api/jobs"), call(4, "/api/jobs", candidates=(server,))
+
+    assert number_facts([one])[0].id == number_facts([other])[0].id
+    with pytest.raises(ValueError):
+        Address("get", UrlPath.of("/jobs"))
+
+
+def test_a_route_with_its_whole_paths_stands_for_the_one_that_is_written():
+    written = endpoint(id="endpoint:1")
+    whole = [
+        endpoint(id=f"endpoint:{n}", path=UrlPath.of(f"/v{n}/items"), derived_from=("endpoint:1",))
+        for n in (2, 3)
+    ]
+    elsewhere = endpoint(id="endpoint:4", location=Location("app/other.py", 3, 3))
+
+    assert final_endpoints([written, call(4, "/x"), *whole, elsewhere]) == [*whole, elsewhere]
+
+
+def test_a_proxy_says_what_it_takes_and_where_to():
+    place = {"location": Location("vite.config.ts", 4, 9), "framework": "proxy"}
+    rule = Proxy(
+        **place,
+        confidence=Confidence.HIGH,
+        prefix=UrlPath.of("/api"),
+        target=UrlPath.of("/"),
+        host="http://localhost:8000",
+    )
+
+    assert rule.concept == "proxy"
+    assert rule.says() == ("proxy", "prefix=/api", "target=/", "host=http://localhost:8000")
+
+
+@pytest.mark.parametrize(
+    ("raw", "shorter"),
+    [
+        ("/users/{id?}", "/users"),
+        ("/users/{id:int?}", "/users"),
+        ("/pages/{page=1}/", "/pages"),
+        ("{id?}", "/"),
+        ("/users/{id}", None),
+        ("/users/{id?}/orders", None),
+        ("/files/{name?}.json", None),
+    ],
+)
+def test_a_last_variable_that_may_be_missing_gives_a_shorter_path(raw, shorter):
+    assert UrlPath.of(raw).shorter == shorter

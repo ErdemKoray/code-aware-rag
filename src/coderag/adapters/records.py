@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import ClassVar, Self
 
-CONTRACT_VERSION = "1.3"
+CONTRACT_VERSION = "1.4"
 MODULE = "<module>"  # the qualified name of the symbol that owns the module-level code of a file
 
 # How a name was resolved. The first four are answers, the others say why there is none.
@@ -156,6 +156,7 @@ class Reference:
 _VARIABLE = "{}"
 _CATCH_ALL = "{**}"
 _PARAMETER_NAME = re.compile(r"\**([^:=?*]*)")
+_MAY_BE_MISSING = re.compile(r"/\{[^{}/]*(?:\?|=[^{}]*)\}/*$")  # {id?}, {id:int?}, {page=1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +191,14 @@ class UrlPath:
             position = end + 1
         return cls(raw, "/" + "".join(out).strip("/"), tuple(params))
 
+    @property
+    def shorter(self) -> str | None:
+        """The template without its last variable, when that one may be missing (`/users/{id?}`,
+        since 1.4)."""
+        if _MAY_BE_MISSING.search(f"/{self.raw}") is None:
+            return None
+        return self.template.rpartition("/")[0] or "/"
+
 
 def _closing(text: str, start: int) -> int | None:
     """Where the brace opened at `start` is closed; a constraint like {id:[0-9]{3}} has its own."""
@@ -215,6 +224,7 @@ class Concept(StrEnum):
     MOUNT = "mount"  # a helper of endpoints and API calls: a prefix for everything on a group
     UI_UNIT = "ui_unit"  # since 1.2
     UI_ROUTE = "ui_route"  # since 1.2
+    PROXY = "proxy"  # since 1.4: a helper of API calls: what stands between browser and server
 
 
 class Confidence(StrEnum):
@@ -307,9 +317,23 @@ class Endpoint(Fact):
         _check_method(self.method)
 
 
+@dataclass(frozen=True, slots=True)
+class Address:
+    """A request as its receiver sees it: one that a call can send in place of its own (1.4)."""
+
+    method: str | None
+    path: UrlPath
+    host: str | None = None
+    prefix_complete: bool | None = None
+
+    def __post_init__(self) -> None:
+        if self.method is not None:
+            _check_method(self.method)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ApiCall(Fact):
-    """A request to an endpoint."""
+    """A request to an endpoint. One call is one record, whatever it can ask for."""
 
     concept: ClassVar[Concept] = Concept.API_CALL
 
@@ -322,6 +346,9 @@ class ApiCall(Fact):
     # Since 1.2. False: a base that is not written may stand before the path; None: not said.
     prefix_complete: bool | None = None
     open: str | None = None  # why there is no path: "parameter", "computed", ...
+    # Since 1.4. What the call can ask for instead: the other case of a condition, the address it
+    # has on the server. Its own address is the one of the browser, else the one written first.
+    candidates: tuple[Address, ...] = ()
 
     def __post_init__(self) -> None:
         if self.method is not None:
@@ -371,6 +398,19 @@ class Mount(Fact):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Proxy(Fact):
+    """Something between the browser and the server that sends requests on, such as the development
+    server of a front end (since 1.4). It counts for the calls of the files beside it and below."""
+
+    concept: ClassVar[Concept] = Concept.PROXY
+
+    prefix: UrlPath  # the paths it takes begin with this
+    target: UrlPath | None = None  # what it puts in the place of the prefix
+    host: str | None = None  # where it sends them, when that is written
+    open: str | None = None  # why the target is not known
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UiUnit(Fact):
     """A definition that makes a part of the user interface, or that such a part is made with."""
 
@@ -390,12 +430,22 @@ class UiRoute(Fact):
     component: Ref | None = None  # None: only what stands around the routes below it
 
 
+def _final[F: Fact](facts: Iterable[Fact], kind: type[F]) -> list[F]:
+    own = [fact for fact in facts if isinstance(fact, kind)]
+    better = {(source, fact.location) for fact in own for source in fact.derived_from}
+    return [fact for fact in own if (fact.id, fact.location) not in better]
+
+
 def final_calls(facts: Iterable[Fact]) -> list[ApiCall]:
     """The API calls without those that another one says better: a call whose URL needs a second
     file is given as it is written and, derived from that, as the project shows it."""
-    calls = [fact for fact in facts if isinstance(fact, ApiCall)]
-    better = {(source, call.location) for call in calls for source in call.derived_from}
-    return [call for call in calls if (call.id, call.location) not in better]
+    return _final(facts, ApiCall)
+
+
+def final_endpoints(facts: Iterable[Fact]) -> list[Endpoint]:
+    """The endpoints without those that others say better: a route whose prefix is in another file
+    is given as it is written and, derived from that, with each whole path it has (since 1.4)."""
+    return _final(facts, Endpoint)
 
 
 @dataclass(frozen=True, slots=True)

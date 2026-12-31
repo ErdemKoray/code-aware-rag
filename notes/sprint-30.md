@@ -44,9 +44,20 @@ uydu; ikisinde de `30:<ad>` karması en küçük olan alındı (`shop-pulse`, `F
 **K7. Bileşene özellik olarak verilen yol (`<Form path="/x"/>`) çağrının yeri sayılıyor.** S28 etiketleri içerideki çağrıyı işaretliyordu. Yolu alan bir fonksiyon için kural zaten
 "yolu söyleyen yer" idi; bileşen de aynı kurala girdi. Böylece bağ, yolu bilen sayfadan çıkıyor.
 
+**K8. Sözleşme 1.4: çağrının diğer adresleri aday, proxy ise ayrı bir kayıt.** Adaylar kimliğe (id) girmiyor; bir koşulun ikinci kolu değişince çağrının kendisi aynı kalıyor.
+Proxy kuralı çağrının yoluna işlenmedi: yol, tarayıcının istediği yol olarak kalsın ki atıfta görünen metinle aynı olsun; yolu sunucudaki hâline bağlayıcı çeviriyor.
+
+**K9. Bağlayıcı ön eki tahmin etmiyor, sayıyor.** Doğrudan uyan yoksa ya da yolun başı bilinmiyorsa baştan en çok üç parça silinip eklenebiliyor; bu yol ancak **en az iki farklı
+adresi** açıklıyorsa kesin sayılıyor, tek çağrının dayanağı olan ön ek "belirsiz" kalıyor. Dışarıdaki bir sunucunun adı, adresleri burada karşılık buluyorsa (en az iki ve yarısı)
+bizim sayılıyor. Eşit uyan iki endpoint'ten biri seçilmiyor, ikisi de aday. Aynı dosyada aynı adres iki kez yazılmışsa sunucular gibi ilki alınıyor.
+
+**K10. Varsayılanı olan parametre iki yol sayılıyor:** varsayılan ana adres, çağıranın verdiği ise onun kendi kaydı. Adres söylemeden yapılan `load()` çağrısı kayıt olmuyor; adres
+fonksiyonun içinde yazıyor.
+
 ## 2. Adımlar
 
 | Commit | Adım |
 |---|---|
 | `aa95d81` | CI denetimi: betik ve kalıcı kural |
 | `1d90825` | Tanımlar, hedefler, değişebilecek tablolar ve Aşama 2'nin karar kuralı |
+| `55151fa` | Üç kör repo, etiketleyicilerin yönergeleri, SQL örneklemi ve puanlama (`coderag.eval.links`) |
