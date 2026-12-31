@@ -121,6 +121,18 @@ _ASKS_FIRST = (
 )
 
 
+def _edges(connection: sqlite3.Connection, table: str) -> str:
+    """The resolved calls of a table. Behind a call the adapter resolved to a method of an
+    interface come the methods that can really run (S29)."""
+    edges = f"SELECT id, caller_id, target_id, -1 AS position FROM {table}"
+    if table == "calls" and has_table(connection, "call_candidates"):
+        edges += (
+            " UNION ALL SELECT c.id, c.caller_id, o.target_id, o.position"
+            " FROM call_candidates o JOIN calls c ON c.id = o.call_id"
+        )
+    return f"({edges})"
+
+
 def _callees_of(
     connection: sqlite3.Connection, symbol: SymbolInfo, links: Links = "names"
 ) -> list[Related]:
@@ -128,9 +140,9 @@ def _callees_of(
     table = "name_calls" if named and links == "names" else "calls"
     first = _ASKS_FIRST if named and links == "requests" else ""
     rows = connection.execute(
-        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {table} c"
+        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {_edges(connection, table)} c"
         " JOIN symbols s ON s.id = c.target_id JOIN files f ON f.id = s.file_id"
-        f" WHERE c.caller_id = ? AND c.target_id IS NOT NULL ORDER BY {first}c.id",
+        f" WHERE c.caller_id = ? AND c.target_id IS NOT NULL ORDER BY {first}c.id, c.position",
         (symbol.id,),
     ).fetchall()
     return _shown(connection, _with_chunk(rows, "callee"))
@@ -141,9 +153,9 @@ def _callers_of(
 ) -> list[Related]:
     table = "name_calls" if links == "names" and _is_named(connection, symbol) else "calls"
     rows = connection.execute(
-        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {table} c"
+        f"SELECT {_SYMBOL_COLUMNS}, s.chunk_id FROM {_edges(connection, table)} c"
         " JOIN symbols s ON s.id = c.caller_id JOIN files f ON f.id = s.file_id"
-        " WHERE c.target_id = ? ORDER BY f.is_test, f.path, s.start_line, c.id",
+        " WHERE c.target_id = ? ORDER BY f.is_test, f.path, s.start_line, c.id, c.position",
         (symbol.id,),
     ).fetchall()
     return _shown(connection, _with_chunk(rows, "caller"))

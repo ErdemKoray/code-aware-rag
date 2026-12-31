@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from coderag.adapters.contract import FileReading, Links, ReadOptions
-from coderag.adapters.csharp.adapter import CSharpAdapter
 from coderag.adapters.records import Binding, DataAccess, Endpoint, Fact, Operation, Ref
+from coderag.adapters.registry import CSHARP
 from coderag.config import Settings
 from coderag.coverage import Tier, cover
 from coderag.eval.markdown import table
@@ -45,7 +45,6 @@ REVISIONS = {
     "university": "34d049b3697ccb5cc11001052a2d440df26df126",
 }
 MIN_QUOTE = 6
-CSHARP = CSharpAdapter()
 
 
 # --- the files -----------------------------------------------------------------------------------

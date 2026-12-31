@@ -18,6 +18,7 @@ from coderag.adapters.contract import FileReading, ReadOptions
 from coderag.adapters.records import (
     ApiCall,
     Binding,
+    DataAccess,
     Endpoint,
     Fact,
     Import,
@@ -50,6 +51,7 @@ from coderag.scan import is_test_path, scan
 # The `depends` table of schema 1 holds the bindings of FastAPI: mechanism -> its kind. Bindings of
 # another mechanism get a table of their own with the first adapter that finds them.
 _DEPENDS_KIND = {"fastapi.Depends": "Depends", "fastapi.Security": "Security"}
+_IN_SCHEMA_1 = "fastapi"  # its endpoints are all in `routes`
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,16 +188,17 @@ class GraphBuilder:
         self.add_calls(link_by_name(readings).references, "name_calls")
         self.add_api_calls(links.facts)
         self.add_ui(links.facts)
+        self.add_facts(links.facts)
 
     def _insert(self, table: str, values: dict[str, object], *, ignore: bool = False) -> int:
-        """A new row; with `ignore` none when it is there already."""
+        """A new row; with `ignore` none, and 0, when it is there already."""
         cursor = self.db.execute(
             f"INSERT {'OR IGNORE ' if ignore else ''}INTO {table} ({', '.join(values)})"
             f" VALUES ({', '.join('?' for _ in values)})",
             tuple(values.values()),
         )
         assert cursor.lastrowid is not None
-        return cursor.lastrowid
+        return cursor.lastrowid if cursor.rowcount else 0
 
     def _ends(self, ref: Ref | None) -> dict[str, object]:
         """Where a name leads, as the tables of edges keep it."""
@@ -287,7 +290,7 @@ class GraphBuilder:
         for reference in references:
             passed = reference.kind is ReferenceKind.PASSED and reference.ref.target is not None
             if reference.kind is ReferenceKind.CALL or passed:
-                self._insert(
+                row = self._insert(
                     table,
                     {
                         "caller_id": self._symbol_rows[reference.owner],
@@ -296,6 +299,16 @@ class GraphBuilder:
                     },
                     ignore=True,
                 )
+                for position, target in enumerate(reference.ref.candidates if row else ()):
+                    self._insert(
+                        "call_candidates",
+                        {
+                            "call_id": row,
+                            "position": position,
+                            "target_id": self._symbol_rows[target],
+                            "through": reference.ref.through,
+                        },
+                    )
 
     # --- endpoints and bindings -------------------------------------------------------------------
 
@@ -411,6 +424,64 @@ class GraphBuilder:
                 }
                 self._insert("ui_routes", row)
 
+    # --- endpoints, bindings and data access of the contract --------------------------------------
+
+    def _placed(self, fact: Fact) -> dict[str, object]:
+        return {
+            "confidence": fact.confidence.value,
+            "start_line": fact.location.start_line,
+            "end_line": fact.location.end_line,
+            "derived_from": json.dumps(fact.derived_from),
+        }
+
+    def add_facts(self, facts: Sequence[Fact]) -> None:
+        for fact in facts:
+            others: tuple[str, ...] = ()
+            if isinstance(fact, Endpoint) and fact.framework != _IN_SCHEMA_1:
+                row = {
+                    **self._fact(fact),
+                    "method": fact.method,
+                    "path": fact.path.raw,
+                    "template": fact.path.template,
+                    "candidates": json.dumps([path.template for path in fact.candidates]),
+                    "prefix_complete": int(fact.prefix_complete),
+                    "open": fact.open,
+                    **self._name("handler", fact.handler),
+                    **self._name("owner", fact.group),
+                    **self._placed(fact),
+                }
+                self._insert("endpoints", row)
+            elif isinstance(fact, Binding) and fact.mechanism not in _DEPENDS_KIND:
+                row = {
+                    **self._fact(fact),
+                    "mechanism": fact.mechanism,
+                    "role": fact.role.value,
+                    **self._name("key", fact.key),
+                    **self._name("provider", fact.provider),
+                    "lifetime": fact.lifetime,
+                    "via": fact.via,
+                    "open": fact.open,
+                    **self._placed(fact),
+                }
+                self._insert("bindings", row)
+                others = fact.provider.candidates if fact.provider is not None else ()
+            elif isinstance(fact, DataAccess):
+                row = {
+                    **self._fact(fact),
+                    "operation": fact.operation.value,
+                    **self._name("entity", fact.entity),
+                    "collection": fact.collection,
+                    **self._name("store", fact.store),
+                    "via": fact.via,
+                    "open": fact.open,
+                    **self._placed(fact),
+                }
+                self._insert("data_access", row)
+                others = fact.candidates
+            for position, target in enumerate(others):
+                row = {"fact_id": fact.id, "position": position}
+                self._insert("fact_candidates", {**row, "target_id": self._symbol_rows[target]})
+
 
 def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "") -> dict[str, int]:
     """Build the graph of files into a new database at db_path; returns the rows per table."""
@@ -422,9 +493,9 @@ def build_graph(files: Sequence[SourceFile], db_path: Path, *, source: str = "")
             table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
             for table in ("files", "symbols", "imports", "calls", "inherits", "routes", "depends")
         }
-        for table in ("api_calls", "ui_units", "ui_routes"):
+        for table in ("api_calls", "ui_units", "ui_routes", "endpoints", "bindings", "data_access"):
             found = connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            if found:  # nothing is said of a front end that is not there
+            if found:  # nothing is said of what is not there
                 counts[table] = found
     finally:
         connection.close()

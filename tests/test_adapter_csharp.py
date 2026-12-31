@@ -11,7 +11,8 @@ from coderag.adapters.contract import Project
 from coderag.adapters.csharp.adapter import CSharpAdapter
 from coderag.adapters.records import Binding, DataAccess, Endpoint, Operation, ReferenceKind
 
-PROGRAM = """using Shop.Data;
+PROGRAM = """using Shop.Api;
+using Shop.Data;
 using Shop.Services;
 
 var builder = WebApplication.CreateBuilder(args);
