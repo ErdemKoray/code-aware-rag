@@ -1,0 +1,5 @@
+{
+  "t01 api/Services/JwtService.cs": "Not a link of this endpoint. `Register` makes no token: the page calls `login` after `register` (`AuthContext.tsx`), and the token is made behind `POST /auth/login`. The way leads through the front end.",
+  "t05 api/Data/TempoDbContext.cs": "The lines are the foreign key in `OnModelCreating`. Entity Framework calls that method, no code of the repository does. The class around it is reached in one step.",
+  "t13 api/Services/BestEffortService.cs": "The lines are the calculation. `GetBestEfforts` reads the stored results; they are calculated when a workout is imported and behind `POST /stats/best-efforts/recalculate`. The two meet only in the stored entity."
+}
