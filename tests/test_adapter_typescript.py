@@ -16,6 +16,7 @@ from coderag.adapters.registry import (
     reader_for,
 )
 from coderag.adapters.typescript.adapter import TypeScriptAdapter
+from coderag.adapters.typescript.evaluate import Evaluator
 from coderag.adapters.typescript.modules import Modules, read_json
 from coderag.adapters.typescript.routes import next_path, url_path
 
@@ -558,6 +559,103 @@ def test_the_default_of_a_parameter_is_not_all_a_function_asks_for():
     ]
 
 
+def test_a_method_that_is_handed_on_is_not_the_default():
+    source = (
+        "const api = (path, options = {}) => fetch(path, { method: options.method ?? 'GET' });\n"
+        "api('/a');\n"
+        "const save = ({ id, method }) => api(`/a/${id}`, { method });\n"
+        "api('/b', { method: 'PUT' });\n"
+    )
+    assert addresses({"a.js": source})[1:] == [(2, "GET /a"), (3, "None /a/{}"), (4, "PUT /b")]
+
+
+def test_a_state_is_not_its_first_value():
+    source = f"""{AXIOS}export function Page() {{
+  const [id, setId] = useState("");
+  const [{{ kind }}, setForm] = useState({{ kind: "x" }});
+  const [fixed] = useState("all");
+  const [base, setBase] = useState("http://h:1/v1");
+  const [api] = useState(() => axios.create({{ baseURL: "/b" }}));
+  const [ready, setReady] = React.useState(false);
+  const last = useRef(null);
+  fetch(`/a/${{id}}/${{kind}}/b`);
+  fetch(`/a/${{fixed}}`);
+  fetch(`${{base}}/a`);
+  api.get("/a");
+  fetch(ready ? "/c" : "/d");
+  fetch(`/e/${{last.current}}/f`);
+}}
+"""
+    assert addresses({"a.jsx": source}) == [
+        (10, "GET /a/{}/{}/b"),
+        (11, "GET /a/all"),  # nothing sets it
+        (12, "GET http://h:1/v1/a"),  # where the server is, at first
+        (13, "GET /b/a"),
+        (14, "GET /c", "GET /d"),
+        (15, "GET /e/{}/f"),
+    ]
+
+
+def test_an_empty_address_means_no_request_where_there_is_another_one():
+    source = (
+        "const useApi = (path) => { if (path) fetch('/api/' + path); };\n"
+        "const Page = ({ id, live }) => {\n"
+        "  useApi(live ? 'games/' + id : '');\n"
+        "  useApi(live ? null : 'teams');\n"
+        "  useApi('');\n"
+        "};\n"
+    )
+    assert addresses({"a.js": source})[1:] == [
+        (3, "GET /api/games/{}"),
+        (4, "GET /api/teams"),
+        (5, "GET /api"),
+    ]
+
+
+@pytest.mark.parametrize("base", ["", "/api", "http://h:1"])
+def test_a_path_with_something_behind_it_is_that_of_the_caller(base):
+    source = (
+        f"const BASE = '{base}';\n"
+        "const save = (path, id) => fetch(`${BASE}${path}/${id}`);\n"
+        "const all = (path) => fetch(`${BASE}${path}${path.includes('?') ? '&' : '?'}n=5`);\n"
+        "save('/a', key);\nall('/b');\n"
+    )
+    facts = linked({"a.js": source}).facts
+    found = {c.location.start_line: c for c in final_calls(facts) if c.path is not None}
+    host = base if base.startswith("http") else None
+    path = "" if host else base
+    assert {line: (c.path.template, c.host) for line, c in found.items()} == {
+        4: (f"{path}/a/{{}}", host),
+        5: (f"{path}/b", host),
+    }
+    assert {f.open for f in facts if isinstance(f, ApiCall) and f.path is None} == {"parameter"}
+
+
+def test_a_condition_stays_open_when_it_is_looked_at_twice():
+    files = {
+        "base.js": 'export const BASE = onServer() ? "http://api:8000" : "/api";\n',
+        "a.js": 'import { BASE } from "./base";\n'
+        "const go = (from, path) => fetch(path, { from });\ngo(BASE, `${BASE}/b`);\n",
+    }
+    assert addresses(files)[1:] == [(3, "GET http://api:8000/b", "GET /api/b")]
+
+
+def test_what_a_call_is_given_is_looked_at_only_where_a_request_can_come_of_it(monkeypatch):
+    looked_at = []
+    given = Evaluator.given
+
+    def counted(self, arguments, context):
+        looked_at.append(len(arguments))
+        return given(self, arguments, context)
+
+    monkeypatch.setattr(Evaluator, "given", counted)
+    sends_nothing = "const plain = (a) => a;\n" + "plain(b ? plain(c) : plain(d));\n" * 50
+    calls({"a.js": sends_nothing})
+    assert looked_at == []
+    assert calls({"b.js": "const go = (p) => fetch(p);\ngo('/a');\n"})[-1][2] == "/a"
+    assert looked_at
+
+
 def test_a_client_of_another_file_that_is_called_axios_too():
     files = {
         "lib/axios.js": f'{AXIOS}const api = axios.create({{ baseURL: "/api/v1/" }});\n'
@@ -594,6 +692,13 @@ def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
         ('const B = window.config?.API || "/v1";\nfetch(B + "/a")', ("GET", "/v1/a", None)),
         ('fetch(new URL("/a", "http://h/x"))', ("GET", "/a", "http://h")),
         ("fetch(`http://${host}:80/a`)", ("GET", "/a", None)),
+        # A host that is whole ends there; what comes behind it is the path, or stands before it.
+        ("fetch(`http://h:1${request.url}`)", ("GET", None, "http://h:1")),
+        ("fetch(`https://x.io${where()}`)", ("GET", None, "https://x.io")),
+        ("fetch(`http://localhost${x}/a`)", ("GET", "/a", None)),
+        ("fetch(`https://x${n}.io/a`)", ("GET", "/a", None)),
+        ("fetch(`https://p-${n}`)", ("GET", "/", None)),
+        ("fetch(`http://h:1/${id}`)", ("GET", "/{}", "http://h:1")),
         ('const P = { A: { LIST: "/a" } } as const;\nfetch(P.A.LIST)', ("GET", "/a", None)),
         ("fetch(["'"/a", id].join("/"))', ("GET", "/a/{}", None)),
         ("fetch(encodeURI(`/a/${encodeURIComponent(id)}`))", ("GET", "/a/{}", None)),
@@ -601,6 +706,17 @@ def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
         ('fetch("/a", { method: request.method })', (None, "/a", None)),  # a proxy written by hand
         ('fetch("/a", { ...options, credentials: "include" })', ("GET", "/a", None)),
         ('fetch("/a", { method: options?.method || "GET" })', ("GET", "/a", None)),
+        # What is given anew is made of what was there until then.
+        ("let u = '/a';\nu = `${u}?q=${q}`;\nfetch(u)", ("GET", "/a", None)),
+        ("let u = '/a';\nu = u + '/b';\nu += '/c';\nfetch(u)", ("GET", "/a/b/c", None)),
+        ("let u;\nif (!u) u = '/a';\nfetch(u)", ("GET", "/a", None)),
+        ("let o = { method: 'POST' };\no = { ...o, x };\nfetch('/a', o)", ("POST", "/a", None)),
+        ("let o = { method: 'PUT' };\nif (x) o = { ...o };\nfetch('/a', o)", ("PUT", "/a", None)),
+        # What stands in for something that is not there says nothing of what is there.
+        ("fetch(`/a/${id ?? ''}/b`)", ("GET", "/a/{}/b", None)),
+        ("fetch(`/a/${user?.id || 'me'}`)", ("GET", "/a/{}", None)),
+        ("fetch(`/a/${String(id) || ''}/b`)", ("GET", "/a/{}/b", None)),
+        ("fetch(`/${process.env.VERSION || 'v1'}/a`)", ("GET", "/v1/a", None)),
         ("fetch(url)", ("GET", None, None)),
         ('const x = new XMLHttpRequest();\nx.open("PUT", "/a")', ("PUT", "/a", None)),
         (f'{AXIOS}axios({{ url: "/a", method: "patch" }})', ("PATCH", "/a", None)),
@@ -626,6 +742,12 @@ WRAPPERS = {
     "a class": (
         "class Api { constructor(private base: string) {}\n"
         "  url(p) { return this.base + p; }\n  go(path) { return fetch(this.url(path)); } }\n"
+        'const api = new Api("/api");\nexport const go = (path) => api.go(path);'
+    ),
+    "a path and a base that are put right first": (
+        "class Api { constructor(base) { this.base = base; this.base = this.base.trim(); }\n"
+        '  go(path) { path = path.startsWith("/") ? path : "/" + path;\n'
+        "    return fetch(this.base + path); } }\n"
         'const api = new Api("/api");\nexport const go = (path) => api.go(path);'
     ),
     "a factory": (
@@ -729,6 +851,14 @@ def test_an_address_is_whole_or_gets_the_base():
     ]
 
 
+def test_a_client_that_is_waited_for_in_parentheses():
+    source = (
+        "const client = async () => ({ get: (path) => fetch(`/api${path}`) });\n"
+        'export const all = async () => (await (await client()).get("/users")).json();\n'
+    )
+    assert (2, "GET", "/api/users", None) in calls({"a.js": source})
+
+
 def test_a_function_that_takes_an_object():
     source = (
         "export const go = ({ path, method = 'GET', ...rest }) =>\n"
@@ -748,6 +878,26 @@ def test_a_call_that_cannot_be_told_stays_with_its_reason():
     assert found == [(1, None, "parameter"), (2, None, "computed"), (3, None, "computed")]
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        'const o = { ...p };\nconst p = { ...o };\nfetch("/a", o);\n',
+        'const f = () => ({ ...g() });\nconst g = () => ({ ...f() });\nfetch("/a", f());\n',
+        'let s = "/a";\n' + 's += "/b";\n' * 3000 + 'fetch(s);\nfetch("/a");\n',
+        "let s = q;\n" + "s = s.x ? s.y : s;\n" * 60 + 'fetch(s);\nfetch("/a");\n',
+    ],
+    ids=["objects", "functions", "a long text", "a value out of itself"],
+)
+def test_what_is_made_of_itself_ends(source):
+    assert calls({"a.js": source})[-1][1:] == ("GET", "/a", None)
+
+
+def test_a_long_list_of_addresses_that_is_given_later():
+    many = "".join(f'  p{number}: "/api/p{number}",\n' for number in range(400))
+    source = f"let paths;\npaths = {{\n{many}}};\nfetch(paths.p399);\n"
+    assert calls({"a.js": source})[-1][1:] == ("GET", "/api/p399", None)
+
+
 def test_functions_that_call_each_other_end():
     source = "const a = (p) => b(p);\nconst b = (p) => (p ? a(p) : fetch(p));\na(`/x`);\n"
     assert (3, "GET", "/x", None) in calls({"a.ts": source})
@@ -762,6 +912,10 @@ def test_functions_that_call_each_other_end():
         'export default (server) => { server.get("/users", list); };\nfunction list() {}\n',
         'navigate("/users");\n',
         "getUsers();\n",
+        'caches.open("v1").then((cache) => cache.put("/index.html", copy));\n',
+        'const kept = await caches.open("v1");\nawait kept.put("/index.html", copy);\n',
+        'await (await caches.open("v1")).delete("/index.html");\n',
+        'this.userCache.get("/users");\n',
     ],
 )
 def test_what_is_no_request(source):

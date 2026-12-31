@@ -54,6 +54,8 @@ from coderag.adapters.typescript.expressions import (
     Text,
     Within,
     dotted,
+    in_place_of,
+    is_small,
 )
 from coderag.parsing.python import capture, line_range
 
@@ -456,11 +458,15 @@ class ScriptFile:
                     self._bind(child, value, into, depth + 1)
         elif kind == "array_pattern":
             position = 0
+            named = [child for child in pattern.named_children if child.type != "comment"]
             for child in pattern.children:
                 if child.type == ",":
                     position += 1
                 elif child.is_named:
-                    self._bind(child, Item(value, Text(str(position))), into, depth + 1)
+                    state = None
+                    if position == 0 and len(named) > 1:
+                        state = text_of(child) if child.type == "identifier" else "state"
+                    self._bind(child, Item(value, Text(str(position)), state), into, depth + 1)
 
     def _parameters(self, index: int, scope: _Scope) -> None:
         single = scope.node.child_by_field_name("parameter")
@@ -525,20 +531,28 @@ class ScriptFile:
             holder = self._scopes[found]
             if found != scope:  # by an inner function: only when nothing else gives it a value
                 if holder.values[name] == NOTHING:
+                    value = in_place_of(value, Name(name), NOTHING)
                     holder.late.setdefault(name, Within(scope, value))
                 return
             before = holder.values[name]
             if node.type == "augmented_assignment_expression":
-                value = Join((before, value)) if "+=" in _operator(node) else Other(name)
+                value = Join((Name(name), value)) if "+=" in _operator(node) else Other(name)
+            # What the right side and the conditions call by this name is what it held until then.
+            held = before if is_small(before) else Other(name)
+            value = in_place_of(value, Name(name), held)
             for guard in reversed(guards):
-                value = If(guard, value, before)
+                value = If(in_place_of(guard, Name(name), held), value, before)
             holder.values[name] = value
             return
         target = text_of(left)
         if target.startswith("this.") and target.count(".") == 1:
             within = self._scopes[scope].within
             if within is not None and self._classes[within].constructor == scope:
-                self._classes[within].assigned[target[5:]] = value
+                assigned, name = self._classes[within].assigned, target[5:]
+                before = assigned.get(name)
+                if before is not None and is_small(before):  # `this.base = this.base.trim()`
+                    value = in_place_of(value, dotted(target), before)
+                assigned[name] = value
         elif target.endswith(".defaults.baseURL"):
             holder = self.expr(left.child_by_field_name("object"))
             if isinstance(holder, Member):
