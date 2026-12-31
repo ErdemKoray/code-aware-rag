@@ -1,0 +1,96 @@
+{
+ "revision": "f1cadc9",
+ "scores": {
+  "endpoint": {
+   "openstudy": {
+    "right": 75,
+    "named": 75,
+    "wanted": 75,
+    "first_right": 75,
+    "second_right": 75,
+    "apart_right": 75,
+    "paired": 75,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {},
+    "reasons": {},
+    "errors": []
+   }
+  },
+  "sql": {
+   "openstudy": {
+    "right": 47,
+    "named": 47,
+    "wanted": 50,
+    "first_right": 47,
+    "second_right": 47,
+    "apart_right": 47,
+    "paired": 47,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 3,
+    "unanswered": {},
+    "reasons": {},
+    "errors": [
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "openstudy",
+       "file": "scripts/seed_operator_password.py",
+       "line": 49,
+       "quote": "SELECT id, email, display_name, password_hash FROM users WHERE id = %s",
+       "kind": "sql",
+       "operation": "read",
+       "table": "users"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "openstudy",
+       "file": "scripts/seed_operator_password.py",
+       "line": 56,
+       "quote": "INSERT INTO users (id, email, display_name, password_hash) ",
+       "kind": "sql",
+       "operation": "write",
+       "table": "users"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "openstudy",
+       "file": "scripts/seed_operator_password.py",
+       "line": 89,
+       "quote": "UPDATE users SET {', '.join(updates)} WHERE id = %s",
+       "kind": "sql",
+       "operation": "write",
+       "table": "users"
+      },
+      "record": null
+     }
+    ]
+   },
+   "bucketwise": {
+    "right": 66,
+    "named": 66,
+    "wanted": 66,
+    "first_right": 66,
+    "second_right": 66,
+    "apart_right": 66,
+    "paired": 66,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {},
+    "reasons": {},
+    "errors": []
+   }
+  }
+ },
+ "links": {},
+ "calls": {}
+}
