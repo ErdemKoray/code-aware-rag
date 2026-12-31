@@ -594,6 +594,121 @@ golden sets only and the code is corrected; nothing is indexed again to make it 
 **Result: all the same.** 126,531 values, 0 differences; 40,115 lines of the makers, 0 files differ; the new tables are empty for
 both; `rag index --dry-run` has nothing to do.
 
+## The C# adapter: labelled endpoints, registrations and data access (sprint 29)
+
+Committed before anything was labelled, before the adapter was written and before anything was measured.
+
+### The repositories
+
+| Set | Id | Repository | Commit | Back end |
+|---|---|---|---|---|
+| development | `tempo` | [tempo](https://github.com/trevordavies095/tempo) (MIT) | `df63bad9902d697fdae1e257a8ca97d8f45232e3` | minimal API |
+| development | `ecommerce` | [ecommerce-api-dotnet](https://github.com/evangelosvlachos96-dotcom/ecommerce-api-dotnet) (MIT) | `3eb96979dc8ea9d60a9b9f4f69e1ed8f5320c889` | controllers |
+| development | `boilerplate` | [core-webapi-boilerplate](https://github.com/mak-thevar/core-webapi-boilerplate) (MIT) | `bb587026b95a3d20a0edd2ada288de952fe0104d` | controllers, `Set<T>` |
+| **test** | `worxforge` | [WorxForge](https://github.com/itworx/WorxForge) (MIT) | `f84479e7603990d058ac3ff7edccdb26038ff9cc` | minimal API, several projects |
+| **test** | `rescuelink` | [RescueLink](https://github.com/ismailbarankarasu/RescueLink) (MIT) | `120f6278d41be7c0640043e4d06a8cfe1bbd1a83` | controllers, several projects |
+| **test** | `university` | [University_Housing_System](https://github.com/Dev3amer/University_Housing_System) (MIT) | `34d049b3697ccb5cc11001052a2d440df26df126` | controllers, `Set<T>`, several projects |
+
+Only `tempo` is indexed; no other is embedded or registered. The test repositories were chosen by counting patterns in their
+files (`[HttpGet`, `MapGroup(`, `AddScoped<`, ...); no line of them was shown to the session that writes the adapter. WorxForge
+had been a candidate of sprint 27.
+
+- **Development set:** labelled by the session that writes the extractors, before they exist. It may be looked at
+  while they are written.
+- **Test set:** as in sprint 28: for each repository two isolated `claude -p` sessions (`scripts/isolated_session.py`, the
+  subscription, no API key) label on their own and a third decides where they differ, without knowing who said what. The
+  session that writes the extractors sees counts only until the one measurement. **Nothing is corrected in the extractors
+  because of the test set.** When the subscription reaches its limit the labelling waits; it never goes to the API.
+
+### What is labelled
+
+The definitions the labellers get, word for word, are in [aspnet/prompts/](aspnet/prompts/): `endpoints.md` for endpoints
+and registrations, `data_access.md` for data access. In short:
+
+- **Endpoint:** one label for each method and whole path an action or a `Map...` call answers. Two addresses that are both really
+  served are two endpoints. An action that only a conventional route pattern reaches has no path and is reported apart.
+- **Registration:** one label for each call that registers a type in the container, with key, provider and lifetime.
+- **Data access:** one label for each place that names a set of an Entity Framework context (`db.Users`, `Set<T>()`, a field that
+  holds one) or hands an entity to the context (`db.Add(user)`), with operation (`read`, `write`, `delete`) and entity.
+  In a generic class whose entity is the type parameter the entity is `null`.
+- Reported apart and in no goal: `DbSet` declarations, `SaveChanges`, SQL given to the database directly, and **calls of generic classes**:
+  `_users.GetByIdAsync(id)` on an `IRepository<User>`, where the set is in the generic class and the entity only at the call.
+
+**Endpoints and registrations are labelled in every file** that is not a test. **Data access is labelled in a random
+sample of files**, and precision and recall are computed in these files only.
+
+### The sample for data access
+
+For each repository, from the `.cs` files the program reads that are neither tests nor migrations:
+
+- **Two strata, told apart by a pattern and not by reading.** *Likely*: the file matches
+  `DbSet<`, `.Set<`, `SaveChanges`, a class with a base `...DbContext`, or a member of something called `...context` or `...db`
+  (`LIKELY` in `coderag.eval.aspnet`). *Rest*: every other file; those with data access the pattern does not see, and those without any.
+- **20 files of each stratum**, or all when it has fewer: the 20 with the smallest SHA-256 of `29:<repo>:<path>`. The list is
+  [aspnet/sample.json](aspnet/sample.json), committed before the first label.
+
+**Why 20 and 20.** Counting patterns gives 29, 30 and 24 likely files with about 350 uses together, so 60 of the 83 likely files should
+hold some 250 labels. Uses in one file resemble each other; taking 250 as worth 125 independent ones, a share near 80% is known to
+about ±7 points (95%), enough to tell a result 10 points away from its goal. Taking every likely file would gain about one point.
+The 60 files of the rest are there for what the pattern misses and for facts found where there are none: if none of them has a
+use, fewer than 5% of such files do (rule of three). A simple random sample of 40 files would hold 2 or 3 likely ones.
+
+The sample takes likely files far more often than others, so the numbers are also given weighted: each file counts as many times as its
+stratum has files for each one drawn. The goals are about the plain numbers.
+
+### How it is scored
+
+A label and a record belong together when they are in the same file and the line of the label is in the lines of the record; each is used
+once. Records of other files (tests; for data access, files outside the sample) are left out.
+
+| Concept | Right when the same | Precision, goal | Recall, goal | Apart |
+|---|---|---:|---:|---|
+| Endpoint | method and whole path, without regard to case | 95% | 90% | name of the handler |
+| Registration | key and provider, without namespaces | 95% | 90% | lifetime |
+| Data access | operation and entity | 90% | 80% | collection |
+
+- **Precision:** right records among the records that name an answer. **Recall:** right records among the labels that name one. An answer is a
+  path, a key or provider, an operation.
+- **One record for one endpoint or registration.** What is uncertain is a list of candidates in the same record. A record whose own answer
+  is wrong while a candidate is right counts as wrong and is also reported as *among the candidates*.
+- *Left open:* found, but without an answer, with the reason that was given. *Dropped:* nothing was given.
+- An entity that is a type parameter is right when the record leaves it empty.
+- Uses on one line with the same operation and entity count once, in the labels and in the records.
+
+The goals stop nothing. When one is missed the kinds of errors are reported and the extractors stay as they are.
+
+### How far the links of `tempo` reach
+
+For each of the 15 golden questions of `tempo` the walk starts at the endpoint its `entry` names, at the function that answers, and
+follows the links of the graph breadth first:
+
+- **call:** a call to a definition it was resolved to, extension methods and constructors included;
+- **container:** the same call to the method of the class that the registrations give for the interface, in the same step;
+  with several candidates to each of them;
+- **data:** from a use of a set to its entity and to the context that holds it.
+
+A step is one link. Asked for are the required files of the layers `service` (19) and `data` (18), counted per question:
+in how many steps a definition in the file is reached (**file**), and a definition that overlaps the required
+lines (**lines**). **Step 0 is reported apart:** 9 of the 18 data files are the file of the endpoint itself. How many
+files the walk has reached after each step is given too, because a walk that reaches everything says nothing.
+
+Everything not reached gets one cause, found by reading the code: *open call* (a call on the way was not resolved, with its reason),
+*framework* (nothing in the repository calls it: middleware, events, configuration), *no link* (used without a call: a type, a constant), or
+*adapter* (the link is in the code and the adapter misses it). `tempo` is in the development set and the golden set may be used to look for
+causes, so the result flatters the adapter. It is a report without a goal. The last run is made with the extractors as they were
+measured on the test set.
+
+### What must not change
+
+- The chunks of C# stay those of the basic reader, and `CONTEXT_LINKS=names` stays the default and follows its links in C# too: the contexts
+  of the 45 golden questions must be **byte for byte** those of `reports/eval/cross_stack/contexts.json`.
+- FastAPI and click: at the end `python -m coderag.eval.parity run` (local index, caches) is compared with the snapshot of sprint 28
+  (`data/out/s28/parity-after`), with the meaning of *same* of the rule of sprint 22, and the makers with a dump made before
+  the first change (`data/out/s29/makers-before`). New tables are allowed there only when they are empty for both
+  repositories; `rag index --dry-run` must have nothing to do. *Any difference:* its cause is looked for in the makers and on the golden sets
+  only and the code is corrected; nothing is indexed again to make it go away.
+- `cross_stack_heldout.jsonl` is not used.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.
