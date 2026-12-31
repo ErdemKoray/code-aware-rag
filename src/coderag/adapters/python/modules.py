@@ -4,12 +4,19 @@ Files are named the way Python would import them from the repository root:
 `fastapi/routing.py` is `fastapi.routing`, `fastapi/__init__.py` is `fastapi`. In a `src` layout
 (a `src` folder that is not a package) the code is installed without that folder, so
 `src/click/core.py` is also found as `click.core` (decision K11 of notes/sprint-20.md).
+
+A repository that holds more than a Python program is seldom started from its root: the code of
+`backend/` imports `app.main` and means `backend/app/main.py`. Nothing in the code says so, but its
+imports show it (`source_roots`, decision K16 of notes/sprint-30.md).
 """
 
+from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from coderag.adapters.python.stdlib_names import STDLIB_MODULES
+from coderag.adapters.records import Import
 
 SOURCE_ROOT = "src"  # the folder of a src layout, left out of the installed module names
 
@@ -78,3 +85,59 @@ class ModuleMap:
             if ".".join(parts[:count]) in self._by_module:
                 return count
         return 0
+
+
+def source_roots(modules: ModuleMap, imports: Iterable[Import]) -> dict[str, str]:
+    """The folder the absolute imports of a file start from, as a dotted name, for every file where
+    that is not the root of the repository.
+
+    It is the folder above the file that explains the most absolute imports of the code below it.
+    The root of the repository is one of them and wins a tie, so a file of examples that has a
+    package of its own beside it does not change what the rest of the repository is called.
+    """
+    # folder -> how many imports each root explains in the files below it
+    explained: dict[str, Counter[str]] = defaultdict(Counter)
+    explaining: dict[str, None] = {}  # the folders that explain anything
+    asked = {(i.path, i.module, i.imported) for i in imports if i.level == 0 and i.module}
+    seen = set()
+    for path, module, imported in sorted(asked, key=lambda row: (row[0], row[1], row[2] or "")):
+        if is_stdlib(module):
+            continue
+        above = _folders_above(path)
+        for root in above:
+            if (path, module, root) not in seen and _is_there(modules, root, module, imported):
+                seen.add((path, module, root))
+                explaining.setdefault(root)
+                for folder in above:
+                    explained[folder][root] += 1
+    if not any(explaining):
+        return {}
+    found = {}
+    for path in {path for path, _, _ in asked}:
+        best = ""
+        for root in _folders_above(path):
+            if root in explaining and explained[root][root] > explained[root][best]:
+                best = root
+        if best:
+            found[path] = best
+    return found
+
+
+def _folders_above(path: str) -> list[str]:
+    """The folders a file is in, as dotted names, from the root of the repository down."""
+    parts = PurePosixPath(path).parts[:-1]
+    return [".".join(parts[:count]) for count in range(len(parts) + 1)]
+
+
+def _is_there(modules: ModuleMap, root: str, module: str, imported: str | None) -> bool:
+    """Whether an import leads to a module of the repository when it starts from a folder."""
+    whole = f"{root}.{module}" if root else module
+    return whole in modules or (imported is not None and f"{whole}.{imported}" in modules)
+
+
+def from_root(row: Import, root: str, modules: ModuleMap) -> Import:
+    """An import with its module named from the root of the repository, when it is found below
+    `root`, the folder the imports of its file start from."""
+    if row.level or row.module is None or not _is_there(modules, root, row.module, row.imported):
+        return row
+    return replace(row, module=f"{root}.{row.module}")

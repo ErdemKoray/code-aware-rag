@@ -73,6 +73,11 @@ izliyor. Bileşenler iç içe olduğu için aynı fonksiyonun yeniden hesaplanma
 sunucusu ikinci kayıt olmuyor. Her şeyi tek sayfaya gönderen kural (`/:path*` → `/index.html`) proxy değil. `package.json` içindeki `proxy` alanı yolu değiştirmediği için, `setupProxy.js` serbest
 kod olduğu için okunmuyor.
 
+**K16. Python'da mutlak import'ların başladığı klasör import'lardan bulunuyor.** Reddedilen adaylarda ölçüldü (kör set değil): Python içeren 196 reponun 148'inde kod repo kökünden değil bir alt
+klasörden (çoğunlukla `backend/`) başlatılıyor; bağlayıcı bunların hiçbir mutlak import'unu çözemiyordu, ön ekler de bulunamazdı. Her dosya için, altındaki kodun mutlak import'larını en
+çok açıklayan üst klasör seçiliyor; repo kökü de adaylardan biri ve eşitlikte o kazanıyor. Kütüphaneyle aynı adı taşıyan komşu dosya (`app/redis.py`) bu yüzden kütüphanenin yerine geçmiyor. Dosya
+başına tek kök var: `tests/helpers.py` gibi ikinci bir kök isteyen dosyalar (%4, neredeyse hepsi test) açık kalıyor. FastAPI ve click'in grafında **0 fark**.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -85,3 +90,4 @@ kod olduğu için okunmuyor.
 | `b213180` | TypeScript: çağrı başına tek kayıt, tarayıcının adresi önce, varsayılanı olan parametre, `request.method` |
 | `fc55121` | TypeScript: türü yazılı alanlar, yolu özellik olarak alan bileşenler |
 | `e60c968`, `c93d585` | Oturum denetiminin düzeltmesi; Next ve Vite proxy kuralları |
+| `900886e` | Etiketler: çağrı, bağ, endpoint ve SQL; ölçümden ve Python/SQL çıkarıcılarından önce |

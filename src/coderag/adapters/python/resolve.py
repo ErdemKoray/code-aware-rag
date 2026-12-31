@@ -140,9 +140,10 @@ class Resolver:
             return Target("import")
         if row.imported is None:
             # `import a.b.c` binds `a`; `import a.b.c as x` binds x to a.b.c.
-            first = row.module.split(".")[0]
-            base = row.module.split(".") if row.name != first else [row.name]
-            return self._in_modules(base + rest, visited, depth)
+            parts, written = row.module.split("."), row.written.split(".")
+            if row.name == written[0]:  # what is written can start in a folder of the repository
+                parts = parts[: len(parts) - len(written) + 1]
+            return self._in_modules(parts + rest, visited, depth)
         return self._from_module(row.module, row.imported, rest, visited, depth)
 
     def _in_modules(
@@ -169,6 +170,8 @@ class Resolver:
     ) -> Target:
         path = self.modules.path_of(module)
         if path is None:
+            if f"{module}.{name}" in self.modules:  # of a folder without an __init__.py
+                return self._in_modules([*module.split("."), name, *rest], visited, depth)
             return self._outside(".".join([module, name, *rest]))
         return self._in_file(path, [name, *rest], visited, depth + 1)
 
