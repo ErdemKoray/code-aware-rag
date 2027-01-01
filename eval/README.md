@@ -1252,17 +1252,32 @@ Every held-out question is about a flow, so nothing here can say how well a ques
 | cited full chains, by lines | **14 of 24** | a system whose real rate is 70% passes with 93%, one with 50% with 27%, one with 40% with 5% |
 | mean correctness | **3.60** | see below |
 
-- **The standard error of the mean.** The plan said 0.11. That was the standard deviation of the tracer's twelve scores of sprint 31 (0.54) divided by √24. Twelve scores are few (the deviation could be 0.25 to 0.74), and two of them were tuned on. The 45 answers of sprint 27
-  have 0.95 (0.79 to 1.08), which gives **0.19**. The noise of the judge is in both and small: 4% of the variance of the mean of two judgements. 0.19 is the number used here.
-- **Why 3.60.** The single answer had 3.68 on 45 questions (sprint 27) and 3.50 on twelve (sprint 31). A tracer that costs twice as much must at least not stand clearly below that. With an error of 0.19 one that is really at 3.85 passes with 90%, one at 3.6 with 50%, one
-  at 3.4 with 15% and one at 3.2 with 2%. So the threshold sorts out a clearly weak system. **It cannot show that the tracer is better than the single answer.** The deviation is computed again from the 15 control questions, and this paragraph is corrected before stage 2 if it is another.
+- **The standard error of the mean: 0.11, and up to 0.19.** Corrected after stage 1 and before stage 2. The plan took 0.11 from the tracer's twelve scores of sprint 31 (deviation 0.54, divided by √24). Twelve are few, so the first version of this paragraph used 0.19, from the 45
+  single answers of sprint 27 (0.95). The 15 control answers of `t3` now have **0.52**. Both samples of the tracer together (27 answers) give 0.53, with a 95% interval of 0.41 to 0.73: an error of **0.11** (0.08 to 0.15). The larger number belongs to another way of answering. It stays here as the cautious one.
+- **Why 3.60.** The single answer had 3.68 on 45 questions (sprint 27) and 3.50 on twelve (sprint 31); a tracer that costs twice as much must at least not stand clearly below that. The value is not changed. How often a system passes, by its real mean:
+
+  | Real mean | 4.0 | 3.85 | 3.6 | 3.4 | 3.2 |
+  |---|---:|---:|---:|---:|---:|
+  | with an error of 0.11 | 100% | 99% | 50% | 4% | 0% |
+  | with an error of 0.19 | 98% | 91% | 50% | 15% | 2% |
+
+  So the threshold sorts out a clearly weak system. **It cannot show that the tracer is better than the single answer:** on the control questions the single answer itself has 4.07, so both would pass. Whether the tracer is better is asked by decision 2.
 - A threshold that is missed is not measured again: the kinds of errors are reported, and the work to add to phase 3B is proposed.
 
-**What 24 questions can and cannot show.** They can show a large difference and a system that is clearly not good enough: 14 of 24 has a 95% interval of 39% to 76%. They cannot show a gain in correctness of the size seen in sprint 31: one question differs by
-1.23 in the deviation, so about 0.5 is needed. They say little about one repository (8 questions) and nothing about other applications. Results by repository and layer are given as a direction.
+**What 24 questions can and cannot show.** They can show a large difference and a system that is clearly not good enough: 14 of 24 has a 95% interval of 39% to 76%. The smallest gain in correctness they can show depends on how much one question differs: with the deviation of sprint 31
+(1.23) about 0.5, with that of the control questions (0.54, both arms with the same effort) about 0.2. They say little about one repository (8 questions) and nothing about other applications. Results by repository and layer are given as a direction.
 
 **Low answers**, in both stages and for every arm: how many answers have a correctness of **2 or less**, and why. One cause each, from the reason of the judge and the record: *not reached* (the code was not in front of the model) · *not said* (it was, and the answer leaves it out) · *said wrongly* ·
 *ended early* (cut, a limit, no answer) · *the label* (the key point asks for something else than the question). They are no part of a threshold.
+
+### Stage 1, applied (2027-01-02)
+
+Two rounds of tuning, then the 15 control questions once. The numbers are in [reports/cross-stack.md](../reports/cross-stack.md).
+
+- **Frozen: `t3`.** Cited full chains 8 → 9 (the rule allows one fewer), correctness 3.97 → 4.47 (the rule allows 0.25 less).
+- **Sonnet** told 11 chains for $0.27 (the first cost $0.0355; 11 is the most the rule allows). It informs only: no gain over Haiku.
+- **Sections** go on to the held-out set as a context: `o10` and `o11` gained, none lost.
+- **The held-out set was not read.** The program of stage 2 was tried on one seen golden question (`o10`).
 
 ### Money
 
