@@ -1061,6 +1061,33 @@ could be cut off as a whole. That is so for 4 questions (`t01`, `t13`, `o04`, `b
 - *Does not pass:* the code goes back to round 1, which passed, and the difference from the description is written down.
 - No third round follows. The control is not measured again.
 
+**Result: round 2 passed, `CONTEXT_LINKS=chain` is the default**, provisionally until sprint 32 ([report](../reports/chain_context.md), records in `reports/eval/chain/`). Two of the three rounds were used. Every run was computed
+twice in separate processes with the same bytes, and the conditions were counted a second time by another script.
+
+| | At least | `names` | Round 1 | **Round 2, used** | Control |
+|---|---:|---:|---:|---:|---:|
+| 1a. full chains | 16 | 10 | 25 | **25** | 20 |
+| 1b. gained and lost, p | ≤ 0.0167 | | +15 −0, 0.00003 | **+15 −0, 0.00003** | +11 −1, 0.00317 |
+| 2. connected chains | 24 | 20 | 38 | **39** | 30 |
+| 3. required files (238) | 175 | 169 | 205 | **206** | 193 |
+| 4. required places by lines (238) | 148 | 148 | 190 | **194** | 179 |
+| 5. ui, api, service, data by files | 89, 31, 33, 32 | 90, 32, 34, 33 | 96, 46, 38, 46 | **97, 46, 38, 46** | 95, 43, 38, 38 |
+| 5. the same by lines | 74, 30, 27, 27 | 75, 31, 28, 28 | 88, 44, 35, 40 | **90, 44, 35, 42** | 87, 41, 35, 32 |
+| *not in the rule:* full, connected chains by lines | | 6, 16 | 18, 32 | **18, 32** | 14, 25 |
+
+- **Gained:** `t05`, `t06`, `t10`, `o04`, `o05`, `o06`, `o08`, `o14`, `o15`, `b04`, `b07`, `b08`, `b09`, `b10`, `b15`. **Lost:** none. `t06` is full by files, but part of its lines come from a neighbouring endpoint.
+- **Most of the gain is the links and the order of the context, not the question.** The control, which divides evenly at a fork, would pass too. What the question adds is 5 full and 9 connected chains, mostly in `data`; against the
+  control 6 questions are gained and 1 (`t14`) is lost, p = 0.06, which is no proof on its own.
+- **Registration (`t01`) and login (`t02`) did not get better.** `t01` is the one question that has fewer files than before (5 of 8, 6 before): it gains the lines of `AuthContext.tsx` and loses `PasswordPolicy.cs`, and is no longer connected.
+  The login page leads through the Provider to all requests of the Provider, and their endpoints take the 12 places; the two password functions come 18th and 25th. `t02` stays at 6 of 8: `PasswordService.cs` is missing (the control has it), and
+  `TempoJwtBearerEvents.cs`, which the framework calls, so no link leads there. `t11` (units) was full and still is.
+- **The rule for React contexts does not carry the result.** With the graphs from before it the full chains are 25 as well; it changes the contexts of `t01`, `t02`, `t08`, `t11`, `b01` and `b02` only.
+- **The price:** the context has the same size (9,001 tokens in the mean, 8,997 before, documentation included) and takes about 0.25 s instead of 0.2 s in the middle case.
+- **Correction, the ceiling above is not 37.** A place counts as found when a block of its file overlaps its lines, so a question can be full although all chunks of its places would not fit: `b11` was full with `names` already, `t10`, `b04`
+  and `b08` are now. Only the three questions with a `.sql` file cannot be full, which makes the ceiling **42**. No condition depended on it.
+- **What this does not show.** The golden set was used to develop the links, and its misses were known when the walk was written. Whether the gain holds elsewhere is what sprint 32 measures on the held-out set. Only the context was
+  measured: whether the answers get better is not known, since that needs a model.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

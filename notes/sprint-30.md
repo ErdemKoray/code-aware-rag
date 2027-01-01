@@ -183,6 +183,14 @@ gelen ya da çatalsız yoldan gelen ağırlık toplanıyor, sorunun zinciri öne
 ayrıldığı görüldü: 12 parça sınırı, "her katmandan en az bir parça" güvencesinden önce uygulanıyordu ve bir katman bütünüyle düşebiliyordu (4 soru: `t01`, `t13`, `o04`, `b05`). Düzeltme ayar değil, tarife uyma; yine de ölçülmeden
 kullanılmıyor. Ölçümden önce yazıldı: geçerse sayıları 1. denemeden düşük olsa da bu sürüm kullanılacak, geçmezse 1. denemeye dönülecek, 3. deneme yapılmayacak, kontrol yeniden ölçülmeyecek.
 
+**K29. 2. deneme geçti, `chain` geçici varsayılan** (S32 tutma setinde doğrulayana kadar). Tam zincir 10 → 25/45, kaybedilen yok, p = 0,00003; bağlı zincir 20 → 39, dosya 169 → 206, satır 148 → 194 (238'de).
+- Varsayılan `Settings`'te değişti. `ExpandParams`'ın kendi varsayılanı `names` kaldı: öteki alanları gibi (`fill_to`) nötr duruyor, ürünün ayarı `Settings`'ten geliyor.
+- S28'in kuralı hâlâ `names` diyor ve testi bunu denetliyor; varsayılanı artık S30'un kuralı ve kayıtları belirliyor (`tests/test_eval_chain_context.py`).
+- 3. deneme yapılmadı. Kalan eksiklerin nedeni görüldü ama ona göre ayar yapmak golden sete uydurmak olurdu; nedenler yol haritasına yazıldı.
+
+**K30. Tavan 37 değil 42.** Aşama 1'de "zorunlu yerlerin bütün parçaları bütçeye sığmıyor" diye beş soru tamamlanamaz sayılmıştı. Ölçüt ise her yerden bir blok istiyor; `b11` `names` ile bile tamdı. Kural bu sayıya dayanmıyordu. Commit edilmiş metin
+değiştirilmedi, düzeltme altına yazıldı; yol haritasının satırı düzeltildi.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -217,6 +225,10 @@ kullanılmıyor. Ölçümden önce yazıldı: geçerse sayıları 1. denemeden d
 | `168d4c0` | Ulaşma tablosu, kuraldan önce ve sonra |
 | `199bd77` | `CONTEXT_LINKS=chain`: yürüyüş ve ölçüm programı (K27) |
 | `039f4f3` | 1. denemenin kayıtları |
+| `28a4fd3` | Kontrolün kayıtları; 2. denemenin neyi düzelttiği ve kararı, ölçümden önce (K28) |
+| `3f9461f` | Her katman en iyi parçasını 12 parça sınırının altında da koruyor |
+| `232c004` | 2. denemenin kayıtları |
+| sonraki iki commit | `chain` varsayılan, rapor (K29); Aşama 2'nin belgeleri (K30) |
 
 ## 3. Aşama 1 sonu denetimleri
 
@@ -228,3 +240,21 @@ kullanılmıyor. Ölçümden önce yazıldı: geçerse sayıları 1. denemeden d
 - **Tutma setleri:** FastAPI tutma seti yalnız parity içinde kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
 - **Harcama:** Claude API 0 $, Voyage 0 token. Etiketleme abonelikle: 18 oturum, 10 tekrar (yanlış klon), 4 tekrar (sınırda kesilen), 2 hakem.
 
+## 4. Aşama 2'nin sonucu
+
+Ayrıntı [eval/README.md](../eval/README.md) ve [rapor](../reports/chain_context.md). 45 altın soru, 8.000 token; her ölçüm iki ayrı süreçte aynı bayt.
+
+| | `names` | 1. deneme | **2. deneme (kullanılan)** | Kontrol |
+|---|---:|---:|---:|---:|
+| Tam / bağlı zincir | 10 / 20 | 25 / 38 | **25 / 39** | 20 / 30 |
+| Satır bazında tam / bağlı | 6 / 16 | 18 / 32 | **18 / 32** | 14 / 25 |
+| Dosya / satır (238) | 169 / 148 | 205 / 190 | **206 / 194** | 193 / 179 |
+| Kazanılan, kaybedilen, p | | +15 −0, 0,00003 | **+15 −0, 0,00003** | +11 −1, 0,00317 |
+
+- **Kazanılan:** `t05`, `t06`, `t10`, `o04`, `o05`, `o06`, `o08`, `o14`, `o15`, `b04`, `b07`, `b08`, `b09`, `b10`, `b15`. **Kaybedilen:** yok.
+- **Kontrol de koşulları geçiyor.** Kazancın çoğu bağlardan ve bağlamın sırasından; sorunun çatalda kattığı 5 tam ve 9 bağlı zincir (kontrole karşı +6 −1, p = 0,06).
+- **Kayıt (`t01`):** tam değildi, değil; dosyası azalan tek soru (6 → 5/8). `AuthContext.tsx`'in satırları geldi, `PasswordPolicy.cs` gitti, zincir artık bağlı değil. **Giriş (`t02`):** 6/8, değişmedi; `PasswordService.cs` ve `TempoJwtBearerEvents.cs` eksik.
+  **Birim seçimi (`t11`):** öncesinde de tamdı.
+- **React context kuralı sonucu taşımıyor:** kuraldan önceki grafiklerle de 25 tam zincir var.
+- **Tamamlanmayan 20 soru:** `t01`, `t02`, `t03`, `t07`, `t08`, `t09`, `t13`, `t14`, `t15`, `o07`, `o09`, `o10`, `o11`, `b02`, `b03`, `b05`, `b06`, `b12`, `b13`, `b14`.
+- **Gösterilmeyen:** ölçüm geliştirme setinde yapıldı ve yalnız bağlam ölçüldü; yanıtların iyileşip iyileşmediği bilinmiyor.

@@ -66,9 +66,10 @@ geçirilir.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?
-- **S31 ve S32 — golden setin tavanı 37/45** (S30'da ölçüldü): sekiz sorunun tam zinciri bugünkü ayarlarla tamamlanamaz.
-  - **3 soru `.sql` dosyası istiyor:** `o07`, `o10`, `o11`. Zorunlu yerleri göç (migration) dosyalarında; bölüm parçaları bağlama girmiyor.
-  - **5 soru 8.000 token'a sığmıyor:** `t08`, `t10`, `b04`, `b08`, `b11`. Zorunlu yerlerin parçaları tek başına bütçeyi aşıyor.
+- **S31 ve S32 — golden setin tavanı 42/45** (S30'da önce 37 yazılmıştı, ölçümden sonra düzeltildi):
+  - **3 soru `.sql` dosyası istiyor:** `o07`, `o10`, `o11`. Zorunlu yerleri göç (migration) dosyalarında; bölüm parçaları bağlama girmediği için zincirleri bugünkü ayarlarla tamamlanamaz.
+  - **5 soru 8.000 token'a bütünüyle sığmıyor:** `t08`, `t10`, `b04`, `b08`, `b11`. Zorunlu yerlerin bütün parçaları tek başına bütçeyi aşıyor. Bu onları engellemiyor: ölçüt her zorunlu yerden bir blok istiyor
+    ve `t10`, `b04`, `b08`, `b11` S30'un sonunda tam. Yine de o yerlerin bir bölümü bağlamın dışında kalıyor.
   - S30 bütçeyi büyütmedi ve bölüm koleksiyonunu eklemedi (sahibinin kararı). S31'in izleyicisi bu soruları birden çok adımda okuyarak
     aşabilir; S32'nin hedefi tavanı hesaba katmalı.
 - **Bir sonraki yeniden gömmede — maskeleyici ve f-string:** `f"...?token={quote(x)}"` içindeki `{...}` sır sanılıyor ve değiştiriliyor; dosya geçerli Python olmaktan çıkıyor, o dosyada
@@ -78,9 +79,12 @@ geçirilir.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.
-- **S32 (değerlendirme) — ön uç bağları:** S28'de `CONTEXT_LINKS` kuralı geçilmedi (satır bazında ui 75/101, eşik 80), varsayılan
-  `names` kaldı. En iyi kol `requests`: 11/45 zincir, 172/238 dosya, ui 93/101 dosya. Kalan eksikler sıralamayla değil, bağı
-  soruya göre seçmekle ya da bağlam bütçesiyle çözülür (S30, 3. karar); S32 bu kolu yeni bir kuralla yeniden değerlendirebilir.
+- **S32 (değerlendirme) — `CONTEXT_LINKS=chain` tutma setinde doğrulanacak:** S30'un kuralı golden sette geçildi (tam zincir 10 → 25/45, kaybedilen yok) ve `chain` **geçici** varsayılan oldu. S32, önceden commit edilmiş bir kuralla
+  `eval/cross_stack_heldout.jsonl` üzerinde `names` ile karşılaştırır; doğrulanmazsa varsayılan `names`'e döner.
+  - **Yanıtlar da ölçülmeli:** S30'da yalnız bağlam ölçüldü (Claude bütçesi 0 $). S27'nin doğruluk puanı (3,68) `names` bağlamlarınındır.
+  - **Kontrol kolu da konsun:** çatalda soruya bakmayan yürüyüş 20/45 aldı; sorunun katkısı (+6 −1, p = 0,06) tek başına kanıtlanmış değil.
+- **S31 (izleyici) — zincirin tamamlayamadığı sorular:** kayıt (`t01`) ve giriş (`t02`) iyileşmedi. Sayfa, Provider üzerinden onun bütün isteklerine bağlanıyor ve 12 yeri onların endpoint'leri dolduruyor; şifre işlevleri 18. ve 25. sırada
+  kalıyor. Adım adım karar veren izleyici için iyi bir sınama. Çerçevenin çağırdığı sınıflara (`TempoJwtBearerEvents`, JWT olayları) hiçbir bağ gitmiyor. Tamamlanmayan 20 soru `notes/sprint-30.md` içinde.
 - **S44 (kullanıcı repoları ve webhook) — indekslerken eski indeksten okuma:** GitHub push ile artımlı
   indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
   okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi
