@@ -161,6 +161,14 @@ tamamını dışarıda bıraktığı tek sayfadan. Kural gereği çıkarıcılar
 yapılıyor; bu yüzden hem `eval/README.md`'ye hem rapora yazılıyor ve kazancı başka repolar için kanıt sayılmıyor. Kural ve eşikler değişmedi. Ek koşullar ölçümden önce yazıldı: kör setin çağrı, bağ ve endpoint kayıtları birebir
 aynı kalacak (değişirse durulacak, kör sonuç yeniden ölçülmüş gibi sunulmayacak), 45 bağlam `names` ile bayt bayt aynı kalacak, ulaşma tablosu öncesi ve sonrasıyla verilecek. Yürüyüş, aramanın bulduğu bütün ekran parçalarından başlayacak.
 
+**K26. React context kuralı yalnız adları bağlıyor, API çağrılarının okunuşuna dokunmuyor.** `useContext(X)` değerlendiricide bilinmeyen bir değer olarak kalıyor ve yalnız hangi context'ten, hangi üyenin okunduğunu taşıyor; kimin ne verdiğine
+bağlayıcı bakıyor (türü yazılı alanlardaki yol). Gerekçe: istenen, bileşendeki çağrının Provider'ın işlevine bağlanması; API kayıtlarını etkileyen bir kural kör ölçümün anlattığı çıkarıcıyı değiştirirdi. Bedeli yazıldı: context'ten gelen bir
+istemcinin (`api.get(...)`) temel adresi bilinmiyor kalıyor. Öteki seçimler:
+- Provider bileşeninin içinde yazılmış işlevin kendi sembolü yok; çağrı o bileşene bağlanıyor. Sembol eklemek parçaları değiştirirdi.
+- Birden çok Provider'da hedef yazılmıyor, hepsi aday (`through` = `provider`); birinin verdiği bilinmiyorsa ötekiler de yalnız aday. Test ve mock Provider'ları öteki kod için aday değil. Provider yoksa `createContext(...)` değeri geçerli.
+- Kural kapalı ve açıkken bulunan bütün olgular 45 aday klonda ve altı repoda aynı; yalnız adların hedefi değişiyor. Yeni bağlar üç altın ve iki kör repoda tek tek okundu, yanlış bulunmadı.
+- **Sonuç:** kör setin üç dosyası bayt bayt aynı; 45 bağlam `names` ile aynı; grafikte tempo'nun 8, bucketwise'ın 16 çağrısı hedef aldı, başka tablo değişmedi; yenileme 0 token. Tempo'da servis 9 → 14/19, veri 14 → 15/18.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -189,6 +197,9 @@ aynı kalacak (değişirse durulacak, kör sonuç yeniden ölçülmüş gibi sun
 | `c143143` | TypeScript: `openapi-fetch`, verilen `fetch`, yer tutucular, pnpm paketleri; adaptör sürümü 4 (K22) |
 | `12ee98e` | Donmuş çıkarıcılarla geliştirme, altın set ve ulaşılabilirlik raporları |
 | `b35b4c5` | Kör setin tek ölçümü (K24) |
+| `a2a5aec` | Aşama 1'in sonuçları; durulup onay beklendi |
+| `10cb7a0` | Aşama 2'den önce yazılan ek koşullar ve S31'in ilk işi (K25) |
+| `1233fc6` | TypeScript: React context'inden gelen işlevler; adaptör sürümü 5 (K26) |
 
 ## 3. Aşama 1 sonu denetimleri
 

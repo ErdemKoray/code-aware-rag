@@ -8,8 +8,8 @@ Made by `python -m coderag.eval.reach_front` from the symbol graphs; no search, 
 
 | Repository | Layer | Step 0 | ≤ 1 | ≤ 2 | ≤ 3 | ≤ 4 | Any step |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| tempo | service | 0/19 (0%) | 8/19 (42%) | 9/19 (47%) | 9/19 (47%) | 9/19 (47%) | **9/19 (47%)** |
-| tempo | data | 7/18 (39%) | 12/18 (67%) | 13/18 (72%) | 13/18 (72%) | 14/18 (78%) | **14/18 (78%)** |
+| tempo | service | 0/19 (0%) | 13/19 (68%) | 14/19 (74%) | 14/19 (74%) | 14/19 (74%) | **14/19 (74%)** |
+| tempo | data | 8/18 (44%) | 13/18 (72%) | 14/18 (78%) | 14/18 (78%) | 15/18 (83%) | **15/18 (83%)** |
 | openstudy | service | 2/12 (17%) | 6/12 (50%) | 9/12 (75%) | 9/12 (75%) | 9/12 (75%) | **9/12 (75%)** |
 | openstudy | data | 0/21 (0%) | 6/21 (29%) | 15/21 (71%) | 15/21 (71%) | 15/21 (71%) | **15/21 (71%)** |
 | bucketwise | service | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | **0/17 (0%)** |
@@ -19,8 +19,8 @@ Made by `python -m coderag.eval.reach_front` from the symbol graphs; no search, 
 
 | Repository | Layer | Step 0 | ≤ 1 | ≤ 2 | ≤ 3 | ≤ 4 | Any step |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| tempo | service | 0/19 (0%) | 6/19 (32%) | 6/19 (32%) | 7/19 (37%) | 8/19 (42%) | **9/19 (47%)** |
-| tempo | data | 5/18 (28%) | 9/18 (50%) | 9/18 (50%) | 10/18 (56%) | 11/18 (61%) | **11/18 (61%)** |
+| tempo | service | 0/19 (0%) | 11/19 (58%) | 11/19 (58%) | 12/19 (63%) | 13/19 (68%) | **14/19 (74%)** |
+| tempo | data | 8/18 (44%) | 12/18 (67%) | 12/18 (67%) | 13/18 (72%) | 14/18 (78%) | **14/18 (78%)** |
 | openstudy | service | 0/12 (0%) | 6/12 (50%) | 9/12 (75%) | 9/12 (75%) | 9/12 (75%) | **9/12 (75%)** |
 | openstudy | data | 0/21 (0%) | 6/21 (29%) | 15/21 (71%) | 15/21 (71%) | 15/21 (71%) | **15/21 (71%)** |
 | bucketwise | service | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | 0/17 (0%) | **0/17 (0%)** |
@@ -32,15 +32,15 @@ Median (range) over the questions; the link from the call to the endpoint is cou
 
 | Repository | Reach an endpoint | Reach the one of their `entry` | Links to that one | Endpoints reached | Files of the front end on the way |
 |---|---:|---:|---:|---:|---:|
-| tempo | 11/15 (73%) | 9/15 (60%) | 2 (2–3) | 1 (0–33) | 7 (3–29) |
+| tempo | 12/15 (80%) | 12/15 (80%) | 3 (2–3) | 2 (0–34) | 7 (3–30) |
 | openstudy | 15/15 (100%) | 14/15 (93%) | 2 (2–2) | 3 (1–13) | 8 (5–19) |
-| bucketwise | 0/15 (0%) | 0/15 (0%) | – | 0 (0–0) | 11 (3–31) |
+| bucketwise | 0/15 (0%) | 0/15 (0%) | – | 0 (0–0) | 14 (4–33) |
 
 ## All the files reached behind the endpoints, needed or not
 
 | Repository | Step 0 | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| tempo | 1 (0–6) | 5 (0–36) | 16 (0–49) | 19 (0–56) | 20 (0–57) | 21 (0–61) | 21 (0–62) |
+| tempo | 1 (0–6) | 8 (0–36) | 21 (0–49) | 21 (0–56) | 21 (0–57) | 21 (0–61) | 21 (0–62) |
 | openstudy | 1 (1–3) | 4 (2–7) | 6 (3–10) | 7 (4–14) | 7 (4–14) | 7 (4–14) | 7 (4–14) |
 | bucketwise | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |
 
@@ -50,13 +50,13 @@ Not part of the definition; they show what the start, the links of data and the 
 
 | Walk | Repository | Service, files | Data, files | Service, lines | Data, lines | Files reached, median, at 1 / 2 / 3 steps |
 |---|---:|---:|---:|---:|---:|---:|
-| from the first `ui` place, through any endpoint (the definition) | tempo | 9/19 | 14/18 | 9/19 | 11/18 | 5 / 16 / 19 |
+| from the first `ui` place, through any endpoint (the definition) | tempo | 14/19 | 15/18 | 14/19 | 14/18 | 8 / 21 / 21 |
 | from the first `ui` place, through any endpoint (the definition) | openstudy | 9/12 | 15/21 | 9/12 | 15/21 | 4 / 6 / 7 |
 | from the first `ui` place, through any endpoint (the definition) | bucketwise | 0/17 | 0/18 | 0/17 | 0/18 | 0 / 0 / 0 |
-| the same without the links of data | tempo | 9/19 | 13/18 | 9/19 | 11/18 | 4 / 5 / 5 |
+| the same without the links of data | tempo | 14/19 | 14/18 | 14/19 | 14/18 | 7 / 7 / 7 |
 | the same without the links of data | openstudy | 9/12 | 15/21 | 9/12 | 15/21 | 4 / 6 / 7 |
 | the same without the links of data | bucketwise | 0/17 | 0/18 | 0/17 | 0/18 | 0 / 0 / 0 |
-| the same, only through the endpoint of the question | tempo | 9/19 | 12/18 | 8/19 | 11/18 | 4 / 7 / 18 |
+| the same, only through the endpoint of the question | tempo | 13/19 | 15/18 | 12/19 | 14/18 | 6 / 18 / 19 |
 | the same, only through the endpoint of the question | openstudy | 9/12 | 15/21 | 9/12 | 15/21 | 3 / 4 / 6 |
 | the same, only through the endpoint of the question | bucketwise | 0/17 | 0/18 | 0/17 | 0/18 | 0 / 0 / 0 |
 | from every `ui` place of the question, through any endpoint | tempo | 19/19 | 18/18 | 19/19 | 17/18 | 8 / 21 / 21 |
@@ -70,8 +70,13 @@ Not part of the definition; they show what the start, the links of data and the 
 
 | Needed | Steps | To the lines | Way to the file |
 |---|---:|---:|---:|
-| t01 · data · `api/Endpoints/AuthEndpoints.cs` | 0 | – | LoginPage → checkRegistrationAvailable → GET /auth/registration-available → AuthEndpoints.CheckRegistrationAvailable |
-| t02 · data · `api/Endpoints/AuthEndpoints.cs` | 0 | – | LoginPage → checkRegistrationAvailable → GET /auth/registration-available → AuthEndpoints.CheckRegistrationAvailable |
+| t01 · data · `api/Endpoints/AuthEndpoints.cs` | 0 | 0 | LoginPage → AuthProvider → register → POST /auth/register → AuthEndpoints.Register |
+| t01 · service · `api/Services/PasswordPolicy.cs` | 1 | 1 | LoginPage → AuthProvider → register → POST /auth/register → AuthEndpoints.Register → PasswordPolicy.TryValidate |
+| t01 · service · `api/Services/PasswordService.cs` | 1 | 1 | LoginPage → AuthProvider → register → POST /auth/register → AuthEndpoints.Register → PasswordService.HashPassword |
+| t01 · service · `api/Services/JwtService.cs` | 1 | 1 | LoginPage → AuthProvider → login → POST /auth/login → AuthEndpoints.Login → JwtService.GenerateToken |
+| t02 · data · `api/Endpoints/AuthEndpoints.cs` | 0 | 0 | LoginPage → AuthProvider → register → POST /auth/register → AuthEndpoints.Register |
+| t02 · service · `api/Services/JwtService.cs` | 1 | 1 | LoginPage → AuthProvider → login → POST /auth/login → AuthEndpoints.Login → JwtService.GenerateToken |
+| t02 · service · `api/Services/PasswordService.cs` | 1 | 1 | LoginPage → AuthProvider → register → POST /auth/register → AuthEndpoints.Register → PasswordService.HashPassword |
 | t03 · service · `api/Services/WorkoutIntake.cs` | 2 | 3 | FileUpload → importWorkoutFile → POST /workouts/import → WorkoutsEndpoints.ImportWorkout → WorkoutsEndpoints.ProcessImportedFile → WorkoutIntake.ProcessAsync |
 | t03 · data · `api/Services/WorkoutIntake.cs` | 2 | 3 | FileUpload → importWorkoutFile → POST /workouts/import → WorkoutsEndpoints.ImportWorkout → WorkoutsEndpoints.ProcessImportedFile → WorkoutIntake.ProcessAsync |
 | t03 · data · `api/Services/WorkoutQueryService.cs` | 4 | 4 | FileUpload → importWorkoutFile → POST /workouts/import → WorkoutsEndpoints.ImportWorkout → WorkoutsEndpoints.ProcessImportedFile → WorkoutIntake.ProcessAsync → WorkoutIntake.PersistAsync → WorkoutQueryService.FindByHealthKitUuidAsync |
@@ -89,6 +94,7 @@ Not part of the definition; they show what the start, the links of data and the 
 | t10 · service · `api/Services/WorkoutDerivations.cs` | 1 | 1 | SettingsPageContent → recalculateAllRelativeEffort → POST /workouts/recalculate-relative-effort → WorkoutsEndpoints.RecalculateRelativeEffort → WorkoutDerivations.RecomputeHeartRateZonesAsync |
 | t10 · service · `api/Services/RelativeEffortService.cs` | 1 | 5 | SettingsPageContent → getQualifyingWorkoutCount → GET /workouts/recalculate-relative-effort/count → WorkoutsEndpoints.GetRecalculateRelativeEffortCount → RelativeEffortService.GetQualifyingWorkoutIdsAsync |
 | t10 · data · `api/Services/RelativeEffortService.cs` | 1 | 1 | SettingsPageContent → getQualifyingWorkoutCount → GET /workouts/recalculate-relative-effort/count → WorkoutsEndpoints.GetRecalculateRelativeEffortCount → RelativeEffortService.GetQualifyingWorkoutIdsAsync |
+| t11 · data · `api/Endpoints/SettingsEndpoints.cs` | 0 | 0 | UnitPreferenceSection → SettingsProvider → getUnitPreference → GET /settings/unit-preference → SettingsEndpoints.GetUnitPreference |
 | t13 · service · `api/Services/BestEffortService.cs` | 1 | 4 | BestEffortsChart → statsQueries.bestEfforts → getBestEfforts → GET /stats/best-efforts → StatsEndpoints.GetBestEfforts → BestEffortService.GetBestEffortsAsync |
 | t13 · data · `api/Services/BestEffortService.cs` | 1 | 1 | BestEffortsChart → statsQueries.bestEfforts → getBestEfforts → GET /stats/best-efforts → StatsEndpoints.GetBestEfforts → BestEffortService.GetBestEffortsAsync |
 | t14 · data · `api/Endpoints/StatsEndpoints.cs` | 0 | 0 | RelativeEffortGraph → statsQueries.relativeEffort → getRelativeEffortStats → GET /stats/relative-effort → StatsEndpoints.GetRelativeEffortStats |
@@ -122,19 +128,11 @@ Not part of the definition; they show what the start, the links of data and the 
 
 | Needed | Not reached | Why | Linked to from |
 |---|---:|---:|---:|
-| t01 · data · `api/Endpoints/AuthEndpoints.cs` | the lines | *Open call:* the page calls `register`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). The file is reached through another endpoint (`GET /auth/registration-available`). | `Program.cs::<module>` |
-| t01 · service · `api/Services/PasswordPolicy.cs` | the file | *Open call:* the page calls `register`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). | `ResetPasswordCommand.cs::ResetPasswordCommand.ExecuteAsync`, `AuthEndpoints.cs::AuthEndpoints.Register`, `AuthEndpoints.cs::AuthEndpoints.ChangePassword` |
-| t01 · service · `api/Services/PasswordService.cs` | the file | *Open call:* the page calls `register`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). | `AuthEndpoints.cs::AuthEndpoints.Register`, `AuthEndpoints.cs::AuthEndpoints.Login`, `AuthEndpoints.cs::AuthEndpoints.ChangePassword`, `ApiKeyService.cs::ApiKeyService.VerifyApiKeyAgainstStoredHash` and 1 more |
-| t01 · service · `api/Services/JwtService.cs` | the file | *Open call:* the page calls `register`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). It then calls `login`, and the token is made behind `POST /auth/login`. | `AuthEndpoints.cs::AuthEndpoints.Login`, `AuthEndpoints.cs::AuthEndpoints.ChangePassword` |
-| t02 · data · `api/Endpoints/AuthEndpoints.cs` | the lines | *Open call:* the page calls `login`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). The file is reached through another endpoint (`GET /auth/registration-available`). | `Program.cs::<module>` |
-| t02 · service · `api/Services/JwtService.cs` | the file | *Open call:* the page calls `login`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). | `AuthEndpoints.cs::AuthEndpoints.Login`, `AuthEndpoints.cs::AuthEndpoints.ChangePassword` |
-| t02 · service · `api/Services/PasswordService.cs` | the file | *Open call:* the page calls `login`, which it has from `useAuth()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`AuthContext.tsx`). | `AuthEndpoints.cs::AuthEndpoints.Register`, `AuthEndpoints.cs::AuthEndpoints.Login`, `AuthEndpoints.cs::AuthEndpoints.ChangePassword`, `ApiKeyService.cs::ApiKeyService.VerifyApiKeyAgainstStoredHash` and 1 more |
 | t05 · data · `api/Data/TempoDbContext.cs` | the lines | *Framework:* the lines are the foreign key in `OnModelCreating`. Entity Framework calls that method, no code of the repository does. The class around it is reached. | `TempoDbContextFactory.cs::TempoDbContextFactory.CreateDbContext`, `WorkoutQueryService.cs::WorkoutQueryService.FindByHealthKitUuidAsync`, `ShoeMileageService.cs::ShoeMileageService.GetTotalMileageAsync`, `WorkoutQueryService.cs::WorkoutQueryService.FindByExternalIdentityAsync` and 139 more |
 | t09 · service · `api/Services/WorkoutCropService.cs` | the file | *Open call:* the dialog calls `onConfirm`, a function that the component around it hands in (`WorkoutDetailHeader`). A property has no target. | `WorkoutsEndpoints.cs::WorkoutsEndpoints.CropWorkout` |
 | t09 · data · `api/Services/WorkoutCropService.cs` | the file | *Open call:* the dialog calls `onConfirm`, a function that the component around it hands in (`WorkoutDetailHeader`). A property has no target. | `WorkoutsEndpoints.cs::WorkoutsEndpoints.CropWorkout` |
 | t09 · service · `api/Services/TrackPointRehydration.cs` | the file | *Open call:* the dialog calls `onConfirm`, a function that the component around it hands in (`WorkoutDetailHeader`). A property has no target. | `SplitRecalculationService.cs::SplitRecalculationService.RecalculateSplitsForWorkoutAsync`, `WorkoutCropService.cs::WorkoutCropService.CropWorkoutAsync` |
 | t09 · service · `api/Services/TrackGeometry.cs` | the file | *Open call:* the dialog calls `onConfirm`, a function that the component around it hands in (`WorkoutDetailHeader`). A property has no target. | `WorkoutsEndpoints.cs::WorkoutsEndpoints.LoadListRouteGeoJsonAsync`, `WorkoutsEndpoints.cs::WorkoutsEndpoints.DeserializeListRoute`, `RoutePreviewBackfillService.cs::RoutePreviewBackfillService.RunAsync`, `SplitRecalculationService.cs::SplitRecalculationService.RecalculateSplitsForWorkoutAsync` and 3 more |
-| t11 · data · `api/Endpoints/SettingsEndpoints.cs` | the file | *Open call:* the page calls `setUnitPreference`, which it has from `useSettings()`. The function is part of the value of a React context, so the call has no target; the request is made in the provider (`settings.tsx`). | `Program.cs::<module>` |
 | t12 · data · `api/Endpoints/StatsEndpoints.cs` | the file | *No link:* the first `ui` place is `RecapTiles`, which is handed its data by the component that shows it. The request is made in `WeeklyRecapCard`; the link leads from there to the part, not back. | `Program.cs::<module>` |
 | t15 · service · `api/Services/ThresholdSuggestionService.cs` | the file | *No link:* the first `ui` place is `ThresholdsForm`, which is handed its data by the component that shows it. The request is made in `ThresholdsSection` through `useThresholds`; the link leads from there to the part, not back. | `SettingsEndpoints.cs::SettingsEndpoints.BuildThresholdsDocumentAsync` |
 | t15 · data · `api/Services/BestEffortService.cs` | the file | *No link:* the first `ui` place is `ThresholdsForm`, which is handed its data by the component that shows it. The request is made in `ThresholdsSection` through `useThresholds`; the link leads from there to the part, not back. | `StatsEndpoints.cs::StatsEndpoints.GetBestEfforts`, `StatsEndpoints.cs::StatsEndpoints.RecalculateBestEfforts`, `WorkoutsEndpoints.cs::WorkoutsEndpoints.ListWorkouts`, `WorkoutsEndpoints.cs::WorkoutsEndpoints.GetWorkout` and 3 more |

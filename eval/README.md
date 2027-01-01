@@ -982,6 +982,21 @@ Most of what `tempo` misses is lost before the request: functions out of a React
 
 **Typed fields:** of the 141 open calls of `bucketwise` 103 now reach a real class (40 directly, 63 through an interface to its two classes), 35 lead to another library and 3 stay open. No class of a test is a candidate.
 
+**The same after the rule for React contexts** (adapter 5, added before stage 2). It was written because of the gap above, in these repositories, so the gain is no evidence for others. Files reached at any step, and lines:
+
+| Repository | Layer | Files before | Files after | Lines before | Lines after | Endpoint of `entry` before | after |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `tempo` | service (19) | 9 (47%) | **14 (74%)** | 9 | **14** | 9 of 15 | **12 of 15** |
+| `tempo` | data (18) | 14 (78%) | **15 (83%)** | 11 | **14** | | |
+| `openstudy` | service (12) | 9 (75%) | 9 (75%) | 9 | 9 | 14 of 15 | 14 of 15 |
+| `openstudy` | data (21) | 15 (71%) | 15 (71%) | 15 | 15 | | |
+| `bucketwise` | service (17), data (18) | 0 | 0 | 0 | 0 | 0 of 15 | 0 of 15 |
+
+- **Gained:** everything `t01` (registration) and `t02` (login) need, and the file of `t11`. `openstudy` has no context, and the back end of `bucketwise` has no adapter.
+- **The cost:** a component that uses one function of a Provider reaches all of its requests. Two steps behind the endpoints of `tempo` stand 21 files in the middle case, 16 before.
+- **In the graph** 8 calls of `tempo` and 16 of `bucketwise` have a target now, nothing else differs. **The blind repositories:** the records of calls, links and endpoints are byte for byte the same with the rule and without it; 50 open
+  calls in two of them lead to a Provider. The blind result above was not measured again.
+
 ### What must not change
 
 - **`CONTEXT_LINKS=names` stays the baseline:** with everything of stage 1 in place the contexts of the 45 golden questions must be **byte for byte** those of
