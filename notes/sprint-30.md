@@ -179,4 +179,4 @@ bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse h
 | `c40e7b7` | Ön uçtan ulaşılabilirlik raporunun programı (K21) |
 | `8b05d3d` | TypeScript çağrılarında aday repolarda bulunan hatalar düzeltildi (K22) |
 | `3c7ce61` | Geliştirme ve altın set ile ulaşılabilirlik raporları |
-| `3c7ce61` | TypeScript: `openapi-fetch`, verilen `fetch`, yer tutucular, pnpm paketleri; adaptör sürümü 4 (K22) |
+| `c143143` | TypeScript: `openapi-fetch`, verilen `fetch`, yer tutucular, pnpm paketleri; adaptör sürümü 4 (K22) |
