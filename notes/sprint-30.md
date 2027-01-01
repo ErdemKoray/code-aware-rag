@@ -228,7 +228,8 @@ değiştirilmedi, düzeltme altına yazıldı; yol haritasının satırı düzel
 | `28a4fd3` | Kontrolün kayıtları; 2. denemenin neyi düzelttiği ve kararı, ölçümden önce (K28) |
 | `3f9461f` | Her katman en iyi parçasını 12 parça sınırının altında da koruyor |
 | `232c004` | 2. denemenin kayıtları |
-| sonraki iki commit | `chain` varsayılan, rapor (K29); Aşama 2'nin belgeleri (K30) |
+| `0f2b7ff` | `chain` varsayılan; rapor (K29) |
+| `8b5df3a` | Aşama 2'nin sonuçları, tavanın düzeltilmesi (K30) |
 
 ## 3. Aşama 1 sonu denetimleri
 
@@ -258,3 +259,13 @@ Ayrıntı [eval/README.md](../eval/README.md) ve [rapor](../reports/chain_contex
 - **React context kuralı sonucu taşımıyor:** kuraldan önceki grafiklerle de 25 tam zincir var.
 - **Tamamlanmayan 20 soru:** `t01`, `t02`, `t03`, `t07`, `t08`, `t09`, `t13`, `t14`, `t15`, `o07`, `o09`, `o10`, `o11`, `b02`, `b03`, `b05`, `b06`, `b12`, `b13`, `b14`.
 - **Gösterilmeyen:** ölçüm geliştirme setinde yapıldı ve yalnız bağlam ölçüldü; yanıtların iyileşip iyileşmediği bilinmiyor.
+
+## 5. Aşama 2 sonu denetimleri
+
+- **Tam paket:** yerelde tek süreçle, başka ağır iş yokken, 3.14 ve 3.12'de 3.504'er test geçti (6 `live` test seçilmedi).
+- **FastAPI ve click:** yeni varsayılanla parity 126.531 değer, 0 fark (`data/out/s29/parity-after` ile). Üreticilerde yalnız FastAPI'nin önceden yazılan `endpoints` ve `mounts` tabloları farklı.
+- **Varsayılan:** ayar verilmeden kurulan 45 bağlam 2. denemenin kaydıyla bayt bayt aynı; `names` ile kurulanlar S27 kaydıyla bayt bayt aynı.
+- **Kör set:** yeniden ölçülmedi. Çağrı, bağ ve endpoint kayıtları React context kuralından önce ve sonra bayt bayt aynıydı; o commit'ten (`1233fc6`) sonra adaptör, bağlayıcı ve grafik kodu değişmedi.
+- **Kuru çalıştırma:** beş repoda gömülecek 0 token. `data/repos` altındaki klonlar temiz.
+- **Tutma setleri:** FastAPI tutma seti yalnız parity içinde kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
+- **Harcama:** Claude API 0 $, Voyage 0 token (sınırlar 0 ve 0).
