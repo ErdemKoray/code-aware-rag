@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from coderag.context.build import ContextParams, build_context
+from coderag.context.chain import Question
 from coderag.context.docs import (
     DOCS_BUDGET,
     DocsMode,
@@ -145,7 +146,8 @@ def retrieve_context(
     params = chosen
     if documentation is not None and docs_mode != "extra":  # the code gets what is left
         params = replace(chosen, budget=max(1, chosen.budget - documentation.tokens))
-    pack = build_context(results, graph, store, params) if results else None
+    question = Question(query, vector, fusion)
+    pack = build_context(results, graph, store, params, question) if results else None
     if documentation is not None:
         if pack is None:
             pack = documentation

@@ -373,7 +373,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 `rag context "<question>" [--repo ID] [--sources auto|code|docs|all] [--budget N] [--seeds N] [--per-result N] [--fill N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
 
 1. **Search:** the first `--seeds` hybrid results. The context is not reranked (`RERANK_ENABLED` changes `rag search` and `rag eval` only).
-2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another.
+2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another. With `CONTEXT_LINKS=chain` and a front end in the graph, the walk of `coderag.context.chain` takes the place of these relations: it starts from all the first results, follows screen → request → endpoint → service → data and back up the same links, lets the question choose at a fork (stored vectors and words, no new embedding), and adds at most 12 chunks in at most 4 steps; the best 5 results stand before it.
 3. **Pack** (`coderag.context.pack`): duplicates are dropped, blocks that overlap or touch in a file are merged into one range, and the blocks are taken in order of priority (the results first, in their order, then what was added, then the further search results up to place `--fill`) while the **token budget** holds; the rest is left out and counted. The blocks are ordered by the most important block of their file, then by path and line, so the same input always gives the same text. Every block has a header `### path:start-end`, then a line with the names in it and why it is there (`search result 3`, `callee of app/main.py::read_items (result 1)`).
 
 | Setting | Default | Meaning |
@@ -382,7 +382,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
 | `CONTEXT_TOKEN_BUDGET` | 8000 | the most the code of the pack may hold (counted on the text that is printed); [documentation](#documentation) comes on top |
 | `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) below |
-| `CONTEXT_LINKS` | `names` | which calls are followed from TypeScript, JavaScript and C#. `names`: tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects, hooks and types, with the classes behind an interface. `requests`: the same, with functions that send a request and hooks first. Other languages do not notice it; the rule that decides it is in [eval/README.md](../eval/README.md) |
+| `CONTEXT_LINKS` | `names` | which calls are followed from TypeScript, JavaScript and C#. `names`: tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects, hooks and types, with the classes behind an interface. `requests`: the same, with functions that send a request and hooks first. `chain` (sprint 30): no neighbours of each result but the chain of the question, from the screen to the data, where the graph has calls of a front end; elsewhere it is `names`. Other languages do not notice the first three; the rule that decides it is in [eval/README.md](../eval/README.md) |
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](../reports/context-eval.md), decisions in [notes/sprint-14.md](../notes/sprint-14.md).
 
@@ -690,6 +690,7 @@ src/coderag/
     related.py    # the symbols near a symbol: class, dependencies, callees, callers
     api_links.py  # the calls to an API with their endpoints, for the coverage report
   context/
+    chain.py      # the chain of a question through the graph, from the screen to the data
     expand.py     # the results plus what the graph adds, as prioritised pieces
     pack.py       # merges and orders the pieces within a token budget
     build.py      # search results in, the pack out (settings -> parameters)
@@ -764,6 +765,7 @@ src/coderag/
     cross_stack_run.py # their baseline: contexts, answers, answers from memory
     cross_stack_report.py # the report of the baseline
     front_links.py # the contexts with each setting of CONTEXT_LINKS
+    chain_context.py # the contexts with the chain of the question, by rounds, and its rule
     api_calls.py  # the API calls found against labelled ones
     aspnet.py     # endpoints, registrations and data access in C# against labelled ones
     reach.py      # how far the links of the graph lead from an endpoint

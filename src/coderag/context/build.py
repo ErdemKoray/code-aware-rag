@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from coderag.config import Settings
+from coderag.context.chain import Question
 from coderag.context.expand import ExpandParams, expand
 from coderag.context.pack import Pack, pack
 from coderag.index.store import ChunkStore, Hit
@@ -37,7 +38,8 @@ def build_context(
     graph: sqlite3.Connection,
     store: ChunkStore,
     params: ContextParams | None = None,
+    question: Question | None = None,
 ) -> Pack:
     """The pack for the search results of a question (best first)."""
     params = params or ContextParams()
-    return pack(expand(results, graph, store, params.expand), params.budget)
+    return pack(expand(results, graph, store, params.expand, question), params.budget)

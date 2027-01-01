@@ -145,10 +145,12 @@ class Searched:
 
     repo: Opened
     sections: ChunkStore
+    asks_at_forks: bool = True  # False: the control of the chain (eval/README.md, sprint 30)
 
     def context(self, question: str, vector: list[float], budget_taken: int = 0) -> Found:
         settings = self.repo.settings
         chosen = ContextParams.from_settings(settings)
+        chosen = replace(chosen, expand=replace(chosen.expand, asks_at_forks=self.asks_at_forks))
         made = retrieve_context(
             self.repo.code,
             self.repo.embedder,

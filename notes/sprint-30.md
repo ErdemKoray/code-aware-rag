@@ -169,6 +169,16 @@ istemcinin (`api.get(...)`) temel adresi bilinmiyor kalıyor. Öteki seçimler:
 - Kural kapalı ve açıkken bulunan bütün olgular 45 aday klonda ve altı repoda aynı; yalnız adların hedefi değişiyor. Yeni bağlar üç altın ve iki kör repoda tek tek okundu, yanlış bulunmadı.
 - **Sonuç:** kör setin üç dosyası bayt bayt aynı; 45 bağlam `names` ile aynı; grafikte tempo'nun 8, bucketwise'ın 16 çağrısı hedef aldı, başka tablo değişmedi; yenileme 0 token. Tempo'da servis 9 → 14/19, veri 14 → 15/18.
 
+**K27. Yürüyüş ağırlık bölerek ilerliyor** (`coderag.context.chain`). Aramanın ilk 10 sonucunun her biri sırasına göre bir ağırlıkla başlıyor; ağırlık zincirin bağları boyunca en çok 4 adım akıyor ve çatalda soruya uygunluğa göre bölünüyor. Birkaç sonuçtan
+gelen ya da çatalsız yoldan gelen ağırlık toplanıyor, sorunun zinciri öne çıkıyor. Seçimler ve gerekçeleri (hepsi ilk ölçümden önce):
+- **Soruya uygunluk:** sonuçların çevresindeki parçalar arasında vektör ve sözcük sırası, aramanın kendi birleştirme ayarlarıyla (yeni ayar yok), çarpı adındaki ya da yolundaki sözcüklerin soruda geçme payı. Yeni gömme ve model yok.
+- **Yukarı çıkış:** servisten yalnız endpoint'ten ulaşılan çağıranlara; endpoint'ten isteğe; istekten onu kullanan ilk bileşene. Yukarıdan gelinen ekrandan başka isteklere inilmiyor. İstek göndermeyen ekran parçası, onu gösteren bileşenden geçiyor.
+- **Adaptörü olmayan arka uç:** endpoint yoksa zincir yalnız veriye giden yoldan biliniyor; orada veriye götüren işlevin çağıranları yukarı yol sayılıyor. bucketwise'a özel değil.
+- **Durak:** entity, tablo, context sınıfı; 10 ve daha çok yerden çağrılan yardımcılar (parça da olmuyor); endpoint listeleyen yöntemler (`MapXEndpoints`).
+- **Sıra:** ilk 5 sonuç · her katmanın en ağır parçası · kalan zincir parçaları ile 6.-10. sonuçlar dönüşümlü · sonra doldurma. Bütçe 8.000 token.
+- **Kontrol:** aynı yürüyüş, çatalda eşit bölerek; ayar değil.
+- Ölçümden önce yalnız belge bölümlerinin saklı vektörleriyle denendi (etiketsiz); altın sorularla hiç çalıştırılmadı.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -200,6 +210,7 @@ istemcinin (`api.get(...)`) temel adresi bilinmiyor kalıyor. Öteki seçimler:
 | `a2a5aec` | Aşama 1'in sonuçları; durulup onay beklendi |
 | `10cb7a0` | Aşama 2'den önce yazılan ek koşullar ve S31'in ilk işi (K25) |
 | `1233fc6` | TypeScript: React context'inden gelen işlevler; adaptör sürümü 5 (K26) |
+| `168d4c0` | Ulaşma tablosu, kuraldan önce ve sonra |
 
 ## 3. Aşama 1 sonu denetimleri
 

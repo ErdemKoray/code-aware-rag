@@ -420,7 +420,10 @@ class StartEvent(BaseModel):
 
 
 class TraceLink(Response):
-    relation: str = Field(description="class, dependency, callee or caller.")
+    relation: str = Field(
+        description="class, dependency, callee or caller; with CONTEXT_LINKS=chain the layer of "
+        "the chain: screen, request, endpoint, service or data."
+    )
     of: str = Field(description="The symbol of the search result, `path::qualified.name`.")
     result: int = Field(description="The place of that search result.")
 

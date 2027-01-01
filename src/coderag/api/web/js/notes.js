@@ -23,6 +23,11 @@ export function origin(block) {
     caller: `calls ${other}`,
     class: `the class of ${other}`,
     dependency: `a dependency of ${other}`,
+    screen: `the screen of ${other}`,
+    request: `the request of ${other}`,
+    endpoint: `the endpoint of ${other}`,
+    service: `a service of ${other}`,
+    data: `the data of ${other}`,
   }[link.relation];
   return `Added by the call graph: ${relation}`;
 }
