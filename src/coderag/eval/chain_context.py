@@ -4,6 +4,7 @@ The rule is in eval/README.md ("Stage 2: may the chain enter the context?"), com
 contexts of the 45 cross-stack golden questions are built with CONTEXT_LINKS=names and with `chain`;
 the question vectors come from the cache and no model is asked. At most three rounds are measured.
 The control, the same walk without a look at the question, is measured once and cannot be chosen.
+A later round takes the place of an earlier one that passed only when it passes too.
 
     python -m coderag.eval.chain_context run round-1
     python -m coderag.eval.chain_context run control
@@ -22,7 +23,14 @@ from pathlib import Path
 
 from coderag.eval.cross_stack import GOLDEN, REPOS, Layer, load_cross
 from coderag.eval.cross_stack_report import chains, files_in, load_contexts
-from coderag.eval.cross_stack_run import NAMES, ContextRecord, full_chain, save, searched
+from coderag.eval.cross_stack_run import (
+    NAMES,
+    ContextRecord,
+    Searched,
+    full_chain,
+    save,
+    searched,
+)
 from coderag.eval.front_links import BASELINE, TODAY, Check, moved
 from coderag.eval.markdown import table
 
@@ -134,6 +142,7 @@ def _repositories(arms: Mapping[str, Records]) -> str:
         for name, records in arms.items():
             group = [r for r in records if repo is None or r.repo == repo]
             full, connected = chains(group, TODAY)
+            full_lines, connected_lines = chains(group, TODAY, by_lines=True)
             cells = [
                 "{}/{}".format(*files_in(group, TODAY, layer, by_lines))
                 for by_lines in (False, True)
@@ -141,10 +150,25 @@ def _repositories(arms: Mapping[str, Records]) -> str:
             ]
             tokens = sum(r.arms[TODAY].tokens for r in group) // len(group)
             title = NAMES[repo] if repo else "**All**"
-            rows.append([title, f"`{name}`", str(full), str(connected), *cells, str(tokens)])
+            whole_ones = [str(n) for n in (full, connected, full_lines, connected_lines)]
+            rows.append([title, f"`{name}`", *whole_ones, *cells, str(tokens)])
     layers = [*(layer.value for layer in Layer), "all"]
     heads = [*layers, *(f"{layer}, lines" for layer in layers)]
-    return table(["Repository", "Links", "Full", "Connected", *heads, "Tokens"], rows)
+    found = ["Full", "Connected", "Full, lines", "Connected, lines"]
+    return table(["Repository", "Links", *found, *heads, "Tokens"], rows)
+
+
+def _against_control(arms: Mapping[str, Records]) -> str:
+    """What the look at the question adds to the walk."""
+    lines = []
+    for name in (name for name in arms if name != CONTROL and CONTROL in arms):
+        gained, lost = compared(arms[CONTROL], arms[name])
+        p = sign_test(len(gained), len(lost))
+        lines.append(
+            f"- `{name}` against the control: full chains gained {', '.join(gained) or 'none'}; "
+            f"lost {', '.join(lost) or 'none'} (p = {p:.4f})."
+        )
+    return "\n".join(lines) or "The control is not measured yet."
 
 
 def render(names: Records, arms: Mapping[str, Records]) -> str:
@@ -160,6 +184,8 @@ def render(names: Records, arms: Mapping[str, Records]) -> str:
         f"A number in bold misses its condition. The rule gives `CONTEXT_LINKS={chosen}`.",
         "## Questions and places that changed",
         _questions(names, arms),
+        "## What the question adds at a fork",
+        _against_control(arms),
         "## By repository and layer",
         _repositories({"names": names, **arms}),
     ]
@@ -172,25 +198,21 @@ def render(names: Records, arms: Mapping[str, Records]) -> str:
 def run(name: str, records: Path) -> bool:
     """Build and keep the contexts of a round; whether `names` is still the baseline."""
     questions = load_cross(GOLDEN)
+
+    def with_links(one: Searched, links: str, asks: bool = True) -> Searched:
+        settings = one.repo.settings.model_copy(update={"context_links": links})
+        return replace(one, asks_at_forks=asks, repo=replace(one.repo, settings=settings))
+
     with searched() as repos:
-        before = [repos[question.repo].measure(question) for question in questions]
+        names = {key: with_links(one, "names") for key, one in repos.items()}
+        before = [names[question.repo].measure(question) for question in questions]
         today = records / "names.json"
         save(today, [asdict(record) for record in before])
         same = today.read_bytes() == BASELINE.read_bytes()
         if same:
             today.unlink()  # the baseline is there already
         if same:
-            arm = {
-                key: replace(
-                    one,
-                    asks_at_forks=name != CONTROL,
-                    repo=replace(
-                        one.repo,
-                        settings=one.repo.settings.model_copy(update={"context_links": "chain"}),
-                    ),
-                )
-                for key, one in repos.items()
-            }
+            arm = {key: with_links(one, "chain", name != CONTROL) for key, one in repos.items()}
             made = [arm[question.repo].measure(question) for question in questions]
             save(records / f"{name}.json", [asdict(record) for record in made])
     return same

@@ -104,6 +104,7 @@ def test_the_control_cannot_be_chosen():
     text = render(NAMES, {"round-1": NAMES, "control": good})
     assert "The rule gives `CONTEXT_LINKS=names`" in text
     assert "+8 −0, p = 0.0039" in text and "**+0 −0, p = 1.0000**" in text
+    assert "`round-1` against the control: full chains gained none; lost " in text
 
 
 def test_a_round_is_measured_once(tmp_path, capsys):
