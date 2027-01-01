@@ -131,7 +131,19 @@ kümelerin göstermediği sistematik hatalar önceden aranmalıydı. Endpoint'i 
 - **Önbellek hatası:** aynı koşu içinde ikinci kez bakılan açık bir koşulun sonucu kalıcı sayılabiliyordu.
 - **Hız:** 231 KB'lık bir betik 75 saniyeden uzun sürüyordu, şimdi 13. Çağrıya verilen değerlere ancak içinden istek çıkabilecekse bakılıyor.
 
-Son hâliyle 9.879 çağrıdan 8.328'i bağlandı, 178'i belirsiz. Karşılığı olmayan 1.118 çağrının 1.009'u 16 repoda; hepsinde adaptörü olmayan bir arka uç (Express, Hono, NestJS, Spring, Next işleyicileri) ya da
+Dondurmadan hemen önce ikinci bir tur daha yapıldı, bu kez "isteğe benzeyen ama kaydı olmayan satırlar" arandı. Çıkanlar (adaptör sürümü 4):
+- **`openapi-fetch` hiç tanınmıyordu** (`api.GET("/users/{id}")`): 334 klonun 6'sında 400'den fazla çağrı.
+- **Türü `typeof fetch` olan parametre ya da alan** artık `fetch`. Yalnız Uniseem reposunda 92 çağrı daha bulundu.
+- **Yoldaki yer tutucular** (`build("/users/:id", …)`, `"/users/{id}"`) değişken sayılıyor; önceden düz metindi.
+- **pnpm çalışma alanı:** `package.json` içinde birbirini bağımlılık olarak yazan paketler artık tek proje. Önceden yalnız `workspaces` alanına bakılıyordu.
+- **`void api<T>("/x")`:** dilbilgisi `void api`'yi işlevin adı sanıyordu.
+- **Başka zamanda değişen değer ilk değeri sayılmıyor:** `page++`, iç işlevde yeniden atanan değişken, kurucu dışında değişen alan. Sayıyla toplama metin değil. Yolun boş kalan parçası değişken oluyor;
+  bir repoda `/designs/{}` yerine `/designs`'a giden üç yanlış bağ böyle düzeldi.
+
+Bu turun dokunduğu 124 klonda bağlı çağrı 5.049'dan 5.579'a çıktı, kaydı kaybolan yer yok. Görülüp yapılmayanlar: işleve parametre olarak verilen istek işlevi, kapsam dışı bırakılan üretilmiş istemciler
+(`sdk.gen.ts`) ve sık yazıldığı için "küçültülmüş" sayılan kaynaklar (209 klonun 5'inde 16 dosya).
+
+İkinci turdan önce 9.879 çağrıdan 8.328'i bağlandı, 178'i belirsiz. Karşılığı olmayan 1.118 çağrının 1.009'u 16 repoda; hepsinde adaptörü olmayan bir arka uç (Express, Hono, NestJS, Spring, Next işleyicileri) ya da
 geçersiz Python var. **Bu sayılar başarı ölçüsü değil:** etiket yok, düzeltmeler de bu repolara bakarak yapıldı. Etiketli kümelerde sonuç aynı kaldı (altın set: 0/125 yanlış, 125/127 bulundu).
 Python tarafında düzeltilecek bir şey çıkmadı: 10.145 endpoint'in 91'inde yolun başı bilinmiyor (44'ü Flask `Blueprint`), dizgilerdeki 3.969 tablo adının 3.909'u bulundu, bakılan eksikler kaba aramanın hatası.
 Bilinen sınır: Flask'ın `@bp.get(...)` rotası da FastAPI rotası gibi, başı bilinmeyen bir endpoint olarak kaydediliyor (S26'dan beri).
@@ -166,3 +178,5 @@ bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse h
 | `9fe63ee` | Ölçüm programı: çağrı, endpoint, SQL ve bağlar etiketlerle karşılaştırılıyor (K20) |
 | `c40e7b7` | Ön uçtan ulaşılabilirlik raporunun programı (K21) |
 | `8b05d3d` | TypeScript çağrılarında aday repolarda bulunan hatalar düzeltildi (K22) |
+| `3c7ce61` | Geliştirme ve altın set ile ulaşılabilirlik raporları |
+| `3c7ce61` | TypeScript: `openapi-fetch`, verilen `fetch`, yer tutucular, pnpm paketleri; adaptör sürümü 4 (K22) |
