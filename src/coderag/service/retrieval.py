@@ -24,6 +24,7 @@ from coderag.context.pack import Pack
 from coderag.embed.base import Embedder
 from coderag.index.fusion import FusedHit, FusionParams, hybrid_search
 from coderag.index.store import ChunkStore
+from coderag.tracer.tools import Place
 
 Mode = Literal["hybrid", "dense", "sparse"]
 
@@ -82,6 +83,35 @@ def search_all(code: list[FusedHit], documentation: list[FusedHit], limit: int) 
     for place in range(max(len(code), len(documentation))):
         merged += code[place : place + 1] + documentation[place : place + 1]
     return merged[:limit]
+
+
+TRACE_CODE, TRACE_SECTIONS = 6, 2  # results of one search of a trace
+
+
+def trace_places(
+    code: ChunkStore,
+    sections: ChunkStore | None,
+    embedder: Embedder,
+    query: str,
+    vector: list[float],
+    fusion: FusionParams,
+) -> list[Place]:
+    """What the search tool of a trace finds: code, and beside it what is neither code nor
+    documentation (a schema, a configuration). Code of tests is no step of a chain."""
+    return [
+        Place(one.hit.path, one.hit.start_line, one.hit.end_line, one.hit.qualified_name or "")
+        for store, limit in ((code, TRACE_CODE), (sections, TRACE_SECTIONS))
+        if store is not None
+        for one in retrieve_hits(
+            store,
+            embedder,
+            query,
+            limit=limit,
+            fusion=fusion,
+            include_tests=False,
+            vector=vector,
+        )
+    ]
 
 
 def _documentation(

@@ -86,6 +86,7 @@ from coderag.service.retrieval import (
     retrieve_context,
     retrieve_hits,
     search_all,
+    trace_places,
 )
 from coderag.service.source import SourceLines, read_lines
 from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
@@ -862,37 +863,20 @@ class Engine:
         return copy
 
     def _trace_search(self, settings: Settings) -> Search:
-        """The search a trace uses: code, and beside it what is neither code nor documentation (a
-        schema, a configuration). Code of tests is no step of a chain."""
+        """The search tool of a trace, which asks the index like any other reader."""
 
         def search(query: str) -> list[Place]:
             embedder = self.embedder()
             vector = self._embed_query(settings, embedder, query)
             with self._reading(settings):
-                sections = self._docs_store(settings, embedder, "sections")
-                found = [
-                    retrieve_hits(
-                        store,
-                        embedder,
-                        query,
-                        limit=limit,
-                        fusion=FusionParams.from_settings(settings),
-                        include_tests=False,
-                        vector=vector,
-                    )
-                    for store, limit in ((self._store(settings, embedder), 6), (sections, 2))
-                    if store is not None
-                ]
-            return [
-                Place(
-                    one.hit.path,
-                    one.hit.start_line,
-                    one.hit.end_line,
-                    one.hit.qualified_name or "",
+                return trace_places(
+                    self._store(settings, embedder),
+                    self._docs_store(settings, embedder, "sections"),
+                    embedder,
+                    query,
+                    vector,
+                    FusionParams.from_settings(settings),
                 )
-                for hits in found
-                for one in hits
-            ]
 
         return search
 
