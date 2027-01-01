@@ -65,6 +65,7 @@ class Side:
     cost_usd: float
     seconds: float
     scores: dict[str, float | None]
+    cut: bool = False  # at the most it may write
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +122,7 @@ def rows_of(runs: Path) -> list[Row]:
                     single["cost_usd"],
                     single["seconds"],
                     scores(question.id, "single"),
+                    single["stop_reason"] == "max_tokens",
                 ),
                 Side(
                     made["status"],
@@ -318,6 +320,31 @@ def _certainties(traces: Sequence[dict[str, Any]]) -> str:
     )
 
 
+def caveats(rows: Sequence[Row]) -> str:
+    """What the means hide: answers that were cut, and results that call themselves complete."""
+    cut = [row.question.id for row in rows if row.single.cut]
+    whole = [row for row in rows if not row.single.cut]
+    single, tracer = (
+        _number([getattr(row, side).scores["correctness"] for row in whole], 2)
+        for side in ("single", "tracer")
+    )
+    wrong = [
+        row.question.id
+        for row in rows
+        if row.tracer.status == "complete" and not full_chain(row.tracer.cited)
+    ]
+    said = sum(row.tracer.status == "complete" for row in rows)
+    return (
+        f"- **Single answers cut at the limit of `rag ask`:** {len(cut)} of {len(rows)} "
+        f"({', '.join(cut) or 'none'}). That counts against the single answer. On the other "
+        f"{len(whole)} questions its correctness is {single} and that of the tracer {tracer}.\n"
+        f"- **Called complete although a required file is in no link:** {len(wrong)} of {said} "
+        f"({', '.join(wrong) or 'none'}).\n"
+        "- The single answer is written with effort `low` and the tracer works with `medium`: the "
+        "defaults of the two commands are compared, not the same model setting."
+    )
+
+
 def _injected(records: Sequence[dict[str, Any]]) -> str:
     lines = [
         [
@@ -366,6 +393,8 @@ def write_report(runs: Path, output: Path) -> None:
         "search result included. *Cited*: in a valid citation, or in a link of the result. Both "
         "answers were judged against the same context, so groundedness flatters the single answer "
         "a little; the judge may favour a longer answer, so its length stands beside the score.",
+        "## What the means hide",
+        caveats(rows),
         "## Question by question (single answer → tracer)",
         _each(rows, tuned),
         "## What the links point to",

@@ -6,7 +6,8 @@ from coderag.context.chain import Layer as ChainLayer
 from coderag.context.pack import Part
 from coderag.eval.cross_stack import REPOS, CrossQuestion, Flow, Layer, Place
 from coderag.eval.cross_stack_report import load_contexts
-from coderag.eval.tracer_report import cited, kind_of, repeated
+from coderag.eval.cross_stack_run import look
+from coderag.eval.tracer_report import Row, Side, caveats, cited, kind_of, repeated
 from coderag.eval.tracer_run import (
     BEFORE,
     LINKS,
@@ -69,6 +70,27 @@ def test_links_are_sorted_by_what_the_labels_say_of_their_file() -> None:
         "outside",
     ]
     assert repeated([("a", 1, 5), ("a", 5, 9), ("b", 1, 5), ("a", 10, 11)]) == 1
+
+
+def test_the_report_says_what_the_means_hide() -> None:
+    def side(score: float, files: list[str], cut: bool = False) -> Side:
+        links = tuple((path, 1, 30) for path in files)
+        places = look(QUESTION.required, links)
+        return Side(
+            "complete", places, places, links, 9, 9, 1, 0.1, 1.0, {"correctness": score}, cut
+        )
+
+    both = ["app/[id]/page.tsx", "db.sql"]
+    other = replace(QUESTION, id="x2")
+    text = caveats(
+        [
+            Row(QUESTION, side(1.0, both, cut=True), side(5.0, both)),
+            Row(other, side(4.0, both), side(3.0, ["db.sql"])),
+        ]
+    )
+
+    assert "1 of 2 (x1)" in text and "correctness is 4.00 and that of the tracer 3.00" in text
+    assert "in no link:** 1 of 2 (x2)" in text
 
 
 def test_the_subset_is_the_committed_one() -> None:

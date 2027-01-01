@@ -1,0 +1,1688 @@
+[
+ {
+  "id": "t01",
+  "repo": "tempo",
+  "status": "ANSWERED",
+  "answer": "**First account, from button press to signed in**\n\n1. `handleSubmit` prevents the default form submit, clears the error, and, in registration mode, checks the password with `getPasswordLengthAndBytesError` and checks that the two password fields match [frontend/app/login/page.tsx:L56-70]. It then sets loading and calls `register(username, password)` [frontend/app/login/page.tsx:L72-76].\n2. `AuthProvider.register` calls `api.register`, which POSTs `{ username, password }` to `/auth/register` with credentials included [frontend/contexts/AuthContext.tsx:L95-99] [frontend/lib/api.ts:L1617-1623].\n3. The backend `Register` handler trims the username and rejects it if it is empty or longer than 50 characters. It then runs `PasswordPolicy.TryValidate` [api/Endpoints/AuthEndpoints.cs:L26-40].\n4. It opens a `Serializable` transaction and checks `db.Users.AnyAsync()`. With no users, it checks the username, creates the `User` with a hashed password and `CreatedAt`, saves, commits, and returns `200` with `message` and `userId` [api/Endpoints/AuthEndpoints.cs:L45-81].\n5. Back in the frontend, `register` then calls `login(username, password)` [frontend/contexts/AuthContext.tsx:L95-99].\n6. `login` calls `api.login`, then `api.getCurrentUser`, stores the user, and routes with `postAuthPath(userInfo)` [frontend/contexts/AuthContext.tsx:L71-77].\n7. Server-side `Login` finds the user, verifies the password, updates `LastLoginAt`, generates a JWT, and appends the auth cookie before returning the user ID, username, and expiry [api/Endpoints/AuthEndpoints.cs:L116-151].\n\nThe new user's `OnboardingCompleted` defaults to `false` [api/Models/User.cs:L30]. The login page sends users with incomplete onboarding to `/onboarding` [frontend/app/login/page.tsx:L33-34]. The body of `postAuthPath` is not in the context, so the exact redirect target from that helper is not shown.\n\n**Why a second person cannot sign up**\n\n- The login page only offers registration when `GET /auth/registration-available` says it is available. If not, it stays in sign-in mode and shows \"Registration is disabled. An account already exists.\" [frontend/app/login/page.tsx:L43-45] [frontend/app/login/page.tsx:L221-227]. That endpoint returns `!userExists` [api/Endpoints/AuthEndpoints.cs:L316-319].\n- The server enforces this too. Inside the serializable transaction, `Register` returns `400` with that same message if any user exists [api/Endpoints/AuthEndpoints.cs:L49-54].\n- The serializable transaction also prevents two simultaneous first sign-ups from both passing the check. A serialization failure is caught and returns the same `400` message [api/Endpoints/AuthEndpoints.cs:L42-45] [api/Endpoints/AuthEndpoints.cs:L83-90].\n- The docs describe this as intended single-user behaviour [docs/developers/api-reference.md:L42-44] [docs/troubleshooting/faq.md:L13-15].\n\nThe context does not show the body of the `AppendAu",
+  "stop_reason": "max_tokens",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 48,
+   "output_tokens": 2000,
+   "cache_write_tokens": 15487,
+   "cache_read_tokens": 0
+  },
+  "cost_usd": 0.0029406750000000002,
+  "seconds": 9.922308500001236,
+  "context": [
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    105
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    185,
+    232
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    17,
+    96
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    313,
+    320
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    272,
+    302
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    304,
+    334
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    672,
+    694
+   ],
+   [
+    "frontend/lib/api.ts",
+    1617,
+    1631
+   ],
+   [
+    "frontend/lib/api.ts",
+    1651,
+    1667
+   ],
+   [
+    "frontend/lib/api.ts",
+    1775,
+    1787
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/lib/routeDelta.ts",
+    1,
+    9
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    1077,
+    1115
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "frontend/app/onboarding/page.tsx",
+    273,
+    279
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    13,
+    15
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    66,
+    70
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    1,
+    3
+   ],
+   [
+    "docs/troubleshooting/common-issues.md",
+    50,
+    53
+   ],
+   [
+    "docs/developers/api-reference.md",
+    42,
+    46
+   ]
+  ]
+ },
+ {
+  "id": "t02",
+  "repo": "tempo",
+  "status": "ANSWERED",
+  "answer": "Signing in sets an httpOnly JWT cookie, and later requests are authenticated with that cookie. Remember Me only changes how long the token and cookie last.\n\n**Login flow**\n1. The login page calls `login(username, password, rememberMe)` when not registering [frontend/app/login/page.tsx:L75-79]. The auth context then calls the API and fetches the current user [frontend/contexts/AuthContext.tsx:L71-76].\n2. `api.login` POSTs `{ username, password, rememberMe }` to `/auth/login` with `credentials: 'include'` so the cookie is stored [frontend/lib/api.ts:L1598-1604].\n3. The server rejects empty credentials, trims the username, and looks up the user. An unknown user or wrong password returns 401 [api/Endpoints/AuthEndpoints.cs:L111-129].\n4. On success it sets `LastLoginAt` and saves [api/Endpoints/AuthEndpoints.cs:L132-133].\n5. It generates the token and cookie, then returns `userId`, `username`, and `expiresAt` in the body [api/Endpoints/AuthEndpoints.cs:L140-151]. The token itself is only in the cookie [docs/developers/api-reference.md:L29].\n\n**What Remember Me changes**\n- With `RememberMe` set, the lifetime is `RememberMeExpirationDays` (default 30). Otherwise it is `ExpirationDays` (default 7) [api/Endpoints/AuthEndpoints.cs:L136-138; docs/getting-started/configuration.md:L48-49].\n- `GenerateToken` writes a `remember_me` claim and sets the token expiry from the chosen days [api/Services/JwtService.cs:L52, L59, L69].\n- The cookie gets the same expiry date [api/Endpoints/AuthEndpoints.cs:L141-142].\n\n**Cookie settings**\nThe cookie is `HttpOnly`, `SameSite=Lax`, path `/`, with `Secure` resolved from the environment and request [api/Authentication/AuthCookie.cs:L64-70]. If `Secure` is set over plain HTTP from a non-localhost host, the server logs a warning that the browser will drop the cookie [api/Authentication/AuthCookie.cs:L90-105; api/Endpoints/AuthEndpoints.cs:L228-234].\n\n**Staying signed in**\n- When the app loads, `AuthProvider` calls `GET /auth/me`. A failure sets the user to null [frontend/contexts/AuthContext.tsx:L49-54].\n- `/auth/me` reads the user ID from the authenticated claims, loads the user, and returns it, or 401 [api/Endpoints/AuthEndpoints.cs:L246-258].\n- The login page redirects signed-in users to `/dashboard` or `/onboarding` [frontend/app/login/page.tsx:L33-34].\n\n**Password change and logout**",
+  "stop_reason": "max_tokens",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 39,
+   "output_tokens": 2000,
+   "cache_write_tokens": 16212,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.0030374900000000003,
+  "seconds": 8.737768700000743,
+  "context": [
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    154,
+    216
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    218,
+    237
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    556
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1649
+   ],
+   [
+    "api/Services/JwtService.cs",
+    10,
+    30
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    24
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    183
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/JwtServiceTests.cs",
+    210,
+    221
+   ],
+   [
+    "api/Authentication/TempoJwtClaimTypes.cs",
+    3,
+    11
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/app/settings/page.tsx",
+    640,
+    709
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    85,
+    105
+   ],
+   [
+    "api/Migrations/20261115181648_EnforceSingletonRows.cs",
+    7,
+    14
+   ],
+   [
+    "docs/developers/api-reference.md",
+    21,
+    31
+   ],
+   [
+    "docs/deployment/security.md",
+    40,
+    45
+   ],
+   [
+    "docs/getting-started/configuration.md",
+    40,
+    51
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    5,
+    9
+   ],
+   [
+    "docs/deployment/reverse-proxy.md",
+    109,
+    114
+   ]
+  ]
+ },
+ {
+  "id": "t06",
+  "repo": "tempo",
+  "status": "ANSWERED",
+  "answer": "The starting distance is converted to meters in the browser and stored in meters. The context shows the conversion and the storage field, but not the server-side create handler, so I can't confirm how the POST path validates or saves it.\n\n1. **Browser conversion:** `handleCreate` reads the typed value and, if the field is non-empty, passes it through `convertToMeters(parseFloat(...), unitPreference)`. For imperial, that multiplies miles by 1609.344; for metric, it multiplies km by 1000 [frontend/components/ShoeManagementSection.tsx:L103-111] [frontend/components/ShoeManagementSection.tsx:L33-41]. The result is sent as `initialMileageM` in `createMutation.mutate` [frontend/components/ShoeManagementSection.tsx:L111]. An empty input sends `null` [frontend/components/ShoeManagementSection.tsx:L108-110].\n\n2. **Storage:** The `Shoe` model holds it as `InitialMileageM`, a nullable `double` mapped to the `double precision` column [api/Models/Shoe.cs:L19-20].\n\n3. **Later use:** Mileage reads add this value to the summed workout distances, so it is counted as-is in meters [api/Services/ShoeMileageService.cs:L36]. The result is converted to miles or km only when it is returned [api/Services/ShoeMileageService.cs:L39-47].\n\nNot in the context: the `createShoe` API call in the frontend, and the server POST handler that receives `initialMileageM` and writes the `Shoe` row. I can't say whether the server re-validates the value (the docs say it must be ≥ 0 [docs/developers/api-reference.md:L465]), but the context does not show that check.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 41,
+   "output_tokens": 878,
+   "cache_write_tokens": 16050,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.00245644,
+  "seconds": 4.203494199999113,
+  "context": [
+   [
+    "api/Services/ShoeMileageService.cs",
+    11,
+    49
+   ],
+   [
+    "api/Services/ShoeMileageService.cs",
+    51,
+    64
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    44,
+    55
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    86,
+    98
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    147,
+    159
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    161,
+    175
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    207,
+    220
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    214,
+    285
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    404,
+    449
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    336,
+    354
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    356,
+    429
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    1083,
+    1130
+   ],
+   [
+    "frontend/components/ShoeManagementSection.tsx",
+    21,
+    112
+   ],
+   [
+    "frontend/lib/api.ts",
+    1802,
+    1808
+   ],
+   [
+    "frontend/lib/api.ts",
+    1838,
+    1855
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    14,
+    78
+   ],
+   [
+    "api/Models/Shoe.cs",
+    6,
+    30
+   ],
+   [
+    "api/Utils/LocalCalendar.cs",
+    49,
+    50
+   ],
+   [
+    "frontend/app/settings/shoes/retired/page.tsx",
+    13,
+    74
+   ],
+   [
+    "frontend/components/ShoeSelector.tsx",
+    16,
+    59
+   ],
+   [
+    "docs/user-guide/settings.md",
+    34,
+    46
+   ],
+   [
+    "docs/user-guide/settings.md",
+    157,
+    164
+   ],
+   [
+    "docs/developers/api-reference.md",
+    462,
+    467
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    58,
+    60
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    47,
+    57
+   ]
+  ]
+ },
+ {
+  "id": "t04",
+  "repo": "tempo",
+  "status": "ANSWERED",
+  "answer": "The page keeps its filter state in a hook, builds one params object from it, and sends that object as a React Query key to `GET /workouts`. Any change to search, filters, sort or page therefore produces a new query and a refetch.\n\n**1. Filter and sort state (frontend)**\n- `useActivitiesFilters` holds `page`, `keyword`, `runType`, `datePreset`, `customStart`/`customEnd`, `sortBy` and `sortOrder` [frontend/hooks/useActivitiesFilters.ts:L28-37].\n- Search: `handleSearch` copies `searchInput` into `keyword` and resets `page` to 1. It runs on the Search button or Enter [frontend/hooks/useActivitiesFilters.ts:L39-51] [frontend/components/ActivitiesFilters.tsx:L61-72].\n- Run type: `handleRunTypeChange` sets `runType` and resets `page` [frontend/hooks/useActivitiesFilters.ts:L68-71].\n- Date: a preset of `last7` or `last30` becomes a computed `presetRange`. A custom range needs both dates; if \"To\" is before \"From\" they are swapped. The resulting `startDate`/`endDate` are strings [frontend/hooks/useActivitiesFilters.ts:L73-111].\n- Sort: clicking the same column flips `asc`/`desc`; a new column sets `desc`. Either way `page` resets to 1. `getSortParam` maps column names to API names, e.g. `durationS` to `duration` [frontend/hooks/useActivitiesFilters.ts:L53-66] [frontend/hooks/useActivitiesFilters.ts:L126-136].\n\n**2. Query (frontend)**\n- `ActivitiesPageContent` builds `WorkoutsListParams` with `pageSize: 20` and the filter values, then calls `useQuery(workoutQueries.list(params))` [frontend/app/activities/page.tsx:L44-55].\n- `workoutQueries.list` uses `[...roots.workoutLists, params]` as the key and `getWorkouts(params)` as the fetch [frontend/lib/queries.ts:L57-58]. Because the params are in the key, each change refetches.\n- `getWorkouts` turns the params into a query string with `buildQueryParams`. When either date is set it also adds `timezoneOffsetMinutes` [frontend/lib/api.ts:L302-341] [frontend/lib/api.ts:L343-354]. A 404 becomes the error \"Page not found\" [frontend/lib/api.ts:L356-359].\n\n**3. Server (`ListWorkouts`)**\n- Page is clamped to at least 1; `pageSize` is clamped to 1–100 [api/Endpoints/WorkoutsEndpoints.cs:L200-205].\n- Dates are read as whole local days using the timezone offset and converted to UTC bounds [api/Endpoints/WorkoutsEndpoints.cs:L210-237]. They filter `StartedAt` [api/Endpoints/WorkoutsEndpoints.cs:L243-251].\n- Keyword: case-insensitive `ILike` on Name, Device or Source [api/Endpoints/WorkoutsEndpoints.cs:L263-272].\n- Run type: exact match on `RunType` [api/Endpoints/WorkoutsEndpoints.cs:L275-278].\n- The total count is taken before paging. If the requested page is past the last page, the server returns 404 `Page not found` [api/Endpoints/WorkoutsEndpoints.cs:L280-290].\n- Sorting: a named field is chosen by `sortBy`. The direction is descending when `sortOrder` is `desc`, or when neither parameter is set. Otherwise the default is `start",
+  "stop_reason": "max_tokens",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 37,
+   "output_tokens": 2000,
+   "cache_write_tokens": 15352,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.00292979,
+  "seconds": 8.784606499997608,
+  "context": [
+   [
+    "frontend/app/activities/page.tsx",
+    16,
+    120
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    154,
+    272
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    274,
+    342
+   ],
+   [
+    "frontend/hooks/useActivitiesFilters.ts",
+    27,
+    163
+   ],
+   [
+    "frontend/lib/api.ts",
+    169,
+    180
+   ],
+   [
+    "frontend/lib/api.ts",
+    297,
+    341
+   ],
+   [
+    "frontend/lib/api.ts",
+    343,
+    364
+   ],
+   [
+    "api/Services/WorkoutQueryService.cs",
+    47,
+    60
+   ],
+   [
+    "api/Models/Workout.cs",
+    107,
+    208
+   ],
+   [
+    "frontend/components/ActivitiesFilters.tsx",
+    36,
+    153
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/ListWorkoutsTests.cs",
+    17,
+    23
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    19,
+    33
+   ],
+   [
+    "docs/developers/api-reference.md",
+    203,
+    221
+   ],
+   [
+    "README.md",
+    15,
+    21
+   ],
+   [
+    "docs/index.md",
+    15,
+    24
+   ]
+  ]
+ },
+ {
+  "id": "o10",
+  "repo": "openstudy",
+  "status": "ANSWERED",
+  "answer": "The context shows the delete path, but not what happens to the linked topics. Deleting a lecture only removes the `lectures` row. Whether the topics are kept or removed depends on a foreign key definition that is not in the context.\n\nDelete path:\n- The \"delete\" action in `LecturesTab` asks for confirmation, then calls `del.mutateAsync(id)` [web/src/routes/course-detail.tsx:L788-796].\n- `useDeleteLecture` sends `DELETE /api/lectures/{id}` and invalidates all queries on success [web/src/lib/queries.ts:L507-513].\n- The router calls `intent.delete_lecture` [app/routers/lectures.py:L37-42], which calls `svc.delete_lecture` [app/intents/lectures.py:L29-30].\n- The service runs `DELETE FROM lectures WHERE user_id = %s AND id = %s` and does nothing else to `study_topics` [app/services/lectures.py:L65-69].\n\nEffect on topics: the code does not update or delete `study_topics` rows. Each topic keeps its `lecture_id` field, and the UI only shows topics under a lecture by matching `t.lecture_id === l.id` [web/src/routes/course-detail.tsx:L814]. So a topic whose lecture is gone would no longer appear under any lecture. Whether the stored `lecture_id` is cleared, or the topic row is cascade-deleted, is decided by the database schema, which the context does not include.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 34,
+   "output_tokens": 805,
+   "cache_write_tokens": 14264,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.00219599,
+  "seconds": 3.8166237000004912,
+  "context": [
+   [
+    "web/src/routes/course-detail.tsx",
+    769,
+    817
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    871,
+    918
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    1333,
+    1334
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    165,
+    175
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    178,
+    214
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    217,
+    252
+   ],
+   [
+    "app/mcp_tools.py",
+    418,
+    509
+   ],
+   [
+    "app/mcp_tools.py",
+    511,
+    579
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    113,
+    144
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    147,
+    177
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    180,
+    194
+   ],
+   [
+    "web/src/lib/queries.ts",
+    507,
+    513
+   ],
+   [
+    "web/src/lib/queries.ts",
+    553,
+    564
+   ],
+   [
+    "app/routers/lectures.py",
+    23,
+    27
+   ],
+   [
+    "app/routers/lectures.py",
+    37,
+    42
+   ],
+   [
+    "app/services/study_topics.py",
+    62,
+    65
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "app/intents/study_topics.py",
+    27,
+    28
+   ],
+   [
+    "app/intents/study_topics.py",
+    31,
+    32
+   ],
+   [
+    "app/schemas.py",
+    430,
+    437
+   ],
+   [
+    "app/intents/lectures.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/lectures.py",
+    29,
+    30
+   ],
+   [
+    "app/services/lectures.py",
+    65,
+    69
+   ],
+   [
+    "app/routers/study_topics.py",
+    45,
+    49
+   ],
+   [
+    "app/routers/files.py",
+    231,
+    266
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "README.md",
+    46,
+    50
+   ]
+  ]
+ },
+ {
+  "id": "o09",
+  "repo": "openstudy",
+  "status": "ANSWERED",
+  "answer": "The rule is computed per course, in two mirrored implementations: `app/services/fall_behind.py` on the server and `web/src/lib/fall-behind.ts` in the browser. The course page component only renders a result it is handed. The context does not show the code that passes that result to the course page, so that link is partly unknown.\n\n**How the decision is made**\n\n1. For each course, find the next lecture or exercise slot. The TypeScript version searches up to 7 days ahead [web/src/lib/fall-behind.ts:L59-85]. The course is \"imminent\" if that slot is within `IMMINENT_LECTURE_HOURS` [app/services/fall_behind.py:L55-58].\n2. A topic counts as behind only if all of these hold [app/services/fall_behind.py:L61-73]:\n   - its status is `not_started` or `in_progress` [L62-63];\n   - it has a `covered_on` date [L64-65];\n   - that date, taken as midnight Berlin time, is not in the future [L66-70];\n   - it was covered at least `BEHIND_GRACE_HOURS` ago, or the course is imminent [L71-73].\n3. Severity is `ok` when no topic is behind. Otherwise it is `critical` if the next lecture is within `CRITICAL_WINDOW_HOURS`, and `warn` if not [app/services/fall_behind.py:L74-79]. The TypeScript mirror has the same logic [web/src/lib/fall-behind.ts:L39-42].\n4. The result carries the behind topics, the latest `covered_on`, and the next lecture time [app/services/fall_behind.py:L80-89].\n\nThe MCP tool `get_fall_behind` returns this list from the dashboard summary [app/mcp_tools.py:L144-157]. A test confirms that a topic covered five days ago and still `not_started` yields a `warn` or `critical` entry [tests/mcp/test_meta.py:L57-87].\n\n**How it appears on the course page**\n\n`FallBehindInline` takes a course's fall-behind entry, which must have severity `warn` or `critical`. It shows a title, a count of the behind topics, the date of the last covered topic, and the relative time to the next lecture. It is styled in the critical or warn colour [web/src/routes/course-detail.tsx:L377-403].\n\nThe data comes from `useDashboard`, which fetches `/api/dashboard` [web/src/lib/queries.ts:L123-132]. The context does not show where `course-detail.tsx` calls `FallBehindInline` or how it selects the course's entry, so that step is not confirmed.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 33,
+   "output_tokens": 1513,
+   "cache_write_tokens": 13715,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.0024812650000000003,
+  "seconds": 6.942718400001468,
+  "context": [
+   [
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    9,
+    83
+   ],
+   [
+    "app/services/fall_behind.py",
+    45,
+    90
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    20,
+    57
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    59,
+    85
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    377,
+    403
+   ],
+   [
+    "web/src/routes/landing.tsx",
+    372,
+    427
+   ],
+   [
+    "web/src/lib/queries.ts",
+    120,
+    132
+   ],
+   [
+    "app/routers/courses.py",
+    31,
+    33
+   ],
+   [
+    "app/services/file_index.py",
+    109,
+    133
+   ],
+   [
+    "app/mcp_tools.py",
+    122,
+    175
+   ],
+   [
+    "tests/mcp/test_meta.py",
+    57,
+    87
+   ],
+   [
+    "web/src/routes/dashboard-terminal.tsx",
+    220,
+    287
+   ],
+   [
+    "web/src/routes/dashboard.tsx",
+    69,
+    163
+   ],
+   [
+    "web/src/routes/dashboard-zine.tsx",
+    187,
+    262
+   ],
+   [
+    "README.md",
+    91,
+    111
+   ],
+   [
+    "README.md",
+    212,
+    220
+   ],
+   [
+    "CONTRIBUTING.md",
+    71,
+    73
+   ]
+  ]
+ },
+ {
+  "id": "o05",
+  "repo": "openstudy",
+  "status": "ANSWERED",
+  "answer": "The form turns your input into a JSON payload, POSTs it to `/api/tasks`, and the service inserts it into the `tasks` table.\n\n1. **Form (`TaskForm.onSubmit`)**: the title is trimmed and must be non-empty. The due date is converted from the `datetime-local` value to an ISO string with `fromLocalInput`, which calls `new Date(local).toISOString()`, so it is sent in UTC [web/src/components/forms/task-form.tsx:L33-36]. The tags string is split on commas, each part is trimmed, and empty parts are dropped. Priority is sent as its select value (`low`, `med`, `high` or `urgent`). The payload is then passed to `createTask.mutateAsync` [web/src/components/forms/task-form.tsx:L63-79]. The `|| undefined` after the tags `filter` never applies, because an array is always truthy [web/src/components/forms/task-form.tsx:L72].\n\n2. **Client request**: `useCreateTask` sends `api.post(\"/api/tasks\", body)`. On success it calls `invalidateAll` [web/src/lib/queries.ts:L430-436].\n\n3. **Router**: `POST \"\"` takes a `TaskCreate` body and a user from `require_user`, then calls `intent.create_task(user.id, body)` [app/routers/tasks.py:L31-33]. Pydantic validates the fields here: `due_at` as a datetime, `tags` as an optional list of strings, and `priority` as `TaskPriority`. `status` defaults to `\"open\"` because the form does not send it [app/schemas.py:L306-314].\n\n4. **Intent and service**: the intent forwards to `svc.create_task` [app/intents/tasks.py:L21-22]. The service dumps the payload with `model_dump_clean`, keeps the valid columns with `validated_cols(TaskCreate, data)`, and runs `INSERT INTO tasks (user_id, ...) VALUES (...) RETURNING *`. The `user_id` is bound from the session user. The returned row is validated as a `Task` [app/services/tasks.py:L41-52].\n\n5. **Back in the UI**: the success toast is shown, the sheet closes, and the queries are invalidated so the list refreshes [web/src/components/forms/task-form.tsx:L79-82].\n\nThe context does not include `model_dump_clean` or `validated_cols`, the database column types (including how `tags` is stored), or the `invalidateAll` implementation, so I cannot say how the tags list is persisted.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 42,
+   "output_tokens": 1497,
+   "cache_write_tokens": 14063,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.002517665,
+  "seconds": 7.095468299998174,
+  "context": [
+   [
+    "web/src/components/forms/task-form.tsx",
+    1,
+    16
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    26,
+    31
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    33,
+    36
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    38,
+    100
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    102,
+    185
+   ],
+   [
+    "app/schemas.py",
+    306,
+    314
+   ],
+   [
+    "app/schemas.py",
+    317,
+    324
+   ],
+   [
+    "app/mcp_tools.py",
+    652,
+    722
+   ],
+   [
+    "app/mcp_tools.py",
+    724,
+    804
+   ],
+   [
+    "web/src/data/types.ts",
+    119,
+    129
+   ],
+   [
+    "web/src/lib/queries.ts",
+    430,
+    436
+   ],
+   [
+    "web/src/lib/queries.ts",
+    438,
+    445
+   ],
+   [
+    "web/src/lib/queries.ts",
+    463,
+    469
+   ],
+   [
+    "app/routers/tasks.py",
+    31,
+    33
+   ],
+   [
+    "app/routers/tasks.py",
+    36,
+    38
+   ],
+   [
+    "app/routers/tasks.py",
+    51,
+    54
+   ],
+   [
+    "app/services/tasks.py",
+    10,
+    38
+   ],
+   [
+    "app/services/tasks.py",
+    41,
+    52
+   ],
+   [
+    "app/services/tasks.py",
+    55,
+    74
+   ],
+   [
+    "tests/services/test_tasks.py",
+    32,
+    45
+   ],
+   [
+    "tests/services/test_tasks.py",
+    48,
+    67
+   ],
+   [
+    "app/services/file_index.py",
+    1,
+    30
+   ],
+   [
+    "app/intents/tasks.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/tasks.py",
+    25,
+    26
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "web/src/components/forms/deliverable-form.tsx",
+    42,
+    45
+   ],
+   [
+    "app/services/storage.py",
+    324,
+    337
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "README.md",
+    113,
+    119
+   ]
+  ]
+ },
+ {
+  "id": "o13",
+  "repo": "openstudy",
+  "status": "ANSWERED",
+  "answer": "When you submit the form, the page sends the token from the link and the new password to the server. The server checks the token, stores a new password hash, and marks the token as used.\n\n1. The reset page reads `token` from the URL query string. If it is missing, the form is disabled and shows an \"Invalid or missing reset token\" message [web/src/routes/reset-password.tsx:L12-13] [web/src/routes/reset-password.tsx:L51-53].\n2. On submit, the page checks that the two password fields match. If they don't, it shows \"Passwords do not match.\" and sends nothing [web/src/routes/reset-password.tsx:L21-27].\n3. It then calls `useResetPassword`, which POSTs `{ token, new_password }` to `/api/auth/reset-password` [web/src/routes/reset-password.tsx:L29] [web/src/lib/queries.ts:L709-714].\n4. The route handler passes both values to `complete_password_reset`. If that returns false, it responds with HTTP 400 \"invalid or expired token\". Otherwise it returns `{ ok: true }` [app/routers/auth.py:L141-146].\n5. `complete_password_reset` looks up the token in `password_resets`. It returns false if the token is unknown, already used (`used_at` set), or past `expires_at`. Otherwise it hashes the new password with Argon2, sets `used_at = now()` on the token, and updates `users.password_hash` for the token's user. It returns true [app/services/auth_signup.py:L129-152].\n6. On success, the page shows \"Your password has been reset.\" with a link to sign in. On error, it shows the error message [web/src/routes/reset-password.tsx:L30-32] [web/src/routes/reset-password.tsx:L55-61].\n\nThe token comes from the email sent by `request_password_reset`, which stores a token valid for one hour and puts it in the link [app/services/auth_signup.py:L110-119]. The request schema requires a new password of 8 to 128 characters [app/schemas.py:L425-427]. The page itself only checks that the fields match and are not empty, so a short password is rejected by the server. The context does not show how that rejection appears to the user.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 30,
+   "output_tokens": 1355,
+   "cache_write_tokens": 14511,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.002501465,
+  "seconds": 6.8986829000023135,
+  "context": [
+   [
+    "web/src/routes/reset-password.tsx",
+    1,
+    6
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    8,
+    49
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    51,
+    132
+   ],
+   [
+    "app/services/auth_signup.py",
+    1,
+    16
+   ],
+   [
+    "app/services/auth_signup.py",
+    100,
+    126
+   ],
+   [
+    "app/services/auth_signup.py",
+    129,
+    152
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    156,
+    168
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    171,
+    219
+   ],
+   [
+    "web/src/lib/queries.ts",
+    688,
+    689
+   ],
+   [
+    "web/src/lib/queries.ts",
+    700,
+    705
+   ],
+   [
+    "web/src/lib/queries.ts",
+    707,
+    707
+   ],
+   [
+    "web/src/lib/queries.ts",
+    709,
+    714
+   ],
+   [
+    "app/routers/auth.py",
+    109,
+    109
+   ],
+   [
+    "app/routers/auth.py",
+    133,
+    138
+   ],
+   [
+    "app/routers/auth.py",
+    141,
+    146
+   ],
+   [
+    "app/db.py",
+    120,
+    123
+   ],
+   [
+    "app/db.py",
+    126,
+    155
+   ],
+   [
+    "app/db.py",
+    174,
+    182
+   ],
+   [
+    "web/src/routes/forgot-password.tsx",
+    8,
+    99
+   ],
+   [
+    "app/services/email.py",
+    110,
+    119
+   ],
+   [
+    "app/services/email.py",
+    125,
+    142
+   ],
+   [
+    "app/services/email.py",
+    145,
+    160
+   ],
+   [
+    "app/auth.py",
+    36,
+    39
+   ],
+   [
+    "app/ratelimit.py",
+    18,
+    37
+   ],
+   [
+    "app/ratelimit.py",
+    40,
+    54
+   ],
+   [
+    "tests/test_integration_signup.py",
+    1,
+    20
+   ],
+   [
+    "tests/test_integration_signup.py",
+    51,
+    110
+   ],
+   [
+    "app/schemas.py",
+    425,
+    427
+   ],
+   [
+    "tests/routers/test_auth_signup.py",
+    99,
+    107
+   ],
+   [
+    "web/src/routes/signup.tsx",
+    8,
+    52
+   ],
+   [
+    "INSTALL.md",
+    65,
+    95
+   ],
+   [
+    "INSTALL.md",
+    159,
+    181
+   ],
+   [
+    "INSTALL.md",
+    336,
+    344
+   ],
+   [
+    "INSTALL.md",
+    355,
+    391
+   ]
+  ]
+ },
+ {
+  "id": "b13",
+  "repo": "bucketwise",
+  "status": "ANSWERED",
+  "answer": "The name is saved by a `PUT /profile/user` call, and the Profile card updates from the server response. The top-bar menu is only partly covered by the code shown.\n\n**1. Editing in the UI.** Clicking \"Edit\" sets `editingName` and copies the current name into `tempName`, which shows a text input [frontend/src/views/ProfileView.tsx:L336-354]. The Save button calls `handleSaveName` [frontend/src/views/ProfileView.tsx:L355].\n\n**2. Sending the request.** `handleSaveName` calls `api.updateUserProfile({ name: tempName })` [frontend/src/views/ProfileView.tsx:L276-278]. That maps to `request('/profile/user', 'PUT', input)` [frontend/src/api/client.ts:L311-312].\n\n**3. Backend.** `ProfileController.updateUserProfile` reads the user id from the authenticated request and parses the body with a zod schema requiring `name` of 1 to 256 characters [backend/src/presentation/http/controllers/profile.controller.ts:L128-131]. It loads the user with `userRepo.getUserById` and returns 404 `USER_NOT_FOUND` if missing [L133-140]. It builds a new `User` with the new name and `updatedAt: new Date()` [L142-149], saves it with `userRepo.updateUser(updated)` [L151], and responds with `{ email, name }` from the saved user [L152]. The in-memory lookup is `byId.get(id)` [backend/src/infrastructure/persistence/memory/memory-user.repository.ts:L15-17]. The `updateUser` implementation is not in the context.\n\n**4. Updating the Profile card.** On success, `handleSaveName` sets `userName` to the returned name, closes the editor, clears errors, and writes `localStorage.setItem('userName', ...)` [frontend/src/views/ProfileView.tsx:L279-283]. The card shows `userName || 'User'` and the avatar initial from it [L327-334]. It then dispatches a `user-name-updated` CustomEvent with the name as `detail` [L284]. On failure, it shows the error [L285-286].\n\n**5. Top-bar menu.** `ProfileMenu` takes `userName` from `useAuth()` and computes `displayName` from it, falling back to `localStorage.getItem('userName')` [frontend/src/components/ProfileMenu.tsx:L9, L12-18]. Its `user-name-updated` listener is a no-op, with a comment that the AuthProvider owns the persisted name and the handler avoids setting local state [frontend/src/components/ProfileMenu.tsx:L31-37]. So the menu changes only if `useAuth`'s `userName` changes. The AuthProvider code that would do this is not in the context, so I cannot confirm that part of the flow.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 0,
+  "usage": {
+   "input_tokens": 31,
+   "output_tokens": 1555,
+   "cache_write_tokens": 14582,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.00261044,
+  "seconds": 6.650637499998993,
+  "context": [
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    31,
+    49
+   ],
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    128,
+    153
+   ],
+   [
+    "frontend/src/components/ProfileMenu.tsx",
+    8,
+    74
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    101,
+    204
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    206,
+    298
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    300,
+    388
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-budget-profile.repository.ts",
+    40,
+    72
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/constants/helpContent.ts",
+    221,
+    298
+   ],
+   [
+    "backend/src/application/use-cases/upsert-profile.use-case.ts",
+    30,
+    62
+   ],
+   [
+    "backend/src/domain/services/ai-provider.interface.ts",
+    27,
+    63
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    15,
+    17
+   ],
+   [
+    ".github/copilot-instructions.md",
+    151,
+    153
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    258,
+    262
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    162,
+    173
+   ],
+   [
+    "docs/FAQ.md",
+    51,
+    53
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    45,
+    60
+   ]
+  ]
+ },
+ {
+  "id": "b02",
+  "repo": "bucketwise",
+  "status": "ANSWERED",
+  "answer": "Signing in runs from the form, through the frontend auth context and the API client, to the backend use case, and back. The app treats you as signed in once the access token is set in the auth context.\n\n1. **Form submit:** The Log In button is `type=\"submit\"` inside a form whose `onSubmit` is `handleSubmit`. It clears the error, sets loading, and calls `login(email, password)` from `useAuth()`. On failure it shows `getErrorMessage(err, 'Login failed')`. [frontend/src/views/LoginView.tsx:L17-28] [frontend/src/views/LoginView.tsx:L53-55]\n\n2. **Auth context:** `AuthProvider.login` calls `api.login({ email, password })`. On success it calls `setAuthTokens(result)`, sets the access token state, and stores `userEmail` and `userName` in `localStorage` and in state. [frontend/src/contexts/AuthProvider.tsx:L28-40]\n\n3. **API client:** `api.login` sends a `POST` to `/login` through `requestAuth` with the email and password. The body of `requestAuth` is not in the context. [frontend/src/api/client.ts:L166-171]\n\n4. **Backend controller:** `AuthController.login` validates the body with `loginSchema` (email format, password 8–256 characters). It calls `LoginUseCase.execute`, sets the `x-refresh-token` response header, and returns the result through `sendSuccess`. [backend/src/presentation/http/controllers/auth.controller.ts:L26-31] [backend/src/application/dtos/schemas/auth.schema.ts:L9-12]\n\n5. **Use case:** `LoginUseCase.execute`:\n   - Looks up the user by email. If none is found, it throws `INVALID_CREDENTIALS`. [backend/src/application/use-cases/login.use-case.ts:L26-29]\n   - Compares the password with the stored hash using bcrypt. A mismatch also throws `INVALID_CREDENTIALS`. [backend/src/application/use-cases/login.use-case.ts:L30-33] [backend/src/infrastructure/auth/BcryptPasswordService.ts:L15-17]\n   - Issues an access token (15 minutes) and a refresh token (7 days) for the user id. [backend/src/application/use-cases/login.use-case.ts:L34-35] [backend/src/infrastructure/auth/JsonWebTokenProvider.ts:L22-28]\n   - Returns both tokens plus the user's email and name. [backend/src/application/use-cases/login.use-case.ts:L36-43]\n   - The user lookup is case-insensitive in Postgres (`LOWER(email) = LOWER($1)`) [backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts:L19-22] and in the memory repository [backend/src/infrastructure/persistence/memory/memory-user.repository.ts:L9-13].\n\n6. **Becoming signed in:** Back in the provider, the new access token makes `isAuthenticated = !!accessToken` true. On a later page load, the provider reads `accessToken`, `userEmail`, and `userName` from `localStorage`, so the signed-in state survives a reload. [frontend/src/contexts/AuthProvider.tsx:L16-26] [frontend/src/contexts/AuthProvider.tsx:L74-77]\n\nNot shown in the context: the body of `requestAuth` and `setAuthTokens`, how the `INVALID_CREDENTIALS` error becomes an HTTP response, and the route or component that reads `isAuthenticated` to show the signed-in screen.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 1,
+  "usage": {
+   "input_tokens": 35,
+   "output_tokens": 1810,
+   "cache_write_tokens": 14040,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.00267059,
+  "seconds": 7.514758500001335,
+  "context": [
+   [
+    "frontend/src/views/LoginView.tsx",
+    1,
+    4
+   ],
+   [
+    "frontend/src/views/LoginView.tsx",
+    10,
+    66
+   ],
+   [
+    "frontend/src/views/SignupView.tsx",
+    10,
+    74
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    1,
+    5
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    7,
+    14
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    16,
+    23
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    25,
+    44
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    16,
+    80
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    18,
+    33
+   ],
+   [
+    "backend/src/application/dtos/schemas/auth.schema.ts",
+    1,
+    12
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/examples/NotificationExamples.tsx",
+    1,
+    18
+   ],
+   [
+    "frontend/src/contexts/auth-context.ts",
+    3,
+    11
+   ],
+   [
+    "frontend/src/hooks/useChat.ts",
+    18,
+    124
+   ],
+   [
+    "backend/src/presentation/http/controllers/auth.controller.ts",
+    26,
+    31
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    9,
+    13
+   ],
+   [
+    "backend/src/infrastructure/auth/BcryptPasswordService.ts",
+    15,
+    17
+   ],
+   [
+    "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    22,
+    24
+   ],
+   [
+    "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    26,
+    28
+   ],
+   [
+    "backend/src/application/use-cases/signup.use-case.ts",
+    27,
+    46
+   ],
+   [
+    "docs/SELF_HOSTING.md",
+    104,
+    109
+   ],
+   [
+    "docs/FAQ.md",
+    124,
+    132
+   ],
+   [
+    "SUPPORT.md",
+    49,
+    55
+   ],
+   [
+    "backend/ARCHITECTURE.md",
+    14,
+    19
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    231,
+    237
+   ]
+  ]
+ },
+ {
+  "id": "b15",
+  "repo": "bucketwise",
+  "status": "ANSWERED",
+  "answer": "Pressing **Import** sends the selected, error-free rows to the backend with the \"Skip duplicates\" setting. The backend checks each row against existing transactions and inserts the rest.\n\n**Frontend**\n\n- The Import button calls `handleCommit`. It is disabled when no importable rows are selected or when the fortnight is historical [frontend/src/components/transactions/import/CsvImportWizardModal.tsx:L601-611].\n- `handleCommit` builds the payload from `selectedImportableRows`, which are rows with no errors that are also selected. Each row sends `rowIndex`, `occurredAt`, `kind`, `amountCents`, `description` and `sourceBucket`, along with `skipDuplicates` [CsvImportWizardModal.tsx:L161-177].\n- It calls `api.commitTransactionCsvImport`, which POSTs to `/transactions/import/csv/commit` [frontend/src/api/client.ts:L370-375]. On success it moves to the completed step. On failure it shows the error [CsvImportWizardModal.tsx:L178-181].\n\n**Backend**\n\n- The controller parses the body and passes `skipDuplicates` through. If the flag is missing it defaults to `false` [backend/src/presentation/http/controllers/transaction-import.controller.ts:L65-71].\n- `execute` rejects an empty row list. If `skipDuplicates` is set, it loads existing signatures [backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts:L41-47].\n- `loadExistingSignatures` finds the user's transactions between the earliest and latest row dates, extended by one day [commit-transaction-csv-import.use-case.ts:L85-98]. It builds a set of `occurredAt|amountCents|description` signatures from them [commit-transaction-csv-import.use-case.ts:L99-103].\n- For each row, `execute` builds the same kind of signature. If the row matches, it is counted as skipped and not inserted [commit-transaction-csv-import.use-case.ts:L54-58]. Otherwise it is recorded through `RecordTransactionUseCase`, and the count goes up by one. If recording throws, the row is added to `failed` with its `rowIndex` [commit-transaction-csv-import.use-case.ts:L60-78].\n- The result is `{ created, skipped, failed }` [commit-transaction-csv-import.use-case.ts:L81].\n\n**How duplicates are avoided**\n\nDuplicates are detected only against transactions already in the database, using the signature above. The signature is the date, amount and trimmed, lowercased description. Two rows inside the same upload are not compared with each other, because the set is not updated after an insert [commit-transaction-csv-import.use-case.ts:L45-47, L53-79].\n\nOne caveat: the incoming signature uses the raw `occurredAt` string, but the stored one uses `toISOString()` [commit-transaction-csv-import.use-case.ts:L101, L107]. Matching therefore depends on the client sending the date in the same ISO form.\n\nThe frontend ignores the returned `created`, `skipped` and `failed` counts. It only moves to the completed step.",
+  "stop_reason": "end_turn",
+  "invalid_citations": 11,
+  "usage": {
+   "input_tokens": 42,
+   "output_tokens": 1661,
+   "cache_write_tokens": 14429,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.002645415,
+  "seconds": 7.417833800001972,
+  "context": [
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    62,
+    159
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    161,
+    346
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    478,
+    534
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    595,
+    640
+   ],
+   [
+    "frontend/src/api/types.ts",
+    73,
+    76
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    17,
+    21
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    40,
+    82
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    84,
+    104
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    106,
+    108
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    8,
+    28
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    47,
+    66
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    133,
+    146
+   ],
+   [
+    "backend/src/presentation/http/controllers/transaction-import.controller.ts",
+    63,
+    74
+   ],
+   [
+    "frontend/src/components/transactions/import/csvImportUtils.ts",
+    53,
+    58
+   ],
+   [
+    "backend/src/application/use-cases/record-transaction.use-case.ts",
+    95,
+    154
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    106,
+    120
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    172,
+    190
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    224,
+    226
+   ],
+   [
+    ".github/copilot-instructions.md",
+    268,
+    270
+   ],
+   [
+    "docs/FAQ.md",
+    82,
+    86
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    65,
+    85
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    183,
+    190
+   ]
+  ]
+ },
+ {
+  "id": "b08",
+  "repo": "bucketwise",
+  "status": "ANSWERED",
+  "answer": "Adding a debt checks the input in three layers, then writes one row to the `debts` table.\n\n**1. Form validation (browser).** The Add Debt form requires a name and an original amount above 0. The current balance cannot be negative, and for a mortgage it cannot exceed the original amount. The interest rate must be between 0 and 36 percent. The priority cannot be negative, and for a mortgage it must be at least 5 [frontend/src/views/DebtsView.tsx:L130-149]. On submit, the dollar amounts are converted to cents, the rate is divided by 100, and `api.createDebt` sends `name`, `debtType`, `originalAmountCents`, `currentBalanceCents`, `interestRate`, `minimumPaymentCents` and `priority` [frontend/src/views/DebtsView.tsx:L682-694]. The client posts this to `/debts` [frontend/src/api/client.ts:L245-253]. The form does not send `minPaymentFrequency`.\n\n**2. Server schema check.** `DebtController.createDebt` parses the body with `createDebtSchema` [backend/src/presentation/http/controllers/debt.controller.ts:L83-88]. The schema requires a name of 1 to 255 characters, non-negative integer cents, and a non-negative rate. It defaults `minPaymentFrequency` to `FORTNIGHTLY`, which is where that value comes from when the form omits it [backend/src/application/dtos/schemas/debt.schema.ts:L7-17]. It also rejects these cases with custom issues:\n- A mortgage whose balance exceeds its original amount.\n- A credit card rate above 0.36.\n- A mortgage rate above 0.1.\n- A mortgage priority below 5 [backend/src/application/dtos/schemas/debt.schema.ts:L18-49].\n\n**3. Use case and entity.** `CreateDebtUseCase.execute` generates a UUID. If no priority is given, it sets 5 for a mortgage and 1 otherwise [backend/src/application/use-cases/create-debt.use-case.ts:L19-34]. It builds a `Debt` entity and passes it to the repository with the user ID [backend/src/application/use-cases/create-debt.use-case.ts:L36-38]. The `Debt` class has private checks for interest rate, priority and balances [backend/src/domain/model/debt.entity.ts:L132-179]. The context does not show the constructor, so I cannot confirm those checks run when a debt is created.\n\n**4. Storage.** `PostgresDebtRepository.add` inserts one row into `debts`. The columns are `id`, `user_id`, `name`, `debt_type`, `original_amount_cents`, `current_balance_cents`, `interest_rate`, `minimum_payment_cents`, `min_payment_frequency`, `priority`, `created_at` and `updated_at`. The timestamps are set to `NOW()` [backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts:L49-70]. The endpoint returns the new `debtId` with status 201 [backend/src/presentation/http/controllers/debt.controller.ts:L86-87].",
+  "stop_reason": "end_turn",
+  "invalid_citations": 1,
+  "usage": {
+   "input_tokens": 34,
+   "output_tokens": 1546,
+   "cache_write_tokens": 15373,
+   "cache_read_tokens": 709
+  },
+  "cost_usd": 0.002705115,
+  "seconds": 8.114863099999639,
+  "context": [
+   [
+    "backend/src/application/dtos/schemas/debt.schema.ts",
+    1,
+    50
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    5,
+    9
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    16,
+    75
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    124,
+    144
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    146,
+    163
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    165,
+    179
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    59,
+    67
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    76,
+    150
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    675,
+    790
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    913,
+    966
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    45,
+    71
+   ],
+   [
+    "backend/tests/integration/mortgage-feature.integration.test.ts",
+    54,
+    169
+   ],
+   [
+    "backend/src/application/use-cases/create-debt.use-case.ts",
+    19,
+    39
+   ],
+   [
+    "backend/src/presentation/http/controllers/debt.controller.ts",
+    83,
+    88
+   ],
+   [
+    "backend/tests/unit/application/calculate-mortgage-overpayment-plan.use-case.test.ts",
+    13,
+    17
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    61,
+    75
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    173,
+    178
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    194,
+    200
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    93,
+    101
+   ],
+   [
+    ".github/instructions/backend-patterns.md",
+    249,
+    276
+   ]
+  ]
+ }
+]
