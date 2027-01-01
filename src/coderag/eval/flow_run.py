@@ -6,8 +6,9 @@ evaluation (sprint 32)"), committed before. Stage 1 works on the golden set:
     python -m coderag.eval.flow_run single control --max-usd 0.08
     python -m coderag.eval.flow_run trace control --max-usd 0.14
     python -m coderag.eval.flow_run tune round-1 --max-usd 0.05      the six tuning questions
-    python -m coderag.eval.flow_run retell claude-sonnet-5-6 --first 1 --max-usd 0.10
+    python -m coderag.eval.flow_run retell claude-sonnet-5-6 --first 1 --trial --max-usd 0.10
     python -m coderag.eval.flow_run judge control --max-usd 0.15     every recorded arm, blind
+    python -m coderag.eval.flow_run report                           reports/cross-stack.md
 
 A record is written once. Turns, answers and judgements are kept under everything that led to them,
 so a command that broke off goes on where it was and pays nothing twice. The commands print what was
@@ -63,6 +64,7 @@ from coderag.tracer.model import ClaudeTurns, PaidTurns, RecordedTurns
 from coderag.tracer.prompt import TRACER_VERSION
 
 RUNS = Path("reports/eval/flow")
+REPORT = Path("reports/cross-stack.md")
 SPLIT = Path("eval/flow_split.json")
 GROUPS = ("tuning", "control")
 SINGLE = AnswerParams(max_tokens=8_000, effort="medium")  # the effort of the tracer, never cut
@@ -318,18 +320,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     again = commands.add_parser("retell", help="the control chains told again by a model")
     again.add_argument("model", choices=RETOLD)
     again.add_argument("--first", type=int, required=True, help="how many questions")
+    again.add_argument("--trial", action="store_true", help="to learn the cost; not the arm")
     judge = commands.add_parser("judge", help="judge every recorded arm of a group")
     judge.add_argument("group", choices=("control",))
+    report = commands.add_parser("report", help="write the report from the records")
+    report.add_argument("--output", type=Path, default=REPORT)
     for one in (tune, again, judge):
         one.add_argument("--max-usd", type=float, required=True, help="no call may pass this")
     given: Any = parser.parse_args(argv)
     runs: Path = given.runs
+    if given.command == "report":
+        from coderag.eval.flow_report import write_report
+
+        write_report(runs, given.output)
+        print(given.output.as_posix())
+        return 0
     if given.command == "tune":
         path = runs / f"tuning-{given.round}.json"
         return once(path, lambda: run_trace(load_split()["tuning"], path, given.max_usd))
     if given.command == "retell":
         # A first question alone tells the cost; its record is not the one of the arm.
-        part = "" if given.first == len(load_split()["control"]) else f"-first-{given.first}"
+        part = f"-first-{given.first}" if given.trial else ""
         path = runs / f"control-{RETOLD[given.model]}{part}.json"
         traces = runs / "control-t3.json"
         return once(path, lambda: run_retell(given.model, traces, path, given.max_usd, given.first))
