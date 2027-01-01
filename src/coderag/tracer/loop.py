@@ -26,7 +26,7 @@ from coderag.tracer.model import Allowance, Block, Turn, TurnModel, TurnRequest
 from coderag.tracer.prompt import GO_ON, LAST, SYSTEM, asking, left, opening
 from coderag.tracer.tools import LOOKING, TOOLS, Result, Toolbox
 
-CALLS = 12  # tools used in one turn
+CALLS = 12  # tools that look, in one turn
 SAFETY = 2  # the service counted at most 1.92 times what we do (sprint 27)
 FRAME = 40  # tokens around a block: its kind, the id of the call it answers
 TYPICAL_RESULTS = 3_000  # tokens that the tools add in a turn, to see the last one coming
@@ -312,6 +312,8 @@ class Tracer:
         shown before, not on what the same reply asks to see."""
         done: dict[int, Result] = {}
         refused = False
+        looking = [at for at, block in enumerate(wanted) if block["name"] in LOOKING]
+        too_many = set(looking[CALLS:])
         order = sorted(
             range(len(wanted)), key=lambda at: (_rank(wanted[at]["name"]), at)
         )  # links, then the end, then what looks
@@ -320,8 +322,8 @@ class Tracer:
             name = block["name"]
             if self._cancelled():
                 raise Stop(Ending.CANCELLED)
-            if at >= CALLS:
-                result = Result(f"not done: at most {CALLS} tools in one reply", ok=False)
+            if at in too_many:
+                result = Result(f"not done: at most {CALLS} of these in one reply", ok=False)
             elif cut and at == len(wanted) - 1:
                 result = Result("not done: your reply was cut before it ended", ok=False)
             elif last and name in LOOKING:

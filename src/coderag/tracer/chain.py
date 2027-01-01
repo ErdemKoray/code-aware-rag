@@ -145,6 +145,12 @@ class Chain:
         self._symbols[link.id] = symbols
         return link
 
+    def symbols(self, link: int | None = None) -> list[int]:
+        """The definitions that a link shows, or that all of them show."""
+        if link is not None:
+            return self._symbols[link]
+        return [symbol for shown in self._symbols.values() for symbol in shown]
+
     def _connection(self, previous: int, symbols: list[int]) -> tuple[Certainty, str | None]:
         if self.edges is None:
             return Certainty.READ, None

@@ -15,7 +15,14 @@ from coderag.tracer.fake import ScriptedTurns
 LOOK = ("read", {"path": "app/helpers.py", "start": 1, "end": 5})
 FOUND = (
     "add_link",
-    {"path": "app/helpers.py", "start": 1, "end": 2, "layer": "service", "explanation": "Helps."},
+    {
+        "path": "app/helpers.py",
+        "start": 1,
+        "end": 2,
+        "layer": "service",
+        "explanation": "Helps.",
+        "previous": 0,
+    },
 )
 DONE = ("finish", {"summary": "It helps."})
 

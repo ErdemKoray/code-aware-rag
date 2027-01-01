@@ -24,6 +24,8 @@ HITS = 8
 HIT_LINES = 6  # of each result, to see what it is
 MATCHES = 20
 RELATIONS = 25  # of one direction
+ONWARD = (Layer.ENDPOINT, Layer.SERVICE)
+ONWARD_LINES = 10  # of one link
 SAME_NAME = 4  # definitions shown with their links; of more only the places
 LAYERS = [layer.value for layer in Layer]
 
@@ -98,14 +100,15 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "add_link",
         "Record one step of the chain as soon as you have seen its lines. The lines are checked; "
-        "lines you were not shown are refused.",
-        ["layer", "path", "start", "end", "explanation"],
+        "lines you were not shown are refused. Links are numbered 1, 2, 3 in the order you record "
+        "them, also within one reply.",
+        ["layer", "path", "start", "end", "explanation", "previous"],
         layer=_LAYER,
         path=_string("The file, exactly as it was shown."),
         start=_number("The first line of the step."),
         end=_number("The last line: the smallest range that shows the step."),
-        explanation=_string("What happens here, in one or two sentences."),
-        previous=_number("The number of the link this step follows; leave it out for the first."),
+        explanation=_string("What happens here, in one sentence."),
+        previous=_number("The number of the link that leads to this step; 0 where a chain begins."),
         relation=_string("How the previous step leads here, in a few words."),
     ),
     _tool(
@@ -157,6 +160,7 @@ class Toolbox:
         self._search = search
         self.chain = chain
         self.looked: list[str] = []  # every call that looked for something; its number is the place
+        self._told: set[int] = set()  # definitions that a recorded link was said to lead on to
 
     def run(self, name: str, given: Mapping[str, Any]) -> Result:
         """Do what the model asks; what cannot be done is said to it and is no error of ours."""
@@ -315,14 +319,31 @@ class Toolbox:
             start,
             _integer(given, "end", start),
             _text(given, "explanation", MAX_TEXT),
-            _integer(given, "previous", 0) or None,
+            _integer(given, "previous") or None,
             _text(given, "relation", 200, needed=False),
         )
         how = ""
         if link.certainty is not None:
             how = f"; its connection to link {link.previous} is {link.certainty}"
             how += f" ({link.edge})" if link.edge else " in the code, the graph has no edge"
-        return Result(f"link {link.id} recorded{how}", link=link)
+        return Result(f"link {link.id} recorded{how}{self._onward(link)}", link=link)
+
+    def _onward(self, link: TraceLink) -> str:
+        """Where the graph goes on from a step on the server, so that it need not be asked: what
+        does the work of an endpoint is easily taken for read."""
+        if self._edges is None or link.layer not in ONWARD:
+            return ""
+        known = self.chain.symbols()
+        found = []
+        for symbol in self.chain.symbols(link.id):
+            for relation in self._edges.onward(symbol):
+                if relation.other in known or relation.other in self._told:
+                    continue
+                self._told.add(relation.other or 0)
+                found.append(f"  {self._relation(relation)}")
+        if not found:
+            return ""
+        return "\n".join(["; it leads on to:", *found[:ONWARD_LINES]])
 
     def _finishing(self, given: Mapping[str, Any]) -> Result:
         summary = _text(given, "summary", 2_000)
@@ -341,8 +362,8 @@ class Toolbox:
             ]
             if not looked:
                 raise Refused(
-                    "a step is missing only when it was looked for: look for it with a tool, and "
-                    "give the numbers of those calls in looked_in"
+                    "a step is missing only when it was looked for: look for it now with a tool, "
+                    "do not just leave it out, and give the numbers of those calls in looked_in"
                 )
             missing.append(Missing(_layer(item), _text(item, "what", MAX_TEXT), tuple(looked)))
         self.chain.finish(summary, missing)

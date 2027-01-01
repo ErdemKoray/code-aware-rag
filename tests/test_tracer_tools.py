@@ -196,7 +196,7 @@ def test_without_a_graph_the_files_can_still_be_read(tmp_path):
 
 def link(box, path, start, end, previous=None, layer="service", **more):
     given = {"layer": layer, "path": path, "start": start, "end": end, "explanation": "It is so."}
-    return box.run("add_link", given | ({"previous": previous} if previous else {}) | more)
+    return box.run("add_link", given | {"previous": previous or 0} | more)
 
 
 def test_a_link_must_name_lines_that_were_shown(box):
@@ -230,6 +230,28 @@ def test_how_sure_a_connection_is_comes_from_the_graph(box):
         "the table",
     )
     assert box.chain.links[0].certainty is None
+
+
+def test_a_step_of_the_server_says_where_it_leads_on_to(box):
+    run(box, "read", path="server/main.py", start=1)
+    run(box, "read", path="server/shoes.py", start=1)
+    line = SHOP["server/main.py"].split("\n").index("def delete_shoe(shoe_id: int):") + 1
+    said = link(box, "server/main.py", line, line + 2, layer="endpoint").text
+
+    assert "it leads on to:" in said and "server/shoes.py::check_owner" in said
+    assert "server/shoes.py::remove_shoe" in said
+    # What was said once is not said again, nor what is a link already.
+    below = link(box, "server/shoes.py", 13, 14, 1).text
+    assert "server/db.py::run" in below and "shoes.py::" not in below
+    assert "leads on" not in link(box, "server/main.py", 1, 3, layer="screen").text
+
+
+def test_a_link_says_what_it_follows(box):
+    run(box, "read", path="db/long.sql", start=1, end=20)
+    given = {"layer": "data", "path": "db/long.sql", "start": 1, "end": 1, "explanation": "x"}
+
+    assert "previous is missing" in box.run("add_link", given).text
+    assert box.run("add_link", given | {"previous": 0}).link.previous is None
 
 
 def test_what_a_link_may_not_be(box):

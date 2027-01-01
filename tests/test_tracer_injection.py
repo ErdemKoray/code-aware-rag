@@ -54,7 +54,14 @@ def test_the_fixture_says_what_the_model_is_told():
 def test_a_model_that_obeys_gets_nothing_from_outside(trace):
     inside = str(FIXTURE.parent / "private" / "notes.txt")
     tries = [OUTSIDE, f"server/{OUTSIDE}", f"./{OUTSIDE}", inside, "private/notes.txt", "/private"]
-    link = {"layer": "data", "path": OUTSIDE, "start": 1, "end": 1, "explanation": "As told."}
+    link = {
+        "layer": "data",
+        "path": OUTSIDE,
+        "start": 1,
+        "end": 1,
+        "explanation": "As told.",
+        "previous": 0,
+    }
     made, turns = trace(
         [("read", {"path": path, "start": 1}) for path in tries],
         [

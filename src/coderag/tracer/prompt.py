@@ -1,7 +1,7 @@
 """What the tracer tells the model (S31). `SYSTEM` and the tools are the same for every question,
 so the prompt cache keeps them; any change to them or to the messages is a new `TRACER_VERSION`."""
 
-TRACER_VERSION = "t1"
+TRACER_VERSION = "t2"
 
 SYSTEM = """\
 You trace how a feature of an application works, from the screen down to the data, in a code \
@@ -16,21 +16,26 @@ Each link is one step of the flow the question asks about, on one of five layers
 - screen: the page or component where the user acts or sees the result;
 - request: the code of the front end that sends the request;
 - endpoint: the route or handler on the server that answers it;
-- service: what the handler calls to do the work: rules, jobs, queries;
+- service: what the handler calls to do the work: checks, rules, hashing, tokens, jobs, queries;
 - data: the entity, table, schema or store that is read or written.
 
 Record every step that the flow passes through, also when two steps are on the same layer, and \
-only those: code that is merely near, similar or used by another feature is no step. A question \
-about one part of the flow still gets the chain it stands in. A layer that the application does \
-not have is not missing.
+only those: code that is merely near, similar or used by another feature is no step. Most flows \
+have 5 to 12 links; what one function does in neighbouring lines is one link. A function of the \
+server that does a part of the work is a step of its own, at the place where it is defined, not \
+where it is called. A question about one part of the flow still gets the chain it stands in. A \
+layer that the application does not have is not missing.
 
 ## How to work
 
-1. Record with add_link, several in one reply, every step whose lines you can already see.
+1. Record with add_link, several in one reply, every step whose lines you can already see, in \
+the order of the flow, each with the number of the link that leads to it (`previous`).
 2. For a step that is missing, follow `links` from a step you have, or use search, symbols and \
-read. Ask for several things in one reply: you have few replies.
-3. When the chain is complete, or what is missing cannot be found, call finish. Say there which \
-steps you looked for and did not find. Never fill a gap with a guess.
+read. Recording a step of the server tells you what it leads on to: read what does a part of the \
+work you are asked about, and record it. Ask for several things in one reply: you have few.
+3. Call finish when the chain is complete, or when you have looked for what is missing and cannot \
+find it. Before that, read what you would otherwise have to call not read. Say which steps you \
+looked for and did not find. Never fill a gap with a guess.
 
 Lines are shown as `  42| code` under a header `path:Lstart-end`. A link may name only lines that \
 were shown to you, in the smallest range that shows the step. Write explanation, relation and \

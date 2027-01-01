@@ -1,0 +1,1325 @@
+[
+ {
+  "id": "t01",
+  "repo": "tempo",
+  "version": "t1",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Creating the first account: the login page, switched to register mode because `/auth/registration-available` reports no users, calls `register`, which POSTs to `/auth/register`. The handler validates the username and password, then in a Serializable transaction checks that no user exists, inserts a `User` with OnboardingCompleted false, and commits. The auth context then logs in via `/auth/login`, which sets the JWT cookie, and `/auth/me` loads the user; `postAuthPath` sends them to `/onboarding`. A second signup fails because that same check finds a user and returns \"Registration is disabled\". Password policy and hashing internals were not read.\n\n1. **screen**: The submit handler checks password length and match in register mode, then calls `register` from the auth context while `isRegistering` is set. [frontend/app/login/page.tsx:L56-86]\n2. **screen**: On load, the page asks `api.checkRegistrationAvailable()`; if registration is open it switches the form to register mode, so the first account is created from this form. [frontend/app/login/page.tsx:L31-54]\n3. **request**: `register` sends POST `/auth/register` with username and password as JSON, with credentials included. [frontend/lib/api.ts:L1617-1631]\n4. **request**: `checkRegistrationAvailable` calls GET `/auth/registration-available` to decide whether the register form is offered. [frontend/lib/api.ts:L1775-1787]\n5. **screen**: The auth context's `register` calls `api.register`, then logs in automatically with the same credentials. [frontend/contexts/AuthContext.tsx:L95-103]\n6. **endpoint**: The `Register` handler checks that the username is non-empty and at most 50 characters after trimming, then validates the password with `PasswordPolicy.TryValidate`. [api/Endpoints/AuthEndpoints.cs:L20-40]\n7. **endpoint**: Inside a Serializable transaction the handler checks whether any user exists; if one does, it rolls back and returns 400 \"Registration is disabled. An account already exists.\". It also rejects a duplicate username. [api/Endpoints/AuthEndpoints.cs:L45-61]\n8. **endpoint**: When no user exists, the handler builds a `User` with a hashed password and `CreatedAt`, adds it, saves and commits the transaction. [api/Endpoints/AuthEndpoints.cs:L63-73]\n9. **data**: The `User` entity stores Username (max 50), PasswordHash, CreatedAt, LastLoginAt, SessionVersion and OnboardingCompleted (false for new users). [api/Models/User.cs:L5-33]\n10. **data**: The `Users` DbSet is the table the registration check counts rows in and inserts into. [api/Data/TempoDbContext.cs:L18-18]\n11. **endpoint**: `CheckRegistrationAvailable` returns `registrationAvailable = !userExists`, the same rule that the register handler enforces. [api/Endpoints/AuthEndpoints.cs:L316-319]\n12. **screen**: After the API login, the context fetches the current user, stores it, and pushes to the path chosen by `postAuthPath`. [frontend/contexts/AuthContext.tsx:L71-81]\n13. **request**: `login` sends POST `/auth/login` with username, password and rememberMe, with credentials included. [frontend/lib/api.ts:L1598-1602]\n14. **endpoint**: The `Login` handler finds the user by trimmed username, verifies the password hash, updates LastLoginAt, generates a JWT and appends it as the auth cookie. [api/Endpoints/AuthEndpoints.cs:L116-142]\n15. **service**: `BuildOptions` sets the auth cookie as HttpOnly, SameSite Lax, Path \"/\", with Secure and an expiry, so the browser keeps the session. [api/Authentication/AuthCookie.cs:L58-83]\n16. **request**: `getCurrentUser` sends GET `/auth/me` with the cookie, which the context uses to load the user after login. [frontend/lib/api.ts:L1633-1638]\n17. **screen**: `postAuthPath` sends a user with onboarding incomplete (the first account) to `/onboarding`, and a completed user to `/dashboard`. [frontend/contexts/AuthContext.tsx:L28-30]\n18. **endpoint**: `GetCurrentUser` reads the user id from the JWT claim, loads the `User` row from the database and returns it, including OnboardingCompleted, which the client uses to pick the next page. [api/Endpoints/AuthEndpoints.cs:L246-258]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 56,
+    "end_line": 86,
+    "explanation": "The submit handler checks password length and match in register mode, then calls `register` from the auth context while `isRegistering` is set.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 31,
+    "end_line": 54,
+    "explanation": "On load, the page asks `api.checkRegistrationAvailable()`; if registration is open it switches the form to register mode, so the first account is created from this form.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 3,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1617,
+    "end_line": 1631,
+    "explanation": "`register` sends POST `/auth/register` with username and password as JSON, with credentials included.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 4,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1775,
+    "end_line": 1787,
+    "explanation": "`checkRegistrationAvailable` calls GET `/auth/registration-available` to decide whether the register form is offered.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 5,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 95,
+    "end_line": 103,
+    "explanation": "The auth context's `register` calls `api.register`, then logs in automatically with the same credentials.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 6,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 20,
+    "end_line": 40,
+    "explanation": "The `Register` handler checks that the username is non-empty and at most 50 characters after trimming, then validates the password with `PasswordPolicy.TryValidate`.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 7,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 45,
+    "end_line": 61,
+    "explanation": "Inside a Serializable transaction the handler checks whether any user exists; if one does, it rolls back and returns 400 \"Registration is disabled. An account already exists.\". It also rejects a duplicate username.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 8,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 63,
+    "end_line": 73,
+    "explanation": "When no user exists, the handler builds a `User` with a hashed password and `CreatedAt`, adds it, saves and commits the transaction.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 9,
+    "layer": "data",
+    "path": "api/Models/User.cs",
+    "start_line": 5,
+    "end_line": 33,
+    "explanation": "The `User` entity stores Username (max 50), PasswordHash, CreatedAt, LastLoginAt, SessionVersion and OnboardingCompleted (false for new users).",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 10,
+    "layer": "data",
+    "path": "api/Data/TempoDbContext.cs",
+    "start_line": 18,
+    "end_line": 18,
+    "explanation": "The `Users` DbSet is the table the registration check counts rows in and inserts into.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 11,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 316,
+    "end_line": 319,
+    "explanation": "`CheckRegistrationAvailable` returns `registrationAvailable = !userExists`, the same rule that the register handler enforces.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 12,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 71,
+    "end_line": 81,
+    "explanation": "After the API login, the context fetches the current user, stores it, and pushes to the path chosen by `postAuthPath`.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 13,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1598,
+    "end_line": 1602,
+    "explanation": "`login` sends POST `/auth/login` with username, password and rememberMe, with credentials included.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 14,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 116,
+    "end_line": 142,
+    "explanation": "The `Login` handler finds the user by trimmed username, verifies the password hash, updates LastLoginAt, generates a JWT and appends it as the auth cookie.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 15,
+    "layer": "service",
+    "path": "api/Authentication/AuthCookie.cs",
+    "start_line": 58,
+    "end_line": 83,
+    "explanation": "`BuildOptions` sets the auth cookie as HttpOnly, SameSite Lax, Path \"/\", with Secure and an expiry, so the browser keeps the session.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 16,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1633,
+    "end_line": 1638,
+    "explanation": "`getCurrentUser` sends GET `/auth/me` with the cookie, which the context uses to load the user after login.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 17,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 28,
+    "end_line": 30,
+    "explanation": "`postAuthPath` sends a user with onboarding incomplete (the first account) to `/onboarding`, and a completed user to `/dashboard`.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 18,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 246,
+    "end_line": 258,
+    "explanation": "`GetCurrentUser` reads the user id from the JWT claim, loads the `User` row from the database and returns it, including OnboardingCompleted, which the client uses to pick the next page.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'export async function login(username, password, rememberMe) calling /auth/login'",
+   "search 'GetCurrentUser endpoint handler returning current user for /auth/me'",
+   "search 'postAuthPath function choosing dashboard or onboarding'",
+   "read api/Endpoints/AuthEndpoints.cs:L242-259"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'export async function login(username, password, rememberMe) calling /auth/login'",
+     "search 'GetCurrentUser endpoint handler returning current user for /auth/me'",
+     "search 'postAuthPath function choosing dashboard or onboarding'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 569,
+     "cache_write_tokens": 17059,
+     "cache_read_tokens": 0
+    },
+    "expected_tokens": 23772,
+    "cost_usd": 0.002417275,
+    "seconds": 3.99167309999757
+   },
+   {
+    "number": 2,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 4000,
+     "cache_write_tokens": 3456,
+     "cache_read_tokens": 17059
+    },
+    "expected_tokens": 21634,
+    "cost_usd": 0.0026029900000000003,
+    "seconds": 14.710121199997957
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1418,
+     "cache_write_tokens": 4565,
+     "cache_read_tokens": 20515
+    },
+    "expected_tokens": 25431,
+    "cost_usd": 0.0014851750000000003,
+    "seconds": 5.703367099999014
+   },
+   {
+    "number": 4,
+    "calls": [
+     "read"
+    ],
+    "looked": [
+     "read api/Endpoints/AuthEndpoints.cs:L242-259"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 205,
+     "cache_write_tokens": 1597,
+     "cache_read_tokens": 25080
+    },
+    "expected_tokens": 26788,
+    "cost_usd": 0.000553325,
+    "seconds": 1.900579100001778
+   },
+   {
+    "number": 5,
+    "calls": [
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 215,
+     "cache_write_tokens": 564,
+     "cache_read_tokens": 26677
+    },
+    "expected_tokens": 27382,
+    "cost_usd": 0.00044516999999999994,
+    "seconds": 1.6092320999996446
+   },
+   {
+    "number": 6,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 337,
+     "cache_write_tokens": 240,
+     "cache_read_tokens": 27241
+    },
+    "expected_tokens": 27560,
+    "cost_usd": 0.00047131000000000007,
+    "seconds": 2.2894206999990274
+   },
+   {
+    "number": 7,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 349,
+     "cache_write_tokens": 397,
+     "cache_read_tokens": 27481
+    },
+    "expected_tokens": 27974,
+    "cost_usd": 0.0004993350000000001,
+    "seconds": 2.3801235999999335
+   }
+  ],
+  "cost_usd": 0.00847458,
+  "seconds": 36.34228049999729,
+  "embedded_tokens": 32,
+  "context": [
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    105
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    185,
+    232
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    17,
+    96
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    313,
+    320
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    272,
+    302
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    304,
+    334
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    672,
+    694
+   ],
+   [
+    "frontend/lib/api.ts",
+    1617,
+    1631
+   ],
+   [
+    "frontend/lib/api.ts",
+    1651,
+    1667
+   ],
+   [
+    "frontend/lib/api.ts",
+    1775,
+    1787
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/lib/routeDelta.ts",
+    1,
+    9
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    1077,
+    1115
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "frontend/app/onboarding/page.tsx",
+    273,
+    279
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    13,
+    15
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    66,
+    70
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    1,
+    3
+   ],
+   [
+    "docs/troubleshooting/common-issues.md",
+    50,
+    53
+   ],
+   [
+    "docs/developers/api-reference.md",
+    42,
+    46
+   ]
+  ],
+  "seen": [
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    15,
+    96
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    313,
+    320
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    553
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    1077,
+    1115
+   ],
+   [
+    "api/Models/Responses/CurrentUserDocument.cs",
+    6,
+    11
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    272,
+    302
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    304,
+    334
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    672,
+    694
+   ],
+   [
+    "api/bruno/Tempo.Api/Authentication/Complete onboarding.bru",
+    1,
+    6
+   ],
+   [
+    "api/bruno/Tempo.Api/Authentication/Get current user info from JWT token.bru",
+    1,
+    6
+   ],
+   [
+    "api/bruno/Tempo.Api/Authentication/Login and receive JWT token.bru",
+    1,
+    6
+   ],
+   [
+    "docs/developers/api-reference.md",
+    42,
+    46
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    1,
+    3
+   ],
+   [
+    "docs/openapi.json",
+    101,
+    106
+   ],
+   [
+    "docs/openapi.json",
+    131,
+    136
+   ],
+   [
+    "docs/openapi.json",
+    3330,
+    3335
+   ],
+   [
+    "docs/troubleshooting/common-issues.md",
+    50,
+    53
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    13,
+    15
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    66,
+    70
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    105
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    185,
+    232
+   ],
+   [
+    "frontend/app/onboarding/page.tsx",
+    273,
+    279
+   ],
+   [
+    "frontend/app/page.tsx",
+    7,
+    12
+   ],
+   [
+    "frontend/components/AuthGuard.tsx",
+    7,
+    12
+   ],
+   [
+    "frontend/components/Navbar.tsx",
+    8,
+    13
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    20
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    28,
+    30
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1602
+   ],
+   [
+    "frontend/lib/api.ts",
+    1617,
+    1631
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1638
+   ],
+   [
+    "frontend/lib/api.ts",
+    1651,
+    1667
+   ],
+   [
+    "frontend/lib/api.ts",
+    1775,
+    1787
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "frontend/lib/routeDelta.ts",
+    1,
+    9
+   ]
+  ]
+ },
+ {
+  "id": "t02",
+  "repo": "tempo",
+  "version": "t1",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Sign-in: the login form calls the auth context, which POSTs credentials and rememberMe to /auth/login. The server checks the password, updates LastLoginAt, and issues an HS256 JWT in an httpOnly `authToken` cookie. Remember Me raises the lifetime from 7 to 30 days and stores a `remember_me` claim. Afterwards, the app calls /auth/me on load, and the JWT bearer events validate the cookie and compare the `sess_ver` claim with the user's SessionVersion.\n\n1. **screen**: LoginPage submits the form and calls `login(username, password, rememberMe)` from the auth context; the Remember me checkbox (L167-182) supplies `rememberMe`. [frontend/app/login/page.tsx:L74-79]\n2. **screen**: AuthProvider's `login` calls `api.login`, then `api.getCurrentUser` to load the user into state, and redirects with `router.push(postAuthPath(userInfo))`. [frontend/contexts/AuthContext.tsx:L71-75]\n3. **request**: `login` POSTs `{ username, password, rememberMe }` to `/auth/login` with `credentials: 'include'`, so the browser stores the Set-Cookie result. [frontend/lib/api.ts:L1598-1604]\n4. **endpoint**: `Login` handler (mapped to POST /auth/login, L448-449) finds the user by trimmed username, verifies the password, sets `LastLoginAt`, picks 7 or 30 days from `RememberMe`, issues the token and returns `userId`, `username`, `expiresAt`. [api/Endpoints/AuthEndpoints.cs:L101-152]\n5. **service**: `GenerateToken` signs an HS256 JWT with the user's id, username, a jti, the `sess_ver` session version and the `remember_me` claim; expiry is `expirationDays` (default 7, or 30 with Remember me). [api/Services/JwtService.cs:L50-74]\n6. **service**: `AppendAuthTokenCookie` writes the token into the `authToken` cookie via `AuthCookie.BuildOptions` (HttpOnly, SameSite=Lax, Path=/, expiry set to the remember-me or default date). [api/Endpoints/AuthEndpoints.cs:L218-237]\n7. **data**: The `User` row (Users table in TempoDbContext) holds PasswordHash, which login verifies, and LastLoginAt, which login updates; SessionVersion is the value compared against the `sess_ver` claim on each request. [api/Models/User.cs:L14-24]\n8. **request**: On every page load the provider calls `api.getCurrentUser()` in a useEffect, so the cookie alone restores the session without a password. [frontend/contexts/AuthContext.tsx:L49-54]\n9. **request**: `getCurrentUser` sends GET `/auth/me` with `credentials: 'include'`, so the httpOnly `authToken` cookie is attached; a 401 is treated as not signed in. [frontend/lib/api.ts:L1633-1638]\n10. **endpoint**: `GetCurrentUser` (mapped to GET /auth/me with RequireAuthorization, L465-466) reads the user id claim and loads the user from the database, returning the current user document. [api/Endpoints/AuthEndpoints.cs:L242-258]\n11. **service**: The JWT bearer events read the token from the `authToken` cookie and, after validation, compare the `sess_ver` claim with the user's current SessionVersion; a mismatch or missing user fails the request with 401 (OnChallenge). [api/Authentication/TempoJwtBearerEvents.cs:L18-60]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 74,
+    "end_line": 79,
+    "explanation": "LoginPage submits the form and calls `login(username, password, rememberMe)` from the auth context; the Remember me checkbox (L167-182) supplies `rememberMe`.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 71,
+    "end_line": 75,
+    "explanation": "AuthProvider's `login` calls `api.login`, then `api.getCurrentUser` to load the user into state, and redirects with `router.push(postAuthPath(userInfo))`.",
+    "previous": 1,
+    "relation": "calls context login",
+    "certainty": "certain",
+    "edge": "calls: login"
+   },
+   {
+    "id": 3,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1598,
+    "end_line": 1604,
+    "explanation": "`login` POSTs `{ username, password, rememberMe }` to `/auth/login` with `credentials: 'include'`, so the browser stores the Set-Cookie result.",
+    "previous": 2,
+    "relation": "HTTP POST",
+    "certainty": "certain",
+    "edge": "calls: api.login"
+   },
+   {
+    "id": 4,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 101,
+    "end_line": 152,
+    "explanation": "`Login` handler (mapped to POST /auth/login, L448-449) finds the user by trimmed username, verifies the password, sets `LastLoginAt`, picks 7 or 30 days from `RememberMe`, issues the token and returns `userId`, `username`, `expiresAt`.",
+    "previous": 3,
+    "relation": "handled by",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/auth/login"
+   },
+   {
+    "id": 5,
+    "layer": "service",
+    "path": "api/Services/JwtService.cs",
+    "start_line": 50,
+    "end_line": 74,
+    "explanation": "`GenerateToken` signs an HS256 JWT with the user's id, username, a jti, the `sess_ver` session version and the `remember_me` claim; expiry is `expirationDays` (default 7, or 30 with Remember me).",
+    "previous": 4,
+    "relation": "calls to create token",
+    "certainty": "certain",
+    "edge": "calls: jwtService.GenerateToken"
+   },
+   {
+    "id": 6,
+    "layer": "service",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 218,
+    "end_line": 237,
+    "explanation": "`AppendAuthTokenCookie` writes the token into the `authToken` cookie via `AuthCookie.BuildOptions` (HttpOnly, SameSite=Lax, Path=/, expiry set to the remember-me or default date).",
+    "previous": 4,
+    "relation": "calls to set cookie",
+    "certainty": "certain",
+    "edge": "calls: AppendAuthTokenCookie"
+   },
+   {
+    "id": 7,
+    "layer": "data",
+    "path": "api/Models/User.cs",
+    "start_line": 14,
+    "end_line": 24,
+    "explanation": "The `User` row (Users table in TempoDbContext) holds PasswordHash, which login verifies, and LastLoginAt, which login updates; SessionVersion is the value compared against the `sess_ver` claim on each request.",
+    "previous": 4,
+    "relation": "reads and writes",
+    "certainty": "certain",
+    "edge": "uses the data of: read"
+   },
+   {
+    "id": 8,
+    "layer": "request",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 49,
+    "end_line": 54,
+    "explanation": "On every page load the provider calls `api.getCurrentUser()` in a useEffect, so the cookie alone restores the session without a password.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 9,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1633,
+    "end_line": 1638,
+    "explanation": "`getCurrentUser` sends GET `/auth/me` with `credentials: 'include'`, so the httpOnly `authToken` cookie is attached; a 401 is treated as not signed in.",
+    "previous": 8,
+    "relation": "HTTP GET",
+    "certainty": "certain",
+    "edge": "calls: api.getCurrentUser"
+   },
+   {
+    "id": 10,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 242,
+    "end_line": 258,
+    "explanation": "`GetCurrentUser` (mapped to GET /auth/me with RequireAuthorization, L465-466) reads the user id claim and loads the user from the database, returning the current user document.",
+    "previous": 9,
+    "relation": "handled by",
+    "certainty": "certain",
+    "edge": "sends a request to: GET /api/auth/me"
+   },
+   {
+    "id": 11,
+    "layer": "service",
+    "path": "api/Authentication/TempoJwtBearerEvents.cs",
+    "start_line": 18,
+    "end_line": 60,
+    "explanation": "The JWT bearer events read the token from the `authToken` cookie and, after validation, compare the `sess_ver` claim with the user's current SessionVersion; a mismatch or missing user fails the request with 401 (OnChallenge).",
+    "previous": 10,
+    "relation": "authenticates via",
+    "certainty": "read",
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'validate JWT token session version sess_ver claim check on each request and remember_me cookie reading'",
+   "search 'AuthContext useEffect getCurrentUser on app start and login page redirect'",
+   "read api/Authentication/TempoJwtBearerEvents.cs:L14-69"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'validate JWT token session version sess_ver claim check on each request and remember_me cookie reading'",
+     "search 'AuthContext useEffect getCurrentUser on app start and login page redirect'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 865,
+     "cache_write_tokens": 16317,
+     "cache_read_tokens": 2167
+    },
+    "expected_tokens": 25452,
+    "cost_usd": 0.0024941950000000003,
+    "seconds": 4.3544872000020405
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read"
+    ],
+    "looked": [
+     "read api/Authentication/TempoJwtBearerEvents.cs:L14-69"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 230,
+     "cache_write_tokens": 2919,
+     "cache_read_tokens": 18484
+    },
+    "expected_tokens": 22303,
+    "cost_usd": 0.000665115,
+    "seconds": 1.5046003999996174
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 3291,
+     "cache_write_tokens": 1125,
+     "cache_read_tokens": 21403
+    },
+    "expected_tokens": 22801,
+    "cost_usd": 0.002000555,
+    "seconds": 11.629044699999213
+   },
+   {
+    "number": 4,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 280,
+     "cache_write_tokens": 3884,
+     "cache_read_tokens": 22528
+    },
+    "expected_tokens": 26723,
+    "cost_usd": 0.00085118,
+    "seconds": 1.7906571000021358
+   }
+  ],
+  "cost_usd": 0.0060110450000000005,
+  "seconds": 21.63870179999867,
+  "embedded_tokens": 27,
+  "context": [
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    154,
+    216
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    218,
+    237
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    556
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1649
+   ],
+   [
+    "api/Services/JwtService.cs",
+    10,
+    30
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    24
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    183
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/JwtServiceTests.cs",
+    210,
+    221
+   ],
+   [
+    "api/Authentication/TempoJwtClaimTypes.cs",
+    3,
+    11
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/app/settings/page.tsx",
+    640,
+    709
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    85,
+    105
+   ],
+   [
+    "api/Migrations/20261115181648_EnforceSingletonRows.cs",
+    7,
+    14
+   ],
+   [
+    "docs/developers/api-reference.md",
+    21,
+    31
+   ],
+   [
+    "docs/deployment/security.md",
+    40,
+    45
+   ],
+   [
+    "docs/getting-started/configuration.md",
+    40,
+    51
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    5,
+    9
+   ],
+   [
+    "docs/deployment/reverse-proxy.md",
+    109,
+    114
+   ]
+  ],
+  "seen": [
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    85,
+    105
+   ],
+   [
+    "api/Authentication/TempoJwtBearerEvents.cs",
+    14,
+    69
+   ],
+   [
+    "api/Authentication/TempoJwtClaimTypes.cs",
+    3,
+    11
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    154,
+    216
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    218,
+    237
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    556
+   ],
+   [
+    "api/Migrations/20261115181648_EnforceSingletonRows.cs",
+    7,
+    14
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "api/Program.cs",
+    108,
+    113
+   ],
+   [
+    "api/Services/JwtService.cs",
+    10,
+    30
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/JwtServiceTests.cs",
+    210,
+    221
+   ],
+   [
+    "api/appsettings.json",
+    22,
+    27
+   ],
+   [
+    "docs/deployment/reverse-proxy.md",
+    109,
+    114
+   ],
+   [
+    "docs/deployment/security.md",
+    40,
+    45
+   ],
+   [
+    "docs/developers/api-reference.md",
+    21,
+    31
+   ],
+   [
+    "docs/getting-started/configuration.md",
+    40,
+    51
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    5,
+    9
+   ],
+   [
+    "docs/openapi.json",
+    37,
+    42
+   ],
+   [
+    "docs/openapi.json",
+    101,
+    106
+   ],
+   [
+    "docs/openapi.json",
+    2870,
+    2875
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    183
+   ],
+   [
+    "frontend/app/page.tsx",
+    1,
+    5
+   ],
+   [
+    "frontend/app/page.tsx",
+    7,
+    12
+   ],
+   [
+    "frontend/app/settings/page.tsx",
+    640,
+    709
+   ],
+   [
+    "frontend/components/AuthGuard.tsx",
+    1,
+    5
+   ],
+   [
+    "frontend/components/AuthGuard.tsx",
+    7,
+    12
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    1,
+    5
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    24
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1649
+   ]
+  ]
+ }
+]

@@ -31,7 +31,7 @@ DONE = ("finish", {"summary": "It is stored."})
 
 def link(start, previous=None, path="a.sql"):
     given = {"layer": "data", "path": path, "start": start, "end": start, "explanation": "A row."}
-    return ("add_link", given | ({"previous": previous} if previous else {}))
+    return ("add_link", given | {"previous": previous or 0})
 
 
 @pytest.fixture

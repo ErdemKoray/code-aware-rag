@@ -95,6 +95,19 @@ class Edges:
                     found.append(Relation(_MAY_CALL, Certainty.POSSIBLE, edge.symbol.id, written))
         return sorted(found, key=lambda relation: relation.certainty is not Certainty.CERTAIN)
 
+    def onward(self, symbol: int) -> list[Relation]:
+        """What a definition leads on to in the code of the repository, without its tests."""
+        found = [one for one in self._resolved(symbol, "out") if one.other is not None]
+        tests = {
+            row[0]
+            for row in self._db.execute(
+                "SELECT s.id FROM symbols s JOIN files f ON f.id = s.file_id WHERE f.is_test"
+                f" AND s.id IN ({', '.join('?' * len(found))})",
+                [one.other for one in found],
+            )
+        }
+        return [one for one in found if one.other not in tests]
+
     def _resolved(self, symbol: int, direction: Direction) -> list[Relation]:
         found: dict[Relation, None] = {}
         for kind, certain, source, target, text, rest in _EDGES:

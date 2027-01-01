@@ -55,7 +55,7 @@ RUBY = {
 
 def step(path, start, end, layer, previous=None):
     given = {"path": path, "start": start, "end": end, "layer": layer, "explanation": "A step."}
-    return ("add_link", given | ({"previous": previous} if previous else {}))
+    return ("add_link", given | {"previous": previous or 0})
 
 
 def read(path):
