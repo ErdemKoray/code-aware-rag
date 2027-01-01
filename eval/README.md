@@ -1052,6 +1052,15 @@ filled with the first 5 results, then at least one piece of the chain for each l
 - The 45 contexts with `names` must again be byte for byte the same, and the table of what the front end reaches is given before and after.
 - **The walk starts from every piece of a screen that the search found** among the first 10 results, not from the first one only.
 
+**Round 1 passed** (`reports/eval/chain/round-1.json`): 25 of 45 full chains, 15 gained and none lost. The control, measured after it, has 20.
+
+**Round 2, written before it is measured.** Reading the contexts of `t01` showed that the code did not do what is written above: the limit of 12 chunks was applied before "at least one piece of the chain for each layer", so a layer
+could be cut off as a whole. That is so for 4 questions (`t01`, `t13`, `o04`, `b05`; counted without looking at a required place). Round 2 corrects that and nothing else: the best piece of each layer is counted first.
+
+- *Passes the rule:* this version is used, also when its numbers are lower than those of round 1, because it is the one that was described.
+- *Does not pass:* the code goes back to round 1, which passed, and the difference from the description is written down.
+- No third round follows. The control is not measured again.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

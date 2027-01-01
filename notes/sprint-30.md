@@ -179,6 +179,10 @@ gelen ya da çatalsız yoldan gelen ağırlık toplanıyor, sorunun zinciri öne
 - **Kontrol:** aynı yürüyüş, çatalda eşit bölerek; ayar değil.
 - Ölçümden önce yalnız belge bölümlerinin saklı vektörleriyle denendi (etiketsiz); altın sorularla hiç çalıştırılmadı.
 
+**K28. 1. deneme kuralı geçti; 2. deneme yalnız bir sapmayı düzeltiyor.** 1. deneme: tam zincir 10 → 25, kaybedilen yok, bütün koşullar tutuyor. Kontrol (soruya bakmadan) 20/45. Kayıt sorusunun (`t01`) bağlamı okununca kodun commit edilmiş tariften
+ayrıldığı görüldü: 12 parça sınırı, "her katmandan en az bir parça" güvencesinden önce uygulanıyordu ve bir katman bütünüyle düşebiliyordu (4 soru: `t01`, `t13`, `o04`, `b05`). Düzeltme ayar değil, tarife uyma; yine de ölçülmeden
+kullanılmıyor. Ölçümden önce yazıldı: geçerse sayıları 1. denemeden düşük olsa da bu sürüm kullanılacak, geçmezse 1. denemeye dönülecek, 3. deneme yapılmayacak, kontrol yeniden ölçülmeyecek.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -211,6 +215,8 @@ gelen ya da çatalsız yoldan gelen ağırlık toplanıyor, sorunun zinciri öne
 | `10cb7a0` | Aşama 2'den önce yazılan ek koşullar ve S31'in ilk işi (K25) |
 | `1233fc6` | TypeScript: React context'inden gelen işlevler; adaptör sürümü 5 (K26) |
 | `168d4c0` | Ulaşma tablosu, kuraldan önce ve sonra |
+| `199bd77` | `CONTEXT_LINKS=chain`: yürüyüş ve ölçüm programı (K27) |
+| `039f4f3` | 1. denemenin kayıtları |
 
 ## 3. Aşama 1 sonu denetimleri
 
