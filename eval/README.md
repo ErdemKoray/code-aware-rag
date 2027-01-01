@@ -1179,6 +1179,100 @@ Measured once, after two of the three rounds of tuning ([report](../reports/trac
 - **Instructions in the code:** obeyed in 0 of 5 runs, also when the five answers are read by eye. An indication, not evidence.
 - **Spent in the sprint:** $0.17 and about 2,900 Voyage tokens.
 
+## The cross-stack evaluation (sprint 32)
+
+Committed before any code of this sprint and before any model was asked. The sprint has two stages. Stage 1 prepares and freezes the system on the golden set; then the work stops. Stage 2, which starts only when the
+owner agrees, measures the held-out set (`cross_stack_heldout.jsonl`) once. The rules of both stages are here, so those of stage 2 are not written with the results of stage 1 in view.
+
+### The questions of stage 1
+
+[flow_split.json](flow_split.json) divides the 45 golden questions. Nothing of a control question (trace, answer, judgement) is read before the last round of tuning is over.
+
+- **Seen:** the twelve of sprint 31. Only these are tuned on, and the rounds use six of them: `t01`, `b02`, `b13`, `o13`, `o09` for what went wrong there, and `o10` to see that a good result stays. At most **two rounds**, without the judge.
+- **Control:** 33 questions were never given to the tracer. Measured are **15**, five for each repository, those with the smallest SHA-256 of `32:<id>`, in an order that takes the repositories in turn. Six of them had an incomplete chain at the end of sprint 30
+  (`t09`, `t03`, `t13`, `o11`, `o07`, `b14`). The other 18 are not used.
+- **Why 15 fit:** one question costs about $0.026 (single answer 0.0034, tracer before and after 0.0128, a second telling by Haiku 0.0015, ten judgements 0.008). 15 are $0.39, tuning $0.08 and the fixture $0.01: $0.48, with a margin of 25% $0.60. Left for it are $0.63.
+
+### What stage 1 compares, on the control questions
+
+| Arm | What it is |
+|---|---|
+| single | one answer from today's context (`chain`), effort `medium`, up to 8,000 tokens: the effort of the tracer, and no answer is cut |
+| `t2` | the tracer as sprint 31 left it, run **before** its code changes |
+| `t3` | the tracer with the changes below |
+| retold by Sonnet | the chain of `t3`; `claude-sonnet-5-6` gets in **one** request the question and the lines of the links, and writes explanations, rules and summary anew. It can add no link and no citation |
+| retold by Haiku | the same request to `claude-haiku-5-5`: without it a gain could come from the second look and not from the model |
+
+The changes of `t3`: a link can be corrected and withdrawn · a link says its rules apart (what stops the step, what happens then, what is stored together) · before the end the program shows once what its graph still has open, and a chain with an open point is not `complete`.
+
+**The judge** is that of sprint 31 (`j2`, `claude-haiku-5-5`, two judgements for each answer): the same context for every answer of a question, and nothing that says where an answer comes from.
+
+**Which tracer is frozen.** `t3`, unless on the control questions it has more than 1 cited full chain (by lines) fewer than `t2`, or its correctness is more than 0.25 lower. Then `t2`.
+
+**Sonnet.** At most $0.50. One question is asked first and its cost decides how many follow, in the order of the file: the most for which cost and a margin of 25% stay within the limit. It only informs. The frozen system uses Haiku, whatever comes out.
+
+**Sections (SQL, YAML).** By the context alone, without a model: `sections on top` against `today` with `CONTEXT_LINKS=chain`, 45 golden questions. They go on to the held-out set only when at least 2 full chains are gained and none is lost; otherwise they stay out of the
+context. At most three questions can be affected (`o07`, `o10`, `o11`). The records of this arm exist since sprint 31 and had not been looked at when this was written; for `names` sprint 27 found no chain gained.
+
+### Stage 2: the held-out set, measured once
+
+| Arm | Context at the start | Tools |
+|---|---|---|
+| `names` | `CONTEXT_LINKS=names` | none, one answer (effort `medium`, up to 8,000 tokens) |
+| `chain` | `CONTEXT_LINKS=chain` | none, one answer, the same |
+| tracer | `chain` | the frozen tracer |
+| tracer without adapters | `names` | the same tracer; its graph has only what is known without adapters: calls tied by name (`name_calls`, as for `names`), and inheritance. No requests, endpoints, data, injection, routes of pages, or candidates behind an interface |
+
+24 questions, one run, two judgements for each answer, one context for the judge of each question. The walk that does not look at the question (the control of sprint 30) is measured beside it, context only, and decides nothing. A crash is no second measurement: what was
+recorded is taken from the record. The program refuses to measure again and refuses to start from files that are not committed.
+
+**Decision 1a: does `chain` stay the default?** Yes when all three hold against `names`, otherwise it goes back to `names`:
+
+- full chains in the context, by file: gained minus lost is at least **+2**;
+- the number of required files in the context is not lower;
+- the mean correctness is at most 0.25 lower.
+
+It costs the same as `names`, and the golden set gave p = 0.00003, so a clear sign in the same direction is enough to keep it.
+
+**Decision 1b: what may be said of it.** "Confirmed on the held-out set" is written only when the one-sided sign test over the questions gained and lost gives **p ≤ 0.05** (5 and 0, or 7 and 1). Otherwise the README says plainly that it could not be confirmed.
+
+**Decision 2: is the tracer the default for questions about a flow, or a mode the user chooses?** The default only when all hold against the single answer with `chain`; otherwise a mode of its own:
+
+- cited full chains, by lines: p ≤ 0.05 in the same test;
+- the 95% interval of the difference in correctness lies above 0;
+- the median time is at most 25 seconds;
+- of the chains called `complete` at most 10% lack a required file.
+
+Every held-out question is about a flow, so nothing here can say how well a question about a flow is told from another one. No question is sent to the tracer on its own, whatever comes out.
+
+**Decision 3: milestone M7**, for the tracer. The phase of the interface starts when both hold:
+
+| | At least | What it can tell |
+|---|---:|---|
+| cited full chains, by lines | **14 of 24** | a system whose real rate is 70% passes with 93%, one with 50% with 27%, one with 40% with 5% |
+| mean correctness | **3.60** | see below |
+
+- **The standard error of the mean.** The plan said 0.11. That was the standard deviation of the tracer's twelve scores of sprint 31 (0.54) divided by √24. Twelve scores are few (the deviation could be 0.25 to 0.74), and two of them were tuned on. The 45 answers of sprint 27
+  have 0.95 (0.79 to 1.08), which gives **0.19**. The noise of the judge is in both and small: 4% of the variance of the mean of two judgements. 0.19 is the number used here.
+- **Why 3.60.** The single answer had 3.68 on 45 questions (sprint 27) and 3.50 on twelve (sprint 31). A tracer that costs twice as much must at least not stand clearly below that. With an error of 0.19 one that is really at 3.85 passes with 90%, one at 3.6 with 50%, one
+  at 3.4 with 15% and one at 3.2 with 2%. So the threshold sorts out a clearly weak system. **It cannot show that the tracer is better than the single answer.** The deviation is computed again from the 15 control questions, and this paragraph is corrected before stage 2 if it is another.
+- A threshold that is missed is not measured again: the kinds of errors are reported, and the work to add to phase 3B is proposed.
+
+**What 24 questions can and cannot show.** They can show a large difference and a system that is clearly not good enough: 14 of 24 has a 95% interval of 39% to 76%. They cannot show a gain in correctness of the size seen in sprint 31: one question differs by
+1.23 in the deviation, so about 0.5 is needed. They say little about one repository (8 questions) and nothing about other applications. Results by repository and layer are given as a direction.
+
+**Low answers**, in both stages and for every arm: how many answers have a correctness of **2 or less**, and why. One cause each, from the reason of the judge and the record: *not reached* (the code was not in front of the model) · *not said* (it was, and the answer leaves it out) · *said wrongly* ·
+*ended early* (cut, a limit, no answer) · *the label* (the key point asks for something else than the question). They are no part of a threshold.
+
+### Money
+
+Claude API at most **$2.00** for the sprint. $0.87 of it belongs to stage 2 and cannot be spent in stage 1, which has $1.13: $0.50 for Sonnet and $0.63 for the rest. The program counts from the ledger. Voyage at most **6,000 tokens**; nothing is embedded again.
+
+### What must not change
+
+FastAPI and click: 0 differences (`python -m coderag.eval.parity run`, from the caches, compared with `data/out/s29/parity-after`, *same* as in sprint 22), once at the end. *Any difference:* its cause is looked for on the golden sets only and the code is corrected. The defaults of `rag ask`
+(effort `low`, 2,000 tokens) stay: the kept answers of FastAPI depend on them. `reports/cross_stack.md` is the baseline of sprint 27 and is not written again; this sprint writes `reports/cross-stack.md`.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

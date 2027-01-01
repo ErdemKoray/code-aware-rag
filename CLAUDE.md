@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S31 — Agentic tracer**. Sprint notes live in `notes/`.
+Current sprint: **S32 — Cross-stack evaluation (M7)**. Sprint notes live in `notes/`.
 Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Phase 3 principles
