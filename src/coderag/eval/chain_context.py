@@ -110,7 +110,7 @@ def _conditions(names: Records, arms: Mapping[str, Records]) -> str:
     for arm in arms.values():
         gained, lost = compared(names, arm)
         p = sign_test(len(gained), len(lost))
-        text = f"+{len(gained)} −{len(lost)}, p = {p:.4f}"
+        text = f"+{len(gained)} −{len(lost)}, p = {p:.5f}"
         marks.append(text if p <= BOUND else f"**{text}**")
     rows.insert(1, ["1b. sign test", f"p ≤ {BOUND:.4f}", "", *marks])
     rows.append(
@@ -166,7 +166,7 @@ def _against_control(arms: Mapping[str, Records]) -> str:
         p = sign_test(len(gained), len(lost))
         lines.append(
             f"- `{name}` against the control: full chains gained {', '.join(gained) or 'none'}; "
-            f"lost {', '.join(lost) or 'none'} (p = {p:.4f})."
+            f"lost {', '.join(lost) or 'none'} (p = {p:.5f})."
         )
     return "\n".join(lines) or "The control is not measured yet."
 

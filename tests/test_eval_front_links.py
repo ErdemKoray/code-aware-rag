@@ -2,7 +2,6 @@
 
 import pytest
 
-from coderag.config import Settings
 from coderag.eval.cross_stack import Layer
 from coderag.eval.cross_stack_report import load_contexts
 from coderag.eval.cross_stack_run import ArmRecord, ContextRecord, PlaceFound
@@ -79,10 +78,10 @@ def test_the_report_says_what_came_and_what_went():
     assert "The rule gives `CONTEXT_LINKS=resolved`" in text
 
 
-def test_the_committed_records_keep_the_baseline_and_give_the_default(monkeypatch):
-    monkeypatch.delenv("CONTEXT_LINKS", raising=False)
+def test_the_committed_records_keep_the_baseline_and_no_arm_passes():
+    # The default is no longer decided here but by the rule of sprint 30 (test_eval_chain_context).
     arms = {name: load_contexts(RECORDS / f"{name}.json") for name in LINKS}
 
     assert (RECORDS / "names.json").read_text("utf-8") == BASELINE.read_text("utf-8")
     assert render(arms) == REPORT.read_text(encoding="utf-8")
-    assert Settings(_env_file=None).context_links == winner(arms) == "names"
+    assert winner(arms) == "names"

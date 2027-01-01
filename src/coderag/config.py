@@ -127,13 +127,14 @@ class Settings(BaseSettings):
     # budget has left; 0 or a value up to CONTEXT_SEED_RESULTS adds nothing. On by the rule of the
     # held-out evaluation of sprint 19 (reports/heldout.md).
     context_fill_results: int = Field(default=50, ge=0)
-    # Which calls the graph follows from the TypeScript and JavaScript of a repository (sprint 28):
-    # "names" (tied by name alone, as before there was an adapter), "resolved" (what the adapter
-    # tied through imports, objects and hooks) or "requests" (the same, with functions that send
-    # a request and hooks first). Decided by the rule of sprint 28 in eval/README.md. "chain"
-    # (sprint 30) adds no neighbours but follows the chain of the question, from the screen to the
-    # data, where the graph has calls of a front end; elsewhere it is "names".
-    context_links: Literal["names", "resolved", "requests", "chain"] = "names"
+    # Which links the context follows in a repository with a front end. "chain" adds no neighbours
+    # but follows the chain of the question, from the screen to the data, where the graph has calls
+    # of a front end; elsewhere it is "names". The default by the rule of sprint 30 in
+    # eval/README.md, until sprint 32 confirms it on the held-out set. The others add neighbours
+    # (sprint 28): "names" follows calls tied by name alone, as before there was an adapter,
+    # "resolved" what the adapter tied through imports, objects and hooks, "requests" the same
+    # with functions that send a request and hooks first.
+    context_links: Literal["names", "resolved", "requests", "chain"] = "chain"
     # Documentation in the context of a question (sprint 23): how it enters when the request does
     # not say (context/docs.py). "extra" (on top of the code) was chosen on the golden sets and
     # held the rule for answers in eval/README.md. The margin is that of "gate": how much nearer
