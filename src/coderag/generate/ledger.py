@@ -31,12 +31,20 @@ class LedgerError(GenerationError):
     """The database of the ledger cannot be used, so no money may be spent."""
 
 
-def _sum(connection: Connection, purpose: Purpose | None, state: str, window: Window) -> float:
+def _sum(
+    connection: Connection,
+    purpose: Purpose | None,
+    state: str,
+    window: Window,
+    model: str | None = None,
+) -> float:
     query = select(func.coalesce(func.sum(spend.c.amount_usd), 0.0)).where(
         spend.c.state == state, spend.c.time >= window[0], spend.c.time < window[1]
     )
     if purpose is not None:
         query = query.where(spend.c.purpose == purpose)
+    if model is not None:
+        query = query.where(spend.c.model == model)
     return float(connection.scalar(query) or 0.0)
 
 
@@ -63,9 +71,14 @@ class Ledger:
                 "check DATABASE_URL, and run `rag db upgrade` for a PostgreSQL database"
             ) from error
 
-    def paid_usd(self, purpose: Purpose | None = None, window: Window = ALL_TIME) -> float:
+    def paid_usd(
+        self,
+        purpose: Purpose | None = None,
+        window: Window = ALL_TIME,
+        model: str | None = None,
+    ) -> float:
         with self._transaction() as connection:
-            return _sum(connection, purpose, "paid", window)
+            return _sum(connection, purpose, "paid", window, model)
 
     def reserve(
         self,
