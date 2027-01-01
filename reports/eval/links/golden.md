@@ -2,7 +2,7 @@
 
 Made by `python -m coderag.eval.links`; what is labelled and how it is compared is in [eval/README.md](../../../eval/README.md). The repositories of the golden set. The linker was written with them in sight; the labels name the endpoint of every call the extractor gave, and come from sessions that did not see the linker.
 
-Extractors and linker as of `f1cadc9`.
+Extractors and linker as of `ef55c7f`.
 
 ## Links from a call to its endpoint
 

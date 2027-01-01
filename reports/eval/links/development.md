@@ -2,7 +2,7 @@
 
 Made by `python -m coderag.eval.links`; what is labelled and how it is compared is in [eval/README.md](../../../eval/README.md). The extractors were written with these labels in sight: the numbers say that nothing is broken, not how good they are.
 
-Extractors and linker as of `f1cadc9`.
+Extractors and linker as of `ef55c7f`.
 
 ## Endpoints of FastAPI with their whole path
 
