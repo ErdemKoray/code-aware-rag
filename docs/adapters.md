@@ -152,10 +152,11 @@ A name as written, and where it leads.
 | `resolution` | `None` until linked, then one of the list in [Resolution](#confidence-and-resolution) |
 | `target` | the id of a symbol; only, and always, when `resolution` is `symbol` |
 | `external` | the full name of something outside the repository: `fastapi.Depends` |
-| `candidates`, `through` | since 1.3: ids of other definitions that can be meant, and how they were found: `di`, `implementation`, `mediator`, `overload`, `either` |
+| `candidates`, `through` | since 1.3: ids of other definitions that can be meant, and how they were found: `di`, `implementation`, `mediator`, `overload`, `either`, and since 1.4 `provider` |
 
 A call of an interface leads to the method the interface declares (`target`), which is certain; the methods of the
-classes behind it are its `candidates`, all of them when there are several.
+classes behind it are its `candidates`, all of them when there are several. What several Providers of a React context give
+are candidates without a `target`: nothing in the code says which of them it is.
 
 ### Symbol
 
@@ -475,7 +476,11 @@ through the project. Nothing is run.
 - **What is not known stays open.** The first value of a state (`const [id, setId] = useState("")`) says nothing of the later ones, and `id ?? ""` is the id. Only an address or the default of a
   setting stands in for something unknown.
 - **A wrapper has no path:** the call in it is `open` with the reason `parameter`, and each call of the wrapper is a record of its own.
-- **Not followed:** functions out of a React context, functions that ask and are handed in as a property or a parameter (`onSave`; ``(ask, id) => ask(`/users/${id}`)``), RTK Query,
+- **A function out of a React context** leads to what the Provider gives: `createContext`, `<X.Provider value={...}>` (or `<X value={...}>`), `useContext(X)` or `use(X)`, in any file and through hooks around them, of React or Preact.
+  A function that is written inside the component of the Provider has no symbol of its own, so the call leads to that component. With several Providers all are `candidates` (`through` is `provider`), also when what one of them gives is not
+  known. Providers of tests and mocks are none for other code; without a Provider the value of `createContext(...)` counts. Only names are tied this way: the calls to an API are read as if the rule did not exist, so the base address of a client that comes out of a context stays unknown.
+  Not followed: a context that a function makes, `Consumer`, `contextType`, and contexts of other libraries.
+- **Not followed:** functions that ask and are handed in as a property or a parameter (`onSave`; ``(ask, id) => ask(`/users/${id}`)``), RTK Query,
   `EventSource` and `WebSocket`, addresses that a library puts together. A variable has the value it is given last, wherever it is used.
 - **Not read:** files the scan leaves out, so the calls of a generated client (`sdk.gen.ts`) are missing.
 

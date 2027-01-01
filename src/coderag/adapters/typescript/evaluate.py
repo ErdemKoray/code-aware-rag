@@ -70,6 +70,22 @@ class OfType:
 
 
 @dataclass(frozen=True, slots=True)
+class Shared:
+    """A context of React, by the name it is made under at the top of a file. What a component
+    reads out of it is not followed here: who provides it, the linker knows."""
+
+    path: str = ""  # both empty until the name is known
+    name: str = ""
+    provides: bool = False  # its `Provider`, and not the context itself
+    read: tuple[str, ...] | None = None  # by `useContext`: all of it (), or `login` of it
+
+    def member(self, name: str) -> "Shared | None":
+        if self.read is not None:
+            return replace(self, read=(*self.read, name))
+        return replace(self, provides=True) if name == "Provider" and not self.provides else None
+
+
+@dataclass(frozen=True, slots=True)
 class Var:
     """Something unknown. `why` is one of the words of `Ref.resolution`, or "environment"."""
 
@@ -78,6 +94,7 @@ class Var:
     given_to: Place | None = None  # the function that gets it as a parameter
     package: str | None = None  # where it comes from, when that is another package
     of_type: OfType | None = None
+    shared: Shared | None = None  # a context of React, or what is read out of one
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +260,8 @@ _GIVES_FIRST = frozenset(  # what these make of a function or an object is that 
     "await".split()
 )
 _GIVES_RESULT = frozenset({"useMemo", "lazy", "dynamic"})  # and what these make, what it returns
+_REACT = frozenset({"react", "preact", "preact/compat", "preact/hooks"})
+_READS_CONTEXT = frozenset({"useContext", "use"})
 GLOBALS = frozenset(
     "fetch console window document globalThis self global process navigator location history "
     "localStorage sessionStorage setTimeout clearTimeout setInterval clearInterval queueMicrotask "
@@ -261,6 +280,13 @@ GLOBALS = frozenset(
 def _begins_part(made: Sequence[str | Var | Edge]) -> bool:
     """Whether a part of a path is still to come: nobody means `/users/${id}` without the id."""
     return bool(made) and isinstance(made[-1], str) and made[-1].endswith("/")
+
+
+def _by_name(made: Value, path: str, name: str) -> Value:
+    """A context of React is known by the name it gets where it is made."""
+    if isinstance(made, Var) and made.shared == Shared():
+        return replace(made, shared=Shared(path, name))
+    return made
 
 
 def _is_state(expr: Expr) -> bool:
@@ -382,14 +408,15 @@ class Evaluator:
 
     def _of_module(self, name: str, path: str) -> Value:
         """A name at the top of a file: the same wherever it is used, so it is kept."""
+        written = self.notes[path].scopes[0].values[name]
         if self._in_browser:  # what is kept was found without knowing that
-            return self.value(self.notes[path].scopes[0].values[name], Context(path))
+            return _by_name(self.value(written, Context(path)), path, name)
         key = (path, name)
         if key not in self._known:
             decided, seen = self._decided, self.seen
             self.seen = set()
             depth, steps = self._depth, self._steps
-            made = self.value(self.notes[path].scopes[0].values[name], Context(path))
+            made = _by_name(self.value(written, Context(path)), path, name)
             whole = depth < _MAX_DEPTH // 2 and self._steps < _MAX_STEPS
             found = frozenset(self.seen)
             self.seen = seen | found
@@ -423,7 +450,7 @@ class Evaluator:
             if isinstance(value, Name) and name == "default":
                 made = self.name(value.name, Context(path))
             else:
-                made = self.value(value, Context(path))
+                made = _by_name(self.value(value, Context(path)), path, name)
             return made
         for module in notes.stars if name != "default" else ():
             target = self.modules.of(path, module).path
@@ -645,7 +672,8 @@ class Evaluator:
                     if not isinstance(found, Null):
                         return found
                 elif isinstance(spread, Var) and open_ is None:
-                    open_ = replace(spread, name=f"{SPREAD}{spread.name}.{name}")
+                    shared = spread.shared.member(name) if spread.shared else None
+                    open_ = replace(spread, name=f"{SPREAD}{spread.name}.{name}", shared=shared)
         return open_ if open_ is not None else NULL
 
     def member(self, of: Value, name: str) -> Value:  # noqa: PLR0911
@@ -685,7 +713,8 @@ class Evaluator:
                 why = of.why if of.why in ("environment", "local", "import") else "instance"
                 typed = of.of_type if of.of_type and of.of_type.member is None else None
                 asked = replace(typed, member=name) if typed is not None else None
-                return Var(f"{of.name}.{name}", why, of.given_to, package, asked)
+                shared = of.shared.member(name) if of.shared else None
+                return Var(f"{of.name}.{name}", why, of.given_to, package, asked, shared)
             case Fn() if name in ("bind", "call", "apply"):
                 return of
             case Null():
@@ -758,9 +787,14 @@ class Evaluator:
                 return self.member(of, key)
         if isinstance(of, Client):  # api[method]("/users")
             return Verb(of, "")
-        if isinstance(of, Var):
-            return replace(of, name=f"{of.name}[]")
+        if isinstance(of, Var):  # `const [state, dispatch] = useContext(Store)`
+            shared = of.shared.member(key) if of.shared and key else None
+            return replace(of, name=f"{of.name}[]", shared=shared)
         return Var("item", "other")
+
+    def part(self, of: Value, name: str) -> Value:
+        """`login` of an object, `1` of a list."""
+        return self._item(of, Str((name,)))
 
     # --- calls -----------------------------------------------------------------------------------
 
@@ -812,10 +846,26 @@ class Evaluator:
                     return Str((Var(shown),))
                 if name == "caches.open":
                     return Var("cache", "chained")
-                return Var(f"{last}()", "chained", None, package or None)
+                shared = self._context(last, first, context) if package in _REACT else None
+                return Var(f"{last}()", "chained", None, package or None, shared=shared)
             case Var():
                 return Var(f"{called.name}()", "chained", None, called.package)
         return Var("call", "chained")
+
+    def _context(self, function: str, given: Expr, context: Context) -> Shared | None:
+        """What `createContext()` makes, and what `useContext(X)` reads."""
+        if function == "createContext":
+            return Shared()
+        if function not in _READS_CONTEXT:
+            return None
+        state = (self.seen, self._asked, self._decided)  # only its name matters: nothing is taken
+        self.seen, self._asked = set(), dict(self._asked)
+        of = self.value(given, context)
+        self.seen, self._asked, self._decided = state
+        shared = of.shared if isinstance(of, Var) else None
+        if shared is None or not shared.path or shared.provides or shared.read is not None:
+            return None
+        return replace(shared, read=())
 
     def _base(self, config: Value, key: str, other: Value | None) -> Value | None:
         """The address the options of a client say."""

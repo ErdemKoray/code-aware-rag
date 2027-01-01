@@ -508,6 +508,272 @@ def test_a_request_goes_through_a_field_with_the_type_of_a_class():
     assert (4, "GET", "/api/users", None) in calls(files)
 
 
+# --- contexts of React ----------------------------------------------------------------------------
+
+CONTEXTS = {
+    # The context, its Provider, the hook and the component, each in a file of its own.
+    "auth/context.ts": """
+import { createContext } from "react";
+import type { Auth } from "./types";
+export const AuthContext = createContext<Auth | undefined>(undefined);
+""",
+    "auth/provider.tsx": """
+import { useCallback, useMemo, useState } from "react";
+import { api } from "../api";
+import { AuthContext } from "./context";
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const login = async (name) => { setUser(await api.login(name)); };
+  const logout = useCallback(async () => { await api.logout(); }, []);
+  const value: Auth = { user, login, logout, refresh: api.refresh, setUser };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+""",
+    "auth/use-auth.ts": """
+import { useContext } from "react";
+import { AuthContext } from "./context";
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}
+export const useSession = () => ({ ...useAuth(), extra: true });
+""",
+    "api.ts": """
+export const api = {
+  login: (name) => fetch("/api/login", { method: "POST" }),
+  logout: () => fetch("/api/logout", { method: "POST" }),
+  refresh: () => fetch("/api/me"),
+};
+""",
+    "login.tsx": """
+import React, { use } from "react";
+import { AuthContext } from "./auth/context";
+import { useAuth, useSession } from "./auth/use-auth";
+export function Login() {
+  const { login, refresh: again, setUser, nothing } = useAuth();
+  const auth = useAuth();
+  const { logout } = React.useContext(AuthContext)!;
+  const session = useSession();
+  const inner = use(AuthContext);
+  const submit = async () => {
+    await login("a");
+    again();
+    setUser(null);
+    nothing();
+    auth.logout();
+    logout();
+    session.login("b");
+    inner.refresh();
+  };
+  return <form onSubmit={submit} />;
+}
+""",
+}
+
+
+def refs_of(files, owner):
+    """{name: (where it leads, candidates, how they were found)} of what one symbol uses."""
+    return {
+        r.ref.name: (r.ref.target or r.ref.external or r.ref.resolution, *r.ref.candidates)
+        for r in linked(files).references
+        if r.owner == owner
+    }
+
+
+def test_a_call_of_a_context_leads_to_what_its_provider_gives():
+    found = refs_of(CONTEXTS, "login.tsx::Login")
+    provider = "auth/provider.tsx::AuthProvider"
+
+    # Functions written inside the component of the Provider are part of it.
+    for name in ("login", "auth.logout", "logout", "session.login"):
+        assert found[name] == (provider,), name
+    # One that is only handed on is found where it is defined.
+    assert found["again"] == found["inner.refresh"] == ("api.ts::api.refresh",)
+    assert found["useAuth"] == ("auth/use-auth.ts::useAuth",)
+    # What is no function of the project, or not in the context, stays open.
+    assert found["setUser"] == found["nothing"] == ("instance",)
+
+
+PROVIDERS = {
+    "store.tsx": """
+import { createContext, useContext, useReducer } from "react";
+import { save as toServer } from "./server";
+const Store = createContext(null);
+const Other = createContext({ save: toServer });
+const Inner = createContext(null);
+export const StoreProvider = Store.Provider;
+export const useStore = () => useContext(Store);
+export const useOther = () => useContext(Other);
+export const useInner = () => useContext(Inner);
+""",
+    "server.ts": "export function save() {}\nexport function open() {}\n",
+    "one.tsx": """
+import { StoreProvider } from "./store";
+export function One() {
+  const save = () => {};
+  return <StoreProvider value={{ save, same: shared, pair: [save] }} />;
+}
+export function shared() {}
+""",
+    "two.tsx": """
+import { shared } from "./one";
+import { open, save } from "./server";
+import { Store, StoreProvider } from "./store";
+export const Two = ({ given }) => (
+  <StoreProvider value={{ save, same: shared, open, given }} />
+);
+""",
+    "page.tsx": """
+import { useInner, useOther, useStore } from "./store";
+export function Page() {
+  const { save, same, open, given } = useStore();
+  const other = useOther();
+  const { deep } = useInner();
+  save(); same(); open(); given(); other.save(); deep();
+}
+""",
+}
+
+
+def test_what_several_providers_give_are_all_candidates():
+    found = refs_of(PROVIDERS, "page.tsx::Page")
+
+    assert found["save"] == ("instance", "one.tsx::One", "server.ts::save")
+    assert found["same"] == ("one.tsx::shared",)  # both give the same
+    assert found["open"] == ("instance", "server.ts::open")  # the other one does not give it
+    assert found["given"] == ("instance",)
+    assert found["other.save"] == ("server.ts::save",)  # no Provider: what it is made with
+    refs = {r.ref.name: r.ref for r in linked(PROVIDERS).references if r.owner == "page.tsx::Page"}
+    assert refs["save"].through == refs["open"].through == "provider"
+    assert refs["same"].through is None
+
+
+def test_a_context_can_hold_a_list_a_function_or_what_another_context_gives():
+    files = {
+        "ctx.jsx": """
+import * as React from "react";
+import { add, run } from "./work";
+export const Pair = React.createContext();
+export const Run = React.createContext();
+export const Outer = React.createContext();
+export default React.createContext();
+function usePair() { return { list: [1, add] }; }
+export function App(props) {
+  const pair = usePair();
+  return (
+    <Pair value={pair.list}>
+      <Run.Provider value={run}>{props.children}</Run.Provider>
+    </Pair>
+  );
+}
+export function Shell() {
+  const start = React.useContext(Run);
+  return <Outer.Provider value={{ start }} />;
+}
+""",
+        "work.js": "export function add() {}\nexport function run() {}\nexport function go() {}\n",
+        "main.jsx": """
+import Main from "./ctx";
+import { go } from "./work";
+export const Root = () => <Main.Provider value={{ go }} />;
+""",
+        "use.jsx": """
+import { useContext } from "react";
+import Main, { Outer, Pair, Run } from "./ctx";
+export function Use() {
+  const [first, second] = useContext(Pair);
+  const run = useContext(Run);
+  const outer = useContext(Outer);
+  const main = useContext(Main);
+  second(); first(); run(); outer.start(); main.go();
+}
+""",
+    }
+    found = refs_of(files, "use.jsx::Use")
+    assert found["second"] == ("work.js::add",)
+    assert found["run"] == found["outer.start"] == ("work.js::run",)
+    assert found["main.go"] == ("work.js::go",)
+    assert found["first"] == ("chained",)
+
+
+def test_a_provider_of_tests_is_none_for_other_code():
+    files = {
+        **CONTEXTS,
+        "test-utils/fake.tsx": """
+import { AuthContext } from "../auth/context";
+export function MockAuthProvider() {
+  const login = () => {};
+  return <AuthContext.Provider value={{ login }} />;
+}
+""",
+        "login.test.tsx": """
+import { useAuth } from "./auth/use-auth";
+import { AuthContext } from "./auth/context";
+function Probe() { const { login } = useAuth(); login(); }
+function Around() { const login = () => {}; return <AuthContext.Provider value={{ login }} />; }
+""",
+    }
+    real = "auth/provider.tsx::AuthProvider"
+    fakes = ("login.test.tsx::Around", "test-utils/fake.tsx::MockAuthProvider")
+    assert refs_of(files, "login.tsx::Login")["login"] == (real,)
+    assert refs_of(files, "login.test.tsx::Probe")["login"] == ("instance", real, *fakes)
+
+
+def test_contexts_that_lead_to_each_other_or_are_of_another_library_stay_open():
+    files = {
+        "a.tsx": """
+import { createContext, useContext } from "react";
+import { createContext as other } from "elsewhere";
+export const A = createContext(null);
+export const B = createContext(null);
+export const C = other(null);
+export const Self = createContext(useContext(Self));
+export const Loop = () => <A.Provider value={useContext(B)} />;
+export const Back = () => <B.Provider value={useContext(A)} />;
+export const Foreign = () => { const go = () => {}; return <C.Provider value={{ go }} />; };
+export function Use() {
+  useContext(A).go();
+  useContext(C).go();
+  useContext(Self).go();
+}
+""",
+    }
+    found = refs_of(files, "a.tsx::Use")
+    assert {name: end for name, end in found.items() if name.endswith(".go")} == {
+        "useContext(A).go": ("instance",),
+        "useContext(C).go": ("instance",),
+        "useContext(Self).go": ("instance",),
+    }
+
+
+def test_a_context_changes_nothing_of_the_calls_to_an_api():
+    """What comes out of a context is tied by its name only: no address is taken from there."""
+    files = {
+        **CONTEXTS,
+        "client.tsx": """
+import axios from "axios";
+import { createContext, useContext } from "react";
+const Api = createContext(null);
+const api = axios.create({ baseURL: "/api" });
+export const ApiProvider = () => <Api.Provider value={{ api, base: "/api" }} />;
+export function Users() {
+  const { api, base } = useContext(Api);
+  api.get("/users");
+  fetch(`${base}/orders`);
+}
+""",
+    }
+    assert sorted(calls(CONTEXTS)) == [
+        (3, "POST", "/api/login", None),
+        (4, "POST", "/api/logout", None),
+        (5, "GET", "/api/me", None),
+    ]
+    assert sorted(calls(files))[3:] == [(9, "GET", "/users", None), (10, "GET", "/orders", None)]
+
+
 # --- API calls ------------------------------------------------------------------------------------
 
 

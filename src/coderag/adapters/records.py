@@ -48,6 +48,7 @@ class Ref:
     # Since 1.3: ids of other definitions that can be meant, in a fixed order, and how they were
     # found: "di" (what the container gives for an interface), "implementation" (what implements
     # it), "mediator" (what handles the message), "overload" or "either" (one of several cases).
+    # Since 1.4: "provider" (what the Providers of a React context give).
     candidates: tuple[str, ...] = ()
     through: str | None = None
 

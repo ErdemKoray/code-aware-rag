@@ -36,15 +36,18 @@ from coderag.adapters.typescript.evaluate import (
     Module,
     Obj,
     OfType,
+    Shared,
     Value,
     Var,
     Verb,
 )
 from coderag.adapters.typescript.expressions import (
+    Call,
     Expr,
     From,
     Member,
     Name,
+    Object,
     Scope,
     ScriptNotes,
     dotted,
@@ -56,6 +59,7 @@ NAME = "typescript"  # of the adapter, and of its notes in a reading
 # Words of the name of a class, or folders, that say that something stands in for the real one.
 _STAND_INS = frozenset("mock mocks mocked fake fakes stub stubs dummy spy".split())
 _STAND_IN_FOLDERS = _STAND_INS | {"__mocks__", "fixtures", "__fixtures__", "testing"}
+_MAX_CONTEXTS = 4  # of which one is provided with what comes out of the next
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 
 
@@ -111,6 +115,13 @@ class ScriptLinker:
             promised = self._promised(name, value.of_type, path)
             if promised is not None:
                 return promised
+        if isinstance(value, Var) and value.shared is not None:
+            provided = self._read(value.shared, path)
+            ids = tuple(symbol.id for symbol in provided if symbol is not None)
+            if len(ids) == len(provided) == 1:
+                return Ref(name, "symbol", ids[0])
+            if ids:
+                return Ref(name, value.why, candidates=ids, through="provider")
         match value:
             case External():
                 return Ref(name, "external", external=value.full)
@@ -186,6 +197,81 @@ class ScriptLinker:
             for index, note in enumerate(notes.classes)
             if note.symbol is not None
         }
+
+    # --- contexts of React -----------------------------------------------------------------------
+
+    def _read(self, shared: Shared, path: str, depth: int = 0) -> list[Symbol | None]:
+        """The definitions that code in a file can get out of a context: those its Providers give,
+        or, when nothing provides it, the one it is made with. None is for a Provider that gives
+        something else. What stands in for a Provider in tests is none for other code."""
+        if shared.read is None or depth > _MAX_CONTEXTS:
+            return [None]
+        found: dict[str | None, Symbol | None] = {}
+        for context, expr in self._given(shared, path):
+            value = self.evaluator.each_way(lambda c=context, e=expr: self._part(shared, e, c))[0]
+            if isinstance(value, Var) and value.shared is not None:  # out of another context
+                symbols = self._read(value.shared, path, depth + 1)
+            else:
+                symbols = [self._symbol_of(value) or self._around(value)]
+            for symbol in symbols:
+                found.setdefault(symbol.id if symbol is not None else None, symbol)
+        return list(found.values())
+
+    def _part(self, shared: Shared, expr: Expr, context: Context) -> Value:
+        value = self.evaluator.value(expr, context)
+        for name in shared.read or ():
+            value = self.evaluator.part(value, name)
+        return value
+
+    def _given(self, shared: Shared, path: str) -> list[tuple[Context, Expr]]:
+        place = (shared.path, shared.name)
+        real = [
+            (context, expr)
+            for context, expr, owner in self._providers.get(place, ())
+            if is_test_path(path) or not _stands_in(owner)
+        ]
+        if real:
+            return real
+        notes = self.evaluator.notes[shared.path]
+        made = notes.scopes[0].values.get(shared.name) or notes.exports.get(shared.name)
+        default = made.arguments[:1] if isinstance(made, Call) else ()
+        return [(Context(shared.path), expr) for expr in default]
+
+    @cached_property
+    def _providers(self) -> dict[tuple[str, str], list[tuple[Context, Expr, str]]]:
+        """What the Providers of a context give, by the file and the name of the context:
+        `<X.Provider value={...}>`, and since React 19 `<X value={...}>`."""
+        found: dict[tuple[str, str], list[tuple[Context, Expr, str]]] = defaultdict(list)
+        evaluator = self.evaluator
+        for path, notes in evaluator.notes.items():
+            for site in notes.sites:
+                given = site.call.arguments[0] if site.is_tag else None
+                keys = {key for key, _ in given.entries} if isinstance(given, Object) else set()
+                if given is None or keys.isdisjoint(("value", None)):
+                    continue
+                context = Context(path, site.scope)
+                tag = evaluator.each_way(
+                    lambda c=context, f=site.call.function: evaluator.value(f, c)
+                )[0]
+                shared = tag.shared if isinstance(tag, Var) else None
+                if shared is not None and shared.path and shared.read is None:
+                    row = (context, Member(given, "value"), site.owner)
+                    found[shared.path, shared.name].append(row)
+        return found
+
+    def _around(self, value: Value) -> Symbol | None:
+        """The definition a function is written in that is none of its own: the component of
+        `const login = async () => {...}`."""
+        if not isinstance(value, Fn):
+            return None
+        scopes = self.evaluator.notes[value.path].scopes
+        scope: int | None = value.scope
+        while scope and scopes[scope].symbol is None:  # not up to the file itself
+            scope = scopes[scope].parent
+        found = scopes[scope].symbol if scope else None
+        return self._symbols.get(found) if found is not None else None
+
+    # --- definitions -----------------------------------------------------------------------------
 
     def _symbol_of(self, value: Value) -> Symbol | None:
         """The definition behind a value."""
