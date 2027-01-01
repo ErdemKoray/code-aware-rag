@@ -60,6 +60,9 @@ geçirilir.
     çıkıyor, kazanılan zorunlu dosya bir tane.
   - **Bağın hiç olmadığı yerler:** ön uçtaki ardışık çağrılar (kayıttan sonra giriş) ve aynı entity'yi biri yazan, biri okuyan iki endpoint.
   - S29'un test repoları artık kör değil; C# çıkarıcısı değişirse isabet yeni bir kör setle ölçülür.
+- **S31'in İLK İŞİ — maskeleyici ve özel anahtar başlığı** (sahibinin kararı): gizli bilgi maskeleyicisi özel anahtar başlığı (`-----BEGIN ... PRIVATE KEY-----`) görünce dosyanın tamamını değil, yalnız o bölümü maskelesin ya da
+  dışarıda bıraksın. Bugün `placeholder='…-----BEGIN EC PRIVATE KEY-----…'` yüzünden dosyanın tamamı okunmuyor; S30'un kör setinde bulunamayan 55 bağın 18'i bu nedenle tek bir sayfadan. Aynı dosyada
+  `type="password" autoComplete="off"` içindeki `off` da sır sanılıyor. Düzeltme, içeriği ilk kez okunacak dosyalar için gömme ister: önce kuru çalıştırmayla sayılır, tutar plana yazılır.
 - **S31 ve S32 — arka uç adaptörü olmayan proje:** Express için adaptör planlanmadı. bucketwise-planner bu iki
   sprintte "arka uç adaptörü olmayan proje" örneği olarak kullanılacak: izleyici orada endpoint kaydı olmadan,
   yalnız temel katmanla ne kadar ilerleyebiliyor?
@@ -70,8 +73,6 @@ geçirilir.
     aşabilir; S32'nin hedefi tavanı hesaba katmalı.
 - **Bir sonraki yeniden gömmede — maskeleyici ve f-string:** `f"...?token={quote(x)}"` içindeki `{...}` sır sanılıyor ve değiştiriliyor; dosya geçerli Python olmaktan çıkıyor, o dosyada
   hiçbir çıkarıcı çalışmıyor. S30'da sayıldı: 23.688 Python dosyasında 29 (OpenStudy'de bir dosya). Düzeltme o dosyaların parça metnini değiştirir ve gömme ister; S30'un Voyage bütçesi 0 olduğu için ertelendi.
-- **Bir sonraki yeniden gömmede — maskeleyici ve anahtar örneği:** `placeholder='…-----BEGIN EC PRIVATE KEY-----…'` yüzünden dosyanın tamamı okunmuyor. S30'un kör setinde bulunamayan 55 bağın 18'i tek bir
-  sayfadan, bu nedenle. Aynı dosyada `type="password" autoComplete="off"` içindeki `off` da sır sanılıyor.
 - **S31 ve sonrası — S30 bağlayıcısının bilinen sınırları** (ayrıntı `eval/README.md`): adaptörü olmayan arka uçlar (kör sette `http.server`: 29 bağ), React context'inden gelen ve özellik ya da parametre olarak
   verilen istek işlevleri, kapsam dışı bırakılan üretilmiş istemciler (`sdk.gen.ts`), `as`'sız ikinci ad taşıyan küçük harfli SQL. S30'un test repoları artık kör değil.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,

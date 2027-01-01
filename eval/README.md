@@ -1027,6 +1027,16 @@ filled with the first 5 results, then at least one piece of the chain for each l
 - **The ceiling is 37 of 45** with these settings: `o07`, `o10` and `o11` need a `.sql` file, which is not in the context, and the chunks of the required places of `t08`, `t10`, `b04`, `b08` and
   `b11` alone are over 8,000 tokens. Neither the budget nor the kinds of chunks change in this sprint.
 
+**Added after stage 1 and before the first measurement of stage 2.** The rule, its thresholds and the number of rounds above are unchanged.
+
+- **Functions out of a React context are followed first** (`createContext`, `<X.Provider value={...}>`, `useContext` or a hook around it): a call in a component leads to the function that the Provider gives, and with several Providers
+  all of them stay candidates. **This rule was written because of a gap seen in the golden repositories** (`t01`, `t02` and `t11` end at such a call), so what it gains there is not evidence for other repositories. It is a rule of React and
+  knows nothing of `tempo`.
+- **The blind result of stage 1 is not measured again.** The records of the calls to an API, their links and the endpoints of the three blind repositories must be exactly the same with this rule as without it. If one differs, work stops and the
+  owner decides.
+- The 45 contexts with `names` must again be byte for byte the same, and the table of what the front end reaches is given before and after.
+- **The walk starts from every piece of a screen that the search found** among the first 10 results, not from the first one only.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.

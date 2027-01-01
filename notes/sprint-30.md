@@ -157,6 +157,10 @@ bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse h
 **K24. Kör ölçüm bir kez yapıldı, tutmayan hedef düzeltilmedi.** Bulunan bağ 191/246 (%77,6, hedef %90); öteki hedefler tuttu. 55 eksiğin 29'u adaptörü olmayan `http.server` arka ucundan, 18'i maskeleyicinin
 tamamını dışarıda bıraktığı tek sayfadan. Kural gereği çıkarıcılar olduğu gibi kaldı, hata türleri `eval/README.md`'ye yazıldı. Maskeleyici düzeltmesi parça metnini değiştirip gömme isteyeceği için yol haritasında.
 
+**K25. Aşama 2 onaylandı** (commit edilmiş kural, en çok 3 deneme, 0 $ ve 0 token). Sahibi ilk ölçümden önce tek bir ek iş istedi: React context'inden gelen işlevlerin çözülmesi. Bu iş altın repolardaki bir eksiğe bakarak
+yapılıyor; bu yüzden hem `eval/README.md`'ye hem rapora yazılıyor ve kazancı başka repolar için kanıt sayılmıyor. Kural ve eşikler değişmedi. Ek koşullar ölçümden önce yazıldı: kör setin çağrı, bağ ve endpoint kayıtları birebir
+aynı kalacak (değişirse durulacak, kör sonuç yeniden ölçülmüş gibi sunulmayacak), 45 bağlam `names` ile bayt bayt aynı kalacak, ulaşma tablosu öncesi ve sonrasıyla verilecek. Yürüyüş, aramanın bulduğu bütün ekran parçalarından başlayacak.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -196,4 +200,3 @@ tamamını dışarıda bıraktığı tek sayfadan. Kural gereği çıkarıcılar
 - **Tutma setleri:** FastAPI tutma seti yalnız parity içinde kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
 - **Harcama:** Claude API 0 $, Voyage 0 token. Etiketleme abonelikle: 18 oturum, 10 tekrar (yanlış klon), 4 tekrar (sınırda kesilen), 2 hakem.
 
-Aşama 2 başlamadı; sahibinin onayı bekleniyor.
