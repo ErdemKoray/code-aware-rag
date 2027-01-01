@@ -815,8 +815,12 @@ src/coderag/
     reach_front.py # how far the links lead from the front end
     tracer_run.py # the tracer against the single answer: runs and judgements
     tracer_report.py # its report
+    flow_run.py # the evaluation of sprint 32 on the golden set: its arms, its money, the judge
+    retell.py # a chain told again by another model, which can add no link and no citation
+    flow_heldout.py # the same on the held-out set, once, with what is committed
+    flow_report.py # reports/cross-stack.md: the tables and the decisions
 eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
-reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md, tracer.md); reports/eval/ holds the evaluation runs
+reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md, tracer.md, cross-stack.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 docs/             # this reference, the adapter contract, the roadmap
 notes/            # sprint notes and design decisions (in Turkish)
