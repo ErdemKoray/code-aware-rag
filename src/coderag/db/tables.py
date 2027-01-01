@@ -39,7 +39,7 @@ events = Table(
     metadata,
     Column("id", _ID, primary_key=True),
     Column("time", DateTime(timezone=True), nullable=False),  # UTC
-    Column("kind", String(16), nullable=False),  # search, context, answer, judge
+    Column("kind", String(16), nullable=False),  # search, context, answer, judge, trace
     Column("source", String(16), nullable=False),  # api, cli, eval, import
     Column("repo", String(200)),
     Column("mode", String(16)),  # of the search: hybrid, dense, sparse
@@ -61,6 +61,8 @@ events = Table(
     Column("citations", Integer),
     Column("invalid_citations", Integer),
     Column("request_id", String(100)),  # the model service's own id of the call
+    Column("steps", Integer),  # requests to the model of a trace
+    Column("tool_calls", Integer),  # tools that a trace used
     Column("source_key", String(64)),  # of an imported log line, so it is taken once
     UniqueConstraint("source_key"),
     Index(None, "time"),

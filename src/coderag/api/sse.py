@@ -4,6 +4,9 @@ Order of a stream: `start` and `trace`, then `delta` for every piece of the answ
 `sources` and `done`; a stream that fails after it started ends with `error` instead. Each event is
 `event: <name>\\ndata: <one line of JSON>\\n\\n`.
 
+A trace (S31) has `start`, then a `step` for every request to the model and a `link` for every link
+of the chain as soon as it is found, then `result` and `done`.
+
 The events of an index job (S24) are one kind, `job`, sent when something about the job changed.
 """
 
@@ -16,6 +19,15 @@ from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from coderag.api import schemas
 from coderag.service.errors import ServiceError
 from coderag.service.stream import AnswerStream, Delta, Event, Failed, Finished, Started, Traced
+from coderag.service.tracing import (
+    POLL_SECONDS,
+    TraceEvent,
+    TraceFinished,
+    TraceStarted,
+    TraceStream,
+)
+from coderag.tracer.chain import TraceLink
+from coderag.tracer.loop import Step
 
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 JOB_POLL_SECONDS = 0.5
@@ -90,6 +102,74 @@ async def stream_events(stream: AnswerStream) -> AsyncIterator[str]:
     try:
         async for event in iterate_in_threadpool(iter(stream)):
             for text in encode(event):
+                yield text
+    finally:
+        stream.cancel()
+
+
+def encode_trace(event: TraceEvent) -> Iterator[str]:
+    """The text of one event of a trace (a finished one is two SSE events)."""
+    if isinstance(event, TraceStarted):
+        yield format_event("start", schemas.TraceStart.model_validate(event))
+    elif isinstance(event, Step):
+        yield format_event("step", schemas.TraceStep.model_validate(event))
+    elif isinstance(event, TraceLink):
+        yield format_event("link", schemas.TraceLinkOut.model_validate(event))
+    elif isinstance(event, TraceFinished):
+        yield format_event("result", trace_result(event))
+        trace = event.trace
+        yield format_event(
+            "done",
+            schemas.TraceDone(
+                model=trace.model,
+                steps=len(trace.steps),
+                tool_calls=trace.calls,
+                usage=schemas.Usage.model_validate(trace.usage),
+                cost_usd=trace.cost_usd,
+                paid_usd=trace.paid_usd,
+                seconds=trace.seconds,
+                spent_today_usd=event.spent_today_usd,
+                daily_limit_usd=event.daily_limit_usd,
+                spent_month_usd=event.spent_month_usd,
+                monthly_limit_usd=event.monthly_limit_usd,
+            ),
+        )
+    else:
+        yield format_event(
+            "error", schemas.ErrorEvent(code=event.error.code, detail=event.error.detail)
+        )
+
+
+def trace_result(event: TraceFinished) -> schemas.TraceResult:
+    trace = event.trace
+    return schemas.TraceResult(
+        question=trace.question,
+        status=trace.status,
+        ending=trace.ending,
+        summary=trace.summary,
+        links=[schemas.TraceLinkOut.model_validate(link) for link in trace.links],
+        missing=[schemas.TraceMissing.model_validate(gap) for gap in trace.missing],
+        refused=trace.refused,
+        looked=list(trace.looked),
+        text=event.text,
+    )
+
+
+async def trace_events(stream: TraceStream) -> AsyncIterator[str]:
+    """The trace as text. A reader that leaves is noticed within a poll, and stops the model."""
+    quiet = 0.0
+    event: TraceEvent | None = None
+    try:
+        while not isinstance(event, TraceFinished | Failed):
+            event = await run_in_threadpool(stream.poll, POLL_SECONDS)
+            if event is None:
+                quiet += POLL_SECONDS
+                if quiet >= KEEPALIVE_SECONDS:
+                    yield ": waiting\n\n"
+                    quiet = 0.0
+                continue
+            quiet = 0.0
+            for text in encode_trace(event):
                 yield text
     finally:
         stream.cancel()

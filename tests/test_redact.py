@@ -93,8 +93,8 @@ def test_names_that_are_secret() -> None:
 
 
 def test_what_cannot_be_masked_is_not_safe() -> None:
-    cut = private_key().split("-----END")[0]
-    assert not mask(cut.encode(), "server.txt").safe
+    cut = private_key().split("-----END")[0].split("ZmFr")[0].rstrip()
+    assert not mask(f"{cut}_and_more_of_it\n".encode(), "server.txt").safe
     # not YAML, and nothing says where the value ends
     assert not mask(b"a: {{ if }\npassword: |\n  one\n  two\n b: [\n", "values.yaml").safe
     assert mask(b"a: {{ if }\nname: |\n  one\n b: [\n", "values.yaml").safe
@@ -110,6 +110,97 @@ def test_a_value_does_not_reach_the_next_line() -> None:
 def test_a_secret_name_with_nothing_behind_it_in_a_text() -> None:
     for text in ('print("password = ", x)\n', 'say("the token =  ")\n'):
         assert masked(text, "a.py") == text
+
+
+KEY = private_key("EC PRIVATE KEY")
+HEADER = KEY.split("\n")[0]
+CUT = KEY.split("-----END")[0]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (f"a = 1\n{KEY}\n", "\nb = two\n"),
+        (f"a = 1\n{CUT}", "b = two\n"),  # the last line is missing
+        (f'const KEY = "{CUT}".replace(/x/, "");'.replace("\n", "\\n"), "\nconst b = two;\n"),
+        ("\n".join(f'  "{line}\\n" +' for line in KEY.split("\n")), '\n  "";\nb = two;\n'),
+        (private_key(indent="    # ") + "\n", "b = two\n"),
+        (KEY.replace(HEADER, f"{HEADER}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES,0A1B2C\n"), "\nb\n"),
+        ("-----BEGIN PRIVATE KEY-----\nc2hvcnQ=\nbGluZXM=\n-----END PRIVATE KEY-----", "\nb\n"),
+        (KEY.replace("\n", "\r\n"), "\r\nb = two\r\n"),
+    ],
+)
+def test_only_the_key_is_taken_out_of_a_file(before: str, after: str) -> None:
+    for path in ("a.ts", "a.py", "a.txt"):
+        result = mask((before + after).encode(), path)
+        text = result.source.decode()
+        assert result.safe and result.count
+        assert not any(part in text for part in (*KEY_LINES, "c2hvcnQ", "bGluZXM", "0A1B2C"))
+        assert text.endswith(after) and text.count("\n") == (before + after).count("\n")
+        assert mask(result.source, path).source == result.source
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'<TextArea placeholder=\'{{"key": "{HEADER}…"}}\'\n  autoComplete="off" />\n',
+        f'body = key.replace("{HEADER}", "").replace("-----END EC PRIVATE KEY-----", "")\n',
+        f"pem = `{HEADER}\\n${{body}}\\n-----END EC PRIVATE KEY-----`;\n",
+    ],
+)
+def test_code_around_the_header_of_a_key_stays(text: str) -> None:
+    assert masked(text, "a.tsx") == text
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("a.py", 'url = f"{base}?token={quote(x)}&page=1"\n'),
+        ("a.py", "say(f\"password_hash={'set' if pw else 'NULL'}\")\n"),
+        ("a.py", 'h = f\'token={env["DB_TOKEN"]} {get("X-Api-Key")}\'\n'),
+        ("a.py", 'dsn = f"postgresql://{user}:{quote(pw, safe=str())}@{host}/{name}"\n'),
+        ("a.cs", 'var u = $"&page=1&apikey={Uri.EscapeDataString(apiKey)}";\n'),
+        ("a.ts", "const u = `/x?token=${encodeURIComponent(token)}&page=1`;\n"),
+        ("a.yml", 'db: "Host=db;Password=${DB_PASSWORD:?Set DB_PASSWORD in .env}"\n'),
+        ("a.tsx", '<input type="password" autoComplete="off" />\n'),
+        ("a.tsx", '<label htmlFor="password" className="block text-sm">\n'),
+    ],
+)
+def test_code_inside_a_text_is_no_secret(path: str, text: str) -> None:
+    assert masked(text, path) == text
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "expected"),
+    [
+        ("a.py", 'f"?token=SECRET{quote(x)}&b=1"', 'f"?token=MASK{quote(x)}&b=1"'),
+        ("a.py", 'f"?token={quote(x)}SECRET&b=1"', 'f"?token={quote(x)}MASK&b=1"'),
+        ("a.py", "f\"?token={a['k']}SECRET&b=1\"", "f\"?token={a['k']}MASK&b=1\""),
+        ("a.py", "f\"?token={x or 'SECRET'}\"", "f\"?token={x or 'MASK'}\""),
+        ("a.py", "f\"?token={quote('SECRET')}\"", "f\"?token={quote('MASK')}\""),
+        ("a.py", "f\"{dial('Host=a;Password=SECRET')}\"", "f\"{dial('Host=a;Password=MASK')}\""),
+        ("a.py", "f\"{get(password='SECRET')}\"", "f\"{get(password='MASK')}\""),
+        ("a.py", 'f"pg://u:SECRET@{host}"', 'f"pg://u:MASK@{host}"'),
+        ("a.py", '"?token={SECRET!}"', '"?token=MASK"'),  # no f: the braces are text
+        ("a.ts", '"?token=${!SECRET}"', '"?token=MASK"'),
+        ("a.ts", "`?token=SECRET${x}`", "`?token=MASK${x}`"),
+        ("a.cs", '$"Password=SECRET;User={F(u)}"', '$"Password=MASK;User={F(u)}"'),
+        ("a.yml", "token: ${T:-SECRET}", "token: ${T:-MASK}"),
+        ("a.yml", "u: ${U:-pg://u:SECRET@db/x}", "u: ${U:-pg://u:MASK@db/x}"),
+        ("a.yml", 'db: "Host=x;Password=${P:-SECRET one}"', 'db: "Host=x;Password=${P:-MASK}"'),
+        (
+            "a.html",
+            '<input name="password" value="SECRET">',
+            '<input name="password" value="MASK">',
+        ),
+        ("a.json", '{"password": "{SECRET}x"}', '{"password": "MASK"}'),
+    ],
+)
+def test_a_secret_beside_or_inside_code_is_taken_out(path: str, text: str, expected: str) -> None:
+    secret = f"{P}x9"
+    after = masked(text.replace("SECRET", secret), path)
+    assert secret not in after
+    assert after == expected.replace("MASK", MASK)
 
 
 def test_a_private_key_in_one_string() -> None:

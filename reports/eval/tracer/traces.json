@@ -1,0 +1,6208 @@
+[
+ {
+  "id": "t01",
+  "repo": "tempo",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "On the first account, the login page's handler calls register, which POSTs to /auth/register. The server validates the password, opens a serializable transaction, confirms no user exists, and saves the user with a BCrypt hash. The client then logs in: POST /auth/login issues a JWT cookie, and the app routes to /onboarding because onboarding is not complete. A second person is blocked because no Register attempt reaches the save once any user exists, and the check endpoint returns registrationAvailable false, so the page never shows the register form. One recorded link (the register step in AuthContext) has a wrong predecessor.\n\n1. **screen**: The submit handler clears the error, checks the password in register mode and calls register(username, password). [frontend/app/login/page.tsx:L56-86]\n2. **request**: register sends POST /auth/register with the username and password as JSON, with credentials included. [frontend/lib/api.ts:L1617-1631]\n3. **endpoint**: Register validates the username and password, opens a Serializable transaction, rejects the request if any user exists, then creates the user with a hashed password. [api/Endpoints/AuthEndpoints.cs:L20-96]\n4. **service**: PasswordPolicy.TryValidate checks the password length and rules before the account is created. [api/Services/PasswordPolicy.cs:L19-40]\n5. **service**: PasswordService.HashPassword hashes the password with BCrypt before it is stored. [api/Services/PasswordService.cs:L12-20]\n6. **data**: The User entity holds the username, PasswordHash, session version and OnboardingCompleted flag (false for new users). [api/Models/User.cs:L5-33]\n7. **data**: The Users DbSet is the table the registration reads with AnyAsync and writes with Add and SaveChanges. [api/Data/TempoDbContext.cs:L18-18]\n8. **screen**: After the registration succeeds, the auth context logs the new user in with the same credentials. [frontend/contexts/AuthContext.tsx:L95-103]\n9. **endpoint**: CheckRegistrationAvailable returns registrationAvailable false once any user exists, which is why a second person cannot sign up. [api/Endpoints/AuthEndpoints.cs:L316-320]\n10. **screen**: The login page asks the server for registration availability and only enters register mode when it is true. [frontend/app/login/page.tsx:L36-54]\n11. **screen**: The auth context login calls the API, loads the current user and routes by onboarding state. [frontend/contexts/AuthContext.tsx:L71-81]\n12. **request**: login sends POST /auth/login with username, password and rememberMe. [frontend/lib/api.ts:L1598-1615]\n13. **endpoint**: Login finds the user, verifies the password, updates LastLoginAt, generates a JWT and sets the auth cookie. [api/Endpoints/AuthEndpoints.cs:L101-152]\n14. **service**: JwtService.GenerateToken creates the signed token with the user id, username and session version claims. [api/Services/JwtService.cs:L43-74]\n15. **service**: BuildOptions creates the HttpOnly, SameSite cookie options used to set the auth token cookie. [api/Authentication/AuthCookie.cs:L58-83]\n16. **screen**: postAuthPath sends users who have not finished onboarding to /onboarding, the page after sign-in. [frontend/contexts/AuthContext.tsx:L28-30]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 56,
+    "end_line": 86,
+    "explanation": "The submit handler clears the error, checks the password in register mode and calls register(username, password).",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1617,
+    "end_line": 1631,
+    "explanation": "register sends POST /auth/register with the username and password as JSON, with credentials included.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 20,
+    "end_line": 96,
+    "explanation": "Register validates the username and password, opens a Serializable transaction, rejects the request if any user exists, then creates the user with a hashed password.",
+    "previous": 2,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/auth/register"
+   },
+   {
+    "id": 4,
+    "layer": "service",
+    "path": "api/Services/PasswordPolicy.cs",
+    "start_line": 19,
+    "end_line": 40,
+    "explanation": "PasswordPolicy.TryValidate checks the password length and rules before the account is created.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: PasswordPolicy.TryValidate"
+   },
+   {
+    "id": 5,
+    "layer": "service",
+    "path": "api/Services/PasswordService.cs",
+    "start_line": 12,
+    "end_line": 20,
+    "explanation": "PasswordService.HashPassword hashes the password with BCrypt before it is stored.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: passwordService.HashPassword"
+   },
+   {
+    "id": 6,
+    "layer": "data",
+    "path": "api/Models/User.cs",
+    "start_line": 5,
+    "end_line": 33,
+    "explanation": "The User entity holds the username, PasswordHash, session version and OnboardingCompleted flag (false for new users).",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: User"
+   },
+   {
+    "id": 7,
+    "layer": "data",
+    "path": "api/Data/TempoDbContext.cs",
+    "start_line": 18,
+    "end_line": 18,
+    "explanation": "The Users DbSet is the table the registration reads with AnyAsync and writes with Add and SaveChanges.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "holds the data of: declare"
+   },
+   {
+    "id": 8,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 95,
+    "end_line": 103,
+    "explanation": "After the registration succeeds, the auth context logs the new user in with the same credentials.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 9,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 316,
+    "end_line": 320,
+    "explanation": "CheckRegistrationAvailable returns registrationAvailable false once any user exists, which is why a second person cannot sign up.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 10,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 36,
+    "end_line": 54,
+    "explanation": "The login page asks the server for registration availability and only enters register mode when it is true.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 11,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 71,
+    "end_line": 81,
+    "explanation": "The auth context login calls the API, loads the current user and routes by onboarding state.",
+    "previous": 8,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 12,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1598,
+    "end_line": 1615,
+    "explanation": "login sends POST /auth/login with username, password and rememberMe.",
+    "previous": 11,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: api.login"
+   },
+   {
+    "id": 13,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 101,
+    "end_line": 152,
+    "explanation": "Login finds the user, verifies the password, updates LastLoginAt, generates a JWT and sets the auth cookie.",
+    "previous": 12,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/auth/login"
+   },
+   {
+    "id": 14,
+    "layer": "service",
+    "path": "api/Services/JwtService.cs",
+    "start_line": 43,
+    "end_line": 74,
+    "explanation": "JwtService.GenerateToken creates the signed token with the user id, username and session version claims.",
+    "previous": 13,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: jwtService.GenerateToken"
+   },
+   {
+    "id": 15,
+    "layer": "service",
+    "path": "api/Authentication/AuthCookie.cs",
+    "start_line": 58,
+    "end_line": 83,
+    "explanation": "BuildOptions creates the HttpOnly, SameSite cookie options used to set the auth token cookie.",
+    "previous": 13,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 16,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 28,
+    "end_line": 30,
+    "explanation": "postAuthPath sends users who have not finished onboarding to /onboarding, the page after sign-in.",
+    "previous": 11,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: postAuthPath"
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'export async function login(username, password, rememberMe) calling /auth/login'",
+   "definitions of PasswordService.HashPassword",
+   "definitions of JwtService.GenerateToken",
+   "definitions of PasswordPolicy.TryValidate",
+   "definitions of postAuthPath",
+   "read api/Services/PasswordService.cs:L12-20",
+   "read api/Services/JwtService.cs:L43-74",
+   "read api/Services/PasswordPolicy.cs:L19-40",
+   "read frontend/contexts/AuthContext.tsx:L26-31",
+   "read frontend/lib/api.ts:L1598-1615"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "symbols",
+     "symbols",
+     "symbols",
+     "symbols"
+    ],
+    "looked": [
+     "search 'export async function login(username, password, rememberMe) calling /auth/login'",
+     "definitions of PasswordService.HashPassword",
+     "definitions of JwtService.GenerateToken",
+     "definitions of PasswordPolicy.TryValidate",
+     "definitions of postAuthPath"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1256,
+     "cache_write_tokens": 17252,
+     "cache_read_tokens": 0
+    },
+    "expected_tokens": 24088,
+    "cost_usd": 0.0027849,
+    "seconds": 5.970228700000007
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "read",
+     "read",
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read api/Services/PasswordService.cs:L12-20",
+     "read api/Services/JwtService.cs:L43-74",
+     "read api/Services/PasswordPolicy.cs:L19-40",
+     "read frontend/contexts/AuthContext.tsx:L26-31",
+     "read frontend/lib/api.ts:L1598-1615"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 667,
+     "cache_write_tokens": 2622,
+     "cache_read_tokens": 17252
+    },
+    "expected_tokens": 20444,
+    "cost_usd": 0.00083417,
+    "seconds": 2.9941274000011617
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2781,
+     "cache_write_tokens": 2576,
+     "cache_read_tokens": 19874
+    },
+    "expected_tokens": 23297,
+    "cost_usd": 0.00191164,
+    "seconds": 8.76659970000037
+   },
+   {
+    "number": 4,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2179,
+     "cache_write_tokens": 3846,
+     "cache_read_tokens": 22450
+    },
+    "expected_tokens": 26725,
+    "cost_usd": 0.0017951500000000001,
+    "seconds": 8.346723300001031
+   },
+   {
+    "number": 5,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 362,
+     "cache_write_tokens": 2832,
+     "cache_read_tokens": 26296
+    },
+    "expected_tokens": 29405,
+    "cost_usd": 0.0007983599999999999,
+    "seconds": 2.383082500000455
+   }
+  ],
+  "cost_usd": 0.00812422,
+  "seconds": 30.157744200001616,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    105
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    185,
+    232
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    17,
+    96
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    313,
+    320
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    272,
+    302
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    304,
+    334
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    672,
+    694
+   ],
+   [
+    "frontend/lib/api.ts",
+    1617,
+    1631
+   ],
+   [
+    "frontend/lib/api.ts",
+    1651,
+    1667
+   ],
+   [
+    "frontend/lib/api.ts",
+    1775,
+    1787
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/lib/routeDelta.ts",
+    1,
+    9
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    1077,
+    1115
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "frontend/app/onboarding/page.tsx",
+    273,
+    279
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    13,
+    15
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    66,
+    70
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    1,
+    3
+   ],
+   [
+    "docs/troubleshooting/common-issues.md",
+    50,
+    53
+   ],
+   [
+    "docs/developers/api-reference.md",
+    42,
+    46
+   ]
+  ],
+  "seen": [
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    17,
+    96
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    313,
+    320
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    553
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    1077,
+    1115
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "api/Services/PasswordPolicy.cs",
+    19,
+    40
+   ],
+   [
+    "api/Services/PasswordService.cs",
+    12,
+    20
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    272,
+    302
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    304,
+    334
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/AuthEndpointsTests.cs",
+    672,
+    694
+   ],
+   [
+    "api/bruno/Tempo.Api/Authentication/Login and receive JWT token.bru",
+    1,
+    6
+   ],
+   [
+    "docs/developers/api-reference.md",
+    42,
+    46
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    1,
+    3
+   ],
+   [
+    "docs/openapi.json",
+    3330,
+    3335
+   ],
+   [
+    "docs/troubleshooting/common-issues.md",
+    50,
+    53
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    13,
+    15
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    66,
+    70
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    105
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    185,
+    232
+   ],
+   [
+    "frontend/app/onboarding/page.tsx",
+    273,
+    279
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    20
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    26,
+    123
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1617,
+    1631
+   ],
+   [
+    "frontend/lib/api.ts",
+    1651,
+    1667
+   ],
+   [
+    "frontend/lib/api.ts",
+    1775,
+    1787
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "frontend/lib/routeDelta.ts",
+    1,
+    9
+   ]
+  ]
+ },
+ {
+  "id": "t02",
+  "repo": "tempo",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Sign-in: the login page sends username, password and the Remember me flag to POST /auth/login. The server looks up the user, verifies the BCrypt hash, sets LastLoginAt, and issues an HS256 JWT in an httpOnly authToken cookie. Remember me stores remember_me=true in the token and uses 30 days instead of 7. Each request reads the cookie and rejects the token if its sess_ver differs from the user's SessionVersion. The client then calls GET /auth/me to load the user.\n\n1. **screen**: The \"Remember me\" checkbox sets the rememberMe state that is sent with the sign-in. [frontend/app/login/page.tsx:L167-177]\n2. **screen**: The submit handler calls login(username, password, rememberMe) when not registering. [frontend/app/login/page.tsx:L72-79]\n3. **screen**: AuthContext.login calls the API, then loads the current user and redirects by onboarding state. [frontend/contexts/AuthContext.tsx:L71-77]\n4. **request**: Sends POST /auth/login with credentials included and the rememberMe flag in the JSON body. [frontend/lib/api.ts:L1598-1604]\n5. **endpoint**: Maps POST /auth/login to the Login handler. [api/Endpoints/AuthEndpoints.cs:L448-449]\n6. **endpoint**: Login finds the user by trimmed username, verifies the password, sets LastLoginAt, picks the expiry by RememberMe and issues the token and cookie. [api/Endpoints/AuthEndpoints.cs:L116-142]\n7. **service**: Checks the submitted password against the stored BCrypt hash. [api/Services/PasswordService.cs:L28-30]\n8. **data**: The Users table from which the user is read and where LastLoginAt is saved. [api/Data/TempoDbContext.cs:L18-18]\n9. **service**: Creates the JWT with name, session version (sess_ver) and remember_me claims, signed HS256, expiring after the chosen number of days. [api/Services/JwtService.cs:L50-73]\n10. **service**: Builds the cookie options: HttpOnly, Secure per settings, SameSite Lax, Path /. [api/Authentication/AuthCookie.cs:L64-70]\n11. **request**: After login, and on every app load, the client calls GET /auth/me with the cookie included. [frontend/lib/api.ts:L1633-1638]\n12. **service**: On each request the JWT is read from the authToken cookie instead of the Authorization header. [api/Authentication/TempoJwtBearerEvents.cs:L18-22]\n13. **data**: After signature validation, the user is loaded and the token's sess_ver claim must equal the user's SessionVersion, otherwise the session is rejected. [api/Authentication/TempoJwtBearerEvents.cs:L36-59]\n14. **endpoint**: Maps GET /auth/me, which returns the signed-in user. [api/Endpoints/AuthEndpoints.cs:L465-466]\n15. **endpoint**: GetCurrentUser reads the user id claim, loads the user and returns it, which keeps the session state on the client. [api/Endpoints/AuthEndpoints.cs:L242-258]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 167,
+    "end_line": 177,
+    "explanation": "The \"Remember me\" checkbox sets the rememberMe state that is sent with the sign-in.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/app/login/page.tsx",
+    "start_line": 72,
+    "end_line": 79,
+    "explanation": "The submit handler calls login(username, password, rememberMe) when not registering.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 3,
+    "layer": "screen",
+    "path": "frontend/contexts/AuthContext.tsx",
+    "start_line": 71,
+    "end_line": 77,
+    "explanation": "AuthContext.login calls the API, then loads the current user and redirects by onboarding state.",
+    "previous": 2,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: login"
+   },
+   {
+    "id": 4,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1598,
+    "end_line": 1604,
+    "explanation": "Sends POST /auth/login with credentials included and the rememberMe flag in the JSON body.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: api.login"
+   },
+   {
+    "id": 5,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 448,
+    "end_line": 449,
+    "explanation": "Maps POST /auth/login to the Login handler.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 6,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 116,
+    "end_line": 142,
+    "explanation": "Login finds the user by trimmed username, verifies the password, sets LastLoginAt, picks the expiry by RememberMe and issues the token and cookie.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 7,
+    "layer": "service",
+    "path": "api/Services/PasswordService.cs",
+    "start_line": 28,
+    "end_line": 30,
+    "explanation": "Checks the submitted password against the stored BCrypt hash.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: passwordService.VerifyPassword"
+   },
+   {
+    "id": 8,
+    "layer": "data",
+    "path": "api/Data/TempoDbContext.cs",
+    "start_line": 18,
+    "end_line": 18,
+    "explanation": "The Users table from which the user is read and where LastLoginAt is saved.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "uses the data of: read"
+   },
+   {
+    "id": 9,
+    "layer": "service",
+    "path": "api/Services/JwtService.cs",
+    "start_line": 50,
+    "end_line": 73,
+    "explanation": "Creates the JWT with name, session version (sess_ver) and remember_me claims, signed HS256, expiring after the chosen number of days.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: jwtService.GenerateToken"
+   },
+   {
+    "id": 10,
+    "layer": "service",
+    "path": "api/Authentication/AuthCookie.cs",
+    "start_line": 64,
+    "end_line": 70,
+    "explanation": "Builds the cookie options: HttpOnly, Secure per settings, SameSite Lax, Path /.",
+    "previous": 8,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 11,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1633,
+    "end_line": 1638,
+    "explanation": "After login, and on every app load, the client calls GET /auth/me with the cookie included.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: api.getCurrentUser"
+   },
+   {
+    "id": 12,
+    "layer": "service",
+    "path": "api/Authentication/TempoJwtBearerEvents.cs",
+    "start_line": 18,
+    "end_line": 22,
+    "explanation": "On each request the JWT is read from the authToken cookie instead of the Authorization header.",
+    "previous": 11,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 13,
+    "layer": "data",
+    "path": "api/Authentication/TempoJwtBearerEvents.cs",
+    "start_line": 36,
+    "end_line": 59,
+    "explanation": "After signature validation, the user is loaded and the token's sess_ver claim must equal the user's SessionVersion, otherwise the session is rejected.",
+    "previous": 12,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 14,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 465,
+    "end_line": 466,
+    "explanation": "Maps GET /auth/me, which returns the signed-in user.",
+    "previous": 11,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 15,
+    "layer": "endpoint",
+    "path": "api/Endpoints/AuthEndpoints.cs",
+    "start_line": 242,
+    "end_line": 258,
+    "explanation": "GetCurrentUser reads the user id claim, loads the user and returns it, which keeps the session state on the client.",
+    "previous": 14,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'validate JWT token on each request, check SessionVersion against sess_ver claim'",
+   "search 'PasswordService VerifyPassword hash check'",
+   "search 'read auth token from cookie authToken in JwtBearer events'",
+   "read api/Authentication/TempoJwtBearerEvents.cs:L14-69",
+   "read api/Services/JwtService.cs:L76-108",
+   "read api/Services/PasswordService.cs:L22-31"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'validate JWT token on each request, check SessionVersion against sess_ver claim'",
+     "search 'PasswordService VerifyPassword hash check'",
+     "search 'read auth token from cookie authToken in JwtBearer events'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1011,
+     "cache_write_tokens": 16317,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 25768,
+    "cost_usd": 0.002569125,
+    "seconds": 5.04696100000001
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read api/Authentication/TempoJwtBearerEvents.cs:L14-69",
+     "read api/Services/JwtService.cs:L76-108",
+     "read api/Services/PasswordService.cs:L22-31"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 445,
+     "cache_write_tokens": 4415,
+     "cache_read_tokens": 18677
+    },
+    "expected_tokens": 24474,
+    "cost_usd": 0.000961545,
+    "seconds": 2.110205999997561
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 3888,
+     "cache_write_tokens": 2210,
+     "cache_read_tokens": 23092
+    },
+    "expected_tokens": 25805,
+    "cost_usd": 0.00245157,
+    "seconds": 13.810670499999105
+   },
+   {
+    "number": 4,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 436,
+     "cache_write_tokens": 5266,
+     "cache_read_tokens": 25302
+    },
+    "expected_tokens": 31110,
+    "cost_usd": 0.0011296700000000002,
+    "seconds": 2.6008223999997426
+   }
+  ],
+  "cost_usd": 0.00711191,
+  "seconds": 24.70942179999838,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    154,
+    216
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    218,
+    237
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    556
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1649
+   ],
+   [
+    "api/Services/JwtService.cs",
+    10,
+    30
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    24
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    183
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/JwtServiceTests.cs",
+    210,
+    221
+   ],
+   [
+    "api/Authentication/TempoJwtClaimTypes.cs",
+    3,
+    11
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "frontend/app/settings/page.tsx",
+    640,
+    709
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    85,
+    105
+   ],
+   [
+    "api/Migrations/20261115181648_EnforceSingletonRows.cs",
+    7,
+    14
+   ],
+   [
+    "docs/developers/api-reference.md",
+    21,
+    31
+   ],
+   [
+    "docs/deployment/security.md",
+    40,
+    45
+   ],
+   [
+    "docs/getting-started/configuration.md",
+    40,
+    51
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    5,
+    9
+   ],
+   [
+    "docs/deployment/reverse-proxy.md",
+    109,
+    114
+   ]
+  ],
+  "seen": [
+   [
+    "api/Authentication/AuthCookie.cs",
+    13,
+    18
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    58,
+    83
+   ],
+   [
+    "api/Authentication/AuthCookie.cs",
+    85,
+    105
+   ],
+   [
+    "api/Authentication/TempoJwtBearerEvents.cs",
+    1,
+    6
+   ],
+   [
+    "api/Authentication/TempoJwtBearerEvents.cs",
+    9,
+    69
+   ],
+   [
+    "api/Authentication/TempoJwtClaimTypes.cs",
+    3,
+    11
+   ],
+   [
+    "api/Authorization/AuthorizationPolicyNames.cs",
+    3,
+    8
+   ],
+   [
+    "api/Data/TempoDbContext.cs",
+    12,
+    25
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    98,
+    152
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    154,
+    216
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    218,
+    237
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    239,
+    259
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    261,
+    287
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    298,
+    311
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    436,
+    487
+   ],
+   [
+    "api/Endpoints/AuthEndpoints.cs",
+    548,
+    556
+   ],
+   [
+    "api/Migrations/20261115181648_EnforceSingletonRows.cs",
+    7,
+    14
+   ],
+   [
+    "api/Models/User.cs",
+    5,
+    33
+   ],
+   [
+    "api/Program.cs",
+    108,
+    113
+   ],
+   [
+    "api/Services/ApiKeyService.cs",
+    185,
+    190
+   ],
+   [
+    "api/Services/JwtService.cs",
+    10,
+    30
+   ],
+   [
+    "api/Services/JwtService.cs",
+    43,
+    74
+   ],
+   [
+    "api/Services/JwtService.cs",
+    76,
+    108
+   ],
+   [
+    "api/Services/PasswordService.cs",
+    1,
+    3
+   ],
+   [
+    "api/Services/PasswordService.cs",
+    5,
+    10
+   ],
+   [
+    "api/Services/PasswordService.cs",
+    12,
+    17
+   ],
+   [
+    "api/Services/PasswordService.cs",
+    22,
+    31
+   ],
+   [
+    "api/Services/UserPassword.cs",
+    11,
+    15
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/JwtServiceTests.cs",
+    210,
+    221
+   ],
+   [
+    "docs/deployment/reverse-proxy.md",
+    109,
+    114
+   ],
+   [
+    "docs/deployment/security.md",
+    40,
+    45
+   ],
+   [
+    "docs/developers/api-reference.md",
+    21,
+    31
+   ],
+   [
+    "docs/getting-started/configuration.md",
+    40,
+    51
+   ],
+   [
+    "docs/getting-started/onboarding.md",
+    5,
+    9
+   ],
+   [
+    "docs/openapi.json",
+    37,
+    42
+   ],
+   [
+    "docs/openapi.json",
+    65,
+    70
+   ],
+   [
+    "docs/openapi.json",
+    2795,
+    2800
+   ],
+   [
+    "docs/openapi.json",
+    4807,
+    4812
+   ],
+   [
+    "frontend/app/login/page.tsx",
+    19,
+    183
+   ],
+   [
+    "frontend/app/settings/page.tsx",
+    640,
+    709
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    15,
+    24
+   ],
+   [
+    "frontend/contexts/AuthContext.tsx",
+    32,
+    123
+   ],
+   [
+    "frontend/lib/api.ts",
+    71,
+    76
+   ],
+   [
+    "frontend/lib/api.ts",
+    1597,
+    1615
+   ],
+   [
+    "frontend/lib/api.ts",
+    1633,
+    1649
+   ]
+  ]
+ },
+ {
+  "id": "t06",
+  "repo": "tempo",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "The starting mileage is converted to meters on the screen, then stored unchanged. In ShoeManagementSection, handleCreate turns the miles (or km) typed in into meters (value × 1609.344, or × 1000 for km). createShoe POSTs it to /shoes as initialMileageM. CreateShoe only rejects negative values; it copies the number into Shoe.InitialMileageM, a double column holding meters, and saves it. The server does no unit conversion.\n\n1. **screen**: handleCreate converts the typed initial mileage from miles (or km) into meters with convertToMeters, then calls the create mutation. [frontend/components/ShoeManagementSection.tsx:L108-111]\n2. **request**: createShoe sends the request body as JSON with POST to /shoes, so initialMileageM travels in meters. [frontend/lib/api.ts:L1857-1862]\n3. **endpoint**: CreateShoe rejects a negative value, then copies InitialMileageM unchanged into a new Shoe entity and saves it; no unit conversion happens on the server. [api/Endpoints/ShoesEndpoints.cs:L114-130]\n4. **data**: The value is stored in the Shoe.InitialMileageM column as a double precision number, in meters. [api/Models/Shoe.cs:L19-20]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/components/ShoeManagementSection.tsx",
+    "start_line": 108,
+    "end_line": 111,
+    "explanation": "handleCreate converts the typed initial mileage from miles (or km) into meters with convertToMeters, then calls the create mutation.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 1857,
+    "end_line": 1862,
+    "explanation": "createShoe sends the request body as JSON with POST to /shoes, so initialMileageM travels in meters.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: createShoe"
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "api/Endpoints/ShoesEndpoints.cs",
+    "start_line": 114,
+    "end_line": 130,
+    "explanation": "CreateShoe rejects a negative value, then copies InitialMileageM unchanged into a new Shoe entity and saves it; no unit conversion happens on the server.",
+    "previous": 2,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/shoes"
+   },
+   {
+    "id": 4,
+    "layer": "data",
+    "path": "api/Models/Shoe.cs",
+    "start_line": 19,
+    "end_line": 20,
+    "explanation": "The value is stored in the Shoe.InitialMileageM column as a double precision number, in meters.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: Shoe"
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'createShoe request POST /shoes initialMileageM'",
+   "search 'ShoesEndpoints CreateShoe handler POST shoes saves Shoe entity'",
+   "read api/Endpoints/ShoesEndpoints.cs:L86-150",
+   "read api/Endpoints/ShoesEndpoints.cs:L463-487"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'createShoe request POST /shoes initialMileageM'",
+     "search 'ShoesEndpoints CreateShoe handler POST shoes saves Shoe entity'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 322,
+     "cache_write_tokens": 16157,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24862,
+    "cost_usd": 0.002204625,
+    "seconds": 2.4320069999994303
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read api/Endpoints/ShoesEndpoints.cs:L86-150",
+     "read api/Endpoints/ShoesEndpoints.cs:L463-487"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 265,
+     "cache_write_tokens": 2234,
+     "cache_read_tokens": 18517
+    },
+    "expected_tokens": 21419,
+    "cost_usd": 0.0005973199999999999,
+    "seconds": 1.5500350000002072
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1486,
+     "cache_write_tokens": 1772,
+     "cache_read_tokens": 20751
+    },
+    "expected_tokens": 22952,
+    "cost_usd": 0.0011724099999999998,
+    "seconds": 6.669468000000052
+   },
+   {
+    "number": 4,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 198,
+     "cache_write_tokens": 1891,
+     "cache_read_tokens": 22523
+    },
+    "expected_tokens": 24573,
+    "cost_usd": 0.0005610049999999999,
+    "seconds": 1.4755728999989515
+   }
+  ],
+  "cost_usd": 0.0045353599999999996,
+  "seconds": 14.696461399998952,
+  "embedded_tokens": 22,
+  "context": [
+   [
+    "api/Services/ShoeMileageService.cs",
+    11,
+    49
+   ],
+   [
+    "api/Services/ShoeMileageService.cs",
+    51,
+    64
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    44,
+    55
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    86,
+    98
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    147,
+    159
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    161,
+    175
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    207,
+    220
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    214,
+    285
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    404,
+    449
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    336,
+    354
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    356,
+    429
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    1083,
+    1130
+   ],
+   [
+    "frontend/components/ShoeManagementSection.tsx",
+    21,
+    112
+   ],
+   [
+    "frontend/lib/api.ts",
+    1802,
+    1808
+   ],
+   [
+    "frontend/lib/api.ts",
+    1838,
+    1855
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    14,
+    78
+   ],
+   [
+    "api/Models/Shoe.cs",
+    6,
+    30
+   ],
+   [
+    "api/Utils/LocalCalendar.cs",
+    49,
+    50
+   ],
+   [
+    "frontend/app/settings/shoes/retired/page.tsx",
+    13,
+    74
+   ],
+   [
+    "frontend/components/ShoeSelector.tsx",
+    16,
+    59
+   ],
+   [
+    "docs/user-guide/settings.md",
+    34,
+    46
+   ],
+   [
+    "docs/user-guide/settings.md",
+    157,
+    164
+   ],
+   [
+    "docs/developers/api-reference.md",
+    462,
+    467
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    58,
+    60
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    47,
+    57
+   ]
+  ],
+  "seen": [
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    1,
+    6
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    12,
+    78
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    80,
+    150
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    415,
+    420
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    463,
+    487
+   ],
+   [
+    "api/Endpoints/ShoesEndpoints.cs",
+    489,
+    494
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    336,
+    354
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    356,
+    429
+   ],
+   [
+    "api/Endpoints/StatsEndpoints.cs",
+    1083,
+    1130
+   ],
+   [
+    "api/Models/Shoe.cs",
+    6,
+    30
+   ],
+   [
+    "api/Services/ShoeMileageService.cs",
+    11,
+    49
+   ],
+   [
+    "api/Services/ShoeMileageService.cs",
+    51,
+    64
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    214,
+    285
+   ],
+   [
+    "api/Services/WorkoutIntake.cs",
+    404,
+    449
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    44,
+    55
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    86,
+    98
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    147,
+    159
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    161,
+    175
+   ],
+   [
+    "api/Tempo.Api.Tests/Services/ShoeMileageServiceTests.cs",
+    207,
+    220
+   ],
+   [
+    "api/Utils/LocalCalendar.cs",
+    49,
+    50
+   ],
+   [
+    "docs/developers/api-reference.md",
+    462,
+    467
+   ],
+   [
+    "docs/openapi.json",
+    802,
+    807
+   ],
+   [
+    "docs/openapi.json",
+    890,
+    895
+   ],
+   [
+    "docs/openapi.json",
+    2842,
+    2847
+   ],
+   [
+    "docs/troubleshooting/faq.md",
+    58,
+    60
+   ],
+   [
+    "docs/user-guide/settings.md",
+    34,
+    46
+   ],
+   [
+    "docs/user-guide/settings.md",
+    157,
+    164
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    47,
+    57
+   ],
+   [
+    "frontend/app/settings/shoes/retired/page.tsx",
+    13,
+    74
+   ],
+   [
+    "frontend/components/ShoeManagementSection.tsx",
+    21,
+    112
+   ],
+   [
+    "frontend/components/ShoeSelector.tsx",
+    16,
+    59
+   ],
+   [
+    "frontend/lib/api.ts",
+    1802,
+    1808
+   ],
+   [
+    "frontend/lib/api.ts",
+    1810,
+    1815
+   ],
+   [
+    "frontend/lib/api.ts",
+    1838,
+    1855
+   ],
+   [
+    "frontend/lib/api.ts",
+    1857,
+    1862
+   ]
+  ]
+ },
+ {
+  "id": "t04",
+  "repo": "tempo",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "The page keeps page, keyword, run type, date range and sort in `useActivitiesFilters`, and `workoutQueries.list` fetches on every change. `getWorkouts` and `buildQueryParams` send them as `GET /workouts`. `ListWorkouts` applies the date range, keyword ILike, run type filter, then sort, then Skip/Take paging. `QueryListPage` projects the rows, and they come from the Workout table. Search, filter, sort and page each reset or change these params.\n\n1. **screen**: The page takes the filter, sort and page state (page, keyword, runType, dates, sortBy, sortOrder) from useActivitiesFilters. [frontend/app/activities/page.tsx:L17-42]\n2. **screen**: Search: the Keywords input is copied to keyword on Search or Enter, and the page resets to 1. [frontend/hooks/useActivitiesFilters.ts:L39-42]\n3. **screen**: Sort: clicking a column header toggles sortOrder or sets a new sortBy (desc), and resets the page to 1. [frontend/hooks/useActivitiesFilters.ts:L53-66]\n4. **screen**: Run type: the select sets runType and resets the page to 1. [frontend/hooks/useActivitiesFilters.ts:L68-71]\n5. **screen**: Date: the preset or custom From/To range is turned into the startDate and endDate strings sent to the list. [frontend/hooks/useActivitiesFilters.ts:L101-111]\n6. **request**: The page builds WorkoutsListParams from page, keyword, runType, dates and sort, and runs useQuery on workoutQueries.list(params). [frontend/app/activities/page.tsx:L44-55]\n7. **request**: The list query key is ['workouts', params], so every change of a filter, sort or page refetches, and the queryFn calls getWorkouts. [frontend/lib/queries.ts:L56-58]\n8. **request**: getWorkouts sends GET /workouts with the query string built from the params, with credentials. [frontend/lib/api.ts:L343-364]\n9. **request**: buildQueryParams turns page, pageSize, dates (with timezoneOffsetMinutes), keyword, runType, sortBy and sortOrder into URL query parameters. [frontend/lib/api.ts:L302-341]\n10. **endpoint**: ListWorkouts converts startDate and endDate into whole local days in UTC using the timezone offset. [api/Endpoints/WorkoutsEndpoints.cs:L210-237]\n11. **endpoint**: Sorting: ORDER BY by name, duration, distance, elevation, relative effort or startedAt, in ascending or descending order. [api/Endpoints/WorkoutsEndpoints.cs:L293-331]\n12. **endpoint**: Pagination: Skip((page-1)*pageSize).Take(pageSize) on the filtered and sorted query, then the page rows are loaded. [api/Endpoints/WorkoutsEndpoints.cs:L333-339]\n13. **endpoint**: Pagination: Skip((page-1)*pageSize).Take(pageSize) on the filtered and sorted query, then the page rows are loaded with their route, media and personal bests. [api/Endpoints/WorkoutsEndpoints.cs:L333-342]\n14. **service**: QueryListPage projects each page row with the splits count as a SQL COUNT. [api/Services/WorkoutQueryService.cs:L51-60]\n15. **data**: The workouts table: Name, RunType, Source and Device are the columns the keyword and runType filters read. [api/Models/Workout.cs:L117-128]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/app/activities/page.tsx",
+    "start_line": 17,
+    "end_line": 42,
+    "explanation": "The page takes the filter, sort and page state (page, keyword, runType, dates, sortBy, sortOrder) from useActivitiesFilters.",
+    "previous": null,
+    "relation": "chain begins",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/hooks/useActivitiesFilters.ts",
+    "start_line": 39,
+    "end_line": 42,
+    "explanation": "Search: the Keywords input is copied to keyword on Search or Enter, and the page resets to 1.",
+    "previous": 1,
+    "relation": "search input sets keyword state",
+    "certainty": "certain",
+    "edge": "calls: useActivitiesFilters"
+   },
+   {
+    "id": 3,
+    "layer": "screen",
+    "path": "frontend/hooks/useActivitiesFilters.ts",
+    "start_line": 53,
+    "end_line": 66,
+    "explanation": "Sort: clicking a column header toggles sortOrder or sets a new sortBy (desc), and resets the page to 1.",
+    "previous": 1,
+    "relation": "header click sets sort state",
+    "certainty": "certain",
+    "edge": "calls: useActivitiesFilters"
+   },
+   {
+    "id": 4,
+    "layer": "screen",
+    "path": "frontend/hooks/useActivitiesFilters.ts",
+    "start_line": 68,
+    "end_line": 71,
+    "explanation": "Run type: the select sets runType and resets the page to 1.",
+    "previous": 1,
+    "relation": "select sets run type state",
+    "certainty": "certain",
+    "edge": "calls: useActivitiesFilters"
+   },
+   {
+    "id": 5,
+    "layer": "screen",
+    "path": "frontend/hooks/useActivitiesFilters.ts",
+    "start_line": 101,
+    "end_line": 111,
+    "explanation": "Date: the preset or custom From/To range is turned into the startDate and endDate strings sent to the list.",
+    "previous": 1,
+    "relation": "date preset becomes startDate/endDate",
+    "certainty": "certain",
+    "edge": "calls: useActivitiesFilters"
+   },
+   {
+    "id": 6,
+    "layer": "request",
+    "path": "frontend/app/activities/page.tsx",
+    "start_line": 44,
+    "end_line": 55,
+    "explanation": "The page builds WorkoutsListParams from page, keyword, runType, dates and sort, and runs useQuery on workoutQueries.list(params).",
+    "previous": 1,
+    "relation": "state becomes query params",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 7,
+    "layer": "request",
+    "path": "frontend/lib/queries.ts",
+    "start_line": 56,
+    "end_line": 58,
+    "explanation": "The list query key is ['workouts', params], so every change of a filter, sort or page refetches, and the queryFn calls getWorkouts.",
+    "previous": 6,
+    "relation": "useQuery options",
+    "certainty": "certain",
+    "edge": "calls: workoutQueries.list"
+   },
+   {
+    "id": 8,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 343,
+    "end_line": 364,
+    "explanation": "getWorkouts sends GET /workouts with the query string built from the params, with credentials.",
+    "previous": 7,
+    "relation": "queryFn calls getWorkouts",
+    "certainty": "certain",
+    "edge": "calls: getWorkouts"
+   },
+   {
+    "id": 9,
+    "layer": "request",
+    "path": "frontend/lib/api.ts",
+    "start_line": 302,
+    "end_line": 341,
+    "explanation": "buildQueryParams turns page, pageSize, dates (with timezoneOffsetMinutes), keyword, runType, sortBy and sortOrder into URL query parameters.",
+    "previous": 8,
+    "relation": "builds the query string",
+    "certainty": "certain",
+    "edge": "calls: buildQueryParams"
+   },
+   {
+    "id": 10,
+    "layer": "endpoint",
+    "path": "api/Endpoints/WorkoutsEndpoints.cs",
+    "start_line": 210,
+    "end_line": 237,
+    "explanation": "ListWorkouts converts startDate and endDate into whole local days in UTC using the timezone offset.",
+    "previous": 9,
+    "relation": "request reaches the endpoint",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 11,
+    "layer": "endpoint",
+    "path": "api/Endpoints/WorkoutsEndpoints.cs",
+    "start_line": 293,
+    "end_line": 331,
+    "explanation": "Sorting: ORDER BY by name, duration, distance, elevation, relative effort or startedAt, in ascending or descending order.",
+    "previous": 9,
+    "relation": "request reaches the endpoint",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 12,
+    "layer": "endpoint",
+    "path": "api/Endpoints/WorkoutsEndpoints.cs",
+    "start_line": 333,
+    "end_line": 339,
+    "explanation": "Pagination: Skip((page-1)*pageSize).Take(pageSize) on the filtered and sorted query, then the page rows are loaded.",
+    "previous": 9,
+    "relation": "request reaches the endpoint",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 13,
+    "layer": "endpoint",
+    "path": "api/Endpoints/WorkoutsEndpoints.cs",
+    "start_line": 333,
+    "end_line": 342,
+    "explanation": "Pagination: Skip((page-1)*pageSize).Take(pageSize) on the filtered and sorted query, then the page rows are loaded with their route, media and personal bests.",
+    "previous": 12,
+    "relation": "sorted query is paged",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 14,
+    "layer": "service",
+    "path": "api/Services/WorkoutQueryService.cs",
+    "start_line": 51,
+    "end_line": 60,
+    "explanation": "QueryListPage projects each page row with the splits count as a SQL COUNT.",
+    "previous": 13,
+    "relation": "the page query is projected",
+    "certainty": "certain",
+    "edge": "calls: WorkoutQueryService.QueryListPage"
+   },
+   {
+    "id": 15,
+    "layer": "data",
+    "path": "api/Models/Workout.cs",
+    "start_line": 117,
+    "end_line": 128,
+    "explanation": "The workouts table: Name, RunType, Source and Device are the columns the keyword and runType filters read.",
+    "previous": 14,
+    "relation": "rows are read from workouts",
+    "certainty": "read",
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 1,
+  "looked": [],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 4000,
+     "cache_write_tokens": 15455,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 25198,
+    "cost_usd": 0.003955875,
+    "seconds": 15.926833599998645
+   },
+   {
+    "number": 2,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2005,
+     "cache_write_tokens": 4393,
+     "cache_read_tokens": 17815
+    },
+    "expected_tokens": 22467,
+    "cost_usd": 0.0017301750000000002,
+    "seconds": 6.624927399996523
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 671,
+     "cache_write_tokens": 3257,
+     "cache_read_tokens": 22208
+    },
+    "expected_tokens": 25835,
+    "cost_usd": 0.0009651050000000001,
+    "seconds": 3.3716458000017155
+   },
+   {
+    "number": 4,
+    "calls": [
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 529,
+     "cache_write_tokens": 714,
+     "cache_read_tokens": 25465
+    },
+    "expected_tokens": 26270,
+    "cost_usd": 0.0006087999999999999,
+    "seconds": 2.292584700000589
+   },
+   {
+    "number": 5,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 209,
+     "cache_write_tokens": 744,
+     "cache_read_tokens": 26179
+    },
+    "expected_tokens": 27028,
+    "cost_usd": 0.00045969000000000007,
+    "seconds": 1.6469118999993952
+   }
+  ],
+  "cost_usd": 0.007719645000000001,
+  "seconds": 30.409618800000317,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "frontend/app/activities/page.tsx",
+    16,
+    120
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    154,
+    272
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    274,
+    342
+   ],
+   [
+    "frontend/hooks/useActivitiesFilters.ts",
+    27,
+    163
+   ],
+   [
+    "frontend/lib/api.ts",
+    169,
+    180
+   ],
+   [
+    "frontend/lib/api.ts",
+    297,
+    341
+   ],
+   [
+    "frontend/lib/api.ts",
+    343,
+    364
+   ],
+   [
+    "api/Services/WorkoutQueryService.cs",
+    47,
+    60
+   ],
+   [
+    "api/Models/Workout.cs",
+    107,
+    208
+   ],
+   [
+    "frontend/components/ActivitiesFilters.tsx",
+    36,
+    153
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/ListWorkoutsTests.cs",
+    17,
+    23
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    19,
+    33
+   ],
+   [
+    "docs/developers/api-reference.md",
+    203,
+    221
+   ],
+   [
+    "README.md",
+    15,
+    21
+   ],
+   [
+    "docs/index.md",
+    15,
+    24
+   ]
+  ],
+  "seen": [
+   [
+    "README.md",
+    15,
+    21
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    154,
+    272
+   ],
+   [
+    "api/Endpoints/WorkoutsEndpoints.cs",
+    274,
+    342
+   ],
+   [
+    "api/Models/Workout.cs",
+    107,
+    208
+   ],
+   [
+    "api/Services/WorkoutQueryService.cs",
+    47,
+    60
+   ],
+   [
+    "api/Tempo.Api.Tests/IntegrationTests/ListWorkoutsTests.cs",
+    17,
+    23
+   ],
+   [
+    "docs/developers/api-reference.md",
+    203,
+    221
+   ],
+   [
+    "docs/index.md",
+    15,
+    24
+   ],
+   [
+    "docs/user-guide/viewing-workouts.md",
+    19,
+    33
+   ],
+   [
+    "frontend/app/activities/page.tsx",
+    16,
+    120
+   ],
+   [
+    "frontend/components/ActivitiesFilters.tsx",
+    36,
+    153
+   ],
+   [
+    "frontend/hooks/useActivitiesFilters.ts",
+    27,
+    163
+   ],
+   [
+    "frontend/lib/api.ts",
+    169,
+    180
+   ],
+   [
+    "frontend/lib/api.ts",
+    297,
+    341
+   ],
+   [
+    "frontend/lib/api.ts",
+    343,
+    364
+   ],
+   [
+    "frontend/lib/queries.ts",
+    1,
+    76
+   ]
+  ]
+ },
+ {
+  "id": "o10",
+  "repo": "openstudy",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Deleting a lecture removes only the lecture row. The linked study topics are kept, and their `lecture_id` is set to NULL by the database foreign key (`ON DELETE SET NULL`). The path is: the LecturesTab confirm dialog, `useDeleteLecture` sending DELETE /api/lectures/{id}, the router's delete handler, the intent, then `DELETE FROM lectures` in the service. No code in that path deletes study topics. The topics remain with no lecture link.\n\n1. **screen**: LecturesTab's onDelete asks for confirmation and calls the delete mutation for the lecture id. [web/src/routes/course-detail.tsx:L788-796]\n2. **request**: useDeleteLecture sends DELETE /api/lectures/{id} and invalidates the cached data afterwards. [web/src/lib/queries.ts:L507-513]\n3. **endpoint**: The DELETE route for a lecture calls the intent and returns 204. [app/routers/lectures.py:L37-42]\n4. **service**: The intent delete_lecture passes the deletion to the lectures service. [app/intents/lectures.py:L29-30]\n5. **data**: The service runs DELETE FROM lectures for the user's lecture row. [app/services/lectures.py:L65-69]\n6. **data**: The foreign key study_topics.lecture_id references lectures with ON DELETE SET NULL, so linked topics stay and lose their lecture link. [migrations/00000000000000_baseline.sql:L863-864]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "web/src/routes/course-detail.tsx",
+    "start_line": 788,
+    "end_line": 796,
+    "explanation": "LecturesTab's onDelete asks for confirmation and calls the delete mutation for the lecture id.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "web/src/lib/queries.ts",
+    "start_line": 507,
+    "end_line": 513,
+    "explanation": "useDeleteLecture sends DELETE /api/lectures/{id} and invalidates the cached data afterwards.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: useDeleteLecture"
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "app/routers/lectures.py",
+    "start_line": 37,
+    "end_line": 42,
+    "explanation": "The DELETE route for a lecture calls the intent and returns 204.",
+    "previous": 2,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "sends a request to: DELETE /api/lectures/{id}"
+   },
+   {
+    "id": 4,
+    "layer": "service",
+    "path": "app/intents/lectures.py",
+    "start_line": 29,
+    "end_line": 30,
+    "explanation": "The intent delete_lecture passes the deletion to the lectures service.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: intent.delete_lecture"
+   },
+   {
+    "id": 5,
+    "layer": "data",
+    "path": "app/services/lectures.py",
+    "start_line": 65,
+    "end_line": 69,
+    "explanation": "The service runs DELETE FROM lectures for the user's lecture row.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: svc.delete_lecture"
+   },
+   {
+    "id": 6,
+    "layer": "data",
+    "path": "migrations/00000000000000_baseline.sql",
+    "start_line": 863,
+    "end_line": 864,
+    "explanation": "The foreign key study_topics.lecture_id references lectures with ON DELETE SET NULL, so linked topics stay and lose their lecture link.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'study_topics lecture_id foreign key REFERENCES lectures ON DELETE'",
+   "search 'onDelete(l.id) delete button lecture'"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'study_topics lecture_id foreign key REFERENCES lectures ON DELETE'",
+     "search 'onDelete(l.id) delete button lecture'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 461,
+     "cache_write_tokens": 14364,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24980,
+    "cost_usd": 0.00205,
+    "seconds": 2.423485899998923
+   },
+   {
+    "number": 2,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1461,
+     "cache_write_tokens": 2746,
+     "cache_read_tokens": 16724
+    },
+    "expected_tokens": 20413,
+    "cost_usd": 0.0012413900000000002,
+    "seconds": 5.192053099999612
+   },
+   {
+    "number": 3,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 241,
+     "cache_write_tokens": 1955,
+     "cache_read_tokens": 19470
+    },
+    "expected_tokens": 21697,
+    "cost_usd": 0.000559975,
+    "seconds": 1.6014786999985517
+   }
+  ],
+  "cost_usd": 0.0038513650000000003,
+  "seconds": 11.27566609999485,
+  "embedded_tokens": 15,
+  "context": [
+   [
+    "web/src/routes/course-detail.tsx",
+    769,
+    817
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    871,
+    918
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    1333,
+    1334
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    165,
+    175
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    178,
+    214
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    217,
+    252
+   ],
+   [
+    "app/mcp_tools.py",
+    418,
+    509
+   ],
+   [
+    "app/mcp_tools.py",
+    511,
+    579
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    113,
+    144
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    147,
+    177
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    180,
+    194
+   ],
+   [
+    "web/src/lib/queries.ts",
+    507,
+    513
+   ],
+   [
+    "web/src/lib/queries.ts",
+    553,
+    564
+   ],
+   [
+    "app/routers/lectures.py",
+    23,
+    27
+   ],
+   [
+    "app/routers/lectures.py",
+    37,
+    42
+   ],
+   [
+    "app/services/study_topics.py",
+    62,
+    65
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "app/intents/study_topics.py",
+    27,
+    28
+   ],
+   [
+    "app/intents/study_topics.py",
+    31,
+    32
+   ],
+   [
+    "app/schemas.py",
+    430,
+    437
+   ],
+   [
+    "app/intents/lectures.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/lectures.py",
+    29,
+    30
+   ],
+   [
+    "app/services/lectures.py",
+    65,
+    69
+   ],
+   [
+    "app/routers/study_topics.py",
+    45,
+    49
+   ],
+   [
+    "app/routers/files.py",
+    231,
+    266
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "README.md",
+    46,
+    50
+   ]
+  ],
+  "seen": [
+   [
+    "README.md",
+    46,
+    50
+   ],
+   [
+    "app/intents/lectures.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/lectures.py",
+    29,
+    30
+   ],
+   [
+    "app/intents/study_topics.py",
+    27,
+    28
+   ],
+   [
+    "app/intents/study_topics.py",
+    31,
+    32
+   ],
+   [
+    "app/mcp_tools.py",
+    418,
+    509
+   ],
+   [
+    "app/mcp_tools.py",
+    511,
+    579
+   ],
+   [
+    "app/routers/files.py",
+    231,
+    266
+   ],
+   [
+    "app/routers/lectures.py",
+    23,
+    27
+   ],
+   [
+    "app/routers/lectures.py",
+    37,
+    42
+   ],
+   [
+    "app/routers/study_topics.py",
+    45,
+    49
+   ],
+   [
+    "app/schemas.py",
+    430,
+    437
+   ],
+   [
+    "app/services/lectures.py",
+    65,
+    69
+   ],
+   [
+    "app/services/study_topics.py",
+    1,
+    6
+   ],
+   [
+    "app/services/study_topics.py",
+    62,
+    65
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "migrations/00000000000000_baseline.sql",
+    859,
+    864
+   ],
+   [
+    "migrations/_archive/20260115000001_lectures.sql",
+    1,
+    6
+   ],
+   [
+    "migrations/_archive/20260115000001_lectures.sql",
+    22,
+    27
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    113,
+    144
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    147,
+    177
+   ],
+   [
+    "tests/mcp/test_study_topics.py",
+    180,
+    194
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    165,
+    175
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    178,
+    214
+   ],
+   [
+    "tests/services/test_study_topics.py",
+    217,
+    252
+   ],
+   [
+    "web/src/components/forms/study-topic-form.tsx",
+    160,
+    165
+   ],
+   [
+    "web/src/lib/queries.ts",
+    507,
+    513
+   ],
+   [
+    "web/src/lib/queries.ts",
+    553,
+    564
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    769,
+    823
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    871,
+    918
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    1333,
+    1334
+   ]
+  ]
+ },
+ {
+  "id": "o09",
+  "repo": "openstudy",
+  "version": "t2",
+  "status": "partial",
+  "ending": "finished",
+  "detail": "",
+  "answer": "The server computes the warning. `compute_fall_behind` marks a course's topics as behind when they are not started or in progress, were covered on a past date, and are either 48 hours past the grace period or have a lecture imminent. Severity is critical if the next lecture is within the critical window, otherwise warn. The course page gets this through `useDashboard` (GET /api/dashboard). `CourseDetail` picks the course's entry, and `CourseHeader` shows `FallBehindInline` when severity is not ok. The data layer (topic and slot tables) was not traced.\n\n1. **request**: useDashboard sends GET /api/dashboard, which carries the fall_behind list per course. [web/src/lib/queries.ts:L123-131]\n2. **endpoint**: The GET /api/dashboard handler passes the request to the dashboard intent. [app/routers/dashboard.py:L10-15]\n3. **service**: The intent forwards the call to the dashboard service. [app/intents/dashboard.py:L8-11]\n4. **service**: Loads courses, slots and topics (without archived courses) and calls compute_fall_behind at line 43; the result goes into the summary's fall_behind field. [app/services/dashboard.py:L17-58]\n5. **service**: Per course: finds the next lecture, and marks a topic behind when it is not_started or in_progress, covered on a past date, and either 48h past the grace period or a lecture is imminent; severity is critical within the critical window, warn otherwise, ok if nothing is behind. [app/services/fall_behind.py:L45-90]\n6. **screen**: CourseDetail reads the dashboard data (useDashboard at line 89) and picks this course's entry from data.fall_behind. [web/src/routes/course-detail.tsx:L128-128]\n7. **screen**: The course header shows FallBehindInline when the severity is not ok. [web/src/routes/course-detail.tsx:L368-370]\n8. **screen**: FallBehindInline renders the warning text, with the topic count, the date of the last covered topic and the next lecture. [web/src/routes/course-detail.tsx:L377-403]\n\nNot found:\n- data: The tables behind the topic and slot lists (study_topics, slots) that compute_fall_behind reads; the list_study_topics and list_slots services were only named in the graph, not read.",
+  "links": [
+   {
+    "id": 1,
+    "layer": "request",
+    "path": "web/src/lib/queries.ts",
+    "start_line": 123,
+    "end_line": 131,
+    "explanation": "useDashboard sends GET /api/dashboard, which carries the fall_behind list per course.",
+    "previous": null,
+    "relation": "requested by",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "endpoint",
+    "path": "app/routers/dashboard.py",
+    "start_line": 10,
+    "end_line": 15,
+    "explanation": "The GET /api/dashboard handler passes the request to the dashboard intent.",
+    "previous": 1,
+    "relation": "served by",
+    "certainty": "certain",
+    "edge": "sends a request to: GET /api/dashboard"
+   },
+   {
+    "id": 3,
+    "layer": "service",
+    "path": "app/intents/dashboard.py",
+    "start_line": 8,
+    "end_line": 11,
+    "explanation": "The intent forwards the call to the dashboard service.",
+    "previous": 2,
+    "relation": "calls",
+    "certainty": "certain",
+    "edge": "calls: intent.get_dashboard_summary"
+   },
+   {
+    "id": 4,
+    "layer": "service",
+    "path": "app/services/dashboard.py",
+    "start_line": 17,
+    "end_line": 58,
+    "explanation": "Loads courses, slots and topics (without archived courses) and calls compute_fall_behind at line 43; the result goes into the summary's fall_behind field.",
+    "previous": 3,
+    "relation": "calls compute_fall_behind",
+    "certainty": "certain",
+    "edge": "calls: svc.get_dashboard_summary"
+   },
+   {
+    "id": 5,
+    "layer": "service",
+    "path": "app/services/fall_behind.py",
+    "start_line": 45,
+    "end_line": 90,
+    "explanation": "Per course: finds the next lecture, and marks a topic behind when it is not_started or in_progress, covered on a past date, and either 48h past the grace period or a lecture is imminent; severity is critical within the critical window, warn otherwise, ok if nothing is behind.",
+    "previous": 4,
+    "relation": "computes the severity",
+    "certainty": "certain",
+    "edge": "calls: fb_svc.compute_fall_behind"
+   },
+   {
+    "id": 6,
+    "layer": "screen",
+    "path": "web/src/routes/course-detail.tsx",
+    "start_line": 128,
+    "end_line": 128,
+    "explanation": "CourseDetail reads the dashboard data (useDashboard at line 89) and picks this course's entry from data.fall_behind.",
+    "previous": 1,
+    "relation": "picks the course's entry",
+    "certainty": "certain",
+    "edge": "is called by: useDashboard"
+   },
+   {
+    "id": 7,
+    "layer": "screen",
+    "path": "web/src/routes/course-detail.tsx",
+    "start_line": 368,
+    "end_line": 370,
+    "explanation": "The course header shows FallBehindInline when the severity is not ok.",
+    "previous": 6,
+    "relation": "passes fb to",
+    "certainty": "certain",
+    "edge": "calls: CourseHeader"
+   },
+   {
+    "id": 8,
+    "layer": "screen",
+    "path": "web/src/routes/course-detail.tsx",
+    "start_line": 377,
+    "end_line": 403,
+    "explanation": "FallBehindInline renders the warning text, with the topic count, the date of the last covered topic and the next lecture.",
+    "previous": 7,
+    "relation": "renders",
+    "certainty": "certain",
+    "edge": "calls: FallBehindInline"
+   }
+  ],
+  "missing": [
+   {
+    "layer": "data",
+    "what": "The tables behind the topic and slot lists (study_topics, slots) that compute_fall_behind reads; the list_study_topics and list_slots services were only named in the graph, not read.",
+    "looked": [
+     "read app/services/dashboard.py:L17-58"
+    ]
+   }
+  ],
+  "refused": 0,
+  "looked": [
+   "search 'where course detail gets fall_behind entry for this course (computeFallBehind or data.fall_behind)'",
+   "search 'dashboard API route handler calling compute_fall_behind'",
+   "links in of FallBehindInline",
+   "read app/services/dashboard.py:L17-58",
+   "search 'course detail page uses useDashboard and finds fall_behind for course code, passes to CourseHeader'",
+   "search 'FastAPI router GET /api/dashboard returns dashboard summary'",
+   "read web/src/routes/course-detail.tsx:L91-147",
+   "read web/src/routes/course-detail.tsx:L237-300",
+   "search for the text 'render FallBehindInline when fb has severity warn or critical inside CourseHeader' under web/src/routes/course-detail.tsx",
+   "read web/src/routes/course-detail.tsx:L330-375"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search",
+     "links"
+    ],
+    "looked": [
+     "search 'where course detail gets fall_behind entry for this course (computeFallBehind or data.fall_behind)'",
+     "search 'dashboard API route handler calling compute_fall_behind'",
+     "links in of FallBehindInline"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 566,
+     "cache_write_tokens": 13814,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24580,
+    "cost_usd": 0.00203375,
+    "seconds": 2.6137894000021333
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "search",
+     "search"
+    ],
+    "looked": [
+     "read app/services/dashboard.py:L17-58",
+     "search 'course detail page uses useDashboard and finds fall_behind for course code, passes to CourseHeader'",
+     "search 'FastAPI router GET /api/dashboard returns dashboard summary'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 342,
+     "cache_write_tokens": 2861,
+     "cache_read_tokens": 16174
+    },
+    "expected_tokens": 20036,
+    "cost_usd": 0.000690765,
+    "seconds": 1.9293620999997074
+   },
+   {
+    "number": 3,
+    "calls": [
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read web/src/routes/course-detail.tsx:L91-147",
+     "read web/src/routes/course-detail.tsx:L237-300"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 318,
+     "cache_write_tokens": 3235,
+     "cache_read_tokens": 19035
+    },
+    "expected_tokens": 23753,
+    "cost_usd": 0.000754125,
+    "seconds": 1.737756200000149
+   },
+   {
+    "number": 4,
+    "calls": [
+     "search"
+    ],
+    "looked": [
+     "search for the text 'render FallBehindInline when fb has severity warn or critical inside CourseHeader' under web/src/routes/course-detail.tsx"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 215,
+     "cache_write_tokens": 2288,
+     "cache_read_tokens": 22270
+    },
+    "expected_tokens": 25570,
+    "cost_usd": 0.0006166,
+    "seconds": 1.5137796999988495
+   },
+   {
+    "number": 5,
+    "calls": [
+     "read"
+    ],
+    "looked": [
+     "read web/src/routes/course-detail.tsx:L330-375"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 101,
+     "cache_write_tokens": 297,
+     "cache_read_tokens": 24558
+    },
+    "expected_tokens": 24959,
+    "cost_usd": 0.000333605,
+    "seconds": 0.8993568000005325
+   },
+   {
+    "number": 6,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 3171,
+     "cache_write_tokens": 880,
+     "cache_read_tokens": 24855
+    },
+    "expected_tokens": 26196,
+    "cost_usd": 0.0019444500000000001,
+    "seconds": 12.236666900000273
+   },
+   {
+    "number": 7,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 419,
+     "cache_write_tokens": 4418,
+     "cache_read_tokens": 25735
+    },
+    "expected_tokens": 30820,
+    "cost_usd": 0.0010195,
+    "seconds": 2.318420100000367
+   }
+  ],
+  "cost_usd": 0.007392795000000001,
+  "seconds": 26.164020200001687,
+  "embedded_tokens": 57,
+  "context": [
+   [
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    9,
+    83
+   ],
+   [
+    "app/services/fall_behind.py",
+    45,
+    90
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    20,
+    57
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    59,
+    85
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    377,
+    403
+   ],
+   [
+    "web/src/routes/landing.tsx",
+    372,
+    427
+   ],
+   [
+    "web/src/lib/queries.ts",
+    120,
+    132
+   ],
+   [
+    "app/routers/courses.py",
+    31,
+    33
+   ],
+   [
+    "app/services/file_index.py",
+    109,
+    133
+   ],
+   [
+    "app/mcp_tools.py",
+    122,
+    175
+   ],
+   [
+    "tests/mcp/test_meta.py",
+    57,
+    87
+   ],
+   [
+    "web/src/routes/dashboard-terminal.tsx",
+    220,
+    287
+   ],
+   [
+    "web/src/routes/dashboard.tsx",
+    69,
+    163
+   ],
+   [
+    "web/src/routes/dashboard-zine.tsx",
+    187,
+    262
+   ],
+   [
+    "README.md",
+    91,
+    111
+   ],
+   [
+    "README.md",
+    212,
+    220
+   ],
+   [
+    "CONTRIBUTING.md",
+    71,
+    73
+   ]
+  ],
+  "seen": [
+   [
+    "CONTRIBUTING.md",
+    71,
+    73
+   ],
+   [
+    "Dockerfile",
+    1,
+    6
+   ],
+   [
+    "README.md",
+    91,
+    111
+   ],
+   [
+    "README.md",
+    212,
+    220
+   ],
+   [
+    "app/intents/dashboard.py",
+    1,
+    5
+   ],
+   [
+    "app/intents/dashboard.py",
+    8,
+    11
+   ],
+   [
+    "app/main.py",
+    67,
+    72
+   ],
+   [
+    "app/mcp_tools.py",
+    122,
+    175
+   ],
+   [
+    "app/routers/courses.py",
+    31,
+    33
+   ],
+   [
+    "app/routers/dashboard.py",
+    1,
+    6
+   ],
+   [
+    "app/routers/dashboard.py",
+    10,
+    15
+   ],
+   [
+    "app/services/dashboard.py",
+    1,
+    6
+   ],
+   [
+    "app/services/dashboard.py",
+    17,
+    58
+   ],
+   [
+    "app/services/fall_behind.py",
+    45,
+    90
+   ],
+   [
+    "app/services/fall_behind.py",
+    93,
+    98
+   ],
+   [
+    "app/services/file_index.py",
+    109,
+    133
+   ],
+   [
+    "migrations/20260925000001_courses_archived.sql",
+    1,
+    6
+   ],
+   [
+    "pyproject.toml",
+    1,
+    6
+   ],
+   [
+    "tests/mcp/test_meta.py",
+    57,
+    87
+   ],
+   [
+    "web/Caddyfile",
+    49,
+    54
+   ],
+   [
+    "web/index.html",
+    1,
+    6
+   ],
+   [
+    "web/public/manifest.webmanifest",
+    1,
+    6
+   ],
+   [
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    1,
+    6
+   ],
+   [
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    9,
+    83
+   ],
+   [
+    "web/src/components/dashboard/fall-behind-banner.tsx",
+    85,
+    90
+   ],
+   [
+    "web/src/index.css",
+    219,
+    224
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    8,
+    13
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    20,
+    57
+   ],
+   [
+    "web/src/lib/fall-behind.ts",
+    59,
+    85
+   ],
+   [
+    "web/src/lib/queries.ts",
+    17,
+    22
+   ],
+   [
+    "web/src/lib/queries.ts",
+    120,
+    132
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    85,
+    147
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    237,
+    300
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    330,
+    375
+   ],
+   [
+    "web/src/routes/course-detail.tsx",
+    377,
+    403
+   ],
+   [
+    "web/src/routes/dashboard-library.tsx",
+    53,
+    58
+   ],
+   [
+    "web/src/routes/dashboard-terminal.tsx",
+    63,
+    68
+   ],
+   [
+    "web/src/routes/dashboard-terminal.tsx",
+    220,
+    287
+   ],
+   [
+    "web/src/routes/dashboard-zine.tsx",
+    187,
+    262
+   ],
+   [
+    "web/src/routes/dashboard.tsx",
+    69,
+    169
+   ],
+   [
+    "web/src/routes/landing.tsx",
+    372,
+    427
+   ],
+   [
+    "web/src/styles/zine.css",
+    208,
+    213
+   ]
+  ]
+ },
+ {
+  "id": "o05",
+  "repo": "openstudy",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "The form's onSubmit converts the due date to ISO and splits the comma-separated tags into a trimmed list, then calls useCreateTask, which POSTs to /api/tasks. The route validates the body as TaskCreate and passes it to the intent, then to services/tasks.create_task. That builds the column list from the payload, runs INSERT INTO tasks ... RETURNING *, and returns the created Task. Nothing in the chain was missing.\n\n1. **screen**: fromLocalInput turns the datetime-local value of the due field into an ISO string. [web/src/components/forms/task-form.tsx:L33-36]\n2. **screen**: onSubmit builds the payload: trims the title, sends the course code, converts the due date, splits the comma-separated tags into a list and calls createTask.mutateAsync. [web/src/components/forms/task-form.tsx:L63-86]\n3. **request**: useCreateTask sends the payload with POST to /api/tasks and then invalidates the cached queries. [web/src/lib/queries.ts:L430-436]\n4. **endpoint**: The create handler receives the body as TaskCreate for the current user and hands it to the intent. [app/routers/tasks.py:L31-33]\n5. **data**: TaskCreate validates the body: due_at must parse as a datetime, priority is a TaskPriority, tags is an optional list of strings. [app/schemas.py:L307-314]\n6. **service**: The intent passes the validated payload on to the task service. [app/intents/tasks.py:L21-22]\n7. **service**: create_task dumps the payload, keeps the valid columns and runs an INSERT ... RETURNING, then returns a Task model. [app/services/tasks.py:L41-52]\n8. **data**: The row is inserted into the tasks table with the user_id and the columns (title, due_at, priority, tags, ...). [app/services/tasks.py:L45-49]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "web/src/components/forms/task-form.tsx",
+    "start_line": 33,
+    "end_line": 36,
+    "explanation": "fromLocalInput turns the datetime-local value of the due field into an ISO string.",
+    "previous": null,
+    "relation": "helper used when the form is submitted",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "web/src/components/forms/task-form.tsx",
+    "start_line": 63,
+    "end_line": 86,
+    "explanation": "onSubmit builds the payload: trims the title, sends the course code, converts the due date, splits the comma-separated tags into a list and calls createTask.mutateAsync.",
+    "previous": 1,
+    "relation": "form submit builds payload",
+    "certainty": "certain",
+    "edge": "is called by: fromLocalInput"
+   },
+   {
+    "id": 3,
+    "layer": "request",
+    "path": "web/src/lib/queries.ts",
+    "start_line": 430,
+    "end_line": 436,
+    "explanation": "useCreateTask sends the payload with POST to /api/tasks and then invalidates the cached queries.",
+    "previous": 2,
+    "relation": "mutation POSTs to /api/tasks",
+    "certainty": "certain",
+    "edge": "calls: useCreateTask"
+   },
+   {
+    "id": 4,
+    "layer": "endpoint",
+    "path": "app/routers/tasks.py",
+    "start_line": 31,
+    "end_line": 33,
+    "explanation": "The create handler receives the body as TaskCreate for the current user and hands it to the intent.",
+    "previous": 3,
+    "relation": "POST request reaches the route",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/tasks"
+   },
+   {
+    "id": 5,
+    "layer": "data",
+    "path": "app/schemas.py",
+    "start_line": 307,
+    "end_line": 314,
+    "explanation": "TaskCreate validates the body: due_at must parse as a datetime, priority is a TaskPriority, tags is an optional list of strings.",
+    "previous": 4,
+    "relation": "body is validated against the schema",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 6,
+    "layer": "service",
+    "path": "app/intents/tasks.py",
+    "start_line": 21,
+    "end_line": 22,
+    "explanation": "The intent passes the validated payload on to the task service.",
+    "previous": 4,
+    "relation": "handler calls intent",
+    "certainty": "certain",
+    "edge": "calls: intent.create_task"
+   },
+   {
+    "id": 7,
+    "layer": "service",
+    "path": "app/services/tasks.py",
+    "start_line": 41,
+    "end_line": 52,
+    "explanation": "create_task dumps the payload, keeps the valid columns and runs an INSERT ... RETURNING, then returns a Task model.",
+    "previous": 6,
+    "relation": "intent calls service",
+    "certainty": "certain",
+    "edge": "calls: svc.create_task"
+   },
+   {
+    "id": 8,
+    "layer": "data",
+    "path": "app/services/tasks.py",
+    "start_line": 45,
+    "end_line": 49,
+    "explanation": "The row is inserted into the tasks table with the user_id and the columns (title, due_at, priority, tags, ...).",
+    "previous": 7,
+    "relation": "INSERT into tasks",
+    "certainty": "certain",
+    "edge": "the same definition"
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 3534,
+     "cache_write_tokens": 14171,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 25090,
+    "cost_usd": 0.003562375,
+    "seconds": 14.898913299999549
+   },
+   {
+    "number": 2,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 524,
+     "cache_write_tokens": 4252,
+     "cache_read_tokens": 16531
+    },
+    "expected_tokens": 21191,
+    "cost_usd": 0.00095921,
+    "seconds": 3.4188400999992155
+   }
+  ],
+  "cost_usd": 0.004521585,
+  "seconds": 18.70022340000287,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "web/src/components/forms/task-form.tsx",
+    1,
+    16
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    26,
+    31
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    33,
+    36
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    38,
+    100
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    102,
+    185
+   ],
+   [
+    "app/schemas.py",
+    306,
+    314
+   ],
+   [
+    "app/schemas.py",
+    317,
+    324
+   ],
+   [
+    "app/mcp_tools.py",
+    652,
+    722
+   ],
+   [
+    "app/mcp_tools.py",
+    724,
+    804
+   ],
+   [
+    "web/src/data/types.ts",
+    119,
+    129
+   ],
+   [
+    "web/src/lib/queries.ts",
+    430,
+    436
+   ],
+   [
+    "web/src/lib/queries.ts",
+    438,
+    445
+   ],
+   [
+    "web/src/lib/queries.ts",
+    463,
+    469
+   ],
+   [
+    "app/routers/tasks.py",
+    31,
+    33
+   ],
+   [
+    "app/routers/tasks.py",
+    36,
+    38
+   ],
+   [
+    "app/routers/tasks.py",
+    51,
+    54
+   ],
+   [
+    "app/services/tasks.py",
+    10,
+    38
+   ],
+   [
+    "app/services/tasks.py",
+    41,
+    52
+   ],
+   [
+    "app/services/tasks.py",
+    55,
+    74
+   ],
+   [
+    "tests/services/test_tasks.py",
+    32,
+    45
+   ],
+   [
+    "tests/services/test_tasks.py",
+    48,
+    67
+   ],
+   [
+    "app/services/file_index.py",
+    1,
+    30
+   ],
+   [
+    "app/intents/tasks.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/tasks.py",
+    25,
+    26
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "web/src/components/forms/deliverable-form.tsx",
+    42,
+    45
+   ],
+   [
+    "app/services/storage.py",
+    324,
+    337
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "README.md",
+    113,
+    119
+   ]
+  ],
+  "seen": [
+   [
+    "README.md",
+    113,
+    119
+   ],
+   [
+    "app/intents/tasks.py",
+    21,
+    22
+   ],
+   [
+    "app/intents/tasks.py",
+    25,
+    26
+   ],
+   [
+    "app/mcp_tools.py",
+    652,
+    722
+   ],
+   [
+    "app/mcp_tools.py",
+    724,
+    804
+   ],
+   [
+    "app/routers/tasks.py",
+    31,
+    33
+   ],
+   [
+    "app/routers/tasks.py",
+    36,
+    38
+   ],
+   [
+    "app/routers/tasks.py",
+    51,
+    54
+   ],
+   [
+    "app/schemas.py",
+    306,
+    314
+   ],
+   [
+    "app/schemas.py",
+    317,
+    324
+   ],
+   [
+    "app/services/file_index.py",
+    1,
+    30
+   ],
+   [
+    "app/services/storage.py",
+    324,
+    337
+   ],
+   [
+    "app/services/study_topics.py",
+    68,
+    148
+   ],
+   [
+    "app/services/tasks.py",
+    10,
+    38
+   ],
+   [
+    "app/services/tasks.py",
+    41,
+    52
+   ],
+   [
+    "app/services/tasks.py",
+    55,
+    74
+   ],
+   [
+    "docs/claude-ai-system-prompt.md",
+    77,
+    142
+   ],
+   [
+    "tests/services/test_tasks.py",
+    32,
+    45
+   ],
+   [
+    "tests/services/test_tasks.py",
+    48,
+    67
+   ],
+   [
+    "web/src/components/forms/deliverable-form.tsx",
+    42,
+    45
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    1,
+    16
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    26,
+    31
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    33,
+    36
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    38,
+    100
+   ],
+   [
+    "web/src/components/forms/task-form.tsx",
+    102,
+    185
+   ],
+   [
+    "web/src/data/types.ts",
+    119,
+    129
+   ],
+   [
+    "web/src/lib/queries.ts",
+    430,
+    436
+   ],
+   [
+    "web/src/lib/queries.ts",
+    438,
+    445
+   ],
+   [
+    "web/src/lib/queries.ts",
+    463,
+    469
+   ]
+  ]
+ },
+ {
+  "id": "o13",
+  "repo": "openstudy",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Choosing a new password on the reset page runs this chain. ResetPassword checks that both passwords match, then calls useResetPassword, which POSTs the token and new password to /api/auth/reset-password. That endpoint calls complete_password_reset, which checks the token is unused and unexpired, hashes the new password with argon2, marks the password_resets row used, and writes the hash to users.password_hash. An invalid or expired token returns 400.\n\n1. **screen**: The form submit checks that both passwords match, then calls the reset mutation with the token from the URL and the new password. [web/src/routes/reset-password.tsx:L21-34]\n2. **request**: The mutation sends POST /api/auth/reset-password with the token and new_password. [web/src/lib/queries.ts:L709-714]\n3. **endpoint**: The endpoint calls complete_password_reset and returns 400 \"invalid or expired token\" if it fails, otherwise ok. [app/routers/auth.py:L141-146]\n4. **service**: Looks up the token; rejects it if unknown, already used, or expired; otherwise hashes the new password with argon2. [app/services/auth_signup.py:L131-142]\n5. **data**: Marks the password_resets row as used (used_at = now()), so the link cannot be used again. [app/services/auth_signup.py:L143-147]\n6. **data**: Writes the new argon2 hash into users.password_hash for the user tied to the token. [app/services/auth_signup.py:L148-151]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "web/src/routes/reset-password.tsx",
+    "start_line": 21,
+    "end_line": 34,
+    "explanation": "The form submit checks that both passwords match, then calls the reset mutation with the token from the URL and the new password.",
+    "previous": null,
+    "relation": "user submits the form",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "web/src/lib/queries.ts",
+    "start_line": 709,
+    "end_line": 714,
+    "explanation": "The mutation sends POST /api/auth/reset-password with the token and new_password.",
+    "previous": 1,
+    "relation": "mutateAsync calls the hook's mutationFn",
+    "certainty": "certain",
+    "edge": "calls: useResetPassword"
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "app/routers/auth.py",
+    "start_line": 141,
+    "end_line": 146,
+    "explanation": "The endpoint calls complete_password_reset and returns 400 \"invalid or expired token\" if it fails, otherwise ok.",
+    "previous": 2,
+    "relation": "POST /api/auth/reset-password",
+    "certainty": "certain",
+    "edge": "sends a request to: POST /api/auth/reset-password"
+   },
+   {
+    "id": 4,
+    "layer": "service",
+    "path": "app/services/auth_signup.py",
+    "start_line": 131,
+    "end_line": 142,
+    "explanation": "Looks up the token; rejects it if unknown, already used, or expired; otherwise hashes the new password with argon2.",
+    "previous": 3,
+    "relation": "complete_password_reset(token, new_password)",
+    "certainty": "certain",
+    "edge": "calls: signup_svc.complete_password_reset"
+   },
+   {
+    "id": 5,
+    "layer": "data",
+    "path": "app/services/auth_signup.py",
+    "start_line": 143,
+    "end_line": 147,
+    "explanation": "Marks the password_resets row as used (used_at = now()), so the link cannot be used again.",
+    "previous": 4,
+    "relation": "update in the same transaction",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 6,
+    "layer": "data",
+    "path": "app/services/auth_signup.py",
+    "start_line": 148,
+    "end_line": 151,
+    "explanation": "Writes the new argon2 hash into users.password_hash for the user tied to the token.",
+    "previous": 5,
+    "relation": "update users row",
+    "certainty": "certain",
+    "edge": "the same definition"
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2197,
+     "cache_write_tokens": 14607,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 25564,
+    "cost_usd": 0.002948375,
+    "seconds": 8.585051900001417
+   },
+   {
+    "number": 2,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 233,
+     "cache_write_tokens": 2676,
+     "cache_read_tokens": 16967
+    },
+    "expected_tokens": 19914,
+    "cost_usd": 0.0006210699999999999,
+    "seconds": 1.587298299997201
+   }
+  ],
+  "cost_usd": 0.003569445,
+  "seconds": 10.476176600001054,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "web/src/routes/reset-password.tsx",
+    1,
+    6
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    8,
+    49
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    51,
+    132
+   ],
+   [
+    "app/services/auth_signup.py",
+    1,
+    16
+   ],
+   [
+    "app/services/auth_signup.py",
+    100,
+    126
+   ],
+   [
+    "app/services/auth_signup.py",
+    129,
+    152
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    156,
+    168
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    171,
+    219
+   ],
+   [
+    "web/src/lib/queries.ts",
+    688,
+    689
+   ],
+   [
+    "web/src/lib/queries.ts",
+    700,
+    705
+   ],
+   [
+    "web/src/lib/queries.ts",
+    707,
+    707
+   ],
+   [
+    "web/src/lib/queries.ts",
+    709,
+    714
+   ],
+   [
+    "app/routers/auth.py",
+    109,
+    109
+   ],
+   [
+    "app/routers/auth.py",
+    133,
+    138
+   ],
+   [
+    "app/routers/auth.py",
+    141,
+    146
+   ],
+   [
+    "app/db.py",
+    120,
+    123
+   ],
+   [
+    "app/db.py",
+    126,
+    155
+   ],
+   [
+    "app/db.py",
+    174,
+    182
+   ],
+   [
+    "web/src/routes/forgot-password.tsx",
+    8,
+    99
+   ],
+   [
+    "app/services/email.py",
+    110,
+    119
+   ],
+   [
+    "app/services/email.py",
+    125,
+    142
+   ],
+   [
+    "app/services/email.py",
+    145,
+    160
+   ],
+   [
+    "app/auth.py",
+    36,
+    39
+   ],
+   [
+    "app/ratelimit.py",
+    18,
+    37
+   ],
+   [
+    "app/ratelimit.py",
+    40,
+    54
+   ],
+   [
+    "tests/test_integration_signup.py",
+    1,
+    20
+   ],
+   [
+    "tests/test_integration_signup.py",
+    51,
+    110
+   ],
+   [
+    "app/schemas.py",
+    425,
+    427
+   ],
+   [
+    "tests/routers/test_auth_signup.py",
+    99,
+    107
+   ],
+   [
+    "web/src/routes/signup.tsx",
+    8,
+    52
+   ],
+   [
+    "INSTALL.md",
+    65,
+    95
+   ],
+   [
+    "INSTALL.md",
+    159,
+    181
+   ],
+   [
+    "INSTALL.md",
+    336,
+    344
+   ],
+   [
+    "INSTALL.md",
+    355,
+    391
+   ]
+  ],
+  "seen": [
+   [
+    "INSTALL.md",
+    65,
+    95
+   ],
+   [
+    "INSTALL.md",
+    159,
+    181
+   ],
+   [
+    "INSTALL.md",
+    336,
+    344
+   ],
+   [
+    "INSTALL.md",
+    355,
+    391
+   ],
+   [
+    "app/auth.py",
+    36,
+    39
+   ],
+   [
+    "app/db.py",
+    120,
+    123
+   ],
+   [
+    "app/db.py",
+    126,
+    155
+   ],
+   [
+    "app/db.py",
+    174,
+    182
+   ],
+   [
+    "app/ratelimit.py",
+    18,
+    37
+   ],
+   [
+    "app/ratelimit.py",
+    40,
+    54
+   ],
+   [
+    "app/routers/auth.py",
+    109,
+    109
+   ],
+   [
+    "app/routers/auth.py",
+    133,
+    138
+   ],
+   [
+    "app/routers/auth.py",
+    141,
+    146
+   ],
+   [
+    "app/schemas.py",
+    425,
+    427
+   ],
+   [
+    "app/services/auth_signup.py",
+    1,
+    16
+   ],
+   [
+    "app/services/auth_signup.py",
+    100,
+    126
+   ],
+   [
+    "app/services/auth_signup.py",
+    129,
+    152
+   ],
+   [
+    "app/services/email.py",
+    110,
+    119
+   ],
+   [
+    "app/services/email.py",
+    125,
+    142
+   ],
+   [
+    "app/services/email.py",
+    145,
+    160
+   ],
+   [
+    "tests/routers/test_auth_signup.py",
+    99,
+    107
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    156,
+    168
+   ],
+   [
+    "tests/services/test_auth_signup.py",
+    171,
+    219
+   ],
+   [
+    "tests/test_integration_signup.py",
+    1,
+    20
+   ],
+   [
+    "tests/test_integration_signup.py",
+    51,
+    110
+   ],
+   [
+    "web/src/lib/queries.ts",
+    688,
+    689
+   ],
+   [
+    "web/src/lib/queries.ts",
+    700,
+    705
+   ],
+   [
+    "web/src/lib/queries.ts",
+    707,
+    707
+   ],
+   [
+    "web/src/lib/queries.ts",
+    709,
+    714
+   ],
+   [
+    "web/src/routes/forgot-password.tsx",
+    8,
+    99
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    1,
+    6
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    8,
+    49
+   ],
+   [
+    "web/src/routes/reset-password.tsx",
+    51,
+    132
+   ],
+   [
+    "web/src/routes/signup.tsx",
+    8,
+    52
+   ]
+  ]
+ },
+ {
+  "id": "b13",
+  "repo": "bucketwise",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Saving: the Save button calls handleSaveName in ProfileView, which sends PUT /profile/user with the new name. The route maps to ProfileController.updateUserProfile, which validates the name, loads the user and calls userRepo.updateUser, running UPDATE users SET name in Postgres. On success the view sets userName from the server response, so the Profile card shows it; it also writes localStorage and dispatches user-name-updated. ProfileMenu does not refresh: AuthProvider's userName is read from localStorage only at startup and on login, so the menu shows the old name until reload.\n\n1. **screen**: handleSaveName sends the new name via api.updateUserProfile, then updates local state, localStorage and dispatches user-name-updated. [frontend/src/views/ProfileView.tsx:L276-288]\n2. **request**: updateUserProfile sends PUT /profile/user with { name }. [frontend/src/api/client.ts:L311-312]\n3. **endpoint**: The router maps PUT /profile/user to controller.updateUserProfile. [backend/src/presentation/http/routes/profile.routes.ts:L38-41]\n4. **endpoint**: Validates the name (1–256 chars), loads the user, builds a new User with the name and saves it via userRepo.updateUser. [backend/src/presentation/http/controllers/profile.controller.ts:L128-153]\n5. **data**: updateUser runs UPDATE users SET name = $1 for the user id, so the new name is stored in the users table. [backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts:L69-74]\n6. **screen**: The name shown on the Profile card is rendered from the userName state that handleSaveName set to the server's returned name. [frontend/src/views/ProfileView.tsx:L334-334]\n7. **screen**: AuthProvider's userName is initialised from localStorage and set only on login/signup/logout; it does not react to the user-name-updated event, so ProfileMenu's displayed name is not refreshed by the save. [frontend/src/contexts/AuthProvider.tsx:L23-25]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/src/views/ProfileView.tsx",
+    "start_line": 276,
+    "end_line": 288,
+    "explanation": "handleSaveName sends the new name via api.updateUserProfile, then updates local state, localStorage and dispatches user-name-updated.",
+    "previous": null,
+    "relation": "user clicks Save on the name editor",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "frontend/src/api/client.ts",
+    "start_line": 311,
+    "end_line": 312,
+    "explanation": "updateUserProfile sends PUT /profile/user with { name }.",
+    "previous": 1,
+    "relation": "api call",
+    "certainty": "certain",
+    "edge": "calls: api.updateUserProfile"
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/routes/profile.routes.ts",
+    "start_line": 38,
+    "end_line": 41,
+    "explanation": "The router maps PUT /profile/user to controller.updateUserProfile.",
+    "previous": 2,
+    "relation": "HTTP route",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 4,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/controllers/profile.controller.ts",
+    "start_line": 128,
+    "end_line": 153,
+    "explanation": "Validates the name (1–256 chars), loads the user, builds a new User with the name and saves it via userRepo.updateUser.",
+    "previous": 3,
+    "relation": "handler invoked",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 5,
+    "layer": "data",
+    "path": "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    "start_line": 69,
+    "end_line": 74,
+    "explanation": "updateUser runs UPDATE users SET name = $1 for the user id, so the new name is stored in the users table.",
+    "previous": 4,
+    "relation": "repository.updateUser",
+    "certainty": "possible",
+    "edge": "may call: this.userRepo.updateUser (implementation)"
+   },
+   {
+    "id": 6,
+    "layer": "screen",
+    "path": "frontend/src/views/ProfileView.tsx",
+    "start_line": 334,
+    "end_line": 334,
+    "explanation": "The name shown on the Profile card is rendered from the userName state that handleSaveName set to the server's returned name.",
+    "previous": 1,
+    "relation": "state set from response (setUserName at L279)",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 7,
+    "layer": "screen",
+    "path": "frontend/src/contexts/AuthProvider.tsx",
+    "start_line": 23,
+    "end_line": 25,
+    "explanation": "AuthProvider's userName is initialised from localStorage and set only on login/signup/logout; it does not react to the user-name-updated event, so ProfileMenu's displayed name is not refreshed by the save.",
+    "previous": 5,
+    "relation": "ProfileMenu reads useAuth().userName (not updated by save)",
+    "certainty": "read",
+    "edge": null
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [
+   "search 'updateUser saves user name in the user repository'",
+   "search 'route PUT /profile/user registered to updateUserProfile'",
+   "search 'AuthProvider userName state, listens for user-name-updated or reads localStorage userName'",
+   "read backend/src/presentation/http/routes/profile.routes.ts:L6-44",
+   "read frontend/src/contexts/AuthProvider.tsx:L16-80"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'updateUser saves user name in the user repository'",
+     "search 'route PUT /profile/user registered to updateUserProfile'",
+     "search 'AuthProvider userName state, listens for user-name-updated or reads localStorage userName'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 567,
+     "cache_write_tokens": 14679,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24200,
+    "cost_usd": 0.002142375,
+    "seconds": 2.842152699999133
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read backend/src/presentation/http/routes/profile.routes.ts:L6-44",
+     "read frontend/src/contexts/AuthProvider.tsx:L16-80"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 344,
+     "cache_write_tokens": 4081,
+     "cache_read_tokens": 17039
+    },
+    "expected_tokens": 22680,
+    "cost_usd": 0.000852915,
+    "seconds": 2.041748600000574
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2401,
+     "cache_write_tokens": 2008,
+     "cache_read_tokens": 21120
+    },
+    "expected_tokens": 23930,
+    "cost_usd": 0.0016631,
+    "seconds": 9.1893691999976
+   },
+   {
+    "number": 4,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 236,
+     "cache_write_tokens": 3511,
+     "cache_read_tokens": 23128
+    },
+    "expected_tokens": 27219,
+    "cost_usd": 0.0007885549999999999,
+    "seconds": 1.90241899999819
+   }
+  ],
+  "cost_usd": 0.005446945,
+  "seconds": 18.72984649999853,
+  "embedded_tokens": 29,
+  "context": [
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    31,
+    49
+   ],
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    128,
+    153
+   ],
+   [
+    "frontend/src/components/ProfileMenu.tsx",
+    8,
+    74
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    101,
+    204
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    206,
+    298
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    300,
+    388
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-budget-profile.repository.ts",
+    40,
+    72
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/constants/helpContent.ts",
+    221,
+    298
+   ],
+   [
+    "backend/src/application/use-cases/upsert-profile.use-case.ts",
+    30,
+    62
+   ],
+   [
+    "backend/src/domain/services/ai-provider.interface.ts",
+    27,
+    63
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    15,
+    17
+   ],
+   [
+    ".github/copilot-instructions.md",
+    151,
+    153
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    258,
+    262
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    162,
+    173
+   ],
+   [
+    "docs/FAQ.md",
+    51,
+    53
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    45,
+    60
+   ]
+  ],
+  "seen": [
+   [
+    ".github/copilot-instructions.md",
+    151,
+    153
+   ],
+   [
+    "backend/migrations/004-budget-profiles-user-id-primary-key.sql",
+    1,
+    6
+   ],
+   [
+    "backend/migrations/004-budget-profiles-user-id-primary-key.sql",
+    13,
+    18
+   ],
+   [
+    "backend/migrations/004-budget-profiles-user-id-primary-key.sql",
+    22,
+    23
+   ],
+   [
+    "backend/src/application/use-cases/upsert-profile.use-case.ts",
+    30,
+    62
+   ],
+   [
+    "backend/src/domain/repositories/user.repository.interface.ts",
+    3,
+    8
+   ],
+   [
+    "backend/src/domain/services/ai-provider.interface.ts",
+    27,
+    63
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/in-memory.repository.ts",
+    30,
+    35
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    15,
+    17
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    37,
+    42
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-budget-profile.repository.ts",
+    40,
+    72
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    15,
+    15
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    69,
+    74
+   ],
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    16,
+    16
+   ],
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    31,
+    49
+   ],
+   [
+    "backend/src/presentation/http/controllers/profile.controller.ts",
+    128,
+    153
+   ],
+   [
+    "backend/src/presentation/http/routes/profile.routes.ts",
+    1,
+    4
+   ],
+   [
+    "backend/src/presentation/http/routes/profile.routes.ts",
+    6,
+    44
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    45,
+    60
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    258,
+    262
+   ],
+   [
+    "docs/FAQ.md",
+    51,
+    53
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    162,
+    173
+   ],
+   [
+    "frontend/nginx.conf",
+    1,
+    6
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/components/ProfileMenu.tsx",
+    8,
+    74
+   ],
+   [
+    "frontend/src/constants/helpContent.ts",
+    221,
+    298
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    1,
+    3
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    5,
+    8
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    10,
+    14
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    16,
+    80
+   ],
+   [
+    "frontend/src/contexts/auth-context.ts",
+    3,
+    8
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    101,
+    204
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    206,
+    298
+   ],
+   [
+    "frontend/src/views/ProfileView.tsx",
+    300,
+    388
+   ]
+  ]
+ },
+ {
+  "id": "b02",
+  "repo": "bucketwise",
+  "version": "t2",
+  "status": "partial",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Submitting the form in LoginView calls AuthProvider.login, which calls api.login (POST /login via requestAuth). The route sends it to AuthController.login, which validates the body with loginSchema and runs LoginUseCase.execute. That looks up the user by email in PostgresUserRepository, checks the password with bcrypt, and signs access and refresh JWTs. Back in the browser, setAuthTokens stores the tokens, and isAuthenticated becomes true, so ProtectedRoute renders the app instead of LoginView. I did not read the body of requestAuth or how App wires ProtectedRoute.\n\n1. **screen**: The form submit handler clears the error, sets loading, and calls login(email, password) from the auth context. [frontend/src/views/LoginView.tsx:L17-28]\n2. **screen**: The Log In submit button, which triggers the form submit handler. [frontend/src/views/LoginView.tsx:L53-55]\n3. **service**: AuthProvider.login calls api.login, stores the tokens and user email/name, and sets the access token state. [frontend/src/contexts/AuthProvider.tsx:L28-40]\n4. **request**: api.login sends a POST to /login with email and password via requestAuth. [frontend/src/api/client.ts:L166-171]\n5. **endpoint**: AuthController.login parses the body with loginSchema, runs the login use case, sets the x-refresh-token header and returns the result. [backend/src/presentation/http/controllers/auth.controller.ts:L26-31]\n6. **service**: LoginUseCase.execute looks up the user by email, compares the password hash, and generates access and refresh tokens. [backend/src/application/use-cases/login.use-case.ts:L25-44]\n7. **data**: getUserByEmail queries the users table by lower-cased email and maps the row to a user entity. [backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts:L18-33]\n8. **service**: compare checks the plain password against the stored bcrypt hash. [backend/src/infrastructure/auth/BcryptPasswordService.ts:L15-17]\n9. **endpoint**: The router maps POST /login to the controller's login method. [backend/src/presentation/http/routes/auth.routes.ts:L8-8]\n10. **service**: isAuthenticated becomes true once the access token is set in state. [frontend/src/contexts/AuthProvider.tsx:L26-26]\n11. **screen**: ProtectedRoute renders its children (the app) instead of the fallback login view when isAuthenticated is true. [frontend/src/components/ProtectedRoute.tsx:L9-12]\n12. **service**: setAuthTokens keeps the access and refresh tokens in module state and in localStorage, so later requests carry them. [frontend/src/api/client.ts:L39-46]\n13. **service**: Signs the access token (15m) and refresh token (7d) for the user id. [backend/src/infrastructure/auth/JsonWebTokenProvider.ts:L22-28]\n\nNot found:\n- request: Body of requestAuth (client.ts L132-156): how the fetch is built and the response unwrapped\n- screen: App-level wiring of ProtectedRoute around the main app shell (App.tsx beyond L159-164)",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/src/views/LoginView.tsx",
+    "start_line": 17,
+    "end_line": 28,
+    "explanation": "The form submit handler clears the error, sets loading, and calls login(email, password) from the auth context.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/src/views/LoginView.tsx",
+    "start_line": 53,
+    "end_line": 55,
+    "explanation": "The Log In submit button, which triggers the form submit handler.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 3,
+    "layer": "service",
+    "path": "frontend/src/contexts/AuthProvider.tsx",
+    "start_line": 28,
+    "end_line": 40,
+    "explanation": "AuthProvider.login calls api.login, stores the tokens and user email/name, and sets the access token state.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: login"
+   },
+   {
+    "id": 4,
+    "layer": "request",
+    "path": "frontend/src/api/client.ts",
+    "start_line": 166,
+    "end_line": 171,
+    "explanation": "api.login sends a POST to /login with email and password via requestAuth.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: api.login"
+   },
+   {
+    "id": 5,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/controllers/auth.controller.ts",
+    "start_line": 26,
+    "end_line": 31,
+    "explanation": "AuthController.login parses the body with loginSchema, runs the login use case, sets the x-refresh-token header and returns the result.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 6,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/login.use-case.ts",
+    "start_line": 25,
+    "end_line": 44,
+    "explanation": "LoginUseCase.execute looks up the user by email, compares the password hash, and generates access and refresh tokens.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.loginUC.execute"
+   },
+   {
+    "id": 7,
+    "layer": "data",
+    "path": "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    "start_line": 18,
+    "end_line": 33,
+    "explanation": "getUserByEmail queries the users table by lower-cased email and maps the row to a user entity.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "possible",
+    "edge": "may call: this.userRepo.getUserByEmail (implementation)"
+   },
+   {
+    "id": 8,
+    "layer": "service",
+    "path": "backend/src/infrastructure/auth/BcryptPasswordService.ts",
+    "start_line": 15,
+    "end_line": 17,
+    "explanation": "compare checks the plain password against the stored bcrypt hash.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.passwordService.compare"
+   },
+   {
+    "id": 9,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/routes/auth.routes.ts",
+    "start_line": 8,
+    "end_line": 8,
+    "explanation": "The router maps POST /login to the controller's login method.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 10,
+    "layer": "service",
+    "path": "frontend/src/contexts/AuthProvider.tsx",
+    "start_line": 26,
+    "end_line": 26,
+    "explanation": "isAuthenticated becomes true once the access token is set in state.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 11,
+    "layer": "screen",
+    "path": "frontend/src/components/ProtectedRoute.tsx",
+    "start_line": 9,
+    "end_line": 12,
+    "explanation": "ProtectedRoute renders its children (the app) instead of the fallback login view when isAuthenticated is true.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 12,
+    "layer": "service",
+    "path": "frontend/src/api/client.ts",
+    "start_line": 39,
+    "end_line": 46,
+    "explanation": "setAuthTokens keeps the access and refresh tokens in module state and in localStorage, so later requests carry them.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: setAuthTokens"
+   },
+   {
+    "id": 13,
+    "layer": "service",
+    "path": "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    "start_line": 22,
+    "end_line": 28,
+    "explanation": "Signs the access token (15m) and refresh token (7d) for the user id.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.jwtProvider.generateAccessToken"
+   }
+  ],
+  "missing": [
+   {
+    "layer": "request",
+    "what": "Body of requestAuth (client.ts L132-156): how the fetch is built and the response unwrapped",
+    "looked": [
+     "search 'requestAuth function and setAuthTokens storing tokens'"
+    ]
+   },
+   {
+    "layer": "screen",
+    "what": "App-level wiring of ProtectedRoute around the main app shell (App.tsx beyond L159-164)",
+    "looked": [
+     "search 'where isAuthenticated decides whether the user sees the app or login view'"
+    ]
+   }
+  ],
+  "refused": 2,
+  "looked": [
+   "search 'route mapping POST /auth/login or /login to AuthController.login'",
+   "search 'requestAuth function and setAuthTokens storing tokens'",
+   "search 'where isAuthenticated decides whether the user sees the app or login view'",
+   "read frontend/src/api/client.ts:L39-46",
+   "read backend/src/infrastructure/auth/JsonWebTokenProvider.ts:L22-28"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "search",
+     "search",
+     "search"
+    ],
+    "looked": [
+     "search 'route mapping POST /auth/login or /login to AuthController.login'",
+     "search 'requestAuth function and setAuthTokens storing tokens'",
+     "search 'where isAuthenticated decides whether the user sees the app or login view'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2541,
+     "cache_write_tokens": 14141,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24122,
+    "cost_usd": 0.003062125,
+    "seconds": 8.970651899999211
+   },
+   {
+    "number": 2,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1633,
+     "cache_write_tokens": 7166,
+     "cache_read_tokens": 16501
+    },
+    "expected_tokens": 25792,
+    "cost_usd": 0.0018776600000000002,
+    "seconds": 7.459608700002718
+   },
+   {
+    "number": 3,
+    "calls": [
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read frontend/src/api/client.ts:L39-46",
+     "read backend/src/infrastructure/auth/JsonWebTokenProvider.ts:L22-28"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 764,
+     "cache_write_tokens": 1882,
+     "cache_read_tokens": 23667
+    },
+    "expected_tokens": 25708,
+    "cost_usd": 0.0008543199999999999,
+    "seconds": 4.132496700000047
+   },
+   {
+    "number": 4,
+    "calls": [
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 406,
+     "cache_write_tokens": 1273,
+     "cache_read_tokens": 25549
+    },
+    "expected_tokens": 27047,
+    "cost_usd": 0.000618015,
+    "seconds": 2.051581800002168
+   },
+   {
+    "number": 5,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 445,
+     "cache_write_tokens": 627,
+     "cache_read_tokens": 26822
+    },
+    "expected_tokens": 27560,
+    "cost_usd": 0.000569495,
+    "seconds": 2.856624899999588
+   }
+  ],
+  "cost_usd": 0.006981615,
+  "seconds": 27.631038100000296,
+  "embedded_tokens": 31,
+  "context": [
+   [
+    "frontend/src/views/LoginView.tsx",
+    1,
+    4
+   ],
+   [
+    "frontend/src/views/LoginView.tsx",
+    10,
+    66
+   ],
+   [
+    "frontend/src/views/SignupView.tsx",
+    10,
+    74
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    1,
+    5
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    7,
+    14
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    16,
+    23
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    25,
+    44
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    16,
+    80
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    18,
+    33
+   ],
+   [
+    "backend/src/application/dtos/schemas/auth.schema.ts",
+    1,
+    12
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/examples/NotificationExamples.tsx",
+    1,
+    18
+   ],
+   [
+    "frontend/src/contexts/auth-context.ts",
+    3,
+    11
+   ],
+   [
+    "frontend/src/hooks/useChat.ts",
+    18,
+    124
+   ],
+   [
+    "backend/src/presentation/http/controllers/auth.controller.ts",
+    26,
+    31
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    9,
+    13
+   ],
+   [
+    "backend/src/infrastructure/auth/BcryptPasswordService.ts",
+    15,
+    17
+   ],
+   [
+    "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    22,
+    24
+   ],
+   [
+    "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    26,
+    28
+   ],
+   [
+    "backend/src/application/use-cases/signup.use-case.ts",
+    27,
+    46
+   ],
+   [
+    "docs/SELF_HOSTING.md",
+    104,
+    109
+   ],
+   [
+    "docs/FAQ.md",
+    124,
+    132
+   ],
+   [
+    "SUPPORT.md",
+    49,
+    55
+   ],
+   [
+    "backend/ARCHITECTURE.md",
+    14,
+    19
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    231,
+    237
+   ]
+  ],
+  "seen": [
+   [
+    "SUPPORT.md",
+    49,
+    55
+   ],
+   [
+    "backend/.env.example",
+    1,
+    6
+   ],
+   [
+    "backend/ARCHITECTURE.md",
+    14,
+    19
+   ],
+   [
+    "backend/src/application/dtos/schemas/auth.schema.ts",
+    1,
+    12
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    1,
+    5
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    7,
+    14
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    16,
+    23
+   ],
+   [
+    "backend/src/application/use-cases/login.use-case.ts",
+    25,
+    44
+   ],
+   [
+    "backend/src/application/use-cases/signup.use-case.ts",
+    27,
+    46
+   ],
+   [
+    "backend/src/infrastructure/auth/BcryptPasswordService.ts",
+    15,
+    17
+   ],
+   [
+    "backend/src/infrastructure/auth/JsonWebTokenProvider.ts",
+    22,
+    28
+   ],
+   [
+    "backend/src/infrastructure/persistence/memory/memory-user.repository.ts",
+    9,
+    13
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-user.repository.ts",
+    18,
+    33
+   ],
+   [
+    "backend/src/presentation/http/controllers/auth.controller.ts",
+    1,
+    6
+   ],
+   [
+    "backend/src/presentation/http/controllers/auth.controller.ts",
+    9,
+    15
+   ],
+   [
+    "backend/src/presentation/http/controllers/auth.controller.ts",
+    26,
+    31
+   ],
+   [
+    "backend/src/presentation/http/routes/auth.routes.ts",
+    1,
+    2
+   ],
+   [
+    "backend/src/presentation/http/routes/auth.routes.ts",
+    4,
+    9
+   ],
+   [
+    "docker-compose.yml",
+    76,
+    81
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    231,
+    237
+   ],
+   [
+    "docs/FAQ.md",
+    124,
+    132
+   ],
+   [
+    "docs/SELF_HOSTING.md",
+    104,
+    109
+   ],
+   [
+    "frontend/Dockerfile",
+    9,
+    14
+   ],
+   [
+    "frontend/nginx.conf",
+    1,
+    6
+   ],
+   [
+    "frontend/src/App.tsx",
+    1,
+    6
+   ],
+   [
+    "frontend/src/App.tsx",
+    159,
+    164
+   ],
+   [
+    "frontend/src/api/client.ts",
+    39,
+    46
+   ],
+   [
+    "frontend/src/api/client.ts",
+    48,
+    53
+   ],
+   [
+    "frontend/src/api/client.ts",
+    132,
+    137
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "frontend/src/components/ChatWidget.tsx",
+    107,
+    213
+   ],
+   [
+    "frontend/src/components/ProtectedRoute.tsx",
+    9,
+    12
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    1,
+    3
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    10,
+    14
+   ],
+   [
+    "frontend/src/contexts/AuthProvider.tsx",
+    16,
+    80
+   ],
+   [
+    "frontend/src/contexts/auth-context.ts",
+    3,
+    11
+   ],
+   [
+    "frontend/src/examples/NotificationExamples.tsx",
+    1,
+    18
+   ],
+   [
+    "frontend/src/hooks/useChat.ts",
+    18,
+    124
+   ],
+   [
+    "frontend/src/views/LoginView.tsx",
+    1,
+    4
+   ],
+   [
+    "frontend/src/views/LoginView.tsx",
+    10,
+    66
+   ],
+   [
+    "frontend/src/views/SignupView.tsx",
+    10,
+    74
+   ]
+  ]
+ },
+ {
+  "id": "b15",
+  "repo": "bucketwise",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Pressing Import on the Preview step calls handleCommit, which sends only the selected, error-free rows and the skipDuplicates switch to POST /transactions/import/csv/commit. The controller passes them to CommitTransactionCsvImportUseCase.execute. When skipDuplicates is on, it loads existing transactions in the rows' date range and builds a signature per row from date, amount and trimmed lowercase description; matching rows are skipped. Other rows are recorded one at a time through RecordTransactionUseCase and inserted into transactions. Caveat: the row signature uses the raw occurredAt string, while stored ones use toISOString(), so matches may fail if the formats differ. Rows in the same batch are not checked against each other.\n\n1. **screen**: The Import button on the Preview step calls handleCommit; it is disabled when no importable row is selected. [frontend/src/components/transactions/import/CsvImportWizardModal.tsx:L605-611]\n2. **screen**: handleCommit builds the payload from the selected importable rows with skipDuplicates, calls the commit API, and moves to the completed step. [frontend/src/components/transactions/import/CsvImportWizardModal.tsx:L161-185]\n3. **request**: commitTransactionCsvImport sends POST /transactions/import/csv/commit with the rows and skipDuplicates flag. [frontend/src/api/client.ts:L370-375]\n4. **endpoint**: commitCsv validates the body and passes userId, rows and skipDuplicates to the commit use case. [backend/src/presentation/http/controllers/transaction-import.controller.ts:L63-74]\n5. **service**: execute loads existing signatures when skipDuplicates is set, then loops over rows, skipping duplicates and recording the others one by one, collecting failures. [backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts:L40-82]\n6. **service**: loadExistingSignatures finds the transactions in the date range of the rows and builds a set of signatures from date, amount and normalised description. [backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts:L84-104]\n7. **service**: buildSignature makes the per-row key from the raw occurredAt string, amount and trimmed lowercase description, which is compared with the existing set. [backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts:L106-108]\n8. **data**: findByDateRange reads the user's transactions from the transactions table between the earliest row date and the day after the latest. [backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts:L140-146]\n9. **service**: RecordTransactionUseCase creates a Transaction entity with a new UUID and hands it to the repository to be stored. [backend/src/application/use-cases/record-transaction.use-case.ts:L101-154]\n10. **data**: add inserts the transaction row into the transactions table, with ON CONFLICT (id) DO NOTHING. [backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts:L47-66]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    "start_line": 605,
+    "end_line": 611,
+    "explanation": "The Import button on the Preview step calls handleCommit; it is disabled when no importable row is selected.",
+    "previous": null,
+    "relation": "",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "screen",
+    "path": "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    "start_line": 161,
+    "end_line": 185,
+    "explanation": "handleCommit builds the payload from the selected importable rows with skipDuplicates, calls the commit API, and moves to the completed step.",
+    "previous": 1,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "the same definition"
+   },
+   {
+    "id": 3,
+    "layer": "request",
+    "path": "frontend/src/api/client.ts",
+    "start_line": 370,
+    "end_line": 375,
+    "explanation": "commitTransactionCsvImport sends POST /transactions/import/csv/commit with the rows and skipDuplicates flag.",
+    "previous": 2,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: api.commitTransactionCsvImport"
+   },
+   {
+    "id": 4,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/controllers/transaction-import.controller.ts",
+    "start_line": 63,
+    "end_line": 74,
+    "explanation": "commitCsv validates the body and passes userId, rows and skipDuplicates to the commit use case.",
+    "previous": 3,
+    "relation": "",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 5,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    "start_line": 40,
+    "end_line": 82,
+    "explanation": "execute loads existing signatures when skipDuplicates is set, then loops over rows, skipping duplicates and recording the others one by one, collecting failures.",
+    "previous": 4,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.commitCsvUseCase.execute"
+   },
+   {
+    "id": 6,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    "start_line": 84,
+    "end_line": 104,
+    "explanation": "loadExistingSignatures finds the transactions in the date range of the rows and builds a set of signatures from date, amount and normalised description.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.loadExistingSignatures"
+   },
+   {
+    "id": 7,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    "start_line": 106,
+    "end_line": 108,
+    "explanation": "buildSignature makes the per-row key from the raw occurredAt string, amount and trimmed lowercase description, which is compared with the existing set.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.buildSignature"
+   },
+   {
+    "id": 8,
+    "layer": "data",
+    "path": "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    "start_line": 140,
+    "end_line": 146,
+    "explanation": "findByDateRange reads the user's transactions from the transactions table between the earliest row date and the day after the latest.",
+    "previous": 6,
+    "relation": "",
+    "certainty": "possible",
+    "edge": "may call: this.transactionRepository.findByDateRange (implementation)"
+   },
+   {
+    "id": 9,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/record-transaction.use-case.ts",
+    "start_line": 101,
+    "end_line": 154,
+    "explanation": "RecordTransactionUseCase creates a Transaction entity with a new UUID and hands it to the repository to be stored.",
+    "previous": 5,
+    "relation": "",
+    "certainty": "certain",
+    "edge": "calls: this.recordTransactionUseCase.execute"
+   },
+   {
+    "id": 10,
+    "layer": "data",
+    "path": "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    "start_line": 47,
+    "end_line": 66,
+    "explanation": "add inserts the transaction row into the transactions table, with ON CONFLICT (id) DO NOTHING.",
+    "previous": 9,
+    "relation": "",
+    "certainty": "possible",
+    "edge": "may call: this.transactionRepository.add (implementation)"
+   }
+  ],
+  "missing": [],
+  "refused": 0,
+  "looked": [],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 3255,
+     "cache_write_tokens": 14537,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 23924,
+    "cost_usd": 0.003468625,
+    "seconds": 12.084718899997824
+   },
+   {
+    "number": 2,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 377,
+     "cache_write_tokens": 5628,
+     "cache_read_tokens": 16897
+    },
+    "expected_tokens": 23778,
+    "cost_usd": 0.0010613699999999998,
+    "seconds": 2.3894818000007945
+   }
+  ],
+  "cost_usd": 0.004529995,
+  "seconds": 14.801837999999407,
+  "embedded_tokens": 0,
+  "context": [
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    62,
+    159
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    161,
+    346
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    478,
+    534
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    595,
+    640
+   ],
+   [
+    "frontend/src/api/types.ts",
+    73,
+    76
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    17,
+    21
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    40,
+    82
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    84,
+    104
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    106,
+    108
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    8,
+    28
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    47,
+    66
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    133,
+    146
+   ],
+   [
+    "backend/src/presentation/http/controllers/transaction-import.controller.ts",
+    63,
+    74
+   ],
+   [
+    "frontend/src/components/transactions/import/csvImportUtils.ts",
+    53,
+    58
+   ],
+   [
+    "backend/src/application/use-cases/record-transaction.use-case.ts",
+    95,
+    154
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    106,
+    120
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    172,
+    190
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    224,
+    226
+   ],
+   [
+    ".github/copilot-instructions.md",
+    268,
+    270
+   ],
+   [
+    "docs/FAQ.md",
+    82,
+    86
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    65,
+    85
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    183,
+    190
+   ]
+  ],
+  "seen": [
+   [
+    ".github/copilot-instructions.md",
+    268,
+    270
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    17,
+    21
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    40,
+    82
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    84,
+    104
+   ],
+   [
+    "backend/src/application/use-cases/commit-transaction-csv-import.use-case.ts",
+    106,
+    108
+   ],
+   [
+    "backend/src/application/use-cases/record-transaction.use-case.ts",
+    95,
+    154
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    106,
+    120
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    172,
+    190
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    8,
+    28
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    47,
+    66
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-transaction.repository.ts",
+    133,
+    146
+   ],
+   [
+    "backend/src/presentation/http/controllers/transaction-import.controller.ts",
+    63,
+    74
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    65,
+    85
+   ],
+   [
+    "docs/DATABASE_MIGRATIONS.md",
+    183,
+    190
+   ],
+   [
+    "docs/FAQ.md",
+    82,
+    86
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    224,
+    226
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "frontend/src/api/types.ts",
+    73,
+    76
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    62,
+    159
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    161,
+    346
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    478,
+    534
+   ],
+   [
+    "frontend/src/components/transactions/import/CsvImportWizardModal.tsx",
+    595,
+    640
+   ],
+   [
+    "frontend/src/components/transactions/import/csvImportUtils.ts",
+    53,
+    58
+   ]
+  ]
+ },
+ {
+  "id": "b08",
+  "repo": "bucketwise",
+  "version": "t2",
+  "status": "complete",
+  "ending": "finished",
+  "detail": "",
+  "answer": "Add Debt submits name, type, amounts in cents, rate and priority to POST /debts. The route runs createDebtSchema (zod: name length, non-negative integers, rate and priority limits, mortgage balance ≤ original, card ≤36%, mortgage ≤10% and priority ≥5). The controller re-parses and calls CreateDebtUseCase, which sets priority (5 for mortgage, else 1) and builds the Debt entity. The entity validates name, rate, priority and balances. PostgresDebtRepository.add inserts one row into debts with the user id, amounts, rate, frequency, priority and timestamps.\n\n1. **screen**: The Add Debt form submits the values, converting dollars to cents and percent to a decimal rate. [frontend/src/views/DebtsView.tsx:L682-694]\n2. **request**: api.createDebt sends a POST to /debts with the debt input. [frontend/src/api/client.ts:L245-253]\n3. **endpoint**: The POST /debts route runs validationMiddleware with createDebtSchema, then the controller. [backend/src/presentation/http/routes/debt.routes.ts:L33-37]\n4. **service**: createDebtSchema checks the input: name 1–255 characters, type credit-card or mortgage, non-negative integer cents, rate ≥0, mortgage balance ≤ original, card rate ≤36%, mortgage rate ≤10%, mortgage priority ≥5. [backend/src/application/dtos/schemas/debt.schema.ts:L7-50]\n5. **endpoint**: The controller takes the user id from the request, parses the body again with createDebtSchema, and calls the use case. [backend/src/presentation/http/controllers/debt.controller.ts:L83-88]\n6. **service**: The use case creates a UUID, sets the priority (default 5 for mortgage, 1 for credit card), builds the Debt entity and saves it through the repository. [backend/src/application/use-cases/create-debt.use-case.ts:L19-39]\n7. **service**: The Debt constructor runs the domain checks on name, interest rate, priority and balances before it sets any field. [backend/src/domain/model/debt.entity.ts:L89-92]\n8. **data**: The repository inserts a row into the debts table with the user id, name, type, cents amounts, rate, minimum payment, frequency, priority and timestamps. [backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts:L49-71]\n9. **service**: validateInterestRate rejects a negative rate, a credit-card rate above 36% and a mortgage rate above 10%. [backend/src/domain/model/debt.entity.ts:L124-144]\n10. **service**: validatePriority rejects a negative priority and a mortgage priority below 5. [backend/src/domain/model/debt.entity.ts:L146-163]\n11. **service**: validateBalances rejects a mortgage balance above the original amount and a negative balance. [backend/src/domain/model/debt.entity.ts:L165-179]",
+  "links": [
+   {
+    "id": 1,
+    "layer": "screen",
+    "path": "frontend/src/views/DebtsView.tsx",
+    "start_line": 682,
+    "end_line": 694,
+    "explanation": "The Add Debt form submits the values, converting dollars to cents and percent to a decimal rate.",
+    "previous": null,
+    "relation": "user submits the Add Debt form",
+    "certainty": null,
+    "edge": null
+   },
+   {
+    "id": 2,
+    "layer": "request",
+    "path": "frontend/src/api/client.ts",
+    "start_line": 245,
+    "end_line": 253,
+    "explanation": "api.createDebt sends a POST to /debts with the debt input.",
+    "previous": 1,
+    "relation": "the form calls api.createDebt",
+    "certainty": "certain",
+    "edge": "calls: api.createDebt"
+   },
+   {
+    "id": 3,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/routes/debt.routes.ts",
+    "start_line": 33,
+    "end_line": 37,
+    "explanation": "The POST /debts route runs validationMiddleware with createDebtSchema, then the controller.",
+    "previous": 2,
+    "relation": "POST /debts request reaches the route",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 4,
+    "layer": "service",
+    "path": "backend/src/application/dtos/schemas/debt.schema.ts",
+    "start_line": 7,
+    "end_line": 50,
+    "explanation": "createDebtSchema checks the input: name 1–255 characters, type credit-card or mortgage, non-negative integer cents, rate ≥0, mortgage balance ≤ original, card rate ≤36%, mortgage rate ≤10%, mortgage priority ≥5.",
+    "previous": 3,
+    "relation": "validation middleware parses the body",
+    "certainty": "certain",
+    "edge": "calls: createDebtSchema"
+   },
+   {
+    "id": 5,
+    "layer": "endpoint",
+    "path": "backend/src/presentation/http/controllers/debt.controller.ts",
+    "start_line": 83,
+    "end_line": 88,
+    "explanation": "The controller takes the user id from the request, parses the body again with createDebtSchema, and calls the use case.",
+    "previous": 4,
+    "relation": "validated body passed on to the controller",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 6,
+    "layer": "service",
+    "path": "backend/src/application/use-cases/create-debt.use-case.ts",
+    "start_line": 19,
+    "end_line": 39,
+    "explanation": "The use case creates a UUID, sets the priority (default 5 for mortgage, 1 for credit card), builds the Debt entity and saves it through the repository.",
+    "previous": 5,
+    "relation": "controller calls the use case",
+    "certainty": "certain",
+    "edge": "calls: this.createDebtUseCase.execute"
+   },
+   {
+    "id": 7,
+    "layer": "service",
+    "path": "backend/src/domain/model/debt.entity.ts",
+    "start_line": 89,
+    "end_line": 92,
+    "explanation": "The Debt constructor runs the domain checks on name, interest rate, priority and balances before it sets any field.",
+    "previous": 6,
+    "relation": "new Debt(...) in the use case",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 8,
+    "layer": "data",
+    "path": "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    "start_line": 49,
+    "end_line": 71,
+    "explanation": "The repository inserts a row into the debts table with the user id, name, type, cents amounts, rate, minimum payment, frequency, priority and timestamps.",
+    "previous": 7,
+    "relation": "use case saves the entity via repo.add",
+    "certainty": "read",
+    "edge": null
+   },
+   {
+    "id": 9,
+    "layer": "service",
+    "path": "backend/src/domain/model/debt.entity.ts",
+    "start_line": 124,
+    "end_line": 144,
+    "explanation": "validateInterestRate rejects a negative rate, a credit-card rate above 36% and a mortgage rate above 10%.",
+    "previous": 7,
+    "relation": "constructor calls validateInterestRate",
+    "certainty": "certain",
+    "edge": "calls: this.validateInterestRate"
+   },
+   {
+    "id": 10,
+    "layer": "service",
+    "path": "backend/src/domain/model/debt.entity.ts",
+    "start_line": 146,
+    "end_line": 163,
+    "explanation": "validatePriority rejects a negative priority and a mortgage priority below 5.",
+    "previous": 7,
+    "relation": "constructor calls validatePriority",
+    "certainty": "certain",
+    "edge": "calls: this.validatePriority"
+   },
+   {
+    "id": 11,
+    "layer": "service",
+    "path": "backend/src/domain/model/debt.entity.ts",
+    "start_line": 165,
+    "end_line": 179,
+    "explanation": "validateBalances rejects a mortgage balance above the original amount and a negative balance.",
+    "previous": 7,
+    "relation": "constructor calls validateBalances",
+    "certainty": "certain",
+    "edge": "calls: this.validateBalances"
+   }
+  ],
+  "missing": [],
+  "refused": 1,
+  "looked": [
+   "search 'router post /debts route to createDebt controller'",
+   "read backend/src/domain/model/debt.entity.ts:L76-123",
+   "read backend/src/presentation/http/routes/debt.routes.ts:L12-80"
+  ],
+  "steps": [
+   {
+    "number": 1,
+    "calls": [
+     "search",
+     "read"
+    ],
+    "looked": [
+     "search 'router post /debts route to createDebt controller'"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 384,
+     "cache_write_tokens": 15473,
+     "cache_read_tokens": 2360
+    },
+    "expected_tokens": 24680,
+    "cost_usd": 0.002150125,
+    "seconds": 2.366435600000841
+   },
+   {
+    "number": 2,
+    "calls": [
+     "read",
+     "read"
+    ],
+    "looked": [
+     "read backend/src/domain/model/debt.entity.ts:L76-123",
+     "read backend/src/presentation/http/routes/debt.routes.ts:L12-80"
+    ],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 266,
+     "cache_write_tokens": 1662,
+     "cache_read_tokens": 17833
+    },
+    "expected_tokens": 20105,
+    "cost_usd": 0.00051948,
+    "seconds": 1.713259799998923
+   },
+   {
+    "number": 3,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 2825,
+     "cache_write_tokens": 2072,
+     "cache_read_tokens": 19495
+    },
+    "expected_tokens": 22221,
+    "cost_usd": 0.0018668500000000002,
+    "seconds": 10.157745799999248
+   },
+   {
+    "number": 4,
+    "calls": [
+     "add_link",
+     "add_link",
+     "add_link"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 1439,
+     "cache_write_tokens": 4428,
+     "cache_read_tokens": 21567
+    },
+    "expected_tokens": 26798,
+    "cost_usd": 0.00148907,
+    "seconds": 6.298876000000746
+   },
+   {
+    "number": 5,
+    "calls": [
+     "finish"
+    ],
+    "looked": [],
+    "usage": {
+     "input_tokens": 4,
+     "output_tokens": 254,
+     "cache_write_tokens": 1701,
+     "cache_read_tokens": 25995
+    },
+    "expected_tokens": 27860,
+    "cost_usd": 0.0005999749999999999,
+    "seconds": 2.172044200000528
+   }
+  ],
+  "cost_usd": 0.0066255,
+  "seconds": 23.78390650000074,
+  "embedded_tokens": 10,
+  "context": [
+   [
+    "backend/src/application/dtos/schemas/debt.schema.ts",
+    1,
+    50
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    5,
+    9
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    16,
+    75
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    124,
+    144
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    146,
+    163
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    165,
+    179
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    59,
+    67
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    76,
+    150
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    675,
+    790
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    913,
+    966
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    45,
+    71
+   ],
+   [
+    "backend/tests/integration/mortgage-feature.integration.test.ts",
+    54,
+    169
+   ],
+   [
+    "backend/src/application/use-cases/create-debt.use-case.ts",
+    19,
+    39
+   ],
+   [
+    "backend/src/presentation/http/controllers/debt.controller.ts",
+    83,
+    88
+   ],
+   [
+    "backend/tests/unit/application/calculate-mortgage-overpayment-plan.use-case.test.ts",
+    13,
+    17
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    61,
+    75
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    173,
+    178
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    194,
+    200
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    93,
+    101
+   ],
+   [
+    ".github/instructions/backend-patterns.md",
+    249,
+    276
+   ]
+  ],
+  "seen": [
+   [
+    ".github/instructions/backend-patterns.md",
+    249,
+    276
+   ],
+   [
+    "backend/src/application/dtos/schemas/debt.schema.ts",
+    1,
+    50
+   ],
+   [
+    "backend/src/application/use-cases/create-debt.use-case.ts",
+    19,
+    39
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    5,
+    9
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    16,
+    144
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    146,
+    163
+   ],
+   [
+    "backend/src/domain/model/debt.entity.ts",
+    165,
+    179
+   ],
+   [
+    "backend/src/infrastructure/persistence/postgres/postgres-debt.repository.ts",
+    45,
+    71
+   ],
+   [
+    "backend/src/presentation/http/controllers/debt.controller.ts",
+    1,
+    6
+   ],
+   [
+    "backend/src/presentation/http/controllers/debt.controller.ts",
+    29,
+    33
+   ],
+   [
+    "backend/src/presentation/http/controllers/debt.controller.ts",
+    83,
+    88
+   ],
+   [
+    "backend/src/presentation/http/routes/debt.routes.ts",
+    1,
+    6
+   ],
+   [
+    "backend/src/presentation/http/routes/debt.routes.ts",
+    12,
+    80
+   ],
+   [
+    "backend/src/presentation/http/routes/fortnight.routes.ts",
+    6,
+    11
+   ],
+   [
+    "backend/tests/integration/mortgage-feature.integration.test.ts",
+    54,
+    169
+   ],
+   [
+    "backend/tests/unit/application/calculate-mortgage-overpayment-plan.use-case.test.ts",
+    13,
+    17
+   ],
+   [
+    "docs/AI_ADVISOR.md",
+    93,
+    101
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    173,
+    178
+   ],
+   [
+    "docs/ARCHITECTURE.md",
+    194,
+    200
+   ],
+   [
+    "docs/FEATURE_WISHLIST.md",
+    61,
+    75
+   ],
+   [
+    "frontend/src/api/client.ts",
+    158,
+    289
+   ],
+   [
+    "frontend/src/api/client.ts",
+    291,
+    412
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    59,
+    67
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    76,
+    150
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    675,
+    790
+   ],
+   [
+    "frontend/src/views/DebtsView.tsx",
+    913,
+    966
+   ],
+   [
+    "software/bucketwise-planner.yml",
+    1,
+    6
+   ],
+   [
+    "software/bucketwise-planner.yml",
+    10,
+    15
+   ]
+  ]
+ }
+]

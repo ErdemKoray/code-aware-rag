@@ -12,7 +12,7 @@ from coderag.api import schemas
 from coderag.api.examples import find_example, load_examples
 from coderag.api.page import WEB, PageFiles
 from coderag.api.page import router as page_router
-from coderag.api.sse import HEADERS, job_events, stream_events
+from coderag.api.sse import HEADERS, job_events, stream_events, trace_events
 from coderag.coverage import LAYERS, FileCoverage, language_shown
 from coderag.coverage import report as coverage_report
 from coderag.graph.api_links import report_calls
@@ -117,6 +117,54 @@ def query(repo_id: str, body: schemas.QueryRequest, engine: EngineDep) -> Stream
     if isinstance(failure, Failed):
         raise failure.error
     return StreamingResponse(stream_events(stream), media_type="text/event-stream", headers=HEADERS)
+
+
+TRACE_RESPONSE: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": (
+            "A server-sent event stream: `start` (with the id of the trace), a `step` for every "
+            "request to the model, a `link` for every link as soon as it is found, `result`, "
+            "`done`; or `error` in place of the last two."
+        ),
+        "content": {
+            "text/event-stream": {
+                "schema": {"type": "string"},
+                "example": (
+                    'event: start\ndata: {"id":"5f0c...","limits":{"steps":10,...},...}\n\n'
+                    'event: link\ndata: {"id":1,"layer":"screen","path":"web/Login.tsx",...}\n\n'
+                    'event: step\ndata: {"number":1,"calls":["add_link","links"],...}\n\n'
+                    'event: result\ndata: {"status":"complete","links":[...],...}\n\n'
+                    'event: done\ndata: {"steps":5,"cost_usd":0.0081,...}\n\n'
+                ),
+            }
+        },
+    },
+    **_errors(403, 404, 409, 422, 502, 503),
+}
+
+
+@repo_router.post("/traces", responses=TRACE_RESPONSE, response_class=StreamingResponse)
+def trace(repo_id: str, body: schemas.TraceRequest, engine: EngineDep) -> StreamingResponse:
+    """Follow a flow from the front end to the data, link by link, streamed as server-sent events.
+
+    The model starts from the context `/query` would use and looks for what is missing with
+    read-only tools. Closing the connection stops it. Failures before the model is asked are
+    ordinary HTTP errors; one after that is an `error` event.
+    """
+    limits = engine.trace_limits(body.max_steps, body.max_usd)
+    stream = engine.trace(body.question, limits, repo=repo_id)
+    failure = stream.prime()
+    if failure is not None:
+        raise failure.error
+    return StreamingResponse(trace_events(stream), media_type="text/event-stream", headers=HEADERS)
+
+
+@repo_router.post("/traces/{trace_id}/cancel", status_code=202, responses=_errors(404, 503))
+def cancel_trace(repo_id: str, trace_id: str, engine: EngineDep) -> schemas.TraceCancelled:
+    """Ask a running trace to stop. Its stream ends with `result` and `done`, with the links that
+    were found until then. One that is over is not found."""
+    engine.cancel_trace(trace_id, repo_id)
+    return schemas.TraceCancelled(id=trace_id)
 
 
 @repo_router.post("/search", responses=_errors(404, 409, 422, 502, 503))

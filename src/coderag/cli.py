@@ -22,6 +22,7 @@ from tree_sitter import Node
 from coderag.adapters.contract import FileReading
 from coderag.api.app import create_app
 from coderag.api.examples import EXAMPLES_PATH, record_examples
+from coderag.api.sse import trace_result
 from coderag.chunking.chunker import chunk_source
 from coderag.chunking.fixed import FIXED_CHUNK_TOKENS, fixed_chunks
 from coderag.chunking.model import (
@@ -156,8 +157,13 @@ from coderag.service.repository import (
     read_sources,
 )
 from coderag.service.retrieval import retrieve_pack
+from coderag.service.stream import Failed
+from coderag.service.tracing import TraceFinished, TraceStarted, TraceStream
 from coderag.service.worker import check as check_worker
 from coderag.service.worker import run as run_worker
+from coderag.tracer.chain import TraceLink
+from coderag.tracer.loop import Step
+from coderag.tracer.model import ClaudeTurns, TurnModel
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -596,6 +602,11 @@ def make_embedder(settings: Settings, rate_limiter: RateLimiter | None = None) -
 def make_generator(settings: Settings, model: str) -> Generator:
     """The generator `rag ask` uses (tests replace it with a fake)."""
     return AnthropicGenerator.from_settings(settings, model)
+
+
+def make_turns(settings: Settings, model: str) -> TurnModel:
+    """The model `rag trace` uses (tests replace it with a fake)."""
+    return ClaudeTurns.from_settings(settings, model)
 
 
 def make_reranker(settings: Settings) -> Reranker:
@@ -1399,6 +1410,99 @@ def ask(
         raise typer.Exit(code=3)
 
 
+@app.command()
+def trace(
+    question: Annotated[str, typer.Argument(help="The flow to follow.")],
+    repo: RepoOption = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Print the links as JSON instead of text.")
+    ] = False,
+    max_steps: Annotated[
+        int | None, typer.Option("--max-steps", min=1, help="Fewer requests than TRACE_MAX_STEPS.")
+    ] = None,
+    max_usd: Annotated[
+        float | None, typer.Option("--max-usd", help="Less money than TRACE_MAX_USD.")
+    ] = None,
+) -> None:
+    """Follow a flow from the front end to the data, link by link, with read-only tools.
+
+    The model starts from the context `rag ask` would send and looks only for the links that are
+    missing. Every link names lines it was shown, and says how sure its connection to the one
+    before is. At a limit, or on Ctrl+C, the links found so far are the answer. What happens
+    goes to the error output as it happens.
+    """
+    settings = _repo_settings(repo)
+    try:
+        engine = Engine(
+            settings,
+            _open_asking_embedder,
+            lambda chosen, model: make_generator(chosen, model),
+            turns_factory=lambda chosen, model: make_turns(chosen, model),
+        )
+    except ServiceError as error:
+        _fail(error.detail)
+    try:
+        stream = engine.trace(
+            question, engine.trace_limits(max_steps, max_usd), settings.repo_id, source="cli"
+        )
+        finished = _follow_trace(stream)
+    except ServiceError as error:
+        _fail(error.detail, code=1)
+    finally:
+        engine.close()
+    if as_json:
+        typer.echo(trace_result(finished).model_dump_json(indent=2))
+    else:
+        typer.echo(finished.text)
+    for line in _trace_summary(finished):
+        typer.echo(line, err=True)
+
+
+def _follow_trace(stream: TraceStream) -> TraceFinished:
+    """Say what happens until the trace is over. The first Ctrl+C asks it to stop, which gives the
+    links it has; a second one leaves."""
+    while True:
+        try:
+            event = stream.poll()
+        except KeyboardInterrupt:
+            if stream.cancelled:
+                raise
+            typer.echo("[stopping; what was found so far follows]", err=True)
+            stream.cancel()
+            continue
+        if isinstance(event, TraceFinished):
+            return event
+        if isinstance(event, Failed):
+            raise event.error
+        if event is not None:
+            typer.echo(_trace_line(event), err=True)
+
+
+def _trace_line(event: TraceStarted | Step | TraceLink) -> str:
+    if isinstance(event, TraceStarted):
+        line = f"[{event.model}: {event.blocks} blocks from {event.files} files to start from]"
+        return f"{line}\nWarning: {event.warning}" if event.warning else line
+    if isinstance(event, TraceLink):
+        return f"  link {event.id}: {event.layer} {event.citation}"
+    looked = "; ".join(event.looked) or "wrote down what it has"
+    return f"step {event.number}: {looked} ({event.seconds:.1f} s, ${event.cost_usd:.4f})"
+
+
+def _trace_summary(finished: TraceFinished) -> list[str]:
+    made, usage = finished.trace, finished.trace.usage
+    lines = [
+        f"[{made.status}, {made.ending}: {len(made.links)} links, {len(made.missing)} not found, "
+        f"{made.refused} refused; {len(made.steps)} requests, {made.calls} tool calls]",
+        f"[tokens: {usage.input_tokens} input, {usage.cache_write_tokens} written to and "
+        f"{usage.cache_read_tokens} read from the prompt cache, {usage.output_tokens} output]",
+        f"[${made.cost_usd:.4f}, {made.seconds:.1f} s; spent today ${finished.spent_today_usd:.4f} "
+        f"of ${finished.daily_limit_usd:.2f}]",
+    ]
+    if made.detail:
+        lines.append(f"[{made.detail}]")
+    return lines
+
+
 def _answer_summary(answer: Answer, guard: SpendGuard) -> list[str]:
     usage = answer.usage
     price = "no list price" if answer.cost_usd is None else f"${answer.cost_usd:.4f}"
@@ -1488,6 +1592,7 @@ def serve(
             settings,
             lambda chosen: make_embedder(chosen),
             lambda chosen, model: make_generator(chosen, model),
+            turns_factory=lambda chosen, model: make_turns(chosen, model),
         )
     except ServiceError as error:
         _fail(error.detail)

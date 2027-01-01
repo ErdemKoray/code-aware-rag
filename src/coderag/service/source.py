@@ -18,6 +18,7 @@ from coderag.redact import mask
 from coderag.service.errors import ServiceError
 
 MAX_LINES = 400  # of one request; the longest chunk of FastAPI is well below
+NO_FILE = "no indexed file has this path"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,43 @@ def open_string(source: str, line: int) -> str | None:
     return None
 
 
+def read_file(root: Path, indexed: Mapping[str, str], path: str) -> bytes:
+    """An indexed file as it is on the disk. What is not indexed, left out of the index, in another
+    repository or outside of this one is refused with the same words: that it exists is not said."""
+    wanted = indexed.get(path)
+    if wanted is None:
+        raise ServiceError("not_found", NO_FILE)
+    base = root.resolve()
+    file = (base / path).resolve()
+    if not file.is_relative_to(base) or not file.is_file():
+        raise ServiceError("not_found", NO_FILE)
+    data = file.read_bytes()
+    if hashlib.sha256(data).hexdigest() != wanted:
+        raise ServiceError("index_mismatch", "the file has changed since it was indexed")
+    return data
+
+
+def without_secrets(data: bytes, path: str) -> bytes:
+    """The file as it may be shown. One that cannot be masked safely is refused like a file that
+    is not there: the rules can know more now than when it was indexed."""
+    taken = mask(data, path)
+    if not taken.safe:
+        raise ServiceError("not_found", NO_FILE)
+    return taken.source
+
+
+def split_lines(text: str) -> list[str]:
+    """The lines of a file; the newline at its end does not begin another one."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def as_text(data: bytes) -> str:
+    return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+
 def read_lines(
     root: Path,
     indexed: Mapping[str, str],
@@ -66,26 +104,17 @@ def read_lines(
     `indexed` is {path: sha256} of the files of the graph. `masked`: the lines are shown as they
     were indexed, without the secrets in them (the scope `all`, S26).
     """
-    wanted = indexed.get(path)
-    if wanted is None:
-        raise ServiceError("not_found", "no indexed file has this path")
+    if path not in indexed:
+        raise ServiceError("not_found", NO_FILE)
     if end < start:
         raise ServiceError("invalid", "the range ends before it starts")
     if end - start + 1 > MAX_LINES:
         raise ServiceError("invalid", f"at most {MAX_LINES} lines can be read at once")
-    base = root.resolve()
-    file = (base / path).resolve()
-    if not file.is_relative_to(base) or not file.is_file():
-        raise ServiceError("not_found", "no indexed file has this path")
-    data = file.read_bytes()
-    if hashlib.sha256(data).hexdigest() != wanted:
-        raise ServiceError("index_mismatch", "the file has changed since it was indexed")
+    data = read_file(root, indexed, path)
     if masked:
-        data = mask(data, path).source
-    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
-    lines = text.split("\n")
-    if lines and lines[-1] == "":
-        lines.pop()  # the newline at the end of the file is not a line
+        data = without_secrets(data, path)
+    text = as_text(data)
+    lines = split_lines(text)
     if start > len(lines):
         raise ServiceError("invalid", f"the file has {len(lines)} lines")
     end = min(end, len(lines))

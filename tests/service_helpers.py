@@ -8,6 +8,8 @@ from coderag.config import Settings
 from coderag.embed.fake import FakeEmbedder
 from coderag.generate.fake import FakeGenerator
 from coderag.service.engine import Engine
+from coderag.tracer.fake import ScriptedTurns
+from coderag.tracer.model import TurnModel
 
 DIM = 8
 MODEL = "fake-embedder"
@@ -43,10 +45,18 @@ def service_env(monkeypatch, tmp_path: Path) -> Settings:
     return Settings(_env_file=None)
 
 
-def make_engine(settings: Settings, generator: FakeGenerator | None = None) -> Engine:
+def make_engine(
+    settings: Settings, generator: FakeGenerator | None = None, turns: TurnModel | None = None
+) -> Engine:
     fake_embedder = FakeEmbedder(dim=DIM, model=MODEL)
     fake_generator = generator or FakeGenerator()
-    return Engine(settings, lambda _: fake_embedder, lambda _settings, _model: fake_generator)
+    fake_turns = turns or ScriptedTurns([("finish", {"summary": "Nothing to say."})])
+    return Engine(
+        settings,
+        lambda _: fake_embedder,
+        lambda _settings, _model: fake_generator,
+        turns_factory=lambda _settings, _model: fake_turns,
+    )
 
 
 def index_it(engine: Engine, **options) -> dict:

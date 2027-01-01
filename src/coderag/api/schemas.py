@@ -5,8 +5,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from coderag.chunking.model import ChunkKind
+from coderag.context.chain import Layer
 from coderag.context.docs import SourceChoice
 from coderag.linking import Reason, Status, Through
+from coderag.tracer.edges import Certainty
+from coderag.tracer.loop import Ending
+from coderag.tracer.loop import Status as TraceStatus
 
 Mode = Literal["hybrid", "dense", "sparse"]
 Tier = Literal["dev", "final"]
@@ -401,7 +405,7 @@ JobResponse.model_rebuild()
 # --- the events of POST /query ---------------------------------------------------------------
 
 
-class Usage(BaseModel):
+class Usage(Response):
     input_tokens: int
     output_tokens: int
     cache_write_tokens: int
@@ -519,6 +523,109 @@ class ExampleAnswer(ExampleLink):
     text: str
     sources: SourcesEvent
     done: RecordedDone
+
+
+class TraceRequest(Request):
+    question: str = Field(min_length=1, max_length=4000)
+    max_steps: int | None = Field(None, ge=1, description="Fewer requests than TRACE_MAX_STEPS.")
+    max_usd: float | None = Field(None, gt=0, description="Less money than TRACE_MAX_USD.")
+
+
+class TraceLimits(Response):
+    """Each is checked before a request is sent."""
+
+    steps: int = Field(description="Requests to the model.")
+    prompt_tokens: int = Field(description="The prompt of one request.")
+    total_tokens: int = Field(description="Prompts and outputs of all requests together.")
+    seconds: float
+    cost_usd: float = Field(description="Counts the next request at its worst case.")
+
+
+class TraceStart(Response):
+    """`event: start` of a trace."""
+
+    id: str = Field(description="For `POST /repos/{repo_id}/traces/{id}/cancel`.")
+    model: str
+    question: str
+    blocks: int
+    files: int
+    context_tokens: int
+    limits: TraceLimits
+    warning: str | None = Field(None, description=WARNING)
+
+
+class TraceStep(Response):
+    """`event: step`: one request to the model and the tools its reply used."""
+
+    number: int
+    calls: list[str] = Field(description="The names of the tools.")
+    looked: list[str] = Field(description="What was looked for.")
+    usage: Usage
+    cost_usd: float
+    seconds: float
+
+
+class TraceLinkOut(Response):
+    """`event: link`: a step of the chain. Links and `previous` are the nodes and the edges of a
+    drawing; a chain can fork."""
+
+    id: int = Field(description="From 1, in the order the links were found.")
+    layer: Layer
+    path: str
+    start_line: int
+    end_line: int
+    explanation: str
+    previous: int | None = Field(description="The link it follows; null where a chain begins.")
+    relation: str = Field(description="How it hangs together with that link, by the model.")
+    certainty: Certainty | None = Field(
+        description="Of the connection, by the program: `certain` is an edge that the code graph "
+        "resolved, `possible` a candidate or a call known by its name only, `read` no edge: the "
+        "model read it in the code. Null where a chain begins."
+    )
+    edge: str | None = Field(description="The edge of the code graph, when there is one.")
+
+
+class TraceMissing(Response):
+    layer: Layer
+    what: str
+    looked: list[str] = Field(description="Where it was looked for, as the program recorded it.")
+
+
+class TraceResult(BaseModel):
+    """`event: result`: the whole chain, also of a trace that was cancelled or reached a limit."""
+
+    question: str
+    status: TraceStatus = Field(
+        description="`complete`: the model finished and misses nothing; `partial`; `not_found`."
+    )
+    ending: Ending = Field(description="`finished`, or what ended the trace before that.")
+    summary: str
+    links: list[TraceLinkOut]
+    missing: list[TraceMissing]
+    refused: int = Field(description="Links that were not taken: their lines were not valid.")
+    looked: list[str] = Field(description="Everything that was looked for.")
+    text: str = Field(description="The answer as text, written from the links.")
+
+
+class TraceDone(BaseModel):
+    """`event: done`: the end of a trace that did not fail."""
+
+    model: str
+    steps: int
+    tool_calls: int
+    usage: Usage
+    cost_usd: float
+    paid_usd: float
+    seconds: float
+    spent_today_usd: float
+    daily_limit_usd: float
+    spent_month_usd: float
+    monthly_limit_usd: float
+
+
+class TraceCancelled(BaseModel):
+    id: str
+    cancel_requested: bool = True
 
 
 class ErrorEvent(ErrorBody):

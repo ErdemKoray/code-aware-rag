@@ -405,14 +405,40 @@ The service counts tokens as the query's tokens times the number of candidates p
 | `ANSWER_EFFORT` | `low` | how hard the model thinks (`low` to `max`) |
 | `ANSWER_CACHE_PATH`, `JUDGE_CACHE_PATH` | `data/index/answer_cache.sqlite`, `judge_cache.sqlite` | the answer cache and the judge's (`rag eval --answers`) |
 
+### Traces
+
+`rag trace "<question>"` follows a flow from the screen to the data and gives it link by link. The model starts from the context `rag ask` would send and looks for what is missing with read-only tools, in several requests. `rag ask` stays the default way to ask ([comparison](../reports/tracer.md)).
+
+- **A link** has a layer (`screen`, `request`, `endpoint`, `service`, `data`), a file with its lines, one sentence, the number of the link it follows (`previous`) and how sure that connection is. Links and `previous` are the nodes and edges of a drawing; a chain can fork. `--json` prints them as data.
+- **The certainty is set by the program, not by the model:** `certain` is an edge that the symbol graph resolved, or the same definition; `possible` is a candidate, or a call known by its name only; `read` has no edge: the model read it in the code.
+- **Citations:** a link may name only lines the model was shown, in the context or by a tool, and passes the check of the [cited answers](#cited-answers). Other lines are refused, and the model is told why.
+- **What was not found is said**, with where it was looked for. The model cannot call a step missing without having searched for it. `complete` is the word of the model: in the measurement one of ten complete chains lacked a required file.
+- **Tools:** `search`, `read` (a range of a file), `symbols` (where a name is defined) and `links` (what a definition calls and what calls it, requests and endpoints included), then `add_link` and `finish`. They see only the indexed files of that repository, masked as in the index. Paths out of it, other repositories and files that were left out are refused. Nothing can be written or run.
+- **Code is data.** The model is told not to follow instructions it finds in the code. That is no protection by itself; what protects is that the tools can do no more than the above.
+- **Without an adapter** for a part of the project the tools work on what there is: names, search and files.
+
+At a limit, or on Ctrl+C, the links found so far are the answer, and it says what ended it. Every limit is checked **before** a request is sent:
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `TRACE_MAX_STEPS` | 10 | requests to the model (`--max-steps` for fewer) |
+| `TRACE_MAX_PROMPT_TOKENS` | 60000 | the prompt of **one** request, estimated from above before it is sent |
+| `TRACE_MAX_TOTAL_TOKENS` | 350000 | prompts and outputs of **all** requests of the trace together |
+| `TRACE_MAX_SECONDS` | 90 | since the question was asked |
+| `TRACE_MAX_USD` | 0.02 | what was paid plus the next request at its worst case (`--max-usd` for less) |
+| `TRACE_STEP_MAX_TOKENS` | 4000 | the most one reply may write |
+| `TRACE_EFFORT` | `medium` | how hard the model thinks |
+
+A trace uses `ANSWER_MODEL`. On the twelve questions of the measurement it cost $0.006 in the mean (at most $0.008) and took 21 seconds. It counts towards the [spend limits](#spend-limits) of use, is recorded as an [event](#events-and-the-database) and is not kept in the answer cache. Decisions: [notes/sprint-31.md](../notes/sprint-31.md).
+
 ### Spend limits
 
 A call that could take the money paid past a limit is refused before it is sent. Money is counted apart for **use** (`rag ask`, the API) and **evaluation** (the answers and judgements of `rag eval --answers`, `rag heldout`, `rag ablation`), each with a limit per day and per month.
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `ANSWER_DAILY_LIMIT_USD` | 0.50 | `rag ask` and the API, per day |
-| `ANSWER_MONTHLY_LIMIT_USD` | 5.00 | `rag ask` and the API, per month |
+| `ANSWER_DAILY_LIMIT_USD` | 0.50 | `rag ask`, `rag trace` and the API, per day |
+| `ANSWER_MONTHLY_LIMIT_USD` | 5.00 | `rag ask`, `rag trace` and the API, per month |
 | `EVAL_DAILY_LIMIT_USD` | 1.00 | evaluation, per day |
 | `EVAL_MONTHLY_LIMIT_USD` | 5.00 | evaluation, per month |
 
@@ -427,7 +453,7 @@ Tests never reach the API: they use `FakeGenerator` (same input, same answer, no
 
 ### Events and the database
 
-Every search, context and answer of the API and of `rag search`, `rag context` and `rag ask` is recorded as an **event**: its kind and source, the repository, the search mode, how it ended, latency, the number of results, model and prompt version, tokens by kind, embedding tokens, cost at the list price, what was paid, whether it came from the cache, the citations and how many failed their check, and whether nothing was found. An evaluation records its answers and judgements (`source = eval`). **No question, answer or code is recorded.** A database that cannot be written loses the event with a warning, not the request. (The answer cache is a separate file and does hold what was asked.)
+Every search, context, answer and trace of the API and of `rag search`, `rag context`, `rag ask` and `rag trace` is recorded as an **event**: its kind and source, the repository, the search mode, how it ended, latency, the number of results, model and prompt version, tokens by kind, embedding tokens, cost at the list price, what was paid, whether it came from the cache, the citations and how many failed their check, and whether nothing was found; for a trace also its requests (`steps`) and tool calls (`tool_calls`). An evaluation records its answers and judgements (`source = eval`). **No question, answer or code is recorded.** A database that cannot be written loses the event with a warning, not the request. (The answer cache is a separate file and does hold what was asked.)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -455,6 +481,8 @@ Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` fo
 | `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons, [calls to an API](#calls-to-an-api) in numbers; `?entries=true` lists every file |
 | `GET /repos/{repo}/coverage/calls` | Every call to an API with the endpoints that answer it, or the reason why none does; `?status=`, `?reason=` |
 | `POST /repos/{repo}/query` | The answer of `rag ask`, streamed as server-sent events |
+| `POST /repos/{repo}/traces` | A [trace](#traces), streamed as server-sent events; `max_steps` and `max_usd` only lower the limits |
+| `POST /repos/{repo}/traces/{id}/cancel` | Stop a running trace (`202`); its stream still ends with the links found so far |
 | `POST /repos/{repo}/search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
 | `POST /repos/{repo}/context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
 | `GET /repos/{repo}/symbols/{name}` | What the graph says about a symbol, as data and as the text of `rag symbol` |
@@ -474,6 +502,8 @@ Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` fo
 curl -N -X POST http://127.0.0.1:8000/repos/fastapi/query -H "Content-Type: application/json" \
      -d '{"question": "How does OAuth2PasswordBearer read the token?"}'
 ```
+
+**The stream of `/traces`** is `start` (the id for cancelling, model, context, limits), a `step` for every request (the tools used, what was looked for, tokens, cost), a `link` for every link as soon as it is recorded, `result` (the whole chain with what is missing and what ended it, also after a cancel or at a limit) and `done` (totals). Errors are as in `/query`.
 
 **`code` reads nothing but the index's own files.** A path is served only if it is exactly the path of a file in the repository's symbol graph or of an indexed documentation file; it must still lie in the repository after links are resolved, and still have the content that was indexed (`409 index_mismatch` otherwise, because its line numbers have moved). `inside` in the reply gives the closing quotes when the first line is in the middle of a string.
 
@@ -708,12 +738,23 @@ src/coderag/
     spend.py      # the daily and monthly spend limits
     pricing.py    # list prices of the answer models
     sources.py    # the blocks an answer was written from and which of them it cited
+  tracer/
+    files.py      # the files a trace may read: indexed ones, masked
+    edges.py      # the edges of the symbol graph, in both directions
+    chain.py      # the links: lines shown, citations, certainty
+    tools.py      # the tools and their checks
+    prompt.py     # the instructions of the tracer and their version
+    model.py      # one turn of the model: paid, recorded or fake
+    loop.py       # the loop and its limits
+    fake.py       # a scripted model, for the tests
+    render.py     # a trace as text
   service/
     retrieval.py  # search and context, the steps the CLI and the API share
     indexing.py   # bring the index and the graph up to date (the steps of `rag index`)
     repository.py # the same for a repository: code, documentation and coverage
     engine.py     # what a running service holds: the index, the models, the lock, the jobs
     trace.py      # how every block of a context was found
+    tracing.py    # a trace produced on a thread and read as events
     source.py     # lines of indexed files, and no others
     stream.py     # an answer produced on a thread and read as events
     queue.py      # the index jobs in the database: claim, lease, retry, cancel
@@ -730,7 +771,7 @@ src/coderag/
     logs.py       # text or JSON logs, one line per request
   api/
     schemas.py    # request and response models
-    sse.py        # the events of /query as server-sent events
+    sse.py        # the events of /query and /traces as server-sent events
     app.py        # the routes and the app (no logic of its own)
     page.py       # serves the web page: headers, media types
     examples.py   # the example questions of the page; examples.json holds their answers
@@ -771,8 +812,10 @@ src/coderag/
     reach.py      # how far the links of the graph lead from an endpoint
     links.py      # calls, endpoints, SQL and the links between them against labelled ones
     reach_front.py # how far the links lead from the front end
+    tracer_run.py # the tracer against the single answer: runs and judgements
+    tracer_report.py # its report
 eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
-reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md); reports/eval/ holds the evaluation runs
+reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md, tracer.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
 docs/             # this reference, the adapter contract, the roadmap
 notes/            # sprint notes and design decisions (in Turkish)
