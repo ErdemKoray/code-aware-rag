@@ -5,6 +5,9 @@ evaluation (sprint 32)"), committed before. Stage 1 works on the golden set:
 
     python -m coderag.eval.flow_run single control --max-usd 0.08
     python -m coderag.eval.flow_run trace control --max-usd 0.14
+    python -m coderag.eval.flow_run tune round-1 --max-usd 0.05      the six tuning questions
+    python -m coderag.eval.flow_run retell claude-sonnet-5-6 --first 1 --max-usd 0.10
+    python -m coderag.eval.flow_run judge control --max-usd 0.15     every recorded arm, blind
 
 A record is written once. Turns, answers and judgements are kept under everything that led to them,
 so a command that broke off goes on where it was and pays nothing twice. The commands print what was
@@ -23,14 +26,39 @@ from pathlib import Path
 from typing import Any
 
 from coderag.config import Settings
-from coderag.eval.cross_stack_run import Searched, blocks_of, paying, save, searched
-from coderag.eval.tracer_run import TURNS, chosen, trace_record, traced, with_links
+from coderag.context.pack import Part
+from coderag.eval.answer_notes import load_notes
+from coderag.eval.cross_stack import GOLDEN_NOTES
+from coderag.eval.cross_stack_run import (
+    JUDGE_REPEATS,
+    NAMES,
+    Searched,
+    blocks_of,
+    paying,
+    save,
+    searched,
+)
+from coderag.eval.judge import JudgeItem, judge_answer
+from coderag.eval.retell import retell
+from coderag.eval.tracer_run import (
+    TURNS,
+    chosen,
+    judge_context,
+    load,
+    trace_record,
+    traced,
+    with_links,
+)
 from coderag.generate.answer import AnswerParams, answer_question
 from coderag.generate.base import GenerationError
 from coderag.generate.cache import AnswerCache
 from coderag.generate.claude import AnthropicGenerator
 from coderag.generate.ledger import Ledger
+from coderag.generate.prompt import STATUS_ANSWERED, STATUS_NOT_FOUND
 from coderag.generate.spend import SpendGuard, Spent
+from coderag.repos import Registry
+from coderag.tracer.chain import Seen
+from coderag.tracer.files import RepoFiles
 from coderag.tracer.model import ClaudeTurns, PaidTurns, RecordedTurns
 from coderag.tracer.prompt import TRACER_VERSION
 
@@ -39,6 +67,10 @@ SPLIT = Path("eval/flow_split.json")
 GROUPS = ("tuning", "control")
 SINGLE = AnswerParams(max_tokens=8_000, effort="medium")  # the effort of the tracer, never cut
 LINKS = ("chain", "names")
+ROUNDS = ("round-1", "round-2")
+RETOLD = {"claude-sonnet-5-6": "retold-sonnet", "claude-haiku-5-5": "retold-haiku"}
+ARMS = ("single-chain", "t2", "t3", *RETOLD.values())  # of the control questions
+LINE_CHARS = 400  # a longer line was shown to the tracer cut
 
 # --- money ---------------------------------------------------------------------------------------
 
@@ -155,6 +187,102 @@ def run_single(ids: Sequence[str], path: Path, max_usd: float, links: str) -> fl
     return paid
 
 
+def files_of(one: Searched) -> RepoFiles:
+    """The files of a repository as the tracer may read them."""
+    settings = one.repo.settings
+    indexed = dict(one.repo.graph.execute("SELECT path, sha256 FROM files").fetchall())
+    indexed |= Registry.from_settings(settings).docs_files(settings.repo_id or "")
+    return RepoFiles(settings.repo_path, indexed)
+
+
+def run_retell(model: str, traces: Path, path: Path, max_usd: float, first: int) -> float:
+    """The chains of `t3` told again by a model, in the order of the questions."""
+    records, paid = [], 0.0
+    made = load(traces)[:first]
+    with searched() as repos, turns_of(model, max_usd, spent_now()) as turns:
+        for question, trace in zip(chosen([one["id"] for one in made]), made, strict=True):
+            again = retell(question.question, trace, files_of(repos[question.repo]), turns)
+            paid += again.paid_usd
+            records.append({"id": question.id, "repo": question.repo, **asdict(again)})
+            _progress(len(records), len(made))
+    save(path, records)
+    return paid
+
+
+def shown(files: RepoFiles, records: Sequence[dict[str, Any]]) -> list[Part]:
+    """Every line that any answer of a question was written from, out of the records: the blocks
+    of the contexts whole, what a tool showed as the tool shows it."""
+    seen = Seen()
+    for record in records:
+        for path, start, end in record.get("context", ()):
+            seen.add(path, start, files.lines(path)[start - 1 : end])
+    for record in records:
+        for path, start, end in record.get("seen", ()):
+            lines = files.lines(path)[start - 1 : end]
+            cut = [x if len(x) <= LINE_CHARS else x[:LINE_CHARS] + " ..." for x in lines]
+            seen.add(path, start, cut)
+    return seen.parts()
+
+
+def run_judge(arms: dict[str, Path], path: Path, max_usd: float) -> float:
+    """Every answer of a question against the same points and the same context. The judge is not
+    told which arm it reads, nor that there are others."""
+    base = Settings()
+    notes = load_notes(GOLDEN_NOTES)
+    generator = AnthropicGenerator.from_settings(base, base.answer_model)
+    start = spent_now()
+    most = may_spend(paid_so_far(Ledger.from_settings(base)), generator.model, max_usd)
+    made = {arm: {one["id"]: one for one in load(file)} for arm, file in arms.items()}
+    ids = list(next(iter(made.values())))
+    records: list[dict[str, Any]] = []
+    paid = 0.0
+    with searched() as repos:
+        for number, question in enumerate(chosen(ids), start=1):
+            one = repos[question.repo]
+            answers = {arm: of[question.id] for arm, of in made.items() if question.id in of}
+            context = judge_context(shown(files_of(one), list(answers.values())))
+            with paying(one.repo.settings, base, most, start) as tools:
+                for arm, answer in answers.items():
+                    item = JudgeItem(
+                        question=question.question,
+                        points=tuple(point.point for point in notes[question.id].points),
+                        context=context,
+                        status=status_of(answer),
+                        answer=answer["answer"],
+                        project=NAMES[question.repo],
+                    )
+                    for repeat in range(1, JUDGE_REPEATS + 1):
+                        verdict = judge_answer(
+                            item,
+                            generator,
+                            cache=tools.judge_cache,
+                            log=tools.judge_log,
+                            repeat=repeat,
+                            guard=tools.guard,
+                        )
+                        paid += verdict.paid_usd
+                        scores = verdict.scores or {}
+                        records.append(
+                            {
+                                "id": question.id,
+                                "arm": arm,
+                                "repeat": repeat,
+                                "scores": {key: asdict(score) for key, score in scores.items()},
+                                "cost_usd": verdict.cost_usd,
+                            }
+                        )
+            _progress(number, len(ids))
+    save(path, records)
+    return paid
+
+
+def status_of(answer: dict[str, Any]) -> str:
+    """What the judge is told of an answer: the same two words for every arm."""
+    if "links" in answer:
+        return STATUS_ANSWERED if answer["links"] else STATUS_NOT_FOUND
+    return answer.get("status", STATUS_ANSWERED)
+
+
 def _progress(number: int, total: int) -> None:
     print(f"  {number}/{total}", file=sys.stderr, flush=True)
 
@@ -185,9 +313,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         one.add_argument("group", choices=GROUPS)
         one.add_argument("--max-usd", type=float, required=True, help="no call may pass this")
     commands.choices["single"].add_argument("--links", choices=LINKS, default="chain")
+    tune = commands.add_parser("tune", help="the tracer on the tuning questions")
+    tune.add_argument("round", choices=ROUNDS)
+    again = commands.add_parser("retell", help="the control chains told again by a model")
+    again.add_argument("model", choices=RETOLD)
+    again.add_argument("--first", type=int, required=True, help="how many questions")
+    judge = commands.add_parser("judge", help="judge every recorded arm of a group")
+    judge.add_argument("group", choices=("control",))
+    for one in (tune, again, judge):
+        one.add_argument("--max-usd", type=float, required=True, help="no call may pass this")
     given: Any = parser.parse_args(argv)
-    ids = load_split()[given.group]
     runs: Path = given.runs
+    if given.command == "tune":
+        path = runs / f"tuning-{given.round}.json"
+        return once(path, lambda: run_trace(load_split()["tuning"], path, given.max_usd))
+    if given.command == "retell":
+        # A first question alone tells the cost; its record is not the one of the arm.
+        part = "" if given.first == len(load_split()["control"]) else f"-first-{given.first}"
+        path = runs / f"control-{RETOLD[given.model]}{part}.json"
+        traces = runs / "control-t3.json"
+        return once(path, lambda: run_retell(given.model, traces, path, given.max_usd, given.first))
+    if given.command == "judge":
+        arms = {arm: runs / f"control-{arm}.json" for arm in ARMS}
+        arms = {arm: file for arm, file in arms.items() if file.exists()}
+        path = runs / "control-judgements.json"
+        return once(path, lambda: run_judge(arms, path, given.max_usd))
+    ids = load_split()[given.group]
     if given.command == "single":
         path = runs / f"{given.group}-single-{given.links}.json"
         return once(path, lambda: run_single(ids, path, given.max_usd, given.links))
