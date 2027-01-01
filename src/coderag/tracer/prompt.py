@@ -29,7 +29,10 @@ layer that the application does not have is not missing.
 Most questions are also about the rules of the flow. Write them in `rules` of the step that \
 enforces them, as exactly as the lines show them: what is checked and the values it is checked \
 against, what stops the step and what the caller or the user gets then, whether two failures are \
-made to look the same, and what is stored together or not at all.
+made to look the same, and what is stored together or not at all. Keep it short: do not repeat \
+the explanation, and write nothing about a failure that is only passed on. A check, a hash or a \
+token that another function makes is a link of its own, not a rule of its caller. The same holds \
+for the step of the screen at which the user sees the result.
 
 ## How to work
 
@@ -44,6 +47,8 @@ work you are asked about, and record it. Ask for several things in one reply: yo
 find it. Before that, read what you would otherwise have to call not read. Say which steps you \
 looked for and did not find. Never fill a gap with a guess. When points are still open you are \
 shown them once: follow up those that belong to this flow.
+
+The summary answers the question. It says nothing about links, lines, or what you read.
 
 Lines are shown as `  42| code` under a header `path:Lstart-end`. A link may name only lines that \
 were shown to you, in the smallest range that shows the step. Write explanation, relation and \

@@ -338,10 +338,30 @@ def test_the_end_names_what_the_graph_leads_on_to_and_nobody_read(box):
     assert "link 2 leads on to code that was not read: certain: calls `shoes.remove_shoe`" in (
         shown.text
     )
-    run(box, "read", path="server/shoes.py", start=1)
+    # Its code is shown with it, so it can be recorded, and saying that it is no step is informed.
+    assert "def remove_shoe" in shown.text and box.chain.seen.holds("server/shoes.py", 13, 14)
+    assert link(box, "server/shoes.py", 13, 14, 2).ok
     assert run(box, "finish", summary="So.").finished
-    assert not [point for point in box.chain.open if "remove_shoe" in point]  # it was read
+    assert not [point for point in box.chain.open if "remove_shoe" in point]
     assert "no link is on the layer screen" in box.chain.open
+
+
+@pytest.mark.parametrize(
+    ("callers", "unread"), [("tests/test_rules.py", ["check"]), ("app/pages.py", [])]
+)
+def test_a_function_with_many_tests_is_no_helper(tmp_path, callers, unread):
+    calls = "".join(f"def test_{n}():\n    check()\n\n\n" for n in range(12))
+    files = {
+        "app/rules.py": "def check():\n    return 1\n",
+        "app/main.py": "from app.rules import check\n\n\ndef save():\n    return check()\n",
+        callers: f"from app.rules import check\n\n\n{calls}",
+    }
+    graph = graph_of(write(tmp_path / "app", files), tmp_path / "graph.sqlite")
+    edges = Edges(graph)
+    (save,) = edges.at("app/main.py", 4, 5)
+
+    assert [one.text for one in edges.unread(save, asks=False)] == unread
+    graph.close()
 
 
 def test_without_adapters_the_graph_knows_names_only(box):

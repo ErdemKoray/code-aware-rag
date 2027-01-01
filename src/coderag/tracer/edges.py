@@ -139,7 +139,10 @@ class Edges:
     def _is_helper(self, relation: Relation) -> bool:
         if relation.kind != _CALLS:
             return False
-        query = "SELECT COUNT(DISTINCT caller_id) FROM calls WHERE target_id = ?"
+        query = (  # without the tests: what has many of them is no helper for that
+            "SELECT COUNT(DISTINCT c.caller_id) FROM calls c JOIN symbols s ON s.id = c.caller_id"
+            " JOIN files f ON f.id = s.file_id WHERE c.target_id = ? AND NOT f.is_test"
+        )
         return self._db.execute(query, (relation.other,)).fetchone()[0] >= MANY
 
     def _resolved(self, symbol: int, direction: Direction) -> list[Relation]:

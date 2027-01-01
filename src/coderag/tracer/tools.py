@@ -28,6 +28,7 @@ ONWARD = (Layer.ENDPOINT, Layer.SERVICE)
 ONWARD_LINES = 10  # of one link
 SAME_NAME = 4  # definitions shown with their links; of more only the places
 OPEN = 8  # open points that are shown before the end
+OPEN_LINES = 40  # of the code of one of them
 NEEDED = (Layer.SCREEN, Layer.REQUEST, Layer.ENDPOINT, Layer.DATA)  # a flow passes through these
 LAYERS = [layer.value for layer in Layer]
 
@@ -73,10 +74,10 @@ _LINK = {
     "end": _number("The last line: the smallest range that shows the step."),
     "explanation": _string("What happens here, in one sentence."),
     "rules": _string(
-        "What the lines show beyond that, in one or two sentences: what is checked and with which "
-        "values; what stops the step and what the caller or the user gets then, also when two "
-        "failures look the same on purpose; what is stored together or not at all. Leave it out "
-        "when the lines show nothing of the kind."
+        "What the explanation does not say yet, in one or two short sentences: what is checked "
+        "and with which values; what stops the step and what the caller or the user gets then, "
+        "also when two failures look the same on purpose; what is stored together or not at all. "
+        "Leave it out when the lines show nothing of the kind."
     ),
     "previous": _number("The number of the link that leads to this step; 0 where a chain begins."),
     "relation": _string("How the previous step leads here, in a few words."),
@@ -188,6 +189,7 @@ class OpenPoint:
 
     key: tuple[str, str]  # the same point has the same key when it is looked for again
     text: str
+    place: tuple[str, int, int] | None = None  # of code that was not read
 
 
 class Toolbox:
@@ -453,7 +455,7 @@ class Toolbox:
                         continue
                     key = ("unread", str(relation.other))
                     text = f"link {link.id} leads on to code that was not read: "
-                    found.setdefault(key, OpenPoint(key, text + self._relation(relation)))
+                    found.setdefault(key, OpenPoint(key, text + self._relation(relation), place))
         for link in [one for one in links if one.previous is None][1:]:
             key = ("root", str(link.id))
             text = f"link {link.id} ({link.citation}) follows no other link"
@@ -474,6 +476,15 @@ class Toolbox:
             (symbol,),
         ).fetchone()
 
+    def _code(self, path: str, start: int, end: int) -> str:
+        """The beginning of a definition, which counts as seen: nobody can say that code is no
+        step of the flow without having looked at it."""
+        try:
+            shown, last = self._show(path, start, min(end, start + OPEN_LINES - 1))
+        except (ServiceError, Refused):
+            return ""
+        return shown if last == end else f"{shown}\n... up to line {end}; read on if it matters"
+
     def _left_open(self, given: Mapping[str, Any], missing: Sequence[Missing]) -> list[str]:
         """The open points nobody answered. The first time there are any the trace does not end:
         they are shown, and the model follows them up or says that they are no step."""
@@ -484,7 +495,11 @@ class Toolbox:
             if not points:
                 return []
             self._points = points[:OPEN]
-            lines = [f"{n}. {point.text}" for n, point in enumerate(self._points, 1)]
+            lines = []
+            for number, point in enumerate(self._points, 1):
+                lines.append(f"{number}. {point.text}")
+                if point.place is not None:
+                    lines.append(self._code(*point.place))
             raise Refused("\n".join([_ASK_OPEN, *lines]))
         numbers = given.get("no_step")
         aside = set(numbers) if isinstance(numbers, list) else set()
@@ -525,9 +540,10 @@ class Toolbox:
 
 PROSE = ("explanation", "rules", "relation", "summary", "what")  # one line each
 _ASK_OPEN = (
-    "not finished yet. These points are open. Read and record each that is a step of this flow, "
-    "tie a link that follows nothing with change_link when another one leads to it, and then call "
-    "finish again with the numbers of those that are no step of this flow in no_step:"
+    "not finished yet. These points are open. Record each that is a step of this flow; what was "
+    "not read is shown here. Tie a link that follows nothing with change_link when another one "
+    "leads to it. Then call finish again, with the numbers of those that are no step of this flow "
+    "in no_step:"
 )
 
 
