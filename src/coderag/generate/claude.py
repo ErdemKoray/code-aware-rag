@@ -11,6 +11,9 @@ or put in an error message (`redact` cuts it out of whatever the service says).
 """
 
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
 
 import anthropic
 
@@ -26,6 +29,39 @@ from coderag.generate.pricing import PRICES
 from coderag.generate.prompt import context_message, question_message
 
 CACHE = {"type": "ephemeral"}  # the 5-minute prompt cache
+
+
+@contextmanager
+def service_errors(model: str, redact: Callable[[str], str]) -> Iterator[None]:
+    """What can go wrong at the service, as a `GenerationError` that holds no secret."""
+    try:
+        yield
+    except anthropic.AuthenticationError:
+        raise GenerationError("the Anthropic API key was refused") from None
+    except anthropic.PermissionDeniedError:
+        raise GenerationError("the Anthropic API key may not use this model") from None
+    except anthropic.NotFoundError:
+        raise GenerationError(f"the model {model!r} was not found") from None
+    except anthropic.BadRequestError as error:
+        raise GenerationError(f"the request was refused: {redact(error.message)}") from None
+    except anthropic.RateLimitError:
+        raise GenerationError("still rate limited by the Anthropic API after retries") from None
+    except anthropic.APIStatusError as error:
+        raise GenerationError(
+            f"the Anthropic API answered {error.status_code}: {redact(error.message)}"
+        ) from None
+    except anthropic.APIConnectionError:
+        raise GenerationError("could not reach the Anthropic API") from None
+
+
+def usage_of(message: Any) -> Usage:
+    usage = message.usage
+    return Usage(
+        input_tokens=usage.input_tokens or 0,
+        output_tokens=usage.output_tokens or 0,
+        cache_write_tokens=usage.cache_creation_input_tokens or 0,
+        cache_read_tokens=usage.cache_read_input_tokens or 0,
+    )
 
 
 class AnthropicGenerator:
@@ -75,40 +111,17 @@ class AnthropicGenerator:
 
     def generate(self, request: GenerationRequest, on_text: OnText | None = None) -> Generation:
         started = time.monotonic()
-        try:
+        with service_errors(self._model, self.redact):
             with self._client.messages.stream(**self._arguments(request)) as stream:
                 for piece in stream.text_stream:
                     if on_text is not None:
                         on_text(piece)
                 final = stream.get_final_message()
-        except anthropic.AuthenticationError:
-            raise GenerationError("the Anthropic API key was refused") from None
-        except anthropic.PermissionDeniedError:
-            raise GenerationError("the Anthropic API key may not use this model") from None
-        except anthropic.NotFoundError:
-            raise GenerationError(f"the model {self._model!r} was not found") from None
-        except anthropic.BadRequestError as error:
-            reason = self.redact(error.message)
-            raise GenerationError(f"the request was refused: {reason}") from None
-        except anthropic.RateLimitError:
-            raise GenerationError("still rate limited by the Anthropic API after retries") from None
-        except anthropic.APIStatusError as error:
-            raise GenerationError(
-                f"the Anthropic API answered {error.status_code}: {self.redact(error.message)}"
-            ) from None
-        except anthropic.APIConnectionError:
-            raise GenerationError("could not reach the Anthropic API") from None
-        usage = final.usage
         text = "".join(block.text for block in final.content if block.type == "text")
         return Generation(
             text=text,
             model=final.model or self._model,
-            usage=Usage(
-                input_tokens=usage.input_tokens or 0,
-                output_tokens=usage.output_tokens or 0,
-                cache_write_tokens=usage.cache_creation_input_tokens or 0,
-                cache_read_tokens=usage.cache_read_input_tokens or 0,
-            ),
+            usage=usage_of(final),
             stop_reason=str(final.stop_reason),
             seconds=time.monotonic() - started,
             request_id=getattr(final, "_request_id", None),

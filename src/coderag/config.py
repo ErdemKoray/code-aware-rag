@@ -149,6 +149,16 @@ class Settings(BaseSettings):
     answer_final_model: str = "claude-sonnet-5-6"
     answer_max_tokens: int = Field(default=2_000, gt=0)  # the most one answer may write
     answer_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    # Limits of one trace (`rag trace`). Each is checked before a request is sent; at a limit what
+    # was found is the answer. `prompt` is the prompt of one request, `total` that of all requests
+    # with their outputs; the cost counts the next request at its worst case.
+    trace_max_steps: int = Field(default=10, ge=1)
+    trace_max_prompt_tokens: int = Field(default=60_000, gt=0)
+    trace_max_total_tokens: int = Field(default=350_000, gt=0)
+    trace_max_seconds: float = Field(default=90.0, gt=0)
+    trace_max_usd: float = Field(default=0.02, gt=0)
+    trace_step_max_tokens: int = Field(default=4_000, gt=0)  # the most one reply may write
+    trace_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     answer_cache_path: Path = Path("data/index/answer_cache.sqlite")  # answers already written
     # The cost logs of before sprint 22: they are read once into the database (`rag db upgrade`)
     # and no longer written.
