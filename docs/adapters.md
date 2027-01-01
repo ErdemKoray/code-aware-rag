@@ -17,7 +17,7 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 - [When a file changes](#when-a-file-changes)
 - [What the contract tests check](#what-the-contract-tests-check)
 - [The Python adapter](#the-python-adapter) · [SQL as text](#sql-as-text)
-- [The C# adapter](#the-c-adapter)
+- [The TypeScript adapter](#the-typescript-adapter) · [The C# adapter](#the-c-adapter)
 - [Three adapters on paper](#three-adapters-on-paper): ASP.NET, React, Spring
 - [What is defined and not used yet](#what-is-defined-and-not-used-yet)
 
@@ -445,6 +445,39 @@ framework and `via` `sql`, the `collection` without schema and quotes, no entity
 - **TypeScript** (`sql`): strings, templates, tagged templates (``sql`...` ``), `+`, `[...].join(" ")`; loops are `for (const table of tables)` and `tables.map((table) => ...)`.
 - **Left out:** statements that make or change tables (`CREATE TABLE ... AS SELECT` too), functions that give rows (`unnest(...)`), the body of a function
   (that of a `DO $$` is read: it runs at once), and queries that an ORM or a query builder makes. A record has no entity: which model stands for a table is not looked up.
+
+## The TypeScript adapter
+
+`typescript` (S28), in `src/coderag/adapters/typescript/`, reads TypeScript, JavaScript, TSX and JSX with eight extractors. How well it finds things is in
+[eval/README.md](../eval/README.md#the-universal-linker-calls-whole-paths-sql-and-links-sprint-30).
+
+| Extractor | Concept | What it reads |
+|---|---|---|
+| `react` | UiUnit | components and hooks |
+| `react-router`, `next` | UiRoute | routes written as elements, objects or files; `next` also gives the `rewrites` of `next.config` as Proxy |
+| `vite` | Proxy | `server.proxy` of `vite.config` |
+| `fetch`, `axios`, `http-client` | ApiCall | requests, also through functions, hooks and classes of the project; `http-client` is every other client |
+| `sql` | DataAccess | [SQL as text](#sql-as-text) |
+
+**How a call gets its address.** Reading a file turns its expressions into small records: what a name holds, what a function returns, what is called with what. Linking follows them
+through the project. Nothing is run.
+
+| Followed | |
+|---|---|
+| Functions | wrappers on up to 8 levels, hooks, factories, objects of functions, classes with what their constructor gets, a component that is told a path by a property |
+| Values | constants of any file, templates, `+=`, what a variable held before it is given a value again, `env.API \|\| "/api"` |
+| Conditions | each way they can turn out, at most 12; in a browser `typeof window` and the like are known |
+| Clients | `fetch`, also one that is handed in as `fetcher: typeof fetch`; axios with its instances and `defaults`, `openapi-fetch`, `XMLHttpRequest`, ky, jQuery; `api.get("/users")` also where the code does not show what `api` is |
+| Placeholders | `build("/users/:id", { id })` and `api.GET("/users/{id}")` ask for `/users/{id}` |
+| Packages | those of a workspace, and those of the repository that a `package.json` names as a dependency |
+| Fields with a written type | `this.repo.save()` leads to the class, through an interface or an abstract class to all classes that implement it. Those of tests count for tests only |
+
+- **What is not known stays open.** The first value of a state (`const [id, setId] = useState("")`) says nothing of the later ones, and `id ?? ""` is the id. Only an address or the default of a
+  setting stands in for something unknown.
+- **A wrapper has no path:** the call in it is `open` with the reason `parameter`, and each call of the wrapper is a record of its own.
+- **Not followed:** functions out of a React context, functions that ask and are handed in as a property or a parameter (`onSave`; ``(ask, id) => ask(`/users/${id}`)``), RTK Query,
+  `EventSource` and `WebSocket`, addresses that a library puts together. A variable has the value it is given last, wherever it is used.
+- **Not read:** files the scan leaves out, so the calls of a generated client (`sdk.gen.ts`) are missing.
 
 ## The C# adapter
 

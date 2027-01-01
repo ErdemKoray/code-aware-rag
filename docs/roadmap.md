@@ -70,6 +70,10 @@ geçirilir.
     aşabilir; S32'nin hedefi tavanı hesaba katmalı.
 - **Bir sonraki yeniden gömmede — maskeleyici ve f-string:** `f"...?token={quote(x)}"` içindeki `{...}` sır sanılıyor ve değiştiriliyor; dosya geçerli Python olmaktan çıkıyor, o dosyada
   hiçbir çıkarıcı çalışmıyor. S30'da sayıldı: 23.688 Python dosyasında 29 (OpenStudy'de bir dosya). Düzeltme o dosyaların parça metnini değiştirir ve gömme ister; S30'un Voyage bütçesi 0 olduğu için ertelendi.
+- **Bir sonraki yeniden gömmede — maskeleyici ve anahtar örneği:** `placeholder='…-----BEGIN EC PRIVATE KEY-----…'` yüzünden dosyanın tamamı okunmuyor. S30'un kör setinde bulunamayan 55 bağın 18'i tek bir
+  sayfadan, bu nedenle. Aynı dosyada `type="password" autoComplete="off"` içindeki `off` da sır sanılıyor.
+- **S31 ve sonrası — S30 bağlayıcısının bilinen sınırları** (ayrıntı `eval/README.md`): adaptörü olmayan arka uçlar (kör sette `http.server`: 29 bağ), React context'inden gelen ve özellik ya da parametre olarak
+  verilen istek işlevleri, kapsam dışı bırakılan üretilmiş istemciler (`sdk.gen.ts`), `as`'sız ikinci ad taşıyan küçük harfli SQL. S30'un test repoları artık kör değil.
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.

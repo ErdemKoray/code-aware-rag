@@ -154,6 +154,9 @@ bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse h
 - Bozuk sayfaları bulup iş süresince elinde tutan bir betik çalışıyor, böylece başka program onları almıyor (sistem ayarı değişmiyor, betik bitince serbest kalıyor).
 - Her ölçüm ayrı süreçlerde iki kez hesaplanıp karşılaştırılıyor; vektör indeksi yalnız gerektiğinde yazılıyor; testlerde son söz CI'nin.
 
+**K24. Kör ölçüm bir kez yapıldı, tutmayan hedef düzeltilmedi.** Bulunan bağ 191/246 (%77,6, hedef %90); öteki hedefler tuttu. 55 eksiğin 29'u adaptörü olmayan `http.server` arka ucundan, 18'i maskeleyicinin
+tamamını dışarıda bıraktığı tek sayfadan. Kural gereği çıkarıcılar olduğu gibi kaldı, hata türleri `eval/README.md`'ye yazıldı. Maskeleyici düzeltmesi parça metnini değiştirip gömme isteyeceği için yol haritasında.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -180,3 +183,17 @@ bit yanlış. Windows 22-31 Aralık arasında 7 mavi ekran yazmış, neredeyse h
 | `8b05d3d` | TypeScript çağrılarında aday repolarda bulunan hatalar düzeltildi (K22) |
 | `3c7ce61` | Geliştirme ve altın set ile ulaşılabilirlik raporları |
 | `c143143` | TypeScript: `openapi-fetch`, verilen `fetch`, yer tutucular, pnpm paketleri; adaptör sürümü 4 (K22) |
+| `12ee98e` | Donmuş çıkarıcılarla geliştirme, altın set ve ulaşılabilirlik raporları |
+| `b35b4c5` | Kör setin tek ölçümü (K24) |
+
+## 3. Aşama 1 sonu denetimleri
+
+- **Tam paket:** yerelde tek süreçle, 3.14 ve 3.12'de 3.475'er test geçti (6 `live` test seçilmedi).
+- **FastAPI ve click:** parity 126.531 değer, 0 fark (`data/out/s29/parity-after` ile). Üreticilerde yalnız önceden yazılan FastAPI `endpoints` ve `mounts` tabloları (ve sürüm kayıtları) değişti; yeni tablolar ikisinde de boş;
+  kuru çalıştırmada gömülecek bir şey yok.
+- **45 altın bağlam `names` ile:** S27 kaydıyla bayt bayt aynı.
+- **Grafiklerin yenilenmesi:** tempo, OpenStudy, bucketwise 0 token; başka süreçte yeniden kurulan grafikler yalnız `meta`'da ayrılıyor.
+- **Tutma setleri:** FastAPI tutma seti yalnız parity içinde kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
+- **Harcama:** Claude API 0 $, Voyage 0 token. Etiketleme abonelikle: 18 oturum, 10 tekrar (yanlış klon), 4 tekrar (sınırda kesilen), 2 hakem.
+
+Aşama 2 başlamadı; sahibinin onayı bekleniyor.

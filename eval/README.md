@@ -44,6 +44,7 @@ A number seen once is no longer unseen, so every use is listed here:
 | 27 | did the new repositories, the question set and its measurement change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values |
 | 28 | did the front-end adapter change any result of FastAPI or click? (parity at the end, rule below) | no: 0 differences in 126,531 values; what the index and the graph are made of is the same too |
 | 29 | did the C# adapter change any result of FastAPI or click? (parity at the end, [rule](#what-must-not-change)) | no: 0 differences in 126,531 values; what the index and the graph are made of is the same too |
+| 30 | did the linker change any result of FastAPI or click? (parity at the end of stage 1, [rule](#what-must-not-change-1)) | no: 0 differences in 126,531 values; in the graph only the tables named beforehand differ |
 
 **Rule of sprint 27, committed before measuring.** The sprint adds three repositories, a question set and
 its measurement; it changes nothing that search, context or answers give. Once, at its end,
@@ -930,6 +931,56 @@ The golden set may be used to look for causes, so the numbers flatter the linker
 **Typed fields.** `this.repo.save()` in TypeScript leads to the class its type names, and through an interface or an abstract class to the class that implements it: to the
 one there is, or to all of them as candidates; classes of tests and mocks are no candidates for other code. Reported is how many of the 141 calls of
 `bucketwise` that are open today (`this.<field>.<method>()` with the reason `local`) reach a real class.
+
+### Results of stage 1
+
+Extractors and linker as of `12ee98e`, frozen before the measurement ([test](../reports/eval/links/test.md), [development](../reports/eval/links/development.md),
+[golden](../reports/eval/links/golden.md)). The test set was measured once; a second process gave the same numbers. **Every goal is reached but one: links found.**
+
+| | Goal | **Test** | Development or golden |
+|---|---:|---:|---:|
+| Calls to an API, precision | 95% | **237/248 (95.6%)** | |
+| Calls to an API, recall | 80% | **237/265 (89.4%)** | |
+| Whole paths of FastAPI, precision and recall | 95% and 90% | **169/169 and 169/169 (100%)** | 75/75 and 75/75 |
+| SQL in Python, precision | 90% | **446/446 (100%)** | 113/113 |
+| SQL in Python, recall | 80% | **446/466 (95.7%)**, weighted 96.1% | 113/116 |
+| Wrong links | at most 2% | **3/194 (1.5%)** | 0/125 |
+| Links found | at least 90% | **191/246 (77.6%), missed** | 125/127 |
+
+**The 55 links that were not found**
+
+| Links | Cause |
+|---:|---|
+| 29 | `shop-pulse` has a second back end on Python's `http.server`: one function that compares the path. No adapter reads that, and the calls are `missing` or `method`, not wrongly linked |
+| 18 | `financetracker`: one page, `Settings.tsx`, is left out of the index as a whole. A `placeholder` shows how a private key begins, and a file with a key that cannot be masked is not read. All 18 dropped calls of this repository are there |
+| 4 | the right endpoint is among the candidates of two calls that are `ambiguous` |
+| 3 | the address is picked from a list by a name that is only known while the page runs |
+| 1 | a hook that is called with the path `''` was taken for one that asks for nothing |
+
+The first two have nothing to do with the linker, and without them 191 of 199 would be found. That number was worked out after the measurement and **does not replace the goal**.
+
+- **The three wrong links:** one call with an unknown end was given the address without it; two are right links of calls that nobody labelled.
+- **Errors of calls:** 22 dropped (18 on the page above), 4 with a wrong path (a mode, a decision or a format picks one of two forms; the label has a variable there, the record names the first form), 4 wrappers with a path where the label says none, 2 that
+  were not labelled, 1 whose right answer is among the candidates, 1 left open.
+- **SQL:** the 20 that were not found are queries in small letters with a second name without `as` (`q.product id`), which look like a sentence.
+- **The test set is used up.** It is one style per repository, and labellers and extractors come from the same model, so what both misread the same way does not show. **SQL in TypeScript was not measured blind:** no candidate had it.
+
+**Golden repositories.** Of the calls of `tempo` 65 of 65 are matched and of `openstudy` 60 of 63 (two take an address that the server sent, one goes to another server). All 32 of `bucketwise` are `no_endpoints`, as they should be.
+
+**From the front end to the files behind the API** ([report](../reports/eval/links/reach.md)). Required files reached, by steps from the endpoint:
+
+| Repository | Layer | Step 0 | ≤ 1 | ≤ 2 | Any step | By lines | Questions that reach the endpoint of their `entry` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `tempo` | service (19) | 0 | 8 | 9 | **9 (47%)** | 9 | 9 of 15 |
+| `tempo` | data (18) | 7 | 12 | 13 | **14 (78%)** | 11 | |
+| `openstudy` | service (12) | 2 | 6 | 9 | **9 (75%)** | 9 | 14 of 15 |
+| `openstudy` | data (21) | 0 | 6 | 15 | **15 (71%)** | 15 | |
+| `bucketwise` | service (17), data (18) | 0 | 0 | 0 | **0** | 0 | 0 of 15, no adapter for Express |
+
+Most of what `tempo` misses is lost before the request: functions out of a React context, a callback handed in as a property, a part shown by the component that asks. From every `ui` place of the question, not only the first,
+`tempo` reaches 19 of 19 and 18 of 18, `openstudy` 12 of 12 and 17 of 21.
+
+**Typed fields:** of the 141 open calls of `bucketwise` 103 now reach a real class (40 directly, 63 through an interface to its two classes), 35 lead to another library and 3 stay open. No class of a test is a candidate.
 
 ### What must not change
 
