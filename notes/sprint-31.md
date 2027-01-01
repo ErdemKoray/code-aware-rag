@@ -29,7 +29,11 @@ gönderilmeden bilinmediği için üstten tahmin ediliyor: servisin son saydığ
 - Eski ve yeni maskeleyici 16 klonda (5.523 dosya) karşılaştırıldı; yeniden görünen her satır okundu, içlerinde sır yok. FastAPI ve click'te fark 0. `financetracker`'ın 18 bağın kaybolduğu sayfası artık okunuyor.
 - **Plandaki sayı yanlıştı:** 3 değil 4 parça değişiyor (2.222 değil 2.891 token). Ön sayım tireli sınıf adlarını (`sr-only`) atlamıştı. Onaylanan 10.000 token sınırının içinde.
 
+**K5. Yeni temel** `reports/eval/tracer/contexts-{names,chain}.json` içinde, iki koşuda bayt bayt aynı. Maskeleyici yalnız `t02` ve `t08`'in bağlamını değiştirdi; tam zincir (25/45), dosya (206/238) ve satır (194/238) sayıları S30 ile aynı. İzleyici bununla karşılaştırılır, S30'un kayıtlarıyla değil. Yeniden gömme: 4 parça, gerçekte 2.650 Voyage token'ı.
+
 ## 2. Adımlar
 
 | Commit | Adım |
 |---|---|
+| `1e995ca` | Kural, alt küme, sınırlar (koddan önce) |
+| `c607097` | Maskeleyici sürüm 2 |
