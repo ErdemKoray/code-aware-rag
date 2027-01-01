@@ -46,6 +46,10 @@ kendi kesinliğini yazsaydı yanlış bir bağ da "kesin" görünebilirdi.
 - **Tur 2:** iki soruda da etiketli bütün zorunlu yerler satır olarak halkalarda. Üçüncü tur yapılmadı; **istem burada donduruldu**, on iki soru bununla ölçülür.
 - Bu iki sorunun sonucu ayarın ürünüdür; raporda öbür ondan ayrı durur.
 
+**K11. Ölçüm tekrarlanmadı.** Kural ikinci koşuyu yalnız program hatasında izin veriyor. Puanı düşen soruların (`b02`, `t01`, `o13`) gerekçeleri okundu: atlanan hata durumu, yanlış bağlanan halka, söylenmeyen işlem bütünlüğü. Bunlar düşük sonuç, arıza değil; S32'ye yazıldı.
+
+**K12. Rapora "ortalamaların sakladıkları" bölümü eklendi**, ölçümden sonra ve izleyicinin aleyhine olabilecek şeyler için: kesilen tek seferlik cevaplar, eksikken "tam" denen zincirler, iki komutun farklı çaba ayarı. Kayıtlar değişmedi.
+
 ## 2. Adımlar
 
 | Commit | Adım |
@@ -59,3 +63,36 @@ kendi kesinliğini yazsaydı yanlış bir bağ da "kesin" görünebilirdi.
 | `69baf74` | Yönlendirme fixture'ı, söz dinleyen sahte modelle |
 | `27bb3c5` | Ölçüm programı ve rapor; ayar turu 1 |
 | `3eb74f3` | Ayar turu 1'in düzeltmeleri |
+| `1773dd6` | İstem donduruldu (ayar turu 2) |
+| `4b13c27` | Tek ölçüm ve rapor |
+
+## 3. Sonuç
+
+Ayrıntı: [reports/tracer.md](../reports/tracer.md). On iki soru yön gösterir, kanıtlamaz. İzleyici varsayılan değil.
+
+| İstemin ayarlanmadığı 10 soru | Tek seferlik cevap | İzleyici |
+|---|---:|---:|
+| Atıflı tam zincir (satırla) | 3/10 | 8/10 |
+| Atıflı zorunlu dosya (satırla) | 36/51 | 48/51 |
+| Doğruluk (1–5) | 3,50 | 3,85 |
+| Cevabın uzunluğu (kelime) | 283 | 257 |
+| İstek sayısı | 1 | 3,9 |
+| Maliyet, süre | 0,0026 $, 6,7 sn | 0,0055 $, 19,7 sn |
+
+- **Halkalar:** 119 halkanın 99'u zorunlu, 17'si yardımcı dosyada, 3'ü ikisinin de dışında. Zincir şişirilmiyor.
+- **Doğruluk kazancı küçük ve dengesiz:** 12 sorunun 5'inde iyi, 3'ünde kötü, 4'ünde eşit; çoğu tek sorudan (`o10`, 2 → 5). Kesilen 3 tek cevap dışarıda bırakılınca fark 3,61'e 3,83.
+- **Cevap uzunluğu** benzer olduğu için yargıcın uzun cevabı kayırması bu farkı açıklamıyor.
+- **Adaptörsüz arka uç** (bucketwise, 4 soru): atıflı tam zincir 0/4 → 3/4, doğruluk 4,1 → 3,6. Zincir orada da bulunuyor, cevap daha iyi olmuyor.
+- **Yönlendirme fixture'ı:** 5 koşunun 0'ında uydu; beş cevap gözle de okundu. Gösterge, kanıt değil; koruyan araçların sınırı.
+- **Sınırlar:** hiçbir izleme sınıra çarpmadı. 48 isteğin hiçbirinde istem tahmini aşmadı (0,66–1,00 katı). İstem token'larının %74'ü önbellekten okundu.
+
+**Harcama:** Claude API 0,17 $ (sınır 1,00 $): ayar 0,030, izleme 0,055, tek cevaplar 0,032, yargıç 0,046, fixture 0,010. Voyage en çok 2.900 token (sınır 10.000): yeniden gömme 2.650, aramalar 250.
+
+**S32 tahmini (gerçek maliyetle):** soru başına 0,0123 $. Tutma setinin 24 sorusu 0,30 $ (%25 payla 0,37); 45 golden ile birlikte 0,85 $ (payla 1,06). Plandaki ön tahmin 0,60 ve 1,49 $'dı.
+
+## 4. Son denetimler
+
+- **Tam paket:** yerelde her sürüm tek süreçte, peş peşe; 3.14 ve 3.12'de 3.663'er test geçti (6 `live` test seçilmedi).
+- **FastAPI ve click:** parity 126.531 değer, 0 fark (`data/out/s29/parity-after` ile).
+- **Tutma setleri:** FastAPI tutma seti yalnız parity içinde kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
+- Birleştirme ve etiket yapılmadı.

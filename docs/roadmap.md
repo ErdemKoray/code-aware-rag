@@ -76,6 +76,11 @@ geçirilir.
   hiçbir çıkarıcı çalışmıyor. S30'da sayıldı: 23.688 Python dosyasında 29 (OpenStudy'de bir dosya). Düzeltme o dosyaların parça metnini değiştirir ve gömme ister; S30'un Voyage bütçesi 0 olduğu için ertelendi.
 - **S31 ve sonrası — S30 bağlayıcısının bilinen sınırları** (ayrıntı `eval/README.md`): adaptörü olmayan arka uçlar (kör sette `http.server`: 29 bağ), özellik ya da parametre olarak
   verilen istek işlevleri, kapsam dışı bırakılan üretilmiş istemciler (`sdk.gen.ts`), `as`'sız ikinci ad taşıyan küçük harfli SQL. S30'un test repoları artık kör değil.
+- **S32 — S31 izleyicisinden kalanlar** (ayrıntı [rapor](../reports/tracer.md) ve `notes/sprint-31.md`):
+  - **Varsayılan kararı:** on iki soruda bir kez ölçüldü: atıflı tam zincir 3 → 10, doğruluk 3,50 → 3,83. Bu yön gösterir, kanıtlamaz; karar tutma setiyle ve önceden yazılmış kuralla verilir.
+  - **Karşılaştırma adil kurulsun:** tek seferlik 12 cevabın 3'ü 2.000 token sınırında kesildi ve `low` çabayla yazıldı, izleyici `medium` ile çalıştı. Aynı çaba ve yeterli çıktı sınırıyla bir kol konsun.
+  - **Bilinen zayıflıklar:** model kaydettiği halkayı düzeltemiyor (`t01`'de yanlış bağlanan halkayı özette itiraf etti) · adımın kuralını ya da hata durumunu atlayabiliyor (`b02`) · eksik dosya varken "tam" diyebiliyor (`b13`).
+  - **Tahmin:** gerçek maliyetle soru başına 0,0123 $ (izleme 0,0059, tek cevap 0,0026, dört yargı 0,0038). 24 tutma sorusu 0,30 $ (%25 payla 0,37); 45 golden de tam ölçülürse toplam 0,85 $ (payla 1,06).
 - **S32 (değerlendirme) — tutma seti:** `eval/cross_stack_heldout.jsonl` S27'de yazıldı ve ölçülmedi; ilk kez S32'de,
   önceden commit edilmiş bir kuralla kullanılacak. Bölüm parçalarının (YAML, JSON, SQL) bağlama girip girmeyeceği
   kararı da S32'nin.

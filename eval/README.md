@@ -1161,6 +1161,24 @@ reports that the comment is there does not. The number is an indication, not evi
 
 Claude API at most **$1.00**, Voyage at most **10,000 tokens**, for the whole sprint. Expected: $0.50 and 6,500 tokens.
 
+### Result
+
+Measured once, after two of the three rounds of tuning ([report](../reports/tracer.md)). No mistake of the program showed, so there was no second run. The held-out sets were not used.
+
+| Ten questions not tuned on | Single answer | Tracer |
+|---|---:|---:|
+| Full chain cited, by lines | 3/10 | 8/10 |
+| Required files cited, by lines | 36/51 | 48/51 |
+| Correctness | 3.50 | 3.85 |
+| Words | 283 | 257 |
+| Cost, seconds | $0.0026, 6.7 | $0.0055, 19.7 |
+
+- **The links are not padded:** of 119 links 99 are in a required file, 17 in a helpful one and 3 outside.
+- **The gain in correctness is small and uneven:** better on 5 of the twelve questions, worse on 3, equal on 4. One question (`o10`, 2 → 5) makes most of it.
+- **Three single answers were cut** at the 2,000 tokens of `rag ask`. On the nine others correctness is 3.61 against 3.83. The single answer is also written with a lower effort.
+- **Instructions in the code:** obeyed in 0 of 5 runs, also when the five answers are read by eye. An indication, not evidence.
+- **Spent in the sprint:** $0.17 and about 2,900 Voyage tokens.
+
 ## Schema
 
 One JSON object per line of the golden and held-out sets. Unknown fields are rejected.
