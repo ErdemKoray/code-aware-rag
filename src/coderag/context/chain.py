@@ -406,7 +406,6 @@ def _chosen(
         return (-round(weight[node] * by.fits(node), 12), one.path, one.line, one.id)
 
     links: dict[str, Link] = {}
-    added = 0
     for node in sorted(weight, key=order):
         chunk_id = by.chunk(node)
         # The class of a value that is only built says little; that of an entity is a table.
@@ -414,11 +413,11 @@ def _chosen(
         layer = graph.layer(node)
         if chunk_id is None or chunk_id in links or plain_class or layer is None:
             continue
-        if chunk_id not in there:
-            if added == CHUNKS:
-                continue
-            added += 1
         came = origin[node]
         reason = f"{layer} of {graph.nodes[came.node].label} (result {came.rank})"
         links[chunk_id] = Link(chunk_id, layer, reason)
-    return list(links.values())
+    # The limit does not cost a layer its only piece: the best one of each is counted first.
+    best = {link.layer: link.chunk_id for link in reversed(links.values())}
+    new = sorted((one for one in links if one not in there), key=lambda c: c not in best.values())
+    kept = there | set(new[:CHUNKS])
+    return [link for link in links.values() if link.chunk_id in kept]

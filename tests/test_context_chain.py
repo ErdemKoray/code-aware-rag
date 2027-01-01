@@ -233,6 +233,19 @@ def test_the_walk_is_short_and_adds_few_chunks(shop, monkeypatch):
     assert len(found) == 3 and "ShoeList" in found
 
 
+def test_the_limit_leaves_every_layer_its_best_piece(shop, monkeypatch):
+    results = [shop.hit("ShoeList")]
+    question = shop.asks("list the shoes")
+    whole = follow(shop.graph, shop.store, results, question)
+    best = {layer: next(one for one in whole if one.layer is layer) for layer in Layer}
+    monkeypatch.setattr(chain, "CHUNKS", 4)  # the screen is the result itself
+
+    found = follow(shop.graph, shop.store, results, question)
+
+    assert [one for one in whole if one in best.values()] == found
+    assert len(found) == len(Layer) < len(whole)
+
+
 def test_without_a_question_a_fork_is_divided_evenly(shop):
     requests = ("getShoes", "deleteShoe")
     evenly = [name for name in shop.names(None, "useShoes") if name in requests]
