@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
+from coderag.context.chain import MANY
 from coderag.graph.query import SymbolInfo, callers_by_name
 from coderag.graph.schema import has_table
 
@@ -77,10 +78,27 @@ _REQUESTS = (
 )
 
 
+# What is known without the adapters, as CONTEXT_LINKS=names takes it: the calls of a file that an
+# adapter reads are those tied by name alone, and nothing is known of requests, endpoints or data.
+_BY_NAME = (
+    "FROM (SELECT caller_id, target_id, callee FROM name_calls UNION ALL"
+    " SELECT k.caller_id, k.target_id, k.callee FROM calls k JOIN symbols s ON s.id = k.caller_id"
+    " WHERE s.file_id NOT IN (SELECT file_id FROM named_files)) c"
+)
+_WITHOUT_ADAPTERS = (
+    (_CALLS, True, "c.caller_id", "c.target_id", "c.callee", _BY_NAME),
+    (_EXTENDS, True, "i.class_id", "i.target_id", "i.base", "FROM inherits i"),
+)
+
+
 class Edges:
-    def __init__(self, connection: sqlite3.Connection) -> None:
+    """`adapters=False` is an arm of the evaluation (sprint 32), not a setting."""
+
+    def __init__(self, connection: sqlite3.Connection, *, adapters: bool = True) -> None:
         self._db = connection
-        self._linked = has_table(connection, "api_links")
+        self._adapters = adapters
+        self._edges = _EDGES if adapters else _WITHOUT_ADAPTERS
+        self._linked = adapters and has_table(connection, "api_links")
 
     def of(self, symbol: SymbolInfo, direction: Direction) -> list[Relation]:
         """What leads on from a definition (`out`), or to it (`in`): the sure ones first."""
@@ -108,9 +126,25 @@ class Edges:
         }
         return [one for one in found if one.other not in tests]
 
+    def unread(self, symbol: int, asks: bool) -> list[Relation]:
+        """What a step surely leads on to: where a request goes (`asks`), or what does the work of
+        a step on the server, without helpers that are called from everywhere."""
+        return [
+            one
+            for one in self.onward(symbol)
+            if one.certainty is Certainty.CERTAIN
+            and (one.kind == _ASKS if asks else one.kind != _ASKS and not self._is_helper(one))
+        ]
+
+    def _is_helper(self, relation: Relation) -> bool:
+        if relation.kind != _CALLS:
+            return False
+        query = "SELECT COUNT(DISTINCT caller_id) FROM calls WHERE target_id = ?"
+        return self._db.execute(query, (relation.other,)).fetchone()[0] >= MANY
+
     def _resolved(self, symbol: int, direction: Direction) -> list[Relation]:
         found: dict[Relation, None] = {}
-        for kind, certain, source, target, text, rest in _EDGES:
+        for kind, certain, source, target, text, rest in self._edges:
             own, other = (source, target) if direction == "out" else (target, source)
             rows = self._db.execute(
                 f"SELECT DISTINCT {other}, {text} {rest}"
@@ -154,7 +188,7 @@ class Edges:
         return sorted(found)
 
     def _is_data(self, symbol: int) -> bool:
-        return (
+        return self._adapters and (
             self._db.execute(
                 "SELECT 1 FROM data_access WHERE entity_id = ? OR store_id = ? LIMIT 1",
                 (symbol, symbol),

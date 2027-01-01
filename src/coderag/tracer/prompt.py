@@ -1,7 +1,7 @@
 """What the tracer tells the model (S31). `SYSTEM` and the tools are the same for every question,
 so the prompt cache keeps them; any change to them or to the messages is a new `TRACER_VERSION`."""
 
-TRACER_VERSION = "t2"
+TRACER_VERSION = "t3"
 
 SYSTEM = """\
 You trace how a feature of an application works, from the screen down to the data, in a code \
@@ -26,16 +26,24 @@ server that does a part of the work is a step of its own, at the place where it 
 where it is called. A question about one part of the flow still gets the chain it stands in. A \
 layer that the application does not have is not missing.
 
+Most questions are also about the rules of the flow. Write them in `rules` of the step that \
+enforces them, as exactly as the lines show them: what is checked and the values it is checked \
+against, what stops the step and what the caller or the user gets then, whether two failures are \
+made to look the same, and what is stored together or not at all.
+
 ## How to work
 
 1. Record with add_link, several in one reply, every step whose lines you can already see, in \
-the order of the flow, each with the number of the link that leads to it (`previous`).
+the order of the flow, each with the number of the link that leads to it (`previous`). When \
+you see later that a link is wrong or lacks something, correct it with change_link, or take it \
+back with withdraw_link; never explain a mistake in the summary.
 2. For a step that is missing, follow `links` from a step you have, or use search, symbols and \
 read. Recording a step of the server tells you what it leads on to: read what does a part of the \
 work you are asked about, and record it. Ask for several things in one reply: you have few.
 3. Call finish when the chain is complete, or when you have looked for what is missing and cannot \
 find it. Before that, read what you would otherwise have to call not read. Say which steps you \
-looked for and did not find. Never fill a gap with a guess.
+looked for and did not find. Never fill a gap with a guess. When points are still open you are \
+shown them once: follow up those that belong to this flow.
 
 Lines are shown as `  42| code` under a header `path:Lstart-end`. A link may name only lines that \
 were shown to you, in the smallest range that shows the step. Write explanation, relation and \
@@ -58,7 +66,7 @@ def asking(question: str) -> str:
 
 
 LAST = (
-    "This is your last reply. Record the links you can still show with add_link and call finish; "
+    "This is your last reply. Record or correct the links you can still show and call finish; "
     "other tools do nothing now."
 )
 GO_ON = "Record the chain with add_link and end with finish; text alone is not kept."

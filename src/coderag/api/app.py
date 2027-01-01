@@ -123,8 +123,9 @@ TRACE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
         "description": (
             "A server-sent event stream: `start` (with the id of the trace), a `step` for every "
-            "request to the model, a `link` for every link as soon as it is found, `result`, "
-            "`done`; or `error` in place of the last two."
+            "request to the model, a `link` for every link as soon as it is found (again when it "
+            "is corrected), `withdrawn` for one that is taken back, `result`, `done`; "
+            "or `error` in place of the last two."
         ),
         "content": {
             "text/event-stream": {

@@ -5,7 +5,9 @@ from fake_secrets import P, private_key
 from test_context_chain import SHOP
 from tracer_helpers import graph_of, toolbox, write
 
-from coderag.tracer.tools import LOOKING, READ_LINES, TOOLS, Place
+from coderag.tracer.chain import Chain, Seen
+from coderag.tracer.edges import Edges
+from coderag.tracer.tools import LOOKING, NOTING, READ_LINES, TOOLS, Place, Toolbox
 
 LONG = "\n".join(f"-- line {n}" for n in range(1, 501)) + "\n"
 SECRET = "the cake is a lie"
@@ -282,8 +284,78 @@ def test_a_step_is_missing_only_where_it_was_looked_for(box):
     assert step.looked == ("definitions of Cart", "search 'carts table'")
 
 
+def change(box, number, **given):
+    return box.run("change_link", {"number": number} | given)
+
+
+def test_a_correction_is_checked_like_a_new_link(box):
+    run(box, "read", path="db/long.sql", start=1, end=20)
+    link(box, "db/long.sql", 1, 1)
+    link(box, "db/long.sql", 2, 2, 1)
+    before = list(box.chain.links)
+
+    assert "nothing to change" in change(box, 1).text
+    assert "no link 9" in change(box, 9, explanation="x").text
+    assert "follows link 1" in change(box, 1, previous=2).text  # a circle
+    assert "follows link 1" in change(box, 1, previous=1).text
+    assert "already" in change(box, 1, start=2, end=2).text
+    assert "read the lines first" in change(box, 1, start=30, end=31).text
+    assert "in the text" in change(box, 1, rules="See [db/long.sql:L300].").text
+    assert box.chain.links == before and box.chain.changed == 0
+
+    made = change(box, 2, explanation="Better.", rules="Two at most.", layer="data")
+    assert made.ok and (made.changed[0].explanation, made.changed[0].start_line) == ("Better.", 2)
+    assert change(box, 2, rules="").changed[0].rules == ""
+
+
+def test_what_followed_a_withdrawn_link_is_tied_to_the_one_before(box):
+    for path in ("web/src/api.ts", "server/main.py", "server/shoes.py", "db/schema.sql"):
+        run(box, "read", path=path, start=1)
+    line = SHOP["server/main.py"].split("\n").index("def delete_shoe(shoe_id: int):") + 1
+    link(box, "web/src/api.ts", 5, 7, layer="request")
+    link(box, "db/schema.sql", 1, 1, 1, layer="data")  # no step of the flow
+    link(box, "server/main.py", line, line + 2, 2, "endpoint", relation="wrong")
+    assert box.chain.links[2].certainty == "read"
+
+    answer = box.run("withdraw_link", {"number": 2})
+
+    assert answer.text == "link 2 withdrawn; what came behind it, link 3, now follows link 1"
+    (tied,) = answer.changed
+    assert (tied.id, tied.previous, tied.certainty, tied.relation) == (3, 1, "certain", "")
+    assert link(box, "db/schema.sql", 1, 1, 3, layer="data").link.id == 4  # no number comes twice
+    assert "no link 2" in box.run("withdraw_link", {"number": 2}).text
+
+
+def test_the_end_names_what_the_graph_leads_on_to_and_nobody_read(box):
+    run(box, "read", path="web/src/api.ts", start=1)
+    run(box, "read", path="server/main.py", start=1)
+    line = SHOP["server/main.py"].split("\n").index("def delete_shoe(shoe_id: int):") + 1
+    link(box, "web/src/api.ts", 5, 7, layer="request")
+    link(box, "server/main.py", line, line + 2, 1, layer="endpoint")
+    shown = run(box, "finish", summary="So.")
+
+    assert not shown.ok and not shown.finished
+    assert "link 2 leads on to code that was not read: certain: calls `shoes.remove_shoe`" in (
+        shown.text
+    )
+    run(box, "read", path="server/shoes.py", start=1)
+    assert run(box, "finish", summary="So.").finished
+    assert not [point for point in box.chain.open if "remove_shoe" in point]  # it was read
+    assert "no link is on the layer screen" in box.chain.open
+
+
+def test_without_adapters_the_graph_knows_names_only(box):
+    graph = box.chain.edges._db
+    bare = Toolbox(box._files, graph, lambda _: [], Chain(Seen(), Edges(graph, adapters=False)))
+
+    sent = run(bare, "links", name="deleteShoe", direction="out").text
+    assert "sends a request to" not in sent
+    assert "remove_shoe" in run(bare, "links", name="delete_shoe", direction="out").text
+    assert "uses the data of" not in run(bare, "links", name="remove_shoe", direction="out").text
+
+
 def test_the_tools_only_look(box):
-    assert {tool["name"] for tool in TOOLS} == {*LOOKING, "add_link", "finish"}
+    assert {tool["name"] for tool in TOOLS} == {*LOOKING, *NOTING, "finish"}
     for tool in TOOLS:
         schema = tool["input_schema"]
         assert set(schema["required"]) <= set(schema["properties"])

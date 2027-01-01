@@ -567,9 +567,13 @@ class TraceStep(Response):
 
 class TraceLinkOut(Response):
     """`event: link`: a step of the chain. Links and `previous` are the nodes and the edges of a
-    drawing; a chain can fork."""
+    drawing; a chain can fork. A link that is corrected comes again with the same id and replaces
+    the one before."""
 
-    id: int = Field(description="From 1, in the order the links were found.")
+    id: int = Field(
+        description="From 1, in the order the links were found. The id of a withdrawn link is not "
+        "used again."
+    )
     layer: Layer
     path: str
     start_line: int
@@ -583,6 +587,15 @@ class TraceLinkOut(Response):
         "model read it in the code. Null where a chain begins."
     )
     edge: str | None = Field(description="The edge of the code graph, when there is one.")
+    rules: str = Field(
+        "", description="What is checked, what stops the step, what is stored together."
+    )
+
+
+class TraceWithdrawn(BaseModel):
+    """`event: withdrawn`: the model took a link back. The links that followed it come again."""
+
+    id: int
 
 
 class TraceMissing(Response):
@@ -596,12 +609,17 @@ class TraceResult(BaseModel):
 
     question: str
     status: TraceStatus = Field(
-        description="`complete`: the model finished and misses nothing; `partial`; `not_found`."
+        description="`complete`: the model finished, misses nothing and left no open point; "
+        "`partial`; `not_found`."
     )
     ending: Ending = Field(description="`finished`, or what ended the trace before that.")
     summary: str
     links: list[TraceLinkOut]
     missing: list[TraceMissing]
+    open: list[str] = Field(
+        description="What the program knows of and the chain does not answer: code the graph leads "
+        "to and nobody read, a link that follows nothing, a layer without a link."
+    )
     refused: int = Field(description="Links that were not taken: their lines were not valid.")
     looked: list[str] = Field(description="Everything that was looked for.")
     text: str = Field(description="The answer as text, written from the links.")

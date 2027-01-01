@@ -1,10 +1,10 @@
 """A trace that runs on a thread of its own and is read as a sequence of events (S31).
 
 The events are `TraceStarted` (with the id by which it can be cancelled), a `Step` for every
-request to the model, a `TraceLink` as soon as a link is recorded, and at the end `TraceFinished`
-or `Failed`. Cancelling is no failure: the model is stopped, also in the middle of a reply, and the
-trace ends with the links it has. A reader that goes away cancels too, so nobody pays for a trace
-that nobody reads.
+request to the model, a `TraceLink` as soon as a link is recorded and again when it is corrected,
+`Withdrawn` when the model takes one back, and at the end `TraceFinished` or `Failed`. Cancelling
+is no failure: the model is stopped, also in the middle of a reply, and the trace ends with the
+links it has. A reader that goes away cancels too, so nobody pays for a trace that nobody reads.
 """
 
 import logging
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from coderag.service.errors import ServiceError
 from coderag.service.stream import Failed
-from coderag.tracer.chain import TraceLink
+from coderag.tracer.chain import TraceLink, Withdrawn
 from coderag.tracer.loop import Limits, Step, Trace
 
 log = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ class TraceFinished:
     monthly_limit_usd: float
 
 
-TraceEvent = TraceStarted | Step | TraceLink | TraceFinished | Failed
+TraceEvent = TraceStarted | Step | TraceLink | Withdrawn | TraceFinished | Failed
 Emit = Callable[[TraceEvent], None]
 Work = Callable[["TraceStream"], TraceFinished]
 

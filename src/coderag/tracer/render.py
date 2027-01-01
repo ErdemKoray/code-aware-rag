@@ -32,7 +32,8 @@ def plain(trace: Trace) -> str:
 
 
 def _line(number: int, link: TraceLink) -> str:
-    return f"{number}. **{link.layer}**: {link.explanation} [{link.citation}]"
+    said = " ".join(text for text in (link.explanation, link.rules) if text)
+    return f"{number}. **{link.layer}**: {said} [{link.citation}]"
 
 
 def written(trace: Trace) -> str:
@@ -49,6 +50,8 @@ def written(trace: Trace) -> str:
             gaps.append(f"- {one.layer}: {one.what}")
             gaps.append(f"  looked for with: {'; '.join(one.looked)}")
         blocks.append("\n".join(gaps))
+    if trace.open:
+        blocks.append("\n".join(["Not followed up:", *(f"- {point}" for point in trace.open)]))
     why = stopped(trace)
     if why is not None:
         note = f"The trace ended early: {why}. The chain may have more steps."

@@ -63,7 +63,8 @@ def read(path):
 
 
 def finish(**more):
-    return ("finish", {"summary": "The shoe is deleted."} | more)
+    """What the program still shows as open is no step."""
+    return ("finish", {"summary": "The shoe is deleted.", "no_step": list(range(1, 9))} | more)
 
 
 @pytest.fixture
@@ -274,6 +275,7 @@ def test_a_trace_streams_its_links_as_they_are_found(small):
         "relation": "",
         "certainty": None,
         "edge": None,
+        "rules": "",
     }
     assert by_name["result"]["status"] == "complete"
     assert "[app/helpers.py:L1-2]" in by_name["result"]["text"]
@@ -357,6 +359,25 @@ def test_every_event_is_one_line_of_json(small):
     for line in client.post("/repos/repo/traces", json={"question": "x\n\ny"}).text.split("\n"):
         if line.startswith("data: "):
             json.loads(line[len("data: ") :])
+
+
+def test_a_link_that_is_corrected_or_taken_back_is_told_again(small):
+    second = step("app/helpers.py", 1, 1, "service", 1)
+    change = ("change_link", {"number": 2, "rules": "It may fail."})
+    back = ("withdraw_link", {"number": 1})
+    client = client_of(small([LOOK], [FOUND, second], [change, back], [finish()]))
+    told = parse_events(client.post("/repos/repo/traces", json={"question": "where?"}).text)
+    links = [(name, data) for name, data in told if name in ("link", "withdrawn")]
+
+    assert [(name, data["id"]) for name, data in links] == [
+        ("link", 1),
+        ("link", 2),
+        ("link", 2),
+        ("withdrawn", 1),
+        ("link", 2),
+    ]
+    assert links[2][1]["rules"] == "It may fail." and links[4][1]["previous"] is None
+    assert dict(told)["result"]["links"] == [links[4][1]] and dict(told)["result"]["open"] == []
 
 
 def test_the_kinds_of_events(small):

@@ -26,7 +26,7 @@ from coderag.service.tracing import (
     TraceStarted,
     TraceStream,
 )
-from coderag.tracer.chain import TraceLink
+from coderag.tracer.chain import TraceLink, Withdrawn
 from coderag.tracer.loop import Step
 
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
@@ -115,6 +115,8 @@ def encode_trace(event: TraceEvent) -> Iterator[str]:
         yield format_event("step", schemas.TraceStep.model_validate(event))
     elif isinstance(event, TraceLink):
         yield format_event("link", schemas.TraceLinkOut.model_validate(event))
+    elif isinstance(event, Withdrawn):
+        yield format_event("withdrawn", schemas.TraceWithdrawn(id=event.id))
     elif isinstance(event, TraceFinished):
         yield format_event("result", trace_result(event))
         trace = event.trace
@@ -149,6 +151,7 @@ def trace_result(event: TraceFinished) -> schemas.TraceResult:
         summary=trace.summary,
         links=[schemas.TraceLinkOut.model_validate(link) for link in trace.links],
         missing=[schemas.TraceMissing.model_validate(gap) for gap in trace.missing],
+        open=list(trace.open),
         refused=trace.refused,
         looked=list(trace.looked),
         text=event.text,

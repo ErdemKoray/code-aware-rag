@@ -161,7 +161,7 @@ from coderag.service.stream import Failed
 from coderag.service.tracing import TraceFinished, TraceStarted, TraceStream
 from coderag.service.worker import check as check_worker
 from coderag.service.worker import run as run_worker
-from coderag.tracer.chain import TraceLink
+from coderag.tracer.chain import TraceLink, Withdrawn
 from coderag.tracer.loop import Step
 from coderag.tracer.model import ClaudeTurns, TurnModel
 
@@ -1478,12 +1478,14 @@ def _follow_trace(stream: TraceStream) -> TraceFinished:
             typer.echo(_trace_line(event), err=True)
 
 
-def _trace_line(event: TraceStarted | Step | TraceLink) -> str:
+def _trace_line(event: TraceStarted | Step | TraceLink | Withdrawn) -> str:
     if isinstance(event, TraceStarted):
         line = f"[{event.model}: {event.blocks} blocks from {event.files} files to start from]"
         return f"{line}\nWarning: {event.warning}" if event.warning else line
     if isinstance(event, TraceLink):
         return f"  link {event.id}: {event.layer} {event.citation}"
+    if isinstance(event, Withdrawn):
+        return f"  link {event.id} withdrawn"
     looked = "; ".join(event.looked) or "wrote down what it has"
     return f"step {event.number}: {looked} ({event.seconds:.1f} s, ${event.cost_usd:.4f})"
 

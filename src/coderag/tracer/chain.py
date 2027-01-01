@@ -7,7 +7,8 @@ not found the program writes where it was looked for, from its own record of the
 """
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import Any
 
 from coderag.context.chain import Layer
 from coderag.context.pack import Part
@@ -63,10 +64,15 @@ class Seen:
                     run.append(number)
         return found
 
+    def holds(self, path: str, start: int, end: int) -> bool:
+        """Whether at least half of these lines were shown."""
+        held = self._files.get(path, {})
+        return 2 * sum(number in held for number in range(start, end + 1)) >= end - start + 1
+
 
 @dataclass(frozen=True, slots=True)
 class TraceLink:
-    id: int  # from 1, in the order they were recorded
+    id: int  # from 1, in the order they were recorded; the number of a withdrawn one stays empty
     layer: Layer
     path: str
     start_line: int
@@ -76,10 +82,18 @@ class TraceLink:
     relation: str  # how it hangs together with the previous one, in the model's words
     certainty: Certainty | None  # of that connection; None where a chain begins
     edge: str | None = None  # the edge of the graph behind it, when there is one
+    rules: str = ""  # what stops the step, what happens then, what is stored together
 
     @property
     def citation(self) -> str:
         return f"{self.path}:L{self.start_line}-{self.end_line}"
+
+
+@dataclass(frozen=True, slots=True)
+class Withdrawn:
+    """A link that the model took back."""
+
+    id: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,8 +109,12 @@ class Chain:
     edges: Edges | None  # None for a repository without a graph
     links: list[TraceLink] = field(default_factory=list)
     missing: list[Missing] = field(default_factory=list)
+    open: list[str] = field(default_factory=list)  # what the graph has and nobody followed up
     summary: str = ""
     refused: int = 0  # links whose lines could not be checked, each time one was given
+    changed: int = 0
+    withdrawn: int = 0
+    _given: int = 0  # the last number
     _symbols: dict[int, list[int]] = field(default_factory=dict)
 
     def add(
@@ -108,15 +126,79 @@ class Chain:
         explanation: str,
         previous: int | None,
         relation: str,
+        rules: str = "",
     ) -> TraceLink:
         if len(self.links) >= MAX_LINKS:
             raise Refused(f"a chain has at most {MAX_LINKS} links; call finish")
-        if previous is not None and not 1 <= previous <= len(self.links):
+        number = self._given + 1
+        made = TraceLink(number, layer, path, start, end, explanation, previous, relation, None)
+        link, symbols = self._checked(replace(made, rules=rules))
+        self._given = link.id
+        self.links.append(link)
+        self._symbols[link.id] = symbols
+        return link
+
+    def change(self, number: int, **given: Any) -> list[TraceLink]:
+        """Give a link other values; it, and the links behind it whose connection is another now.
+        What is refused leaves the link as it was."""
+        link, symbols = self._checked(replace(self.link(number), **given))
+        self._symbols[number] = symbols
+        self._put(link)
+        self.changed += 1
+        return [link, *self._tied_again(number)]
+
+    def withdraw(self, number: int) -> list[TraceLink]:
+        """Take a link back. What followed it follows the one before it."""
+        gone = self.link(number)
+        self.links.remove(gone)
+        del self._symbols[number]
+        behind = [one for one in self.links if one.previous == number]
+        for one in behind:
+            self._put(self._tied(replace(one, previous=gone.previous, relation="")))
+        self.withdrawn += 1
+        return [self.link(one.id) for one in behind]
+
+    def link(self, number: int) -> TraceLink:
+        found = next((one for one in self.links if one.id == number), None)
+        if found is None:
+            raise Refused(f"there is no link {number}")
+        return found
+
+    def _put(self, link: TraceLink) -> None:
+        self.links[[one.id for one in self.links].index(link.id)] = link
+
+    def _tied(self, link: TraceLink) -> TraceLink:
+        """The link with what the graph knows of its connection."""
+        certainty, edge = None, None
+        if link.previous is not None:
+            certainty, edge = self._connection(link.previous, self._symbols[link.id])
+        return replace(link, certainty=certainty, edge=edge)
+
+    def _tied_again(self, number: int) -> list[TraceLink]:
+        """The links behind one that has changed, when that changes their connection."""
+        other = []
+        for one in [one for one in self.links if one.previous == number]:
+            if (now := self._tied(one)) != one:
+                self._put(now)
+                other.append(now)
+        return other
+
+    def _checked(self, link: TraceLink) -> tuple[TraceLink, list[int]]:
+        """A link as it may be recorded, and the definitions it shows; `Refused` otherwise."""
+        path, start, end, previous = link.path, link.start_line, link.end_line, link.previous
+        if previous is not None and previous not in {one.id for one in self.links}:
             raise Refused(f"there is no link {previous} to follow")
+        before = previous
+        while before is not None:  # a chain that leads back to the link would have no beginning
+            if before == link.id:
+                raise Refused(f"link {previous} already follows link {link.id}")
+            before = self.link(before).previous
         if end - start + 1 > MAX_LINES:
             raise Refused(f"a link names at most {MAX_LINES} lines: those that show the step")
         if any(
-            (one.path, one.start_line, one.end_line) == (path, start, end) for one in self.links
+            (one.path, one.start_line, one.end_line) == (path, start, end)
+            for one in self.links
+            if one.id != link.id
         ):
             raise Refused("these lines are a link already")
         cited = Citation(f"{path}:L{start}-{end}", path, start, end, 0)
@@ -124,26 +206,13 @@ class Chain:
         if not checked.valid:
             self.refused += 1
             raise Refused(f"not recorded, {checked.reason}: read the lines first")
-        self._check_text(explanation)
+        self._check_text(link.explanation)
+        self._check_text(link.rules)
         certainty, edge = None, None
         symbols = self.edges.at(path, start, end) if self.edges is not None else []
         if previous is not None:
             certainty, edge = self._connection(previous, symbols)
-        link = TraceLink(
-            len(self.links) + 1,
-            layer,
-            path,
-            start,
-            end,
-            explanation,
-            previous,
-            relation,
-            certainty,
-            edge,
-        )
-        self.links.append(link)
-        self._symbols[link.id] = symbols
-        return link
+        return replace(link, certainty=certainty, edge=edge), symbols
 
     def symbols(self, link: int | None = None) -> list[int]:
         """The definitions that a link shows, or that all of them show."""
@@ -168,12 +237,13 @@ class Chain:
         if wrong:
             raise Refused(f"{wrong[0].citation.text} in the text: {wrong[0].reason}")
 
-    def finish(self, summary: str, missing: Sequence[Missing]) -> None:
+    def finish(self, summary: str, missing: Sequence[Missing], left: Sequence[str] = ()) -> None:
         self._check_text(summary)
         for item in missing:
             self._check_text(item.what)
         self.summary = summary
         self.missing = list(missing)
+        self.open = list(left)
 
 
 def said(relation: Relation, direction: Direction) -> str:

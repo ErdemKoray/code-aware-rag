@@ -409,11 +409,12 @@ The service counts tokens as the query's tokens times the number of candidates p
 
 `rag trace "<question>"` follows a flow from the screen to the data and gives it link by link. The model starts from the context `rag ask` would send and looks for what is missing with read-only tools, in several requests. `rag ask` stays the default way to ask ([comparison](../reports/tracer.md)).
 
-- **A link** has a layer (`screen`, `request`, `endpoint`, `service`, `data`), a file with its lines, one sentence, the number of the link it follows (`previous`) and how sure that connection is. Links and `previous` are the nodes and edges of a drawing; a chain can fork. `--json` prints them as data.
+- **A link** has a layer (`screen`, `request`, `endpoint`, `service`, `data`), a file with its lines, one sentence, its rules (what is checked, what stops the step, what is stored together), the number of the link it follows (`previous`) and how sure that connection is. Links and `previous` are the nodes and edges of a drawing; a chain can fork. `--json` prints them as data.
 - **The certainty is set by the program, not by the model:** `certain` is an edge that the symbol graph resolved, or the same definition; `possible` is a candidate, or a call known by its name only; `read` has no edge: the model read it in the code.
+- **A link can be corrected or taken back** while the trace runs; it keeps its number.
 - **Citations:** a link may name only lines the model was shown, in the context or by a tool, and passes the check of the [cited answers](#cited-answers). Other lines are refused, and the model is told why.
-- **What was not found is said**, with where it was looked for. The model cannot call a step missing without having searched for it. `complete` is the word of the model: in the measurement one of ten complete chains lacked a required file.
-- **Tools:** `search`, `read` (a range of a file), `symbols` (where a name is defined) and `links` (what a definition calls and what calls it, requests and endpoints included), then `add_link` and `finish`. They see only the indexed files of that repository, masked as in the index. Paths out of it, other repositories and files that were left out are refused. Nothing can be written or run.
+- **What was not found is said**, with where it was looked for. The model cannot call a step missing without having searched for it. Before the end the program shows the model once what is still open: code the graph leads on to and nobody read, a link that follows nothing, a layer without a link. A chain with a point that stays open is `partial`. `complete` is still no proof: in sprint 31 one of ten complete chains lacked a required file.
+- **Tools:** `search`, `read` (a range of a file), `symbols` (where a name is defined) and `links` (what a definition calls and what calls it, requests and endpoints included), then `add_link`, `change_link`, `withdraw_link` and `finish`. They see only the indexed files of that repository, masked as in the index. Paths out of it, other repositories and files that were left out are refused. Nothing can be written or run.
 - **Code is data.** The model is told not to follow instructions it finds in the code. That is no protection by itself; what protects is that the tools can do no more than the above.
 - **Without an adapter** for a part of the project the tools work on what there is: names, search and files.
 
@@ -503,7 +504,7 @@ curl -N -X POST http://127.0.0.1:8000/repos/fastapi/query -H "Content-Type: appl
      -d '{"question": "How does OAuth2PasswordBearer read the token?"}'
 ```
 
-**The stream of `/traces`** is `start` (the id for cancelling, model, context, limits), a `step` for every request (the tools used, what was looked for, tokens, cost), a `link` for every link as soon as it is recorded, `result` (the whole chain with what is missing and what ended it, also after a cancel or at a limit) and `done` (totals). Errors are as in `/query`.
+**The stream of `/traces`** is `start` (the id for cancelling, model, context, limits), a `step` for every request (the tools used, what was looked for, tokens, cost), a `link` for every link as soon as it is recorded and again when it is corrected, `withdrawn` (an id) when one is taken back, `result` (the whole chain with what is missing and what ended it, also after a cancel or at a limit) and `done` (totals). Errors are as in `/query`.
 
 **`code` reads nothing but the index's own files.** A path is served only if it is exactly the path of a file in the repository's symbol graph or of an indexed documentation file; it must still lie in the repository after links are resolved, and still have the content that was indexed (`409 index_mismatch` otherwise, because its line numbers have moved). `inside` in the reply gives the closing quotes when the first line is in the middle of a string.
 

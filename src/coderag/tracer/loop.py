@@ -21,10 +21,10 @@ from coderag.generate.base import GenerationError, Usage
 from coderag.generate.ledger import LedgerError
 from coderag.generate.pricing import cost_usd
 from coderag.generate.spend import SpendLimitError
-from coderag.tracer.chain import Missing, TraceLink
+from coderag.tracer.chain import Missing, TraceLink, Withdrawn
 from coderag.tracer.model import Allowance, Block, Turn, TurnModel, TurnRequest
 from coderag.tracer.prompt import GO_ON, LAST, SYSTEM, asking, left, opening
-from coderag.tracer.tools import LOOKING, TOOLS, Result, Toolbox
+from coderag.tracer.tools import LOOKING, NOTING, TOOLS, Result, Toolbox
 
 CALLS = 12  # tools that look, in one turn
 SAFETY = 2  # the service counted at most 1.92 times what we do (sprint 27)
@@ -72,7 +72,7 @@ class Ending(StrEnum):
 
 
 class Status(StrEnum):
-    COMPLETE = "complete"  # the model finished and misses nothing
+    COMPLETE = "complete"  # the model finished, misses nothing and left no open point
     PARTIAL = "partial"
     NOT_FOUND = "not_found"  # not one link
 
@@ -107,6 +107,9 @@ class Trace:
     seconds: float
     seen: tuple[Part, ...] = field(repr=False, default=())  # every line the model was shown
     detail: str = ""  # what went wrong at the service
+    open: tuple[str, ...] = ()  # what the program knows of and the chain does not answer
+    changed: int = 0  # links that were corrected
+    withdrawn: int = 0
 
     @property
     def usage(self) -> Usage:
@@ -126,14 +129,15 @@ class Stop(Exception):
         self.detail = detail
 
 
-OnStep = Callable[[Step | TraceLink], None]
+# A link that was told before is told again when it has changed, under the same number.
+OnStep = Callable[[Step | TraceLink | Withdrawn], None]
 
 
 def never() -> bool:
     return False
 
 
-def nobody(event: Step | TraceLink) -> None:
+def nobody(event: Step | TraceLink | Withdrawn) -> None:
     return None
 
 
@@ -312,6 +316,7 @@ class Tracer:
         shown before, not on what the same reply asks to see."""
         done: dict[int, Result] = {}
         refused = False
+        self._tools.last = last
         looking = [at for at, block in enumerate(wanted) if block["name"] in LOOKING]
         too_many = set(looking[CALLS:])
         order = sorted(
@@ -332,10 +337,14 @@ class Tracer:
                 result = Result("not finished: a link above was refused; correct it", ok=False)
             else:
                 result = self._tools.run(name, block["input"])
-            refused = refused or (name == "add_link" and not result.ok)
+            refused = refused or (name in NOTING and not result.ok)
             done[at] = result
             if result.link is not None:
                 self._tell(result.link)
+            if result.withdrawn is not None:
+                self._tell(result.withdrawn)
+            for link in result.changed:
+                self._tell(link)
             if result.finished:
                 return [], True
         return [
@@ -373,7 +382,7 @@ class Tracer:
     def _result(self, ending: Ending, detail: str) -> Trace:
         chain = self._tools.chain
         status = Status.PARTIAL if chain.links else Status.NOT_FOUND
-        if chain.links and ending is Ending.FINISHED and not chain.missing:
+        if chain.links and ending is Ending.FINISHED and not chain.missing and not chain.open:
             status = Status.COMPLETE
         return Trace(
             question=self._question,
@@ -391,11 +400,14 @@ class Tracer:
             seconds=self._elapsed(),
             seen=tuple(chain.seen.parts()),
             detail=detail,
+            open=tuple(chain.open),
+            changed=chain.changed,
+            withdrawn=chain.withdrawn,
         )
 
 
 def _rank(name: str) -> int:
-    return 0 if name == "add_link" else 1 if name == "finish" else 2
+    return 0 if name in NOTING else 1 if name == "finish" else 2
 
 
 def _at_most(content: Sequence[Block]) -> int:

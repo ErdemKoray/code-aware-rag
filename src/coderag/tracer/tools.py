@@ -1,4 +1,4 @@
-"""The tools of the tracer: four to look with, two to write down what was found. None can write to
+"""The tools of the tracer: four to look with, four to write down what was found. None can write to
 the disk, run anything or reach the network, and what they show is counted as seen.
 
 What a tool is given comes from a model that has read the code of a repository, so nothing in it is
@@ -10,10 +10,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from coderag.context.chain import Layer
+from coderag.context.chain import Layer, has_chain
 from coderag.graph.query import SymbolInfo, find_symbols
 from coderag.service.errors import ServiceError
-from coderag.tracer.chain import MAX_TEXT, Chain, Missing, Refused, TraceLink
+from coderag.tracer.chain import MAX_TEXT, Chain, Missing, Refused, TraceLink, Withdrawn
 from coderag.tracer.edges import Edges, Relation
 from coderag.tracer.files import RepoFiles
 
@@ -27,6 +27,8 @@ RELATIONS = 25  # of one direction
 ONWARD = (Layer.ENDPOINT, Layer.SERVICE)
 ONWARD_LINES = 10  # of one link
 SAME_NAME = 4  # definitions shown with their links; of more only the places
+OPEN = 8  # open points that are shown before the end
+NEEDED = (Layer.SCREEN, Layer.REQUEST, Layer.ENDPOINT, Layer.DATA)  # a flow passes through these
 LAYERS = [layer.value for layer in Layer]
 
 
@@ -63,6 +65,22 @@ def _number(description: str) -> dict[str, Any]:
 
 _LAYER = _string("The layer of the step.", enum=LAYERS)
 LOOKING = ("search", "read", "symbols", "links")
+NOTING = ("add_link", "change_link", "withdraw_link")
+_LINK = {
+    "layer": _LAYER,
+    "path": _string("The file, exactly as it was shown."),
+    "start": _number("The first line of the step."),
+    "end": _number("The last line: the smallest range that shows the step."),
+    "explanation": _string("What happens here, in one sentence."),
+    "rules": _string(
+        "What the lines show beyond that, in one or two sentences: what is checked and with which "
+        "values; what stops the step and what the caller or the user gets then, also when two "
+        "failures look the same on purpose; what is stored together or not at all. Leave it out "
+        "when the lines show nothing of the kind."
+    ),
+    "previous": _number("The number of the link that leads to this step; 0 where a chain begins."),
+    "relation": _string("How the previous step leads here, in a few words."),
+}
 TOOLS: list[dict[str, Any]] = [
     _tool(
         "search",
@@ -103,19 +121,35 @@ TOOLS: list[dict[str, Any]] = [
         "lines you were not shown are refused. Links are numbered 1, 2, 3 in the order you record "
         "them, also within one reply.",
         ["layer", "path", "start", "end", "explanation", "previous"],
-        layer=_LAYER,
-        path=_string("The file, exactly as it was shown."),
-        start=_number("The first line of the step."),
-        end=_number("The last line: the smallest range that shows the step."),
-        explanation=_string("What happens here, in one sentence."),
-        previous=_number("The number of the link that leads to this step; 0 where a chain begins."),
-        relation=_string("How the previous step leads here, in a few words."),
+        **_LINK,
+    ),
+    _tool(
+        "change_link",
+        "Correct a link as soon as you see that something in it is wrong or missing. Give its "
+        "number and only what changes; the rest stays. The lines are checked like those of a new "
+        "link.",
+        ["number"],
+        number=_number("The number of the link."),
+        **_LINK,
+    ),
+    _tool(
+        "withdraw_link",
+        "Take back a link that is no step of this flow. The links that followed it follow the one "
+        "before it; the other numbers stay.",
+        ["number"],
+        number=_number("The number of the link."),
     ),
     _tool(
         "finish",
         "End the trace, when the chain is complete or what is missing cannot be found.",
         ["summary"],
         summary=_string("The answer in at most 80 words, without citations."),
+        no_step={
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": "Only after you were shown open points: the numbers of those that are "
+            "no step of this flow.",
+        },
         missing={
             "type": "array",
             "description": "Steps of the chain that you looked for and did not find.",
@@ -143,7 +177,17 @@ class Result:
     text: str
     ok: bool = True
     link: TraceLink | None = None  # of add_link
+    changed: tuple[TraceLink, ...] = ()  # links that are not as they were
+    withdrawn: Withdrawn | None = None
     finished: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OpenPoint:
+    """Something the program knows of and the chain does not answer."""
+
+    key: tuple[str, str]  # the same point has the same key when it is looked for again
+    text: str
 
 
 class Toolbox:
@@ -156,11 +200,15 @@ class Toolbox:
     ) -> None:
         self._files = files
         self._graph = graph
-        self._edges = Edges(graph) if graph is not None else None
+        self._edges: Edges | None = chain.edges
         self._search = search
         self.chain = chain
         self.looked: list[str] = []  # every call that looked for something; its number is the place
         self._told: set[int] = set()  # definitions that a recorded link was said to lead on to
+        self._points: list[OpenPoint] | None = None  # as they were shown; None: not yet
+        # A repository whose graph has no front end that asks a server has not all of the layers.
+        self._whole_flow = graph is None or has_chain(graph)
+        self.last = False  # no reply comes after this one, so nothing can be asked back
 
     def run(self, name: str, given: Mapping[str, Any]) -> Result:
         """Do what the model asks; what cannot be done is said to it and is no error of ours."""
@@ -170,6 +218,8 @@ class Toolbox:
             "symbols": self._finding,
             "links": self._following,
             "add_link": self._adding,
+            "change_link": self._changing,
+            "withdraw_link": self._withdrawing,
             "finish": self._finishing,
         }
         tool = tools.get(name)
@@ -321,12 +371,53 @@ class Toolbox:
             _text(given, "explanation", MAX_TEXT),
             _integer(given, "previous") or None,
             _text(given, "relation", 200, needed=False),
+            _text(given, "rules", MAX_TEXT, needed=False),
         )
+        return Result(f"link {link.id} recorded{self._tie(link)}{self._onward(link)}", link=link)
+
+    def _tie(self, link: TraceLink) -> str:
         how = ""
         if link.certainty is not None:
             how = f"; its connection to link {link.previous} is {link.certainty}"
             how += f" ({link.edge})" if link.edge else " in the code, the graph has no edge"
-        return Result(f"link {link.id} recorded{how}{self._onward(link)}", link=link)
+        return how
+
+    def _changing(self, given: Mapping[str, Any]) -> Result:
+        number = _integer(given, "number")
+        new: dict[str, Any] = {}
+        if given.get("layer") is not None:
+            new["layer"] = _layer(given)
+        for name, most in (("path", 500), ("explanation", MAX_TEXT)):
+            if given.get(name) is not None:
+                new[name] = _text(given, name, most)
+        for name, most in (("relation", 200), ("rules", MAX_TEXT)):
+            if given.get(name) is not None:  # an empty text takes the old one away
+                new[name] = _text(given, name, most, needed=False)
+        for name, field in (("start", "start_line"), ("end", "end_line")):
+            if given.get(name) is not None:
+                new[field] = _integer(given, name)
+        if given.get("previous") is not None:
+            new["previous"] = _integer(given, "previous") or None
+        if not new:
+            raise Refused("nothing to change was given")
+        link, *behind = self.chain.change(number, **new)
+        also = f"; also tied anew: {_numbers(behind)}" if behind else ""
+        return Result(
+            f"link {number} changed{self._tie(link)}{also}{self._onward(link)}",
+            changed=(link, *behind),
+        )
+
+    def _withdrawing(self, given: Mapping[str, Any]) -> Result:
+        number = _integer(given, "number")
+        before = self.chain.link(number).previous
+        behind = self.chain.withdraw(number)
+        now = ""
+        if behind:
+            where = f"follows link {before}" if before is not None else "follows nothing"
+            now = f"; what came behind it, {_numbers(behind)}, now {where}"
+        return Result(
+            f"link {number} withdrawn{now}", changed=tuple(behind), withdrawn=Withdrawn(number)
+        )
 
     def _onward(self, link: TraceLink) -> str:
         """Where the graph goes on from a step on the server, so that it need not be asked: what
@@ -344,6 +435,65 @@ class Toolbox:
         if not found:
             return ""
         return "\n".join(["; it leads on to:", *found[:ONWARD_LINES]])
+
+    def _open_points(self, missing: Sequence[Missing]) -> list[OpenPoint]:
+        """What the program can see of a chain that is not whole: where the graph goes on and
+        nobody has read, links that follow nothing, and, for an application with a front end, layers
+        without a link."""
+        found: dict[tuple[str, str], OpenPoint] = {}
+        known = set(self.chain.symbols())
+        links = self.chain.links
+        for link in links if self._edges is not None else []:
+            if link.layer not in (Layer.REQUEST, *ONWARD):
+                continue
+            for symbol in self.chain.symbols(link.id):
+                for relation in self._edges.unread(symbol, asks=link.layer is Layer.REQUEST):
+                    place = self._definition(relation.other)
+                    if relation.other in known or place is None or self.chain.seen.holds(*place):
+                        continue
+                    key = ("unread", str(relation.other))
+                    text = f"link {link.id} leads on to code that was not read: "
+                    found.setdefault(key, OpenPoint(key, text + self._relation(relation)))
+        for link in [one for one in links if one.previous is None][1:]:
+            key = ("root", str(link.id))
+            text = f"link {link.id} ({link.citation}) follows no other link"
+            found[key] = OpenPoint(key, text)
+        there = {one.layer for one in links} | {one.layer for one in missing}
+        for layer in NEEDED if links and self._whole_flow else ():
+            if layer not in there:
+                key = ("layer", layer.value)
+                found[key] = OpenPoint(key, f"no link is on the layer {layer.value}")
+        return list(found.values())
+
+    def _definition(self, symbol: int | None) -> tuple[str, int, int] | None:
+        if self._graph is None:
+            return None
+        return self._graph.execute(
+            "SELECT f.path, s.start_line, s.end_line FROM symbols s"
+            " JOIN files f ON f.id = s.file_id WHERE s.id = ?",
+            (symbol,),
+        ).fetchone()
+
+    def _left_open(self, given: Mapping[str, Any], missing: Sequence[Missing]) -> list[str]:
+        """The open points nobody answered. The first time there are any the trace does not end:
+        they are shown, and the model follows them up or says that they are no step."""
+        points = self._open_points(missing)
+        if self._points is None:
+            if self.last:
+                return [point.text for point in points]
+            if not points:
+                return []
+            self._points = points[:OPEN]
+            lines = [f"{n}. {point.text}" for n, point in enumerate(self._points, 1)]
+            raise Refused("\n".join([_ASK_OPEN, *lines]))
+        numbers = given.get("no_step")
+        aside = set(numbers) if isinstance(numbers, list) else set()
+        still = {point.key for point in points}
+        return [
+            point.text
+            for number, point in enumerate(self._points, 1)
+            if point.key in still and number not in aside
+        ]
 
     def _finishing(self, given: Mapping[str, Any]) -> Result:
         summary = _text(given, "summary", 2_000)
@@ -366,14 +516,23 @@ class Toolbox:
                     "do not just leave it out, and give the numbers of those calls in looked_in"
                 )
             missing.append(Missing(_layer(item), _text(item, "what", MAX_TEXT), tuple(looked)))
-        self.chain.finish(summary, missing)
+        self.chain.finish(summary, missing, self._left_open(given, missing))
         return Result("the trace is finished", finished=True)
 
 
 # --- what the model gives ------------------------------------------------------------------------
 
 
-PROSE = ("explanation", "relation", "summary", "what")  # one line each
+PROSE = ("explanation", "rules", "relation", "summary", "what")  # one line each
+_ASK_OPEN = (
+    "not finished yet. These points are open. Read and record each that is a step of this flow, "
+    "tie a link that follows nothing with change_link when another one leads to it, and then call "
+    "finish again with the numbers of those that are no step of this flow in no_step:"
+)
+
+
+def _numbers(links: Sequence[TraceLink]) -> str:
+    return "link " + ", ".join(str(link.id) for link in links)
 
 
 def _text(given: Mapping[str, Any], name: str, most: int, *, needed: bool = True) -> str:

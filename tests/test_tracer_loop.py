@@ -22,11 +22,12 @@ from coderag.tracer.model import (
     TurnRequest,
 )
 from coderag.tracer.prompt import GO_ON, LAST
+from coderag.tracer.render import plain, written
 
 HAIKU = "claude-haiku-5-5"
 ROWS = "".join(f"-- row {n}\n" for n in range(1, 101))
 READ = ("read", {"path": "a.sql", "start": 1, "end": 100})
-DONE = ("finish", {"summary": "It is stored."})
+DONE = ("finish", {"summary": "It is stored.", "no_step": [1, 2, 3, 4]})  # no other layers here
 
 
 def link(start, previous=None, path="a.sql"):
@@ -67,13 +68,19 @@ def test_a_trace_reads_records_and_finishes(traced):
     assert [one.citation for one in result.links] == ["a.sql:L3-3", "a.sql:L5-5"]
     assert result.links[1].previous == 1 and result.links[1].certainty == "read"
     assert result.summary == "It is stored."
-    assert [step.calls for step in result.steps] == [("read",), ("add_link",) * 2, ("finish",)]
-    assert result.steps[0].looked == ("read a.sql:L1-100",) and result.calls == 4
+    assert [step.calls for step in result.steps] == [
+        ("read",),
+        ("add_link",) * 2,
+        ("finish",),  # the open points are shown
+        ("finish",),
+    ]
+    assert result.steps[0].looked == ("read a.sql:L1-100",) and result.calls == 5
     # Steps and links are told as they come: a link before the step that recorded it has ended.
     assert [type(one).__name__ for one in made.told] == [
         "Step",
         "TraceLink",
         "TraceLink",
+        "Step",
         "Step",
         "Step",
     ]
@@ -86,7 +93,7 @@ def test_the_messages_only_ever_grow(traced):
         assert after.messages[: len(before.messages)] == before.messages
         assert (after.system, after.tools) == (before.system, before.tools)
     roles = [message["role"] for message in requests[-1].messages]
-    assert roles == ["user", "assistant", "user", "assistant", "user"]
+    assert roles == ["user", "assistant"] * 3 + ["user"]
     result, more = requests[1].messages[-1]["content"]
     assert result["type"] == "tool_result" and result["tool_use_id"] == "use_0_0"
     assert more["text"] == "You have 9 replies left."
@@ -125,10 +132,59 @@ def test_text_alone_is_reminded_once(traced):
 
 def test_a_missing_step_makes_it_partial(traced):
     gap = {"layer": "data", "what": "the table", "looked_in": [1]}
-    made = traced([READ], [link(3)], [("finish", {"summary": "So.", "missing": [gap]})])
+    made = traced(
+        [READ],
+        [link(3)],
+        [("finish", {"summary": "So.", "missing": [gap], "no_step": [1, 2, 3]})],
+    )
 
     assert (made.result.status, made.result.ending) == (Status.PARTIAL, Ending.FINISHED)
     assert made.result.missing[0].looked == ("read a.sql:L1-100",)
+
+
+def test_open_points_are_shown_once_and_what_stays_open_makes_it_partial(traced):
+    made = traced([READ], [link(3), link(5)], [("finish", {"summary": "So.", "no_step": [1, 9]})])
+    shown = made.turns.requests[3].messages[-1]["content"][0]
+
+    assert shown["is_error"] and "1. link 2 (a.sql:L5-5) follows no other link" in shown["content"]
+    assert "2. no link is on the layer screen" in shown["content"]
+    assert len(made.turns.requests) == 4 and made.result.ending is Ending.FINISHED
+    assert made.result.status is Status.PARTIAL
+    assert made.result.open == tuple(
+        f"no link is on the layer {layer}" for layer in ("screen", "request", "endpoint")
+    )
+    assert "Not followed up:\n- no link is on the layer screen" in written(made.result)
+    assert "layer" not in plain(made.result)  # the judge is not told
+
+
+def test_in_the_last_reply_nothing_can_be_asked_back(traced):
+    made = traced([READ], [link(3), DONE], limits=Limits(steps=2))
+
+    assert made.result.ending is Ending.FINISHED and made.result.status is Status.PARTIAL
+    assert len(made.result.open) == 3
+
+
+def test_a_link_is_corrected_and_taken_back(traced):
+    change = ("change_link", {"number": 2, "previous": 1, "rules": "Only ten rows."})
+    made = traced(
+        [READ], [link(3), link(5), link(7, 2)], [change, ("withdraw_link", {"number": 1})], [DONE]
+    )
+    result = made.result
+
+    assert [(one.id, one.previous) for one in result.links] == [(2, None), (3, 2)]
+    assert (result.changed, result.withdrawn, result.status) == (1, 1, Status.COMPLETE)
+    told = [(type(one).__name__, one.id) for one in made.told if not isinstance(one, Step)]
+    assert told[3:] == [("TraceLink", 2), ("Withdrawn", 1), ("TraceLink", 2)]
+    assert "1. **data**: A row. Only ten rows. [a.sql:L5-5]" in plain(result)
+
+
+def test_a_refused_correction_holds_the_end_back(traced):
+    made = traced([READ], [link(3), ("change_link", {"number": 1, "start": 400}), DONE], [DONE])
+
+    assert (
+        "a link above was refused" in made.turns.requests[2].messages[-1]["content"][2]["content"]
+    )
+    assert made.result.links[0].start_line == 3
 
 
 def test_a_reply_that_was_cut_does_not_do_its_last_call(traced):
