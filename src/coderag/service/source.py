@@ -81,7 +81,10 @@ def read_lines(
     if hashlib.sha256(data).hexdigest() != wanted:
         raise ServiceError("index_mismatch", "the file has changed since it was indexed")
     if masked:
-        data = mask(data, path).source
+        taken = mask(data, path)
+        if not taken.safe:  # the rules know more now than when the file was indexed
+            raise ServiceError("not_found", "no indexed file has this path")
+        data = taken.source
     text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
     lines = text.split("\n")
     if lines and lines[-1] == "":

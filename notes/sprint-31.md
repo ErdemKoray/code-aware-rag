@@ -22,6 +22,13 @@ gönderilmeden bilinmediği için üstten tahmin ediliyor: servisin son saydığ
 
 **K3. Yargıç iki cevap için aynı bağlamı alıyor, bayt bayt.** İzleyicinin gördüğü metin daha büyük; her cevaba kendi bağlamı verilseydi bağlamın boyu ve "neden burada" satırları kaynağı ele verirdi. Bedeli: temellendirme puanı tek seferlik cevabı biraz kayırır.
 
+**K4. Maskeleyici (sürüm 2).** Üç kural değişti; hepsi sahte sırlarla, sızıntı ve gereksiz maskeleme için ayrı ayrı testli.
+- **Özel anahtar:** başlıktan sonra yalnız anahtar satırları alınıyor (20 ve daha çok karakterlik satırlar, son kısa satır, `DEK-Info` gibi başlıklar). Son satırı eksikse de böyle; anahtar bilinmeyen bir biçimde sürüyorsa dosya dışarıda kalıyor.
+- **Metnin içindeki kod** (f-string, C# `$"..."`, şablon, `${VAR:?mesaj}`) yerinde kalıyor; yanındaki düz metin ve kodun içine yazılmış bir dizgi yine maskeleniyor. `f` olmayan dizgideki `{...}` kod sayılmıyor: şüphede maskeleniyor.
+- **JSX'te bir sonraki özellik** (`type="password" autoComplete="off"`) değer sayılmıyor; `value` ve `defaultValue` sayılıyor.
+- Eski ve yeni maskeleyici 16 klonda (5.523 dosya) karşılaştırıldı; yeniden görünen her satır okundu, içlerinde sır yok. FastAPI ve click'te fark 0. `financetracker`'ın 18 bağın kaybolduğu sayfası artık okunuyor.
+- **Plandaki sayı yanlıştı:** 3 değil 4 parça değişiyor (2.222 değil 2.891 token). Ön sayım tireli sınıf adlarını (`sr-only`) atlamıştı. Onaylanan 10.000 token sınırının içinde.
+
 ## 2. Adımlar
 
 | Commit | Adım |

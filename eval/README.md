@@ -1110,6 +1110,8 @@ chain was still incomplete at the end of sprint 30 and two whose chain was full;
 
 ### The baseline
 
+**Corrected when the masker was written, before the baseline was made:** it changes four chunks, not three (2,891 tokens): a second page of `tempo`, the settings, was missed by the first count. It is in the contexts of `t02`, `t08` and `t10`.
+
 The masker of secrets is corrected first, which changes three chunks in two repositories, one of them the login page (`t01`, `t02`, `t08`). The contexts of the 45 questions are therefore made again before the tracer
 exists and kept as a **baseline of their own** (`reports/eval/tracer/`). What differs from sprint 30 is an effect of the masker and is never counted for the tracer. The single answers are made anew from this baseline: those of
 sprint 27 come from other contexts.

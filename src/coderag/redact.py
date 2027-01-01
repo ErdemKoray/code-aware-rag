@@ -11,9 +11,12 @@ What is looked for:
 - the value of a name that says it is secret (`password`, `client_secret`, `API_KEY`, ...). In code
   only a string literal counts; in a configuration file any value does, also below such a name.
 
-A value that only refers to a secret (`${DB_PASSWORD}`, `{{ .Values.token }}`) stays. When something
-secret is there and its end cannot be told, the result is not `safe` and the file must be left out.
-A secret under a harmless name and in no known format is not recognised.
+A value that only refers to a secret (`${DB_PASSWORD}`, `{{ .Values.token }}`) stays, and so does
+the code inside a text: in `f"token={quote(x)}"` nothing is a secret, in `f"token=abc{x}"` the `abc`
+is, and so is a string that the code itself holds. Of a private key only the key is taken out, also
+when its last line is missing. When something secret is there and its end cannot be told, the result
+is not `safe` and the file must be left out. A secret under a harmless name and in no known format
+is not recognised.
 
 Nothing here logs, and no exception carries a value.
 """
@@ -27,7 +30,7 @@ import tree_sitter_json
 import tree_sitter_yaml
 from tree_sitter import Language, Node, Parser
 
-VERSION = 1  # goes up when the same file is masked differently than before
+VERSION = 2  # goes up when the same file is masked differently than before
 MASK = "MASKED_SECRET"
 
 _YAML = Language(tree_sitter_yaml.language())
@@ -120,7 +123,7 @@ _REFERENCE = re.compile(
     """,
     re.VERBOSE | re.IGNORECASE,
 )
-_DEFAULT = re.compile(r"\$\{\w+:?[-?=](?P<value>.*)\}")  # ${VAR:-default}
+_DEFAULT = re.compile(r"\$\{\w+:?[-=+](?P<value>.*)\}")  # ${VAR:-default}
 
 
 def _value_span(text: str, start: int, end: int) -> Span | None:
@@ -169,8 +172,14 @@ _FORMATS = re.compile(
 )
 _BEARER = re.compile(r"\b(?:Bearer|Basic|bearer|basic)\s+(?P<value>[A-Za-z0-9+/_.=-]{16,})")
 _KEY_BEGIN = re.compile(r"-----BEGIN (?P<label>[A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?)-----")
-_KEY_BODY = re.compile(r"\\[nrt]|(?P<run>[A-Za-z0-9+/=]{2,})")
-_KEY_FOLLOWS = re.compile(r"(?:\s|\\[nrt]|[\"'+,.\\])*[A-Za-z0-9+/=]{24,}")
+_KEY_GAP = re.compile(r"""(?:\s|\\[nrt]|[\\"'`+,;()#*>|]|//|MASKED_SECRET)*""")
+_KEY_RUN = re.compile(r"[A-Za-z0-9+/]{2,}={0,2}|[A-Za-z0-9+/]={1,2}")
+_KEY_HEADER = re.compile(  # of an encrypted key, and of an armoured one
+    r"(?:Proc-Type|DEK-Info|Version|Comment|Charset|Hash|MessageID):[^\r\n\\\"'`]*"
+)
+_KEY_LINE = 20  # a line of a key has more; what is shorter is its last line, or a word of code
+_KEY_ENDS = re.compile(r"""[\s\\"'`+,;()<>|…]|-----|\.\.\.|$""")
+_BREAK = re.compile(r"\n|\\[nr]")
 _URL_PASSWORD = re.compile(
     r"[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s:/@\"'`<>]{0,200}:(?!\d{1,5}[/?])"
     r"(?P<value>[^\s\"'`<>,]{1,300})@(?=[^\s\"'`<>,@]+)"
@@ -189,22 +198,195 @@ _PART = re.compile(  # Password=...; in a connection string, api_key=...& in a q
 )
 
 
+def _key_lines(text: str, start: int, end: int) -> tuple[list[Span], int]:
+    """The lines of a key from `start` on, and where they stop. The code around a header (one that
+    looks for it, or takes it away) has no such line."""
+    spans: list[Span] = []
+    position = start
+    long = False
+    while True:
+        gap = _KEY_GAP.match(text, position, end)
+        at = gap.end() if gap else position
+        header = _KEY_HEADER.match(text, at, end)
+        if header is not None:
+            spans.append(header.span())
+            position = header.end()
+            continue
+        run = _KEY_RUN.match(text, at, end)
+        if run is None:
+            return spans, position
+        if len(run[0]) < _KEY_LINE:
+            # Only the last line is short; before a long one it is a word.
+            if long and _KEY_ENDS.match(text, run.end()):
+                spans.append(run.span())
+                position = run.end()
+            return spans, position
+        long = True
+        spans.append(run.span())
+        position = run.end()
+
+
 def _private_keys(text: str) -> tuple[list[Span], bool]:
     spans: list[Span] = []
     safe = True
     for begin in _KEY_BEGIN.finditer(text):
-        end = text.find(f"-----END {begin['label']}-----", begin.end())
+        close = text.find(f"-----END {begin['label']}-----", begin.end())
         following = _KEY_BEGIN.search(text, begin.end())
-        if end < 0 or (following is not None and following.start() < end):
-            # The header alone, as code that looks for one has it, gives nothing away.
-            safe = safe and _KEY_FOLLOWS.match(text, begin.end()) is None
-            continue
-        spans += [
-            found.span("run")
-            for found in _KEY_BODY.finditer(text, begin.end(), end)
-            if found["run"] and found["run"] not in MASK.split("_")
-        ]
+        if close >= 0 and following is not None and following.start() < close:
+            close = -1
+        end = close if close >= 0 else len(text)
+        found, stop = _key_lines(text, begin.end(), end)
+        if close >= 0:
+            # Short lines, or something between the lines: with its end there it is a key when
+            # nothing else is in it.
+            inside = [line.strip(" \t\r\"'`+,;#*>|\\") for line in _BREAK.split(text[stop:close])]
+            inside = [line for line in inside if line and line != MASK]
+            if inside and all(_KEY_RUN.fullmatch(line) for line in inside):
+                found += [run.span() for run in _KEY_RUN.finditer(text, stop, close)]
+            elif found or any(_KEY_RUN.fullmatch(x) and len(x) >= _KEY_LINE for x in inside):
+                found += [
+                    run.span()
+                    for run in _KEY_RUN.finditer(text, stop, close)
+                    if len(run[0]) >= _KEY_LINE
+                ]
+        elif found and not _KEY_ENDS.match(text, stop):
+            safe = False  # the key goes on in a way that is not known
+        spans += found
     return spans, safe
+
+
+# --- code inside a text ---------------------------------------------------------------------------
+
+_PYTHON = frozenset({".py", ".pyi"})
+_CSHARP = frozenset({".cs", ".razor", ".cshtml"})
+_TEMPLATES = frozenset(".js .jsx .mjs .cjs .ts .tsx .mts .cts .vue .svelte".split())
+_F_STRING = re.compile(r"(?<!\w)(?:[fF][rR]?|[rR][fF])(?P<quote>\"\"\"|\'\'\'|\"|\')")
+_DOLLAR_STRING = re.compile(r"(?:\$@?|@\$)(?P<quote>\")")
+_VARIABLE = re.compile(  # ${VAR}, ${VAR:-default}, ${VAR:?what to do when it is missing}
+    r"\$\{[A-Za-z_]\w*(?::?(?P<op>[-=+?])(?P<value>(?:[^{}\n]|\$\{[^{}\n]*\})*))?\}"
+)
+_INNER = re.compile(r"\"(?P<d>(?:[^\"\\\n]|\\.)*)\"|'(?P<s>(?:[^'\\\n]|\\.)*)'")
+_KEY_NAME = re.compile(r"[A-Za-z_ ./:-]*")
+_STOP = re.compile(r"[\s;&\"'`<>,)]")
+_LONGEST = 500  # of the code in one pair of braces
+
+
+def _closing(text: str, start: int, several_lines: bool) -> int | None:
+    """The end of the code whose `{` stands right before `start`; None when it does not close."""
+    depth, at, limit = 1, start, min(len(text), start + _LONGEST)
+    while at < limit:
+        char = text[at]
+        if char in "\"'":
+            literal = _INNER.match(text, at)
+            if literal is None:
+                return None
+            at = literal.end()
+            continue
+        if char == "\n" and not several_lines:
+            return None
+        depth += (char in "{[(") - (char in "}])")
+        at += 1
+        if depth == 0:
+            return at if char == "}" else None
+    return None
+
+
+def _in_strings(text: str, opening: re.Pattern[str]) -> Iterator[Span]:
+    """The `{...}` of f-strings and of their like in C#."""
+    position = 0
+    while (found := opening.search(text, position)) is not None:
+        quote = found["quote"]
+        at = found.end()
+        while at < len(text) and not text.startswith(quote, at):
+            if text[at] == "\n" and len(quote) == 1:
+                break
+            if text[at] == "\\" or text.startswith("{{", at):
+                at += 2
+            elif text[at] == "{":
+                end = _closing(text, at + 1, len(quote) == 3)
+                if end is not None:
+                    yield at, end
+                at = end or at + 1
+            else:
+                at += 1
+        position = max(at, found.end())
+
+
+def _code_in(text: str, suffix: str) -> list[Span]:
+    """Where a text holds code and not its own words, by the language of the file."""
+    spans = [found.span() for found in _VARIABLE.finditer(text)]
+    if suffix in _PYTHON:
+        spans += _in_strings(text, _F_STRING)
+    elif suffix in _CSHARP:
+        spans += _in_strings(text, _DOLLAR_STRING)
+    elif suffix in _TEMPLATES:
+        for literal in _TICKS.finditer(text):
+            at = literal.start()
+            while (at := text.find("${", at, literal.end())) >= 0:
+                end = _closing(text, at + 2, True)
+                if end is not None and end <= literal.end():
+                    spans.append((at, end))
+                at = end or at + 2
+    return _merged(spans)
+
+
+def _held(text: str, code: Span) -> Iterator[Span]:
+    """What is secret inside code that stands where a secret belongs: a string it gives back. The
+    name of a key or a header (`env["DB_TOKEN"]`) is none."""
+    variable = _VARIABLE.fullmatch(text, *code)
+    if variable is not None:
+        if variable["value"] and variable["op"] != "?":
+            span = _value_span(text, *variable.span("value"))
+            if span is not None:
+                yield span
+        return
+    for literal in _INNER.finditer(text, *code):
+        group = "d" if literal["d"] is not None else "s"
+        value = literal[group]
+        asked = text[: literal.start()].rstrip()[-1:] in ("[", "(")
+        if len(value) < 6 or value == MASK:
+            continue
+        if asked and (_KEY_NAME.fullmatch(value) or is_secret_name(value)):
+            continue
+        yield literal.span(group)
+
+
+def _without_code(text: str, span: Span, code: list[Span]) -> Iterator[Span]:
+    """The parts of a value that are not code. A pattern may have stopped in the middle of the
+    code: what follows it is a part of the value too."""
+    at, end = span
+    if not any(first < end and at < last for first, last in code):
+        yield span
+        return
+    for first, last in code:
+        if last <= at:
+            continue
+        if first >= end:
+            break
+        if first < at:  # the value begins inside code: only a string there can be one
+            if _VARIABLE.fullmatch(text, first, last):  # in its default: a password in a URL, say
+                yield at, min(end, last - 1)
+            elif any(q.start() < at <= q.end() for q in _INNER.finditer(text, first, last)):
+                yield at, min(end, last)
+            at = last
+            if at >= end:
+                return
+            continue
+        if any(char.isalnum() for char in text[at:first]):
+            yield at, first
+        yield from _held(text, (first, last))
+        at = last
+        if last >= end:
+            stop = _STOP.search(text, last)
+            following = next((one for one, _ in code if one >= last), len(text))
+            end = min(stop.start() if stop else len(text), len(text))
+            if following < end:
+                end = max(end, following + 1)
+    if at < end and any(char.isalnum() for char in text[at:end]):
+        yield at, end
+
+
+# --- what is found everywhere, and by names -------------------------------------------------------
 
 
 def _parts(text: str, start: int, end: int) -> Iterator[Span]:
@@ -227,8 +409,6 @@ def _parts(text: str, start: int, end: int) -> Iterator[Span]:
 
 
 def _everywhere(text: str, ticks: bool) -> Iterator[Span]:
-    for found in _FORMATS.finditer(text):
-        yield found.span()
     for pattern in (_BEARER, _URL_PASSWORD, _URL_TOKEN, _SQL_PASSWORD, _USER_FLAG):
         for found in pattern.finditer(text):
             span = _value_span(text, *found.span("value"))
@@ -258,6 +438,7 @@ _ASSIGNED = re.compile(
     re.DOTALL,
 )
 _SETTERS = frozenset({"set", "with", "use", "add"})
+_VALUE_ATTRIBUTES = frozenset({"value", "defaultvalue", "initialvalue", "default", "content"})
 _LINE = re.compile(  # name: value, name = value, ENV name value
     r"^(?P<lead>[ \t]*(?:(?:[#;>*-]|//|export|set|SET|ENV|ARG|LABEL)[ \t]+)*)"
     r"(?P<q>[\"']?)(?P<name>[A-Za-z_][\w.-]{0,100})(?P=q)(?P<op>[ \t]*[:=][ \t]*|[ \t]+)"
@@ -299,6 +480,9 @@ def _assigned(text: str) -> Iterator[Span]:
             continue
         if operator == "," and not (found["q"] and text[: found.start()].rstrip().endswith("(")):
             continue
+        between = text[found.end("name") + len(found["q"]) : found.start("op")].strip(" \t]")
+        if found["q"] and re.match(r"\w", between) and between.lower() not in _VALUE_ATTRIBUTES:
+            continue  # type="password" autoComplete="off": another attribute, not its value
         if words[-1] == "token" and (len(value) < 8 or " " in value):
             continue  # the token of a parser: token == "("
         span = _value_span(text, *found.span(group))
@@ -476,9 +660,9 @@ def _structured(text: str, language: Language) -> tuple[list[Span], bool]:
 def _find(text: str, path: str) -> tuple[list[Span], bool]:
     name = PurePosixPath(path).name.lower()
     suffix = PurePosixPath(name).suffix
-    spans, safe = _private_keys(text)
-    spans += _everywhere(text, ticks=suffix in _TICKED)
-    spans += _assigned(text)
+    keys, safe = _private_keys(text)
+    keys += [found.span() for found in _FORMATS.finditer(text)]  # wherever they stand
+    spans = [*_everywhere(text, ticks=suffix in _TICKED), *_assigned(text)]
     if suffix not in _CODE:
         docker = name.startswith("dockerfile") or suffix == ".dockerfile"
         spans += _lines(text, suffix in _PROSE and not docker and name != "makefile", docker)
@@ -492,7 +676,10 @@ def _find(text: str, path: str) -> tuple[list[Span], bool]:
         found, whole = _structured(text, language)
         spans += found
         safe = safe and whole
-    return spans, safe
+    if spans:
+        code = _code_in(text, suffix)
+        spans = [part for span in spans for part in _without_code(text, span, code)]
+    return keys + spans, safe
 
 
 def _merged(spans: list[Span]) -> list[Span]:
