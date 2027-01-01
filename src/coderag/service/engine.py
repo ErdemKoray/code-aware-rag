@@ -32,9 +32,10 @@ context building are inside it.
 
 import sqlite3
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -63,7 +64,7 @@ from coderag.graph.schema import SchemaVersionError, open_graph
 from coderag.index.fusion import FusedHit, FusionParams
 from coderag.index.manifest import Manifest, ManifestError
 from coderag.index.store import ChunkStore, IndexMismatchError, connect
-from coderag.observe.events import fill_answer, observed
+from coderag.observe.events import fill_answer, fill_trace, observed
 from coderag.repos import (
     Registry,
     RegistryUnavailable,
@@ -89,10 +90,19 @@ from coderag.service.retrieval import (
 from coderag.service.source import SourceLines, read_lines
 from coderag.service.stream import AnswerStream, Delta, Event, Finished, Started, Traced
 from coderag.service.trace import NO_PIECES, PieceMap, piece_map, trace_of
+from coderag.service.tracing import TraceFinished, TraceStarted, TraceStream
+from coderag.tracer.chain import Chain, Seen
+from coderag.tracer.edges import Edges
+from coderag.tracer.files import RepoFiles
+from coderag.tracer.loop import Limits, Tracer
+from coderag.tracer.model import ClaudeTurns, PaidTurns, TurnModel
+from coderag.tracer.render import written
+from coderag.tracer.tools import Place, Search, Toolbox
 
 Tier = Literal["dev", "final"]
 EmbedderFactory = Callable[[Settings], Embedder]
 GeneratorFactory = Callable[[Settings, str], Generator]
+TurnsFactory = Callable[[Settings, str], TurnModel]
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,10 +175,13 @@ class Engine:
         embedder_factory: EmbedderFactory,
         generator_factory: GeneratorFactory,
         client: QdrantClient | None = None,
+        turns_factory: TurnsFactory = ClaudeTurns.from_settings,
     ) -> None:
         self.settings = settings
         self._embedder_factory = embedder_factory
         self._generator_factory = generator_factory
+        self._turns_factory = turns_factory
+        self._traces: dict[str, TraceStream] = {}  # those that are running, by their id
         self._client = client if client is not None else open_client(settings)
         self._owns_client = client is None
         self._embedder: Embedder | None = None
@@ -187,6 +200,8 @@ class Engine:
                 pass
 
     def close(self) -> None:
+        for stream in list(self._traces.values()):
+            stream.cancel()
         self.jobs.close()
         if self._owns_client:
             self._client.close()
@@ -715,6 +730,171 @@ class Engine:
             )
 
         return AnswerStream(work)
+
+    # --- tracing -----------------------------------------------------------------------------
+
+    def trace_limits(self, max_steps: int | None = None, max_usd: float | None = None) -> Limits:
+        """The limits of a trace; a request can only make them narrower."""
+        limits = Limits.from_settings(self.settings)
+        for name, value, most in (
+            ("max_steps", max_steps, limits.steps),
+            ("max_usd", max_usd, limits.cost_usd),
+        ):
+            if value is not None and value > most:
+                raise ServiceError("not_allowed", f"{name} may be at most {most}")
+        try:
+            return replace(
+                limits,
+                steps=limits.steps if max_steps is None else max_steps,
+                cost_usd=limits.cost_usd if max_usd is None else max_usd,
+            )
+        except ValueError as error:
+            raise ServiceError("invalid", str(error)) from error
+
+    def trace(
+        self,
+        question: str,
+        limits: Limits | None = None,
+        repo: str | None = None,
+        source: str = "api",
+    ) -> TraceStream:
+        """Start a trace; it is made here, so a missing key fails before any work."""
+        settings = self.settings_of(repo)
+        chosen = limits or self.trace_limits()
+        try:
+            turns = self._turns_factory(settings, settings.answer_model)
+        except MissingSettingError as error:
+            raise ServiceError("not_configured", str(error)) from error
+
+        def work(stream: TraceStream) -> TraceFinished:
+            return self._trace(stream, question, chosen, settings, repo, turns, source)
+
+        stream = TraceStream(repo or "", work, lambda one: self._traces.pop(one.id, None))
+        self._traces[stream.id] = stream
+        stream.start()
+        return stream
+
+    def cancel_trace(self, trace_id: str, repo: str | None = None) -> None:
+        """Ask a running trace to stop; it ends with the links it has."""
+        self.settings_of(repo)
+        stream = self._traces.get(trace_id)
+        if stream is None or stream.repo != (repo or ""):
+            raise ServiceError("not_found", "no trace with this id is running")
+        stream.cancel()
+
+    def _trace(
+        self,
+        stream: TraceStream,
+        question: str,
+        limits: Limits,
+        settings: Settings,
+        repo: str | None,
+        turns: TurnModel,
+        source: str,
+    ) -> TraceFinished:
+        started = time.monotonic()
+        with observed(settings, "trace", source=source, mode="hybrid") as event:
+            event.model = turns.model
+            try:
+                found, _ = self.found_context(question, self.context_params(), repo=repo)
+            except ServiceError as error:
+                event.not_found = error.code == "no_results"
+                raise
+            pack = found.pack
+            event.context_tokens = pack.tokens
+            stream.emit(
+                TraceStarted(
+                    stream.id,
+                    turns.model,
+                    question,
+                    len(pack.parts),
+                    len(pack.files),
+                    pack.tokens,
+                    limits,
+                    self.warning(repo),
+                )
+            )
+            guard = use_guard(settings)
+            files = RepoFiles(settings.repo_path, self._indexed_files(settings))
+            graph = self._graph_copy(settings)
+            try:
+                chain = Chain(Seen(pack.parts), Edges(graph))
+                trace = Tracer(
+                    question,
+                    pack.render(numbered=True),
+                    Toolbox(files, graph, self._trace_search(settings), chain),
+                    PaidTurns(turns, guard, Ledger.from_settings(settings).log("use")),
+                    limits,
+                    settings.trace_effort,
+                    cancelled=lambda: stream.cancelled,
+                    on_step=stream.emit,
+                    elapsed=time.monotonic() - started,
+                ).run()
+                fill_trace(event, trace)
+                spent = guard.spent()
+            except SpendLimitError as error:
+                raise ServiceError("spend_limit", str(error)) from error
+            except LedgerError as error:
+                raise ServiceError("ledger_unavailable", str(error)) from error
+            except GenerationError as error:
+                raise ServiceError("generation_failed", str(error)) from error
+            finally:
+                graph.close()
+        return TraceFinished(
+            trace,
+            written(trace),
+            spent.today_usd,
+            guard.daily_usd,
+            spent.month_usd,
+            guard.monthly_usd,
+        )
+
+    def _graph_copy(self, settings: Settings) -> sqlite3.Connection:
+        """The symbol graph in memory. A trace takes long, and an index job must be able to put
+        another file in its place meanwhile."""
+        with self._reading(settings):
+            graph = self._graph(settings)
+            try:
+                copy = sqlite3.connect(":memory:")
+                graph.backup(copy)
+            finally:
+                graph.close()
+        return copy
+
+    def _trace_search(self, settings: Settings) -> Search:
+        """The search a trace uses: code, and beside it what is neither code nor documentation (a
+        schema, a configuration). Code of tests is no step of a chain."""
+
+        def search(query: str) -> list[Place]:
+            embedder = self.embedder()
+            vector = self._embed_query(settings, embedder, query)
+            with self._reading(settings):
+                sections = self._docs_store(settings, embedder, "sections")
+                found = [
+                    retrieve_hits(
+                        store,
+                        embedder,
+                        query,
+                        limit=limit,
+                        fusion=FusionParams.from_settings(settings),
+                        include_tests=False,
+                        vector=vector,
+                    )
+                    for store, limit in ((self._store(settings, embedder), 6), (sections, 2))
+                    if store is not None
+                ]
+            return [
+                Place(
+                    one.hit.path,
+                    one.hit.start_line,
+                    one.hit.end_line,
+                    one.hit.qualified_name or "",
+                )
+                for hits in found
+                for one in hits
+            ]
+
+        return search
 
     # --- indexing ----------------------------------------------------------------------------
 

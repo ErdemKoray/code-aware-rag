@@ -23,13 +23,15 @@ from coderag.embed.base import tally_tokens
 from coderag.embed.pricing import estimate_cost
 from coderag.generate.answer import Answer
 from coderag.generate.prompt import PROMPT_VERSION, STATUS_NOT_FOUND
+from coderag.tracer.loop import Ending, Trace
+from coderag.tracer.prompt import TRACER_VERSION
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
 class Event:
-    kind: str  # search, context, answer, judge
+    kind: str  # search, context, answer, judge, trace
     source: str  # api, cli, eval
     repo: str | None = None
     mode: str | None = None
@@ -51,6 +53,8 @@ class Event:
     citations: int | None = None
     invalid_citations: int | None = None
     request_id: str | None = None
+    steps: int | None = None
+    tool_calls: int | None = None
 
 
 def repo_name(path: Path) -> str:
@@ -77,6 +81,27 @@ def fill_answer(event: Event, answer: Answer) -> None:
     event.citations = len(answer.citations)
     event.invalid_citations = len(answer.invalid_citations)
     event.request_id = answer.request_id
+
+
+def fill_trace(event: Event, trace: Trace) -> None:
+    """What the event of a trace says about it: counts and how it ended, never what it found."""
+    usage = trace.usage
+    event.status = trace.status if trace.ending is Ending.FINISHED else trace.ending
+    event.not_found = not trace.links
+    event.results = len(trace.links)
+    event.model = trace.model
+    event.prompt_version = TRACER_VERSION
+    event.input_tokens = usage.input_tokens
+    event.output_tokens = usage.output_tokens
+    event.cache_write_tokens = usage.cache_write_tokens
+    event.cache_read_tokens = usage.cache_read_tokens
+    event.cost_usd = trace.cost_usd
+    event.paid_usd = trace.paid_usd
+    event.from_cache = False
+    event.citations = len(trace.links)
+    event.invalid_citations = trace.refused
+    event.steps = len(trace.steps)
+    event.tool_calls = trace.calls
 
 
 def record(open_engine: Callable[[], Engine], event: Event) -> None:

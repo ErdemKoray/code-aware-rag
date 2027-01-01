@@ -5,7 +5,7 @@ from fake_secrets import P, private_key
 from test_context_chain import SHOP
 from tracer_helpers import graph_of, toolbox, write
 
-from coderag.tracer.tools import LOOKING, READ_LINES, TOOLS, Found
+from coderag.tracer.tools import LOOKING, READ_LINES, TOOLS, Place
 
 LONG = "\n".join(f"-- line {n}" for n in range(1, 501)) + "\n"
 SECRET = "the cake is a lie"
@@ -99,7 +99,7 @@ def test_a_file_is_shown_without_its_secrets(box):
 
 def test_a_search_result_outside_of_the_index_is_not_shown(tmp_path):
     root = write(tmp_path / "shop", {"a.sql": "SELECT 1;\n", "b.sql": SECRET})
-    found = [Found("b.sql", 1, 1, "b"), Found("../secret.py", 1, 1, "c"), Found("a.sql", 1, 1, "a")]
+    found = [Place("b.sql", 1, 1, "b"), Place("../secret.py", 1, 1, "c"), Place("a.sql", 1, 1, "a")]
     answer = run(toolbox(root, None, "a.sql", search=lambda _: found), "search", query="anything")
 
     assert "SELECT 1" in answer.text and SECRET not in answer.text and "b.sql" not in answer.text

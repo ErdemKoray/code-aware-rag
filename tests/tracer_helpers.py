@@ -10,7 +10,7 @@ from coderag.graph.schema import open_graph
 from coderag.tracer.chain import Chain, Seen
 from coderag.tracer.edges import Edges
 from coderag.tracer.files import RepoFiles
-from coderag.tracer.tools import Found, Toolbox
+from coderag.tracer.tools import Place, Toolbox
 
 SIZES = (500_000, 4_000)
 
@@ -31,7 +31,7 @@ def graph_of(root: Path, database: Path) -> sqlite3.Connection:
     return open_graph(database)
 
 
-def nothing(query: str) -> Sequence[Found]:
+def nothing(query: str) -> Sequence[Place]:
     return []
 
 

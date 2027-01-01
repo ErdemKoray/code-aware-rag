@@ -29,7 +29,7 @@ LAYERS = [layer.value for layer in Layer]
 
 
 @dataclass(frozen=True, slots=True)
-class Found:
+class Place:
     """A search result: a place, not its text. What is shown is read from the file."""
 
     path: str
@@ -38,7 +38,7 @@ class Found:
     name: str
 
 
-Search = Callable[[str], Sequence[Found]]
+Search = Callable[[str], Sequence[Place]]
 
 
 def _tool(name: str, description: str, required: list[str], /, **fields: Any) -> dict[str, Any]:
