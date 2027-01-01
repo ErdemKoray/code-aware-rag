@@ -31,9 +31,31 @@ gönderilmeden bilinmediği için üstten tahmin ediliyor: servisin son saydığ
 
 **K5. Yeni temel** `reports/eval/tracer/contexts-{names,chain}.json` içinde, iki koşuda bayt bayt aynı. Maskeleyici yalnız `t02` ve `t08`'in bağlamını değiştirdi; tam zincir (25/45), dosya (206/238) ve satır (194/238) sayıları S30 ile aynı. İzleyici bununla karşılaştırılır, S30'un kayıtlarıyla değil. Yeniden gömme: 4 parça, gerçekte 2.650 Voyage token'ı.
 
+**K6. Bağın kesinliğini program belirler, model değil.** `certain`: graf iki yer arasındaki bağı kesin biliyor ya da ikisi aynı tanımın içinde. `possible`: graf bağı tahmin ediyor. `read`: grafta bağ yok, model satırlardan okuduğunu söylüyor. Model
+kendi kesinliğini yazsaydı yanlış bir bağ da "kesin" görünebilirdi.
+
+**K7. Bir halka yalnız modele gösterilmiş satırlardan kurulur.** Gösterilen: başlangıç bağlamı, `read` çıktısı ve arama sonucunun önizlemesi. Başka satır reddedilir, neden reddedildiği modele söylenir. Eksik denen adım için hangi aramalara bakıldığı zorunlu.
+
+**K8. Son istek önceden söylenir.** Bir sonraki adımın sınırı aşacağı belliyse model "bu son cevabın" uyarısını alır; buna rağmen sınıra gelinirse o ana kadarki halkalar cevap olur ve hangi sınır olduğu yazılır.
+
+**K9. İzlemeler cevap önbelleğine girmez**; yalnız ölçüm programı her adımı `data/index/tracer_turns.sqlite` içinde, isteğin bütünü anahtar olarak saklar. Aynı izleme yeniden koşunca hiçbir şey gönderilmez.
+
+**K10. Ayar turları** (yalnız `t01`, `t02`; yargıç yok). Üç hakkın ikisi kullanıldı.
+- **Tur 1** (`t1`): `t01`'de hiçbir halka öncekini söylemedi, zincir çizilemiyordu. Parola ve JWT servisleri okunmadı. Model eksiği bildirince "önce ara" yanıtını aldı ve aramak yerine listeyi sildi, "tamam" dedi. İkinci cevap 4.000 token'da kesildi.
+- **Değişen** (`t2`): `previous` zorunlu (0 = zincir başı) · sunucudaki bir adım kaydedilince graf oradan nereye gidildiğini hemen söylüyor · 12 sınırı yalnız bakan araçlara · açıklama tek cümle, komşu satırlar tek halka · ret mesajı "atlama, şimdi ara" diyor.
+- **Tur 2:** iki soruda da etiketli bütün zorunlu yerler satır olarak halkalarda. Üçüncü tur yapılmadı; **istem burada donduruldu**, on iki soru bununla ölçülür.
+- Bu iki sorunun sonucu ayarın ürünüdür; raporda öbür ondan ayrı durur.
+
 ## 2. Adımlar
 
 | Commit | Adım |
 |---|---|
 | `1e995ca` | Kural, alt küme, sınırlar (koddan önce) |
 | `c607097` | Maskeleyici sürüm 2 |
+| `e9c43ce` | Yeni temel: 45 sorunun bağlamı, yeni maskeleyiciyle |
+| `15b2827` | Salt okunur araçlar, halka kaydı ve doğrulaması |
+| `15b2257` | Döngü, sınırlar, model istemcisi ve kayıtlı cevaplar |
+| `dff1aeb` | `rag trace`, `POST /repos/{id}/traces`, adım akışı ve iptal |
+| `69baf74` | Yönlendirme fixture'ı, söz dinleyen sahte modelle |
+| `27bb3c5` | Ölçüm programı ve rapor; ayar turu 1 |
+| `3eb74f3` | Ayar turu 1'in düzeltmeleri |
