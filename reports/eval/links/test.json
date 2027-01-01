@@ -1,0 +1,3198 @@
+{
+ "revision": "12ee98e",
+ "scores": {
+  "call": {
+   "shop-pulse": {
+    "right": 98,
+    "named": 107,
+    "wanted": 106,
+    "first_right": 100,
+    "second_right": 98,
+    "apart_right": 88,
+    "paired": 101,
+    "among": 1,
+    "left_open": 1,
+    "dropped": 4,
+    "unanswered": {
+     "wrapper: with an answer": 4,
+     "wrapper: without an answer": 17
+    },
+    "reasons": {
+     "parameter": 18
+    },
+    "errors": [
+     {
+      "kind": "left open",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/chats/adapters/douyin/collect.mjs",
+       "line": 207,
+       "quote": "await fetch(apiUrl, {",
+       "kind": "call",
+       "method": "POST",
+       "path": "/backstage/fuzzySearchConversation",
+       "host": "https://pigeon.jinritemai.com",
+       "others": [],
+       "endpoints": [],
+       "why": "external"
+      },
+      "record": {
+       "concept": "call",
+       "file": "collector/chats/adapters/douyin/collect.mjs",
+       "start": 207,
+       "end": 212,
+       "kind": "call",
+       "says": [
+        "POST",
+        null,
+        null
+       ],
+       "others": [],
+       "open": "parameter",
+       "status": "unmatched",
+       "links": [],
+       "candidates": [],
+       "reason": "open"
+      }
+     },
+     {
+      "kind": "answer where there is none",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/chats/adapters/qianniu/collect.mjs",
+       "line": 134,
+       "quote": "await fetch(`${GATEWAY}/${api}/1.0/?${qs.toString()}`",
+       "kind": "wrapper",
+       "method": "GET",
+       "path": null,
+       "host": null,
+       "others": [],
+       "endpoints": [],
+       "why": "unknown"
+      },
+      "record": {
+       "concept": "call",
+       "file": "collector/chats/adapters/qianniu/collect.mjs",
+       "start": 134,
+       "end": 142,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/h5/{}/1.0",
+        "https://h5api.m.taobao.com"
+       ],
+       "others": [],
+       "open": null,
+       "status": "unmatched",
+       "links": [],
+       "candidates": [],
+       "reason": "external"
+      }
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/chats/adapters/qianniu/collect.mjs",
+       "line": 252,
+       "quote": "await mtopRequest(cookies, token, CONVERSATION_API",
+       "kind": "call",
+       "method": "GET",
+       "path": "/h5/mtop.taobao.wireless.amp2.paas.conversation.list/1.0",
+       "host": "https://h5api.m.taobao.com",
+       "others": [],
+       "endpoints": [],
+       "why": "external"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/chats/adapters/qianniu/collect.mjs",
+       "line": 262,
+       "quote": "await mtopRequest(cookies, token, CONVERSATION_API",
+       "kind": "call",
+       "method": "GET",
+       "path": "/h5/mtop.taobao.wireless.amp2.paas.conversation.list/1.0",
+       "host": "https://h5api.m.taobao.com",
+       "others": [],
+       "endpoints": [],
+       "why": "external"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/chats/adapters/qianniu/collect.mjs",
+       "line": 293,
+       "quote": "await mtopRequest(cookies, token, MESSAGE_API",
+       "kind": "call",
+       "method": "GET",
+       "path": "/h5/mtop.taobao.wireless.amp2.im.paas.message.list/1.0",
+       "host": "https://h5api.m.taobao.com",
+       "others": [],
+       "endpoints": [],
+       "why": "external"
+      },
+      "record": null
+     },
+     {
+      "kind": "answer where there is none",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/industry/scripts/taotian.cjs",
+       "line": 28,
+       "quote": "await fetch(bitApiUrl + '/browser/' + op",
+       "kind": "wrapper",
+       "method": "POST",
+       "path": null,
+       "host": null,
+       "others": [],
+       "endpoints": [],
+       "why": "unknown"
+      },
+      "record": {
+       "concept": "call",
+       "file": "collector/industry/scripts/taotian.cjs",
+       "start": 28,
+       "end": 33,
+       "kind": "call",
+       "says": [
+        "POST",
+        "/browser/{}",
+        "http://127.0.0.1:54345"
+       ],
+       "others": [],
+       "open": null,
+       "status": "unmatched",
+       "links": [],
+       "candidates": [],
+       "reason": "missing"
+      }
+     },
+     {
+      "kind": "answer where there is none",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "collector/shops/adapters/pdd/browser.mjs",
+       "line": 19,
+       "quote": "await request(bitApiUrl+'/browser/'+action",
+       "kind": "wrapper",
+       "method": "POST",
+       "path": null,
+       "host": null,
+       "others": [],
+       "endpoints": [],
+       "why": "unknown"
+      },
+      "record": {
+       "concept": "call",
+       "file": "collector/shops/adapters/pdd/browser.mjs",
+       "start": 19,
+       "end": 19,
+       "kind": "call",
+       "says": [
+        "POST",
+        "/browser/{}",
+        "http://127.0.0.1:54345"
+       ],
+       "others": [],
+       "open": null,
+       "status": "unmatched",
+       "links": [],
+       "candidates": [],
+       "reason": "missing"
+      }
+     },
+     {
+      "kind": "among the candidates",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "frontend/src/IndustryIntel.tsx",
+       "line": 70,
+       "quote": "await fetch(endpoint + (sync ? '/sync' : ''), {",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/industry/intelligence/sync",
+       "host": null,
+       "others": [
+        "GET /api/industry/intelligence"
+       ],
+       "endpoints": [
+        {
+         "file": "backend/app/industry_intel.py",
+         "line": 44
+        },
+        {
+         "file": "backend/app/industry_intel.py",
+         "line": 19
+        }
+       ],
+       "why": null
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/IndustryIntel.tsx",
+       "start": 70,
+       "end": 75,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/industry/intelligence",
+        null
+       ],
+       "others": [
+        [
+         "POST",
+         "/api/industry/intelligence/sync",
+         null
+        ]
+       ],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/industry_intel.py",
+         19,
+         19
+        ],
+        [
+         "backend/app/industry_intel.py",
+         44,
+         44
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "answer where there is none",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "frontend/src/IndustryLibrary.tsx",
+       "line": 235,
+       "quote": "await fetch('/api/industry/library' + path, {",
+       "kind": "wrapper",
+       "method": "GET",
+       "path": null,
+       "host": null,
+       "others": [],
+       "endpoints": [],
+       "why": "unknown"
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/IndustryLibrary.tsx",
+       "start": 235,
+       "end": 240,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/industry/library",
+        null
+       ],
+       "others": [],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/library.py",
+         259,
+         259
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "frontend/src/IndustryLibrary.tsx",
+       "line": 652,
+       "quote": "useRead<Summary>('', v)",
+       "kind": "call",
+       "method": "GET",
+       "path": "/api/industry/library",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "backend/app/library.py",
+         "line": 259
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "wrong",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "frontend/src/main.tsx",
+       "line": 211,
+       "quote": "api<Report>(path,",
+       "kind": "call",
+       "method": "GET",
+       "path": "/api/{}/{}/dashboard",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "backend/app/main.py",
+         "line": 156
+        }
+       ],
+       "why": null
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/main.tsx",
+       "start": 211,
+       "end": 211,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/real/{}/dashboard",
+        null
+       ],
+       "others": [
+        [
+         "GET",
+         "/api/demo/{}/dashboard",
+         null
+        ]
+       ],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/main.py",
+         156,
+         161
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "wrong",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "frontend/src/main.tsx",
+       "line": 226,
+       "quote": "await api(base + 'issues/'",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/{}/{}/issues/{}/transitions",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "backend/app/main.py",
+         "line": 282
+        }
+       ],
+       "why": null
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/main.tsx",
+       "start": 226,
+       "end": 233,
+       "kind": "call",
+       "says": [
+        "POST",
+        "/api/real/{}/issues/{}/transitions",
+        null
+       ],
+       "others": [
+        [
+         "POST",
+         "/api/demo/{}/issues/{}/transitions",
+         null
+        ]
+       ],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/main.py",
+         282,
+         287
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "not labelled",
+      "label": null,
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/ApiDocs.tsx",
+       "start": 314,
+       "end": 314,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/health",
+        null
+       ],
+       "others": [],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/main.py",
+         120,
+         120
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "not labelled",
+      "label": null,
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/ApiDocs.tsx",
+       "start": 319,
+       "end": 319,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/health",
+        null
+       ],
+       "others": [],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/main.py",
+         120,
+         120
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     }
+    ]
+   },
+   "financetracker": {
+    "right": 45,
+    "named": 45,
+    "wanted": 63,
+    "first_right": 45,
+    "second_right": 45,
+    "apart_right": 45,
+    "paired": 45,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 18,
+    "unanswered": {
+     "wrapper: nothing": 1,
+     "wrapper: without an answer": 1
+    },
+    "reasons": {
+     "parameter": 7
+    },
+    "errors": [
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 117,
+       "quote": "api.post<SyncOutcome>(\"/api/connections/simplefin\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/connections/simplefin",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 58
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 118,
+       "quote": "api.del(\"/api/connections/simplefin?removeAccounts=true\")",
+       "kind": "call",
+       "method": "DELETE",
+       "path": "/api/connections/simplefin",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 107
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 122,
+       "quote": "<ConnectionCard",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/sync/simplefin",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 181
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 155,
+       "quote": "api.post<SyncOutcome>(\"/api/connections/coinbase\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/connections/coinbase",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 79
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 156,
+       "quote": "api.del(\"/api/connections/coinbase?removeAccounts=true\")",
+       "kind": "call",
+       "method": "DELETE",
+       "path": "/api/connections/coinbase",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 107
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 160,
+       "quote": "<ConnectionCard",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/sync/crypto",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 174
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 195,
+       "quote": "api.post<SyncOutcome>(\"/api/wallets\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/wallets",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 131
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 196,
+       "quote": "api.del(`/api/wallets/${id}`)",
+       "kind": "call",
+       "method": "DELETE",
+       "path": "/api/wallets/{}",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 155
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 201,
+       "quote": "<ConnectionCard",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/sync/crypto",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 174
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 252,
+       "quote": "api.post(\"/api/connections/etherscan\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/connections/etherscan",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 101
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 253,
+       "quote": "api.del(\"/api/connections/etherscan\")",
+       "kind": "call",
+       "method": "DELETE",
+       "path": "/api/connections/etherscan",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+         "line": 107
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 333,
+       "quote": "api.upload<Preview>(\"/api/import/preview\", form)",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/import/preview",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ImportEndpoints.cs",
+         "line": 24
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 348,
+       "quote": "(\"/api/import\", form);",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/import",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/ImportEndpoints.cs",
+         "line": 41
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 423,
+       "quote": "api.post(\"/api/category-rules\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/category-rules",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+         "line": 72
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 424,
+       "quote": "api.del(`/api/category-rules/${id}`)",
+       "kind": "call",
+       "method": "DELETE",
+       "path": "/api/category-rules/{}",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+         "line": 80
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 425,
+       "quote": "(\"/api/category-rules/apply\")",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/category-rules/apply",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+         "line": 83
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 517,
+       "quote": "api.put(\"/api/vault/settings\"",
+       "kind": "call",
+       "method": "PUT",
+       "path": "/api/vault/settings",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/VaultEndpoints.cs",
+         "line": 111
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "financetracker",
+       "file": "web/src/pages/Settings.tsx",
+       "line": 518,
+       "quote": "api.post(\"/api/vault/change-password\"",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/vault/change-password",
+       "host": null,
+       "others": [],
+       "endpoints": [
+        {
+         "file": "src/FinanceTracker.Api/Endpoints/VaultEndpoints.cs",
+         "line": 99
+        }
+       ],
+       "why": null
+      },
+      "record": null
+     }
+    ]
+   },
+   "netshield": {
+    "right": 94,
+    "named": 96,
+    "wanted": 96,
+    "first_right": 96,
+    "second_right": 94,
+    "apart_right": 96,
+    "paired": 96,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {
+     "wrapper: without an answer": 1
+    },
+    "reasons": {
+     "parameter": 1
+    },
+    "errors": [
+     {
+      "kind": "wrong",
+      "label": {
+       "repo": "netshield",
+       "file": "frontend/src/components/AnomalyInsights.jsx",
+       "line": 192,
+       "quote": "api.post(`/network/suspicious-reports/${report.id}/${path}`",
+       "kind": "call",
+       "method": "POST",
+       "path": "/api/v1/network/suspicious-reports/{}/{}",
+       "host": "https://netshield-ai-ra3e.onrender.com",
+       "others": [],
+       "endpoints": [
+        {
+         "file": "backend/app/routers/network.py",
+         "line": 429
+        },
+        {
+         "file": "backend/app/routers/network.py",
+         "line": 442
+        }
+       ],
+       "why": null
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/components/AnomalyInsights.jsx",
+       "start": 192,
+       "end": 192,
+       "kind": "call",
+       "says": [
+        "POST",
+        "/api/v1/network/suspicious-reports/{}/take-action",
+        "https://netshield-ai-ra3e.onrender.com"
+       ],
+       "others": [
+        [
+         "POST",
+         "/api/v1/network/suspicious-reports/{}/dismiss",
+         "https://netshield-ai-ra3e.onrender.com"
+        ]
+       ],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/routers/network.py",
+         429,
+         429
+        ],
+        [
+         "backend/app/routers/network.py",
+         442,
+         442
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     },
+     {
+      "kind": "wrong",
+      "label": {
+       "repo": "netshield",
+       "file": "frontend/src/pages/AnalyticsDashboard.jsx",
+       "line": 316,
+       "quote": "api.get(`/analytics/threat-report/${endpoint}`",
+       "kind": "call",
+       "method": "GET",
+       "path": "/api/v1/analytics/threat-report/{}",
+       "host": "https://netshield-ai-ra3e.onrender.com",
+       "others": [],
+       "endpoints": [
+        {
+         "file": "backend/app/routers/analytics.py",
+         "line": 116
+        },
+        {
+         "file": "backend/app/routers/analytics.py",
+         "line": 83
+        }
+       ],
+       "why": null
+      },
+      "record": {
+       "concept": "call",
+       "file": "frontend/src/pages/AnalyticsDashboard.jsx",
+       "start": 316,
+       "end": 318,
+       "kind": "call",
+       "says": [
+        "GET",
+        "/api/v1/analytics/threat-report/pdf",
+        "https://netshield-ai-ra3e.onrender.com"
+       ],
+       "others": [
+        [
+         "GET",
+         "/api/v1/analytics/threat-report/excel",
+         "https://netshield-ai-ra3e.onrender.com"
+        ]
+       ],
+       "open": null,
+       "status": "matched",
+       "links": [
+        [
+         "backend/app/routers/analytics.py",
+         116,
+         116
+        ],
+        [
+         "backend/app/routers/analytics.py",
+         83,
+         83
+        ]
+       ],
+       "candidates": [],
+       "reason": null
+      }
+     }
+    ]
+   }
+  },
+  "endpoint": {
+   "shop-pulse": {
+    "right": 81,
+    "named": 81,
+    "wanted": 81,
+    "first_right": 81,
+    "second_right": 81,
+    "apart_right": 81,
+    "paired": 81,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {},
+    "reasons": {},
+    "errors": []
+   },
+   "netshield": {
+    "right": 88,
+    "named": 88,
+    "wanted": 88,
+    "first_right": 88,
+    "second_right": 88,
+    "apart_right": 88,
+    "paired": 88,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {
+     "unserved: without an answer": 1
+    },
+    "reasons": {
+     "prefix": 1
+    },
+    "errors": []
+   }
+  },
+  "sql": {
+   "shop-pulse": {
+    "right": 278,
+    "named": 278,
+    "wanted": 298,
+    "first_right": 278,
+    "second_right": 278,
+    "apart_right": 278,
+    "paired": 278,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 20,
+    "unanswered": {},
+    "reasons": {},
+    "errors": [
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/library.py",
+       "line": 288,
+       "quote": "from image_queue q join products p",
+       "kind": "sql",
+       "operation": "read",
+       "table": "image_queue"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/library.py",
+       "line": 288,
+       "quote": "join products p on p.id=q.product",
+       "kind": "sql",
+       "operation": "read",
+       "table": "products"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/library.py",
+       "line": 343,
+       "quote": "select id kwid,term from keywords",
+       "kind": "sql",
+       "operation": "read",
+       "table": "keywords"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 21,
+       "quote": "amount from observations o",
+       "kind": "sql",
+       "operation": "read",
+       "table": "observations"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 22,
+       "quote": "join keywords k on k.id=o.keyword",
+       "kind": "sql",
+       "operation": "read",
+       "table": "keywords"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 22,
+       "quote": "join snapshots s on s.id=o.snapshot",
+       "kind": "sql",
+       "operation": "read",
+       "table": "snapshots"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 32,
+       "quote": "from observations o join snapshots s",
+       "kind": "sql",
+       "operation": "read",
+       "table": "observations"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 32,
+       "quote": "join products p on p.id=o.product",
+       "kind": "sql",
+       "operation": "read",
+       "table": "products"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 32,
+       "quote": "join snapshots s on s.id=o.snapshot",
+       "kind": "sql",
+       "operation": "read",
+       "table": "snapshots"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 33,
+       "quote": "left join keywords k on k.id=o.keyword",
+       "kind": "sql",
+       "operation": "read",
+       "table": "keywords"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 65,
+       "quote": "join keywords k on k.id=o.keyword",
+       "kind": "sql",
+       "operation": "read",
+       "table": "keywords"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 65,
+       "quote": "from observations o join snapshots s",
+       "kind": "sql",
+       "operation": "read",
+       "table": "observations"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 65,
+       "quote": "join products p on p.id=o.product",
+       "kind": "sql",
+       "operation": "read",
+       "table": "products"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 65,
+       "quote": "join snapshots s on s.id=o.snapshot",
+       "kind": "sql",
+       "operation": "read",
+       "table": "snapshots"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 75,
+       "quote": "join keywords k on k.id=o.keyword",
+       "kind": "sql",
+       "operation": "read",
+       "table": "keywords"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 75,
+       "quote": "from observations o join snapshots s",
+       "kind": "sql",
+       "operation": "read",
+       "table": "observations"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 75,
+       "quote": "join products p on p.id=o.product",
+       "kind": "sql",
+       "operation": "read",
+       "table": "products"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 75,
+       "quote": "join snapshots s on s.id=o.snapshot",
+       "kind": "sql",
+       "operation": "read",
+       "table": "snapshots"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 112,
+       "quote": "from image_queue q join products p",
+       "kind": "sql",
+       "operation": "read",
+       "table": "image_queue"
+      },
+      "record": null
+     },
+     {
+      "kind": "dropped",
+      "label": {
+       "repo": "shop-pulse",
+       "file": "backend/app/live.py",
+       "line": 112,
+       "quote": "join products p on p.id=q.product",
+       "kind": "sql",
+       "operation": "read",
+       "table": "products"
+      },
+      "record": null
+     }
+    ]
+   },
+   "netshield": {
+    "right": 168,
+    "named": 168,
+    "wanted": 168,
+    "first_right": 168,
+    "second_right": 168,
+    "apart_right": 168,
+    "paired": 168,
+    "among": 0,
+    "left_open": 0,
+    "dropped": 0,
+    "unanswered": {},
+    "reasons": {},
+    "errors": []
+   }
+  }
+ },
+ "links": {
+  "shop-pulse": {
+   "given": 51,
+   "wrong": 3,
+   "labelled": 80,
+   "found": 48,
+   "addressed": 75,
+   "found_addressed": 44,
+   "ambiguous": 1,
+   "among": 1,
+   "said": {
+    "endpoint -> ambiguous": 1,
+    "endpoint -> matched": 43,
+    "endpoint -> nothing": 1,
+    "endpoint -> unmatched: method": 3,
+    "endpoint -> unmatched: missing": 23,
+    "external -> nothing": 3,
+    "external -> unmatched: missing": 31,
+    "external -> unmatched: open": 1,
+    "unknown -> matched": 1,
+    "unknown -> unmatched: external": 1,
+    "unknown -> unmatched: missing": 2,
+    "unknown -> unmatched: open": 17
+   },
+   "errors": [
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 388,
+      "quote": "apiRequest<CollectorStateResponse>('GET', '/api/state')",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/state",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 306
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 388,
+      "end": 388,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/state",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 457,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/bit/profiles",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 285
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 457,
+      "end": 462,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/bit/profiles",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 471,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/bit/mcp/phones",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 288
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 471,
+      "end": 476,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/bit/mcp/phones",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 485,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/mobile/devices",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 303
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 485,
+      "end": 491,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/mobile/devices",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 510,
+      "quote": "apiRequest('PUT', '/api/mobile/config'",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/mobile/config",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 396
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 510,
+      "end": 522,
+      "kind": "call",
+      "says": [
+       "PUT",
+       "/api/mobile/config",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 541,
+      "quote": "apiRequest('POST', '/api/actions/run-mobile'",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/run-mobile",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 679
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 541,
+      "end": 544,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/run-mobile",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 619,
+      "quote": "apiRequest('POST', '/api/shops'",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/shops",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 515
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 619,
+      "end": 623,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/shops",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 637,
+      "quote": "apiRequest('DELETE', `/api/shops/",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/shops/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 913
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 637,
+      "end": 637,
+      "kind": "call",
+      "says": [
+       "DELETE",
+       "/api/shops/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 650,
+      "quote": "apiRequest('PUT', `/api/industry/api-providers/",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/industry/api-providers/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 465
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 650,
+      "end": 657,
+      "kind": "call",
+      "says": [
+       "PUT",
+       "/api/industry/api-providers/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "method"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 674,
+      "quote": "const res = await apiRequest<{ ok: boolean;",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/test-api-provider",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 564
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 674,
+      "end": 678,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/test-api-provider",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 694,
+      "quote": "apiRequest('PUT', `/api/industry/channels/",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/industry/channels/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 436
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 694,
+      "end": 700,
+      "kind": "call",
+      "says": [
+       "PUT",
+       "/api/industry/channels/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "method"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 718,
+      "quote": "apiRequest('PUT', '/api/settings'",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/settings",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 334
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 718,
+      "end": 732,
+      "kind": "call",
+      "says": [
+       "PUT",
+       "/api/settings",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 749,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/bit/mcp/test",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 700
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 749,
+      "end": 759,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/bit/mcp/test",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 782,
+      "quote": "('POST', `/api/bit/mcp/${action}`",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/bit/mcp/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 763
+       },
+       {
+        "file": "collector/web_ui.py",
+        "line": 723
+       },
+       {
+        "file": "collector/web_ui.py",
+        "line": 743
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 782,
+      "end": 784,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/bit/mcp/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "method"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 798,
+      "quote": "('POST', '/api/bit/mcp/arrange-windows', {})",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/bit/mcp/arrange-windows",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 782
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 798,
+      "end": 798,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/bit/mcp/arrange-windows",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 816,
+      "quote": "const res = await apiRequest<{ ok: boolean; serial?: string;",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/bit/mcp/phones/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 803
+       },
+       {
+        "file": "collector/web_ui.py",
+        "line": 822
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 816,
+      "end": 820,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/bit/mcp/phones/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 838,
+      "quote": "('POST', '/api/actions/test-connection', {})",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/test-connection",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 621
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 838,
+      "end": 838,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/test-connection",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 854,
+      "quote": "apiRequest('POST', '/api/actions/toggle-pause'",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/toggle-pause",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 633
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 854,
+      "end": 854,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/toggle-pause",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 867,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/run-once",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 841
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 867,
+      "end": 879,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/run-once",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 904,
+      "quote": "const res = await apiRequest<{",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/run-chats",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 664
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 904,
+      "end": 914,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/run-chats",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 932,
+      "quote": "apiRequest('POST', '/api/actions/clear-chat-auth'",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/clear-chat-auth",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 655
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 932,
+      "end": 932,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/clear-chat-auth",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 942,
+      "quote": "apiRequest('POST', '/api/actions/clear-auth-hold'",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/clear-auth-hold",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 647
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 942,
+      "end": 942,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/clear-auth-hold",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 953,
+      "quote": "('POST', '/api/actions/flush-outbox', {})",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/actions/flush-outbox",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 639
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 953,
+      "end": 953,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/actions/flush-outbox",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 965,
+      "quote": "apiRequest('PATCH', `/api/shops/${encodeURIComponent(shopKey)}/enabled`",
+      "kind": "call",
+      "method": "PATCH",
+      "path": "/api/shops/{}/enabled",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 885
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 965,
+      "end": 965,
+      "kind": "call",
+      "says": [
+       "PATCH",
+       "/api/shops/{}/enabled",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 975,
+      "quote": "apiRequest('PATCH', `/api/shops/${encodeURIComponent(shopKey)}/chat-enabled`",
+      "kind": "call",
+      "method": "PATCH",
+      "path": "/api/shops/{}/chat-enabled",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 864
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 975,
+      "end": 977,
+      "kind": "call",
+      "says": [
+       "PATCH",
+       "/api/shops/{}/chat-enabled",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "line": 987,
+      "quote": "apiRequest('PUT', '/api/settings', { industry_enabled: true",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/settings",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "collector/web_ui.py",
+        "line": 334
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "collector/ui/src/CollectorApp.tsx",
+      "start": 987,
+      "end": 987,
+      "kind": "call",
+      "says": [
+       "PUT",
+       "/api/settings",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "unmatched",
+      "links": [],
+      "candidates": [],
+      "reason": "missing"
+     }
+    },
+    {
+     "kind": "wrong link",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "frontend/src/IndustryLibrary.tsx",
+      "line": 235,
+      "quote": "await fetch('/api/industry/library' + path, {",
+      "kind": "wrapper",
+      "method": "GET",
+      "path": null,
+      "host": null,
+      "others": [],
+      "endpoints": [],
+      "why": "unknown"
+     },
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/IndustryLibrary.tsx",
+      "start": 235,
+      "end": 240,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/industry/library",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "matched",
+      "links": [
+       [
+        "backend/app/library.py",
+        259,
+        259
+       ]
+      ],
+      "candidates": [],
+      "reason": null
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "frontend/src/IndustryLibrary.tsx",
+      "line": 652,
+      "quote": "useRead<Summary>('', v)",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/industry/library",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "backend/app/library.py",
+        "line": 259
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "shop-pulse",
+      "file": "frontend/src/IndustryLibrary.tsx",
+      "line": 665,
+      "quote": "useRead<Entry[]>(dataPath, v)",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/industry/library/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "backend/app/library.py",
+        "line": 328
+       },
+       {
+        "file": "backend/app/library.py",
+        "line": 362
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/IndustryLibrary.tsx",
+      "start": 665,
+      "end": 665,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/industry/library/{}",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "ambiguous",
+      "links": [],
+      "candidates": [
+       [
+        "backend/app/library.py",
+        328,
+        328
+       ],
+       [
+        "backend/app/library.py",
+        362,
+        362
+       ],
+       [
+        "backend/app/library.py",
+        449,
+        449
+       ],
+       [
+        "backend/app/library.py",
+        542,
+        542
+       ]
+      ],
+      "reason": null
+     }
+    },
+    {
+     "kind": "link of a call that is not labelled",
+     "label": null,
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/ApiDocs.tsx",
+      "start": 314,
+      "end": 314,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/health",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "matched",
+      "links": [
+       [
+        "backend/app/main.py",
+        120,
+        120
+       ]
+      ],
+      "candidates": [],
+      "reason": null
+     }
+    },
+    {
+     "kind": "link of a call that is not labelled",
+     "label": null,
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/ApiDocs.tsx",
+      "start": 319,
+      "end": 319,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/health",
+       null
+      ],
+      "others": [],
+      "open": null,
+      "status": "matched",
+      "links": [
+       [
+        "backend/app/main.py",
+        120,
+        120
+       ]
+      ],
+      "candidates": [],
+      "reason": null
+     }
+    }
+   ]
+  },
+  "financetracker": {
+   "given": 46,
+   "wrong": 0,
+   "labelled": 64,
+   "found": 46,
+   "addressed": 46,
+   "found_addressed": 46,
+   "ambiguous": 0,
+   "among": 0,
+   "said": {
+    "endpoint -> matched": 45,
+    "endpoint -> nothing": 18,
+    "unknown -> nothing": 1,
+    "unknown -> unmatched: open": 1
+   },
+   "errors": [
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 117,
+      "quote": "api.post<SyncOutcome>(\"/api/connections/simplefin\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/connections/simplefin",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 58
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 118,
+      "quote": "api.del(\"/api/connections/simplefin?removeAccounts=true\")",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/connections/simplefin",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 107
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 122,
+      "quote": "<ConnectionCard",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/sync/simplefin",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 181
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 155,
+      "quote": "api.post<SyncOutcome>(\"/api/connections/coinbase\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/connections/coinbase",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 79
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 156,
+      "quote": "api.del(\"/api/connections/coinbase?removeAccounts=true\")",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/connections/coinbase",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 107
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 160,
+      "quote": "<ConnectionCard",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/sync/crypto",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 174
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 195,
+      "quote": "api.post<SyncOutcome>(\"/api/wallets\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/wallets",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 131
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 196,
+      "quote": "api.del(`/api/wallets/${id}`)",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/wallets/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 155
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 201,
+      "quote": "<ConnectionCard",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/sync/crypto",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 174
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 252,
+      "quote": "api.post(\"/api/connections/etherscan\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/connections/etherscan",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 101
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 253,
+      "quote": "api.del(\"/api/connections/etherscan\")",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/connections/etherscan",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ConnectionEndpoints.cs",
+        "line": 107
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 333,
+      "quote": "api.upload<Preview>(\"/api/import/preview\", form)",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/import/preview",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ImportEndpoints.cs",
+        "line": 24
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 348,
+      "quote": "(\"/api/import\", form);",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/import",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/ImportEndpoints.cs",
+        "line": 41
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 423,
+      "quote": "api.post(\"/api/category-rules\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/category-rules",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+        "line": 72
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 424,
+      "quote": "api.del(`/api/category-rules/${id}`)",
+      "kind": "call",
+      "method": "DELETE",
+      "path": "/api/category-rules/{}",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+        "line": 80
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 425,
+      "quote": "(\"/api/category-rules/apply\")",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/category-rules/apply",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/TransactionEndpoints.cs",
+        "line": 83
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 517,
+      "quote": "api.put(\"/api/vault/settings\"",
+      "kind": "call",
+      "method": "PUT",
+      "path": "/api/vault/settings",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/VaultEndpoints.cs",
+        "line": 111
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "financetracker",
+      "file": "web/src/pages/Settings.tsx",
+      "line": 518,
+      "quote": "api.post(\"/api/vault/change-password\"",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/vault/change-password",
+      "host": null,
+      "others": [],
+      "endpoints": [
+       {
+        "file": "src/FinanceTracker.Api/Endpoints/VaultEndpoints.cs",
+        "line": 99
+       }
+      ],
+      "why": null
+     },
+     "record": null
+    }
+   ]
+  },
+  "netshield": {
+   "given": 97,
+   "wrong": 0,
+   "labelled": 102,
+   "found": 97,
+   "addressed": 98,
+   "found_addressed": 93,
+   "ambiguous": 1,
+   "among": 1,
+   "said": {
+    "endpoint -> ambiguous": 1,
+    "endpoint -> matched": 95,
+    "unknown -> unmatched: open": 1
+   },
+   "errors": [
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "netshield",
+      "file": "frontend/src/pages/Alerts.jsx",
+      "line": 184,
+      "quote": "api.post(`/network/alerts/${alert.id}/${action}`)",
+      "kind": "call",
+      "method": "POST",
+      "path": "/api/v1/network/alerts/{}/{}",
+      "host": "https://netshield-ai-ra3e.onrender.com",
+      "others": [],
+      "endpoints": [
+       {
+        "file": "backend/app/routers/network.py",
+        "line": 520
+       },
+       {
+        "file": "backend/app/routers/network.py",
+        "line": 532
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/pages/Alerts.jsx",
+      "start": 184,
+      "end": 184,
+      "kind": "call",
+      "says": [
+       "POST",
+       "/api/v1/network/alerts/{}/{}",
+       "https://netshield-ai-ra3e.onrender.com"
+      ],
+      "others": [],
+      "open": null,
+      "status": "ambiguous",
+      "links": [],
+      "candidates": [
+       [
+        "backend/app/routers/network.py",
+        520,
+        520
+       ],
+       [
+        "backend/app/routers/network.py",
+        532,
+        532
+       ]
+      ],
+      "reason": null
+     }
+    },
+    {
+     "kind": "not found",
+     "label": {
+      "repo": "netshield",
+      "file": "frontend/src/pages/IntrusionPrediction.jsx",
+      "line": 461,
+      "quote": "api.get(currentTab.endpoint",
+      "kind": "call",
+      "method": "GET",
+      "path": "/api/v1/intrusion/threats",
+      "host": "https://netshield-ai-ra3e.onrender.com",
+      "others": [
+       "GET /api/v1/intrusion/probabilities",
+       "GET /api/v1/intrusion/risk-scores",
+       "GET /api/v1/intrusion/forecast"
+      ],
+      "endpoints": [
+       {
+        "file": "backend/app/routers/intrusion.py",
+        "line": 44
+       },
+       {
+        "file": "backend/app/routers/intrusion.py",
+        "line": 53
+       },
+       {
+        "file": "backend/app/routers/intrusion.py",
+        "line": 62
+       },
+       {
+        "file": "backend/app/routers/intrusion.py",
+        "line": 71
+       }
+      ],
+      "why": null
+     },
+     "record": {
+      "concept": "call",
+      "file": "frontend/src/pages/IntrusionPrediction.jsx",
+      "start": 461,
+      "end": 461,
+      "kind": "call",
+      "says": [
+       "GET",
+       "/api/v1/intrusion/threats",
+       "https://netshield-ai-ra3e.onrender.com"
+      ],
+      "others": [],
+      "open": null,
+      "status": "matched",
+      "links": [
+       [
+        "backend/app/routers/intrusion.py",
+        44,
+        44
+       ]
+      ],
+      "candidates": [],
+      "reason": null
+     }
+    }
+   ]
+  }
+ },
+ "calls": {
+  "shop-pulse": {
+   "calls": 107,
+   "matched": 46,
+   "ambiguous": 1,
+   "unmatched": 60,
+   "reasons": {
+    "missing": 56,
+    "method": 3,
+    "external": 1
+   },
+   "wrappers": 18,
+   "in_tests": 0
+  },
+  "financetracker": {
+   "calls": 45,
+   "matched": 45,
+   "ambiguous": 0,
+   "unmatched": 0,
+   "reasons": {},
+   "wrappers": 7,
+   "in_tests": 0
+  },
+  "netshield": {
+   "calls": 96,
+   "matched": 95,
+   "ambiguous": 1,
+   "unmatched": 0,
+   "reasons": {},
+   "wrappers": 1,
+   "in_tests": 4
+  }
+ }
+}
