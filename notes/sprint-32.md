@@ -27,3 +27,11 @@ sistemi eler (gerçek değeri 3,4 olan %15, 3,2 olan %2 olasılıkla geçer), iz
 **K5. "Adaptörsüz" kolun tanımı `names` ile aynı:** çağrılar grafın `name_calls` tablosundan (adaptör olmasaydı ne bilinirdi) ve kalıtım. Yalnız istek ve endpoint bağlarını kapatmak yetmezdi: çözülmüş çağrıların bir bölümünü de adaptörler buluyor.
 
 **K6. `t2` kontrol sorularında kod değişmeden önce koşuyor** ve sonucu son ayar turu bitene kadar okunmuyor; program yalnız toplam maliyeti yazıyor.
+
+**K7. SQL ve YAML bölümleri Aşama 2'ye geçiyor, yalnız bağlam olarak.** Golden'da iki tam zincir kazanılıyor (`o10`, `o11`), kaybedilen yok; dosya 206 → 209, token 9.001 → 10.105. Önceden yazılan kural (en az 2 kazanç, 0 kayıp) tuttu. Model istemediği için ücretsiz.
+
+**K8. Ayar iki turda bitti.** Birinci turda model, açık noktaları kodunu görmeden eliyordu. İkinci turda program okunmamış kodun ilk 40 satırını uyarıyla birlikte gösteriyor; ayrıca kurallar kısaldı, özet yalnız soruyu cevaplıyor, yalnız testlerin sık çağırdığı bir işlev
+"yardımcı" sayılmıyor. Altı ayar sorusunda satıra göre tam zincir `t2`'de 4, `t3`'te 5. `b02`'de `ProtectedRoute.tsx` hâlâ eksik ve sonuç yine "tam" diyor; üçüncü tur yok.
+
+**K9. Sonnet 11 soruda ölçülüyor.** Tek soru (`t09`) 0,0355 $ tuttu. 0,50 / (0,0355 × 1,25) = 11,3, yani dosya sırasıyla ilk 11 soru. `t09` uzun zincirlerden biri, 15 soru da büyük olasılıkla sığardı; kural tek sorunun maliyetine bağlı yazıldığı için ona uyuluyor.
+Haiku'nun ikinci anlatımı 15 soruda koşuyor, Sonnet ile karşılaştırma ortak 11 soruda yapılıyor.
