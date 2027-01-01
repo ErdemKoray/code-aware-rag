@@ -8,15 +8,16 @@ eval/flow_low.json.
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from math import comb, sqrt
+from math import sqrt
 from pathlib import Path
 from statistics import median, stdev
 from typing import Any
 
-from coderag.eval.cross_stack import REPOS, Layer
+from coderag.eval.chain_context import sign_test
+from coderag.eval.cross_stack import HELDOUT, REPOS, CrossQuestion, Layer, load_cross
 from coderag.eval.cross_stack_report import load_contexts
 from coderag.eval.cross_stack_run import ARMS as CONTEXT_ARMS
-from coderag.eval.cross_stack_run import NAMES, full_chain, look
+from coderag.eval.cross_stack_run import NAMES, ContextRecord, full_chain, look
 from coderag.eval.markdown import table
 from coderag.eval.stats import mean, paired_difference
 from coderag.eval.tracer_report import CRITERIA, Side, cited, files_of, kind_of
@@ -33,7 +34,16 @@ TITLES = {
     "retold-sonnet": "`t3` told by Sonnet",
     "retold-haiku": "`t3` told by Haiku",
 }
+STAGE_2_ARMS = ("single-names", "single-chain", "tracer", "tracer-bare")
+TITLES_2 = {
+    "single-names": "Single, `names`",
+    "single-chain": "Single, `chain`",
+    "tracer": "Tracer",
+    "tracer-bare": "Tracer without adapters",
+}
 Sides = dict[str, dict[str, Side]]  # by arm, then by question
+Questions = Sequence[CrossQuestion]
+ALL = TITLES | TITLES_2
 
 
 def _load(path: Path) -> list[dict[str, Any]]:
@@ -100,17 +110,24 @@ def _traced(question: Any, one: Mapping[str, Any], scores: dict[str, float | Non
     )
 
 
-def sides_of(runs: Path, group: str, arms: Sequence[str], tracer: str = "t3") -> Sides:
-    """The answers of every arm that has a record, as what the tables need."""
-    verdicts = judged(runs / f"{group}-judgements.json")
+def sides_of(
+    runs: Path,
+    arms: Sequence[str],
+    questions: Questions | None = None,
+    prefix: str = "control-",
+    tracer: str = "t3",
+) -> Sides:
+    """The answers of every arm that has a record, as what the tables need. Without questions:
+    those of the golden set that the records name."""
+    verdicts = judged(runs / f"{prefix}judgements.json")
     made: Sides = {}
     for arm in arms:
-        path = runs / f"{group}-{arm}.json"
+        path = runs / f"{prefix}{arm}.json"
         if not path.exists():
             continue
         records = {one["id"]: one for one in _load(path)}
         made[arm] = {}
-        for question in chosen(list(records)):
+        for question in questions if questions is not None else chosen(list(records)):
             one = records[question.id]
             scores = verdicts[arm, question.id].scores
             if "steps" in one:
@@ -133,12 +150,6 @@ def sides_of(runs: Path, group: str, arms: Sequence[str], tracer: str = "t3") ->
 
 
 # --- statistics ----------------------------------------------------------------------------------
-
-
-def sign_test(gained: int, lost: int) -> float:
-    """One-sided: how likely at least so many gains are among those that changed, by chance."""
-    changed = gained + lost
-    return sum(comb(changed, k) for k in range(gained, changed + 1)) / 2**changed
 
 
 def gained_lost(before: Mapping[str, bool], after: Mapping[str, bool]) -> tuple[int, int]:
@@ -179,7 +190,7 @@ def _files(sides: Mapping[str, Side], what: str, by_lines: bool) -> str:
     return f"{sum(a for a, _ in found)}/{sum(b for _, b in found)}"
 
 
-def arms_table(made: Sides) -> str:
+def arms_table(made: Sides, names: Mapping[str, str] = TITLES) -> str:
     """Every measure, one column for each arm."""
     lines: list[list[str]] = []
 
@@ -210,20 +221,20 @@ def arms_table(made: Sides) -> str:
     row("Seconds, mean", lambda s: _mean(s, lambda x: x.seconds, 1))
     row("Seconds, median", lambda s: _number(median(x.seconds for x in s.values()), 1))
     row("Cut or ended early", lambda s: str(sum(x.cut for x in s.values())))
-    return table(["Measure", *(TITLES.get(arm, arm) for arm in made)], lines)
+    return table(["Measure", *(names.get(arm, arm) for arm in made)], lines)
 
 
-def repositories_table(made: Sides) -> str:
+def repositories_table(made: Sides, questions: Questions, names: Mapping[str, str] = TITLES) -> str:
     lines = []
     for repo in REPOS:
         for arm, sides in made.items():
-            own = {q.id: sides[q.id] for q in chosen(list(sides)) if q.repo == repo}
+            own = {q.id: sides[q.id] for q in questions if q.repo == repo and q.id in sides}
             if not own:
                 continue
             lines.append(
                 [
                     NAMES[repo],
-                    TITLES.get(arm, arm),
+                    names.get(arm, arm),
                     f"{sum(chains_cited(own).values())}/{len(own)}",
                     _files(own, "cited", True),
                     _mean(own, lambda x: x.scores["correctness"], 2),
@@ -243,7 +254,7 @@ def repositories_table(made: Sides) -> str:
     return table(headers, lines)
 
 
-def layers_table(made: Sides) -> str:
+def layers_table(made: Sides, names: Mapping[str, str] = TITLES) -> str:
     """Required places cited, by lines; a file that plays two parts counts in both."""
     lines = []
     for arm, sides in made.items():
@@ -251,11 +262,11 @@ def layers_table(made: Sides) -> str:
         for layer in Layer:
             places = [x for one in sides.values() for x in one.cited if x.layer == layer.value]
             cells.append(f"{sum(x.in_lines for x in places)}/{len(places)}")
-        lines.append([TITLES.get(arm, arm), *cells])
+        lines.append([names.get(arm, arm), *cells])
     return table(["Arm", *(layer.value for layer in Layer)], lines)
 
 
-def questions_table(made: Sides) -> str:
+def questions_table(made: Sides, names: Mapping[str, str] = TITLES) -> str:
     """Correctness and the cited chain of every question in every arm."""
     ids = list(next(iter(made.values())))
     lines = []
@@ -273,7 +284,7 @@ def questions_table(made: Sides) -> str:
             )
             cells.append(f"{_number(side.scores['correctness'], 1)}, {mark}")
         lines.append([one, *cells])
-    return table(["Question", *(TITLES.get(arm, arm) for arm in made)], lines)
+    return table(["Question", *(names.get(arm, arm) for arm in made)], lines)
 
 
 def compared(before: Mapping[str, Side], after: Mapping[str, Side]) -> str:
@@ -299,7 +310,9 @@ def wrongly_complete(sides: Mapping[str, Side]) -> tuple[list[str], int]:
     return [key for key in said if not full_chain(sides[key].cited)], len(said)
 
 
-def low_table(made: Sides, causes: Mapping[str, Mapping[str, Any]]) -> str:
+def low_table(
+    made: Sides, causes: Mapping[str, Mapping[str, Any]], names: Mapping[str, str] = TITLES
+) -> str:
     """Every answer with a low correctness and its cause; one without a cause says so."""
     lines = []
     for arm, sides in made.items():
@@ -309,7 +322,7 @@ def low_table(made: Sides, causes: Mapping[str, Mapping[str, Any]]) -> str:
                 lines.append(
                     [
                         key,
-                        TITLES.get(arm, arm),
+                        names.get(arm, arm),
                         f"{score:.1f}",
                         found.get("cause", "**not classified**"),
                         found.get("why", ""),
@@ -320,12 +333,10 @@ def low_table(made: Sides, causes: Mapping[str, Mapping[str, Any]]) -> str:
     return table(["Question", "Arm", "Correctness", "Cause", "What happened"], lines)
 
 
-def links_outside(sides: Mapping[str, Side]) -> tuple[int, int, int]:
+def links_outside(sides: Mapping[str, Side], questions: Questions) -> tuple[int, int, int]:
     """Links in a required, in a helpful, and in no labelled file."""
     kinds = [
-        kind_of(question, path)
-        for question in chosen(list(sides))
-        for path, _, _ in sides[question.id].links
+        kind_of(question, path) for question in questions for path, _, _ in sides[question.id].links
     ]
     return kinds.count("required"), kinds.count("helpful"), kinds.count("outside")
 
@@ -390,7 +401,7 @@ STAGE_1_ARMS = tuple(TITLES)
 HELD_OUT = 24
 
 
-def _means(made: Sides) -> str:
+def _means(made: Sides, names: Mapping[str, str] = TITLES) -> str:
     """The spread of the correctness of every arm, and the error it means for 24 questions."""
     lines = []
     for arm, sides in made.items():
@@ -399,7 +410,7 @@ def _means(made: Sides) -> str:
             continue
         lines.append(
             [
-                TITLES.get(arm, arm),
+                names.get(arm, arm),
                 str(len(values)),
                 _number(mean(values), 2),
                 f"{stdev(values):.2f}",
@@ -410,15 +421,15 @@ def _means(made: Sides) -> str:
     return table(headers, lines)
 
 
-def _complete(made: Sides) -> str:
+def _complete(made: Sides, questions: Questions) -> str:
     lines = []
-    for arm in ("t2", "t3"):
+    for arm in ("t2", "t3", "tracer", "tracer-bare"):
         if arm in made:
             wrong, said = wrongly_complete(made[arm])
-            inside = links_outside(made[arm])
+            inside = links_outside(made[arm], questions)
             lines.append(
                 [
-                    TITLES[arm],
+                    ALL[arm],
                     str(said),
                     f"{len(wrong)} ({', '.join(f'`{one}`' for one in wrong)})" if wrong else "0",
                     *map(str, inside),
@@ -437,7 +448,8 @@ def _complete(made: Sides) -> str:
 
 def stage_1(runs: Path, causes: Mapping[str, Mapping[str, Any]], contexts: Path) -> list[str]:
     """What the control questions say, and the rules that were applied to it."""
-    made = sides_of(runs, "control", STAGE_1_ARMS)
+    made = sides_of(runs, STAGE_1_ARMS)
+    questions = chosen(list(made["t3"]))
     version, why = frozen(made)
     context = sections(contexts)
     pairs = [
@@ -458,13 +470,13 @@ def stage_1(runs: Path, causes: Mapping[str, Mapping[str, Any]], contexts: Path)
             f"- **{TITLES[a]} → {TITLES[b]}**: {compared(made[a], made[b])}." for a, b in pairs
         ),
         "### By repository",
-        repositories_table(made),
+        repositories_table(made, questions),
         "### By layer (required places cited, by lines)",
         layers_table(made),
         "### Question by question (correctness, cited chain by lines)",
         questions_table(made),
         "### Chains called complete, and where the links point",
-        _complete(made),
+        _complete(made, questions),
         f"### Answers with a correctness of {LOW:.0f} or less",
         low_table(made, causes),
         "### The error of a mean",
@@ -476,6 +488,172 @@ def stage_1(runs: Path, causes: Mapping[str, Mapping[str, Any]], contexts: Path)
         f"({', '.join(f'`{one}`' for one in context.gained) or 'none'}), {len(context.lost)} lost; "
         f"required files {context.files[0]} → {context.files[1]}, tokens of a context "
         f"{context.tokens[0]:,.0f} → {context.tokens[1]:,.0f}.",
+    ]
+
+
+# --- stage 2 -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    what: str
+    found: str
+    needed: str
+    holds: bool
+
+
+def _pair(before: Mapping[str, Side], after: Mapping[str, Side]) -> Any:
+    a, b = scores_of(before), scores_of(after)
+    both = [one for one in a if one in b]
+    return paired_difference([a[one] for one in both], [b[one] for one in both])
+
+
+def _contexts(records: Sequence[ContextRecord], arm: str) -> dict[str, bool]:
+    return {one.id: full_chain(one.arms[arm].required) for one in records}
+
+
+def _context_files(records: Sequence[ContextRecord], arm: str) -> int:
+    return sum(files_of(one.arms[arm].required)[0] for one in records)
+
+
+def decision_1(records: Sequence[ContextRecord], made: Sides) -> tuple[list[Check], Check]:
+    """May `chain` stay the default, and may it be called confirmed."""
+    gained, lost = gained_lost(_contexts(records, "names"), _contexts(records, "chain"))
+    before, after = (_context_files(records, arm) for arm in ("names", "chain"))
+    change = _pair(made["single-names"], made["single-chain"]).mean
+    p = sign_test(gained, lost)
+    return [
+        Check(
+            "Full chains in the context, by file",
+            f"{gained} gained, {lost} lost",
+            "+2 or more",
+            gained - lost >= 2,
+        ),
+        Check("Required files in the context", f"{before} → {after}", "not fewer", after >= before),
+        Check("Mean correctness", f"{change:+.2f}", "−0.25 or better", change >= -0.25),
+    ], Check("Sign test, one-sided", f"p = {p:.4f}", "0.05 or less", p <= 0.05)
+
+
+def decision_2(made: Sides) -> list[Check]:
+    """Is the tracer the default for a question about a flow."""
+    single, tracer = made["single-chain"], made["tracer"]
+    gained, lost = gained_lost(chains_cited(single), chains_cited(tracer))
+    p, change = sign_test(gained, lost), _pair(single, tracer)
+    seconds = median(one.seconds for one in tracer.values())
+    wrong, said = wrongly_complete(tracer)
+    return [
+        Check(
+            "Cited full chains, by lines",
+            f"{gained} gained, {lost} lost, p = {p:.4f}",
+            "p of 0.05 or less",
+            p <= 0.05,
+        ),
+        Check(
+            "Difference in correctness",
+            f"{change.mean:+.2f} ({change.low:+.2f} to {change.high:+.2f})",
+            "the interval above 0",
+            change.low > 0,
+        ),
+        Check("Median time", f"{seconds:.1f} s", "25 s or less", seconds <= 25),
+        Check(
+            "Called `complete` without a required file",
+            f"{len(wrong)} of {said}",
+            "10% or fewer",
+            10 * len(wrong) <= said,
+        ),
+    ]
+
+
+def milestone(made: Sides) -> list[Check]:
+    """M7: may the phase of the interface start."""
+    tracer = made["tracer"]
+    full, score = sum(chains_cited(tracer).values()), mean(list(scores_of(tracer).values()))
+    assert score is not None
+    return [
+        Check("Cited full chains, by lines", f"{full} of {len(tracer)}", "14 of 24", full >= 14),
+        Check("Mean correctness", f"{score:.2f}", "3.60", score >= 3.60),
+    ]
+
+
+def checks_table(checks: Sequence[Check]) -> str:
+    return table(
+        ["Measure", "Found", "Needed", "Holds"],
+        [[one.what, one.found, one.needed, "yes" if one.holds else "**no**"] for one in checks],
+    )
+
+
+def contexts_table(records: Sequence[ContextRecord]) -> str:
+    lines = []
+    for arm in records[0].arms:
+        full = _contexts(records, arm)
+        gained, lost = gained_lost(_contexts(records, "names"), full)
+        tokens = sum(one.arms[arm].tokens for one in records) / len(records)
+        wanted = sum(len(one.arms[arm].required) for one in records)
+        lines.append(
+            [
+                f"`{arm}`",
+                f"{sum(full.values())}/{len(full)}",
+                f"+{gained} −{lost}",
+                f"{_context_files(records, arm)}/{wanted}",
+                f"{tokens:,.0f}",
+            ]
+        )
+    headers = ["Context", "Full chains, by file", "Against `names`", "Required files", "Tokens"]
+    return table(headers, lines)
+
+
+def stage_2(runs: Path, questions: Questions, causes: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """What the held-out questions say, and the decisions that were written beforehand."""
+    records = load_contexts(runs / "contexts.json")
+    made = sides_of(runs, STAGE_2_ARMS, questions, prefix="")
+    keep, claim = decision_1(records, made)
+    default, passed = decision_2(made), milestone(made)
+    pairs = (
+        ("single-names", "single-chain"),
+        ("single-chain", "tracer"),
+        ("tracer-bare", "tracer"),
+    )
+    return [
+        f"## Stage 2: the {len(questions)} held-out questions, measured once",
+        "### Decision 1: `chain`",
+        checks_table([*keep, claim]),
+        f"`chain` {'stays' if all(one.holds for one in keep) else 'does not stay'} the default. "
+        + (
+            "Confirmed on the held-out set."
+            if claim.holds
+            else "It could **not** be confirmed on the held-out set."
+        ),
+        "### Decision 2: the tracer",
+        checks_table(default),
+        "The tracer is "
+        + (
+            "the default for questions about a flow."
+            if all(one.holds for one in default)
+            else "a mode the user chooses."
+        ),
+        "### Decision 3: milestone M7",
+        checks_table(passed),
+        f"M7 is {'reached' if all(one.holds for one in passed) else '**not** reached'}.",
+        "### The arms",
+        arms_table(made, TITLES_2),
+        "### Pair by pair",
+        "\n".join(
+            f"- **{TITLES_2[a]} → {TITLES_2[b]}**: {compared(made[a], made[b])}." for a, b in pairs
+        ),
+        "### What reaches the context, without a model",
+        contexts_table(records),
+        "### By repository",
+        repositories_table(made, questions, TITLES_2),
+        "### By layer (required places cited, by lines)",
+        layers_table(made, TITLES_2),
+        "### Question by question (correctness, cited chain by lines)",
+        questions_table(made, TITLES_2),
+        "### Chains called complete, and where the links point",
+        _complete(made, questions),
+        f"### Answers with a correctness of {LOW:.0f} or less",
+        low_table(made, causes, TITLES_2),
+        "### The error of a mean",
+        _means(made, TITLES_2),
     ]
 
 
@@ -494,7 +672,12 @@ def write_report(
         'measurement ([eval/README.md](../eval/README.md), "The cross-stack evaluation '
         '(sprint 32)").',
         commentary.read_text(encoding="utf-8").strip() if commentary.is_file() else "",
-        *stage_1(runs, found, contexts),
+        *(
+            stage_2(runs / "heldout", load_cross(HELDOUT), found.get("heldout", {}))
+            if (runs / "heldout" / "judgements.json").exists()
+            else ()
+        ),
+        *stage_1(runs, found.get("control", {}), contexts),
     ]
     text = "\n\n".join(part for part in parts if part) + "\n"
     output.write_text(text, encoding="utf-8", newline="\n")

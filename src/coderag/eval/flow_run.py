@@ -19,7 +19,7 @@ tracer is still being changed.
 import argparse
 import json
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -28,8 +28,8 @@ from typing import Any
 
 from coderag.config import Settings
 from coderag.context.pack import Part
-from coderag.eval.answer_notes import load_notes
-from coderag.eval.cross_stack import GOLDEN_NOTES
+from coderag.eval.answer_notes import AnswerNote, load_notes
+from coderag.eval.cross_stack import GOLDEN_NOTES, CrossQuestion
 from coderag.eval.cross_stack_run import (
     JUDGE_REPEATS,
     NAMES,
@@ -43,6 +43,7 @@ from coderag.eval.judge import JudgeItem, judge_answer
 from coderag.eval.retell import retell
 from coderag.eval.tracer_run import (
     TURNS,
+    VOYAGE_TOKENS,
     chosen,
     judge_context,
     load,
@@ -103,6 +104,10 @@ def may_spend(paid: Paid, model: str, max_usd: float, most: Paid = STAGE_1) -> f
     return max(0.0, min(max_usd, left))
 
 
+def allowed(model: str, max_usd: float) -> float:
+    return may_spend(paid_so_far(Ledger.from_settings(Settings())), model, max_usd)
+
+
 # --- questions -----------------------------------------------------------------------------------
 
 
@@ -114,11 +119,10 @@ def load_split(path: Path = SPLIT) -> dict[str, list[str]]:
 
 
 @contextmanager
-def turns_of(model: str, max_usd: float, start: Spent) -> Iterator[RecordedTurns]:
-    """Turns of a model behind the limits of the command, each kept."""
+def turns_of(model: str, most: float, start: Spent) -> Iterator[RecordedTurns]:
+    """Turns of a model that cannot cost more than `most`, each kept."""
     base = Settings()
     ledger = Ledger.from_settings(base)
-    most = may_spend(paid_so_far(ledger), model, max_usd)
     guard = SpendGuard("eval", ledger, start.today_usd + most, start.month_usd + most)
     cache = AnswerCache.open(TURNS)
     try:
@@ -132,30 +136,41 @@ def spent_now() -> Spent:
     return SpendGuard("eval", Ledger.from_settings(Settings()), 0.0, 0.0).spent()
 
 
-def run_trace(ids: Sequence[str], path: Path, max_usd: float) -> float:
-    """The tracer on the questions, from the context of today."""
+def run_trace(
+    questions: Sequence[CrossQuestion],
+    path: Path,
+    most: float,
+    links: str = "chain",
+    adapters: bool = True,
+    voyage_tokens: int = VOYAGE_TOKENS,
+) -> float:
+    """The tracer on the questions, from the context with these links."""
     records, paid = [], 0.0
-    with searched() as repos, turns_of(Settings().answer_model, max_usd, spent_now()) as turns:
-        for question in chosen(ids):
+    with searched() as repos, turns_of(Settings().answer_model, most, spent_now()) as turns:
+        for question in questions:
             made, pack, embedded = traced(
-                with_links(repos[question.repo], "chain"), question.question, turns
+                with_links(repos[question.repo], links),
+                question.question,
+                turns,
+                adapters,
+                voyage_tokens,
             )
+            voyage_tokens -= embedded
             paid += made.paid_usd
             records.append(trace_record(question, made, pack, embedded))
-            _progress(len(records), len(ids))
+            _progress(len(records), len(questions))
     save(path, records)
     return paid
 
 
-def run_single(ids: Sequence[str], path: Path, max_usd: float, links: str) -> float:
+def run_single(questions: Sequence[CrossQuestion], path: Path, most: float, links: str) -> float:
     """One answer for each question, with the effort of the tracer and room to end."""
     base = Settings()
     generator = AnthropicGenerator.from_settings(base, base.answer_model)
     start = spent_now()
-    most = may_spend(paid_so_far(Ledger.from_settings(base)), generator.model, max_usd)
     records, paid = [], 0.0
     with searched() as repos:
-        for question in chosen(ids):
+        for question in questions:
             one: Searched = with_links(repos[question.repo], links)
             pack = one.today(question.question)
             with paying(one.repo.settings, base, most, start) as tools:
@@ -184,7 +199,7 @@ def run_single(ids: Sequence[str], path: Path, max_usd: float, links: str) -> fl
                     "context": blocks_of(pack),
                 }
             )
-            _progress(len(records), len(ids))
+            _progress(len(records), len(questions))
     save(path, records)
     return paid
 
@@ -197,11 +212,11 @@ def files_of(one: Searched) -> RepoFiles:
     return RepoFiles(settings.repo_path, indexed)
 
 
-def run_retell(model: str, traces: Path, path: Path, max_usd: float, first: int) -> float:
+def run_retell(model: str, traces: Path, path: Path, most: float, first: int) -> float:
     """The chains of `t3` told again by a model, in the order of the questions."""
     records, paid = [], 0.0
     made = load(traces)[:first]
-    with searched() as repos, turns_of(model, max_usd, spent_now()) as turns:
+    with searched() as repos, turns_of(model, most, spent_now()) as turns:
         for question, trace in zip(chosen([one["id"] for one in made]), made, strict=True):
             again = retell(question.question, trace, files_of(repos[question.repo]), turns)
             paid += again.paid_usd
@@ -226,20 +241,23 @@ def shown(files: RepoFiles, records: Sequence[dict[str, Any]]) -> list[Part]:
     return seen.parts()
 
 
-def run_judge(arms: dict[str, Path], path: Path, max_usd: float) -> float:
+def run_judge(
+    questions: Sequence[CrossQuestion],
+    notes: Mapping[str, AnswerNote],
+    arms: Mapping[str, Path],
+    path: Path,
+    most: float,
+) -> float:
     """Every answer of a question against the same points and the same context. The judge is not
     told which arm it reads, nor that there are others."""
     base = Settings()
-    notes = load_notes(GOLDEN_NOTES)
     generator = AnthropicGenerator.from_settings(base, base.answer_model)
     start = spent_now()
-    most = may_spend(paid_so_far(Ledger.from_settings(base)), generator.model, max_usd)
     made = {arm: {one["id"]: one for one in load(file)} for arm, file in arms.items()}
-    ids = list(next(iter(made.values())))
     records: list[dict[str, Any]] = []
     paid = 0.0
     with searched() as repos:
-        for number, question in enumerate(chosen(ids), start=1):
+        for number, question in enumerate(questions, start=1):
             one = repos[question.repo]
             answers = {arm: of[question.id] for arm, of in made.items() if question.id in of}
             context = judge_context(shown(files_of(one), list(answers.values())))
@@ -273,7 +291,7 @@ def run_judge(arms: dict[str, Path], path: Path, max_usd: float) -> float:
                                 "cost_usd": verdict.cost_usd,
                             }
                         )
-            _progress(number, len(ids))
+            _progress(number, len(questions))
     save(path, records)
     return paid
 
@@ -335,26 +353,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_report(runs, given.output)
         print(given.output.as_posix())
         return 0
+    haiku = Settings().answer_model
     if given.command == "tune":
         path = runs / f"tuning-{given.round}.json"
-        return once(path, lambda: run_trace(load_split()["tuning"], path, given.max_usd))
+        tuned = chosen(load_split()["tuning"])
+        return once(path, lambda: run_trace(tuned, path, allowed(haiku, given.max_usd)))
     if given.command == "retell":
         # A first question alone tells the cost; its record is not the one of the arm.
         part = f"-first-{given.first}" if given.trial else ""
         path = runs / f"control-{RETOLD[given.model]}{part}.json"
         traces = runs / "control-t3.json"
-        return once(path, lambda: run_retell(given.model, traces, path, given.max_usd, given.first))
+        most = allowed(given.model, given.max_usd)
+        return once(path, lambda: run_retell(given.model, traces, path, most, given.first))
     if given.command == "judge":
         arms = {arm: runs / f"control-{arm}.json" for arm in ARMS}
         arms = {arm: file for arm, file in arms.items() if file.exists()}
         path = runs / "control-judgements.json"
-        return once(path, lambda: run_judge(arms, path, given.max_usd))
-    ids = load_split()[given.group]
+        notes = load_notes(GOLDEN_NOTES)
+        control, most = chosen(load_split()["control"]), allowed(haiku, given.max_usd)
+        return once(path, lambda: run_judge(control, notes, arms, path, most))
+    questions = chosen(load_split()[given.group])
     if given.command == "single":
         path = runs / f"{given.group}-single-{given.links}.json"
-        return once(path, lambda: run_single(ids, path, given.max_usd, given.links))
+        return once(
+            path, lambda: run_single(questions, path, allowed(haiku, given.max_usd), given.links)
+        )
     path = runs / f"{given.group}-{TRACER_VERSION}.json"
-    return once(path, lambda: run_trace(ids, path, given.max_usd))
+    return once(path, lambda: run_trace(questions, path, allowed(haiku, given.max_usd)))
 
 
 if __name__ == "__main__":

@@ -5,16 +5,22 @@ import json
 import pytest
 
 from coderag.eval.cross_stack import GOLDEN, load_cross
+from coderag.eval.cross_stack_report import load_contexts
 from coderag.eval.flow_report import (
+    STAGE_2_ARMS,
     chains_cited,
+    decision_1,
+    decision_2,
     error_of_mean,
     frozen,
     gained_lost,
     low_table,
+    milestone,
     scores_of,
     sections,
     sides_of,
     sign_test,
+    stage_2,
     write_report,
     wrongly_complete,
 )
@@ -95,7 +101,7 @@ SCORES = {"single-chain": 2, "t2": 3, "t3": 3, "retold-sonnet": 3}
 
 def test_every_arm_is_measured_in_the_same_way(tmp_path) -> None:
     write_records(tmp_path, SCORES)
-    made = sides_of(tmp_path, "control", list(SCORES))
+    made = sides_of(tmp_path, list(SCORES))
     first = QUESTIONS[0].id
 
     assert not any(chains_cited(made["single-chain"]).values())
@@ -111,7 +117,7 @@ def test_every_arm_is_measured_in_the_same_way(tmp_path) -> None:
 def test_the_old_tracer_is_frozen_when_the_new_one_is_worse(tmp_path) -> None:
     def version(t3: int | None, score: int) -> str:
         write_records(tmp_path, SCORES | {"t3": score}, t3)
-        return frozen(sides_of(tmp_path, "control", ["t2", "t3"]))[0]
+        return frozen(sides_of(tmp_path, ["t2", "t3"]))[0]
 
     assert version(None, 3) == "t3"
     assert version(None, 2) == "t2"  # a correctness 1.00 lower
@@ -120,7 +126,7 @@ def test_the_old_tracer_is_frozen_when_the_new_one_is_worse(tmp_path) -> None:
 
 def test_a_chain_called_complete_without_a_required_file_is_counted(tmp_path) -> None:
     write_records(tmp_path, SCORES, t3=1)
-    made = sides_of(tmp_path, "control", ["t2", "t3"])
+    made = sides_of(tmp_path, ["t2", "t3"])
     assert wrongly_complete(made["t2"]) == ([], 3)
     assert wrongly_complete(made["t3"]) == ([one.id for one in made_order(made)], 3)
 
@@ -139,9 +145,59 @@ def test_the_sign_test_has_the_numbers_of_the_rule() -> None:
     assert error_of_mean([1, 2, 3, 4, 5], 24) == pytest.approx(0.3227, abs=1e-4)
 
 
+def test_the_decisions_of_stage_2_follow_from_the_records(tmp_path) -> None:
+    write_records(tmp_path, SCORES)
+    for name, old in (("single-names", "single-chain"), ("single-chain", "single-chain")):
+        (tmp_path / f"{name}.json").write_bytes((tmp_path / f"control-{old}.json").read_bytes())
+    for name, old in (("tracer", "t3"), ("tracer-bare", "t2")):
+        (tmp_path / f"{name}.json").write_bytes((tmp_path / f"control-{old}.json").read_bytes())
+    score = {"single-names": 2, "single-chain": 2, "tracer": 3, "tracer-bare": 2}
+    verdicts = [
+        {
+            "id": question.id,
+            "arm": arm,
+            "repeat": 1,
+            "scores": {name: {"score": score[arm], "reason": "x"} for name in CRITERIA},
+        }
+        for arm in score
+        for question in QUESTIONS
+    ]
+    (tmp_path / "judgements.json").write_text(json.dumps(verdicts), encoding="utf-8")
+    contexts = [
+        {
+            "id": question.id,
+            "repo": question.repo,
+            "flow": question.flow.value,
+            "arms": {
+                arm: {
+                    "tokens": 9_000,
+                    "required": [{"layer": "ui", "file": "a", "in_file": there, "in_lines": there}],
+                    "helpful": [],
+                    "blocks": [],
+                }
+                for arm, there in (("names", False), ("chain", number < 2))
+            },
+        }
+        for number, question in enumerate(QUESTIONS)
+    ]
+    (tmp_path / "contexts.json").write_text(json.dumps(contexts), encoding="utf-8")
+
+    made = sides_of(tmp_path, STAGE_2_ARMS, QUESTIONS, prefix="")
+    keep, claim = decision_1(load_contexts(tmp_path / "contexts.json"), made)
+    assert [one.holds for one in keep] == [True, True, True]
+    assert not claim.holds and claim.found == "p = 0.2500"  # two gained is no confirmation
+    # Three chains more and a higher score in 20 seconds, but three signs are not enough.
+    assert [one.holds for one in decision_2(made)] == [False, True, True, True]
+    assert [one.found for one in milestone(made)] == ["3 of 3", "3.00"]
+
+    text = "\n".join(stage_2(tmp_path, QUESTIONS, {}))
+    assert "`chain` stays the default. It could **not** be confirmed" in text
+    assert "a mode the user chooses" in text and "M7 is **not** reached" in text
+
+
 def test_a_low_answer_without_a_cause_is_not_hidden(tmp_path) -> None:
     write_records(tmp_path, SCORES)
-    made = sides_of(tmp_path, "control", list(SCORES))
+    made = sides_of(tmp_path, list(SCORES))
     (low,) = [key for key, score in scores_of(made["single-chain"]).items() if score <= 2]
 
     assert "not classified" in low_table(made, {})

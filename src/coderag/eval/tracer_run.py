@@ -157,9 +157,15 @@ def turns_for(start: Spent, max_usd: float, repeat: int = 0) -> Iterator[Recorde
         cache.close()
 
 
-def traced(one: Searched, question: str, turns: RecordedTurns) -> tuple[Trace, Pack, int]:
+def traced(
+    one: Searched,
+    question: str,
+    turns: RecordedTurns,
+    adapters: bool = True,
+    voyage_tokens: int = VOYAGE_TOKENS,
+) -> tuple[Trace, Pack, int]:
     """A trace as the service makes it, over the repositories that are open here; its context and
-    the tokens its searches were embedded with."""
+    the tokens its searches were embedded with. Without adapters the graph knows names only."""
     settings = one.repo.settings
     began = time.monotonic()
     pack = one.today(question)
@@ -168,7 +174,7 @@ def traced(one: Searched, question: str, turns: RecordedTurns) -> tuple[Trace, P
     with tally_tokens() as tally:
 
         def search(query: str) -> Sequence[Place]:
-            if tally.tokens > VOYAGE_TOKENS:
+            if tally.tokens > voyage_tokens:
                 raise Refused("no more searches by meaning; use exact=true")
             vector = one.repo.embedder.embed_query(query)
             fusion = FusionParams.from_settings(settings)
@@ -185,6 +191,7 @@ def traced(one: Searched, question: str, turns: RecordedTurns) -> tuple[Trace, P
             search,
             turns,
             time.monotonic() - began,
+            adapters,
         )
     return made, pack, tally.tokens
 
@@ -198,9 +205,10 @@ def _trace(
     search: Search,
     turns: RecordedTurns,
     elapsed: float = 0.0,
+    adapters: bool = True,
 ) -> Trace:
     settings = Settings()
-    box = Toolbox(files, graph, search, Chain(Seen(parts), Edges(graph)))
+    box = Toolbox(files, graph, search, Chain(Seen(parts), Edges(graph, adapters=adapters)))
     return Tracer(
         question,
         context,
