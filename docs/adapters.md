@@ -1,6 +1,6 @@
 # The adapter contract
 
-Version **1.3** · code: `src/coderag/adapters/` · tests every adapter must pass:
+Version **1.4** · code: `src/coderag/adapters/` · tests every adapter must pass:
 `tests/adapter_contract.py`
 
 An adapter is what makes the program understand one language, and the frameworks used in it. This page
@@ -13,9 +13,11 @@ one. The Python adapter (`python-ast`, with the `fastapi` extractor) is the refe
 - [Linking a project](#linking-a-project)
 - [Records](#records): symbols, references, the four concepts
 - [Ids](#ids) · [Confidence and resolution](#confidence-and-resolution) · [Versions](#versions)
+- [From a call to its endpoint](#from-a-call-to-its-endpoint): what the linker does with the records
 - [When a file changes](#when-a-file-changes)
 - [What the contract tests check](#what-the-contract-tests-check)
-- [The C# adapter](#the-c-adapter)
+- [The Python adapter](#the-python-adapter) · [SQL as text](#sql-as-text)
+- [The TypeScript adapter](#the-typescript-adapter) · [The C# adapter](#the-c-adapter)
 - [Three adapters on paper](#three-adapters-on-paper): ASP.NET, React, Spring
 - [What is defined and not used yet](#what-is-defined-and-not-used-yet)
 
@@ -120,7 +122,7 @@ imports, references and facts, resolved, and the facts that only several files t
 1.2, `configs`: the text of the configuration files the adapter asked for, secrets taken out. The core reads
 them, so `link` still opens no file, and a change of one of them builds the graph again. An adapter
 without `units` gets all its files as one unit with an empty root. What ties one unit to another (a `fetch` in one, its endpoint in another) is not an adapter's
-work but the linker's of S30 and S31, which reads the records described here.
+work but [the linker's](#from-a-call-to-its-endpoint), which reads the records described here.
 
 - **It is deterministic and repeatable.** The same readings, in any order, give equal links. `link` keeps
   nothing between calls and does not change what it is given.
@@ -150,10 +152,11 @@ A name as written, and where it leads.
 | `resolution` | `None` until linked, then one of the list in [Resolution](#confidence-and-resolution) |
 | `target` | the id of a symbol; only, and always, when `resolution` is `symbol` |
 | `external` | the full name of something outside the repository: `fastapi.Depends` |
-| `candidates`, `through` | since 1.3: ids of other definitions that can be meant, and how they were found: `di`, `implementation`, `mediator`, `overload`, `either` |
+| `candidates`, `through` | since 1.3: ids of other definitions that can be meant, and how they were found: `di`, `implementation`, `mediator`, `overload`, `either`, and since 1.4 `provider` |
 
 A call of an interface leads to the method the interface declares (`target`), which is certain; the methods of the
-classes behind it are its `candidates`, all of them when there are several.
+classes behind it are its `candidates`, all of them when there are several. What several Providers of a React context give
+are candidates without a `target`: nothing in the code says which of them it is.
 
 ### Symbol
 
@@ -207,6 +210,9 @@ Every fact has:
 One record per HTTP method: `methods=["GET", "POST"]` gives two endpoints. So do two addresses that are both served. An address
 that is uncertain is no second endpoint: it is a candidate in the same record.
 
+A route whose prefix stands in another file is given as it is written, with `prefix_complete` false, and once more, derived from that,
+for every whole path it is served at. `final_endpoints` (since 1.4) leaves the first out.
+
 **ApiCall**: a request to an endpoint.
 
 | Field | |
@@ -219,6 +225,11 @@ that is uncertain is no second endpoint: it is a candidate in the same record.
 | `request_type` | `Ref?`: the type of the body |
 | `prefix_complete` | since 1.2: false when a base that the code does not show may stand before the path |
 | `open` | since 1.2: why there is no path: `parameter` (the callers say it) or `computed` |
+| `candidates` | since 1.4: what the call can ask for instead, an `Address` each: `method`, `path`, `host` and `prefix_complete` |
+
+**One call is one record**, also when it can ask for several addresses: `fetch(id ? "/users/" + id : "/users")`, or a client whose base is
+another one on the server. Its own address is the one the browser asks for, else the one that is written first; of a parameter with a
+default that is the default. The others are its candidates, and one that says less than another is left out.
 
 A call whose URL needs another file is given twice: as it is written, and derived from that with the whole
 path. `final_calls` leaves the first out. A call of a project's own function that sends the request
@@ -263,6 +274,16 @@ is usually in another file and does not name the entity.
 on a group (`prefix`, `target`, `group`), such as `include_router(router, prefix="/users")`, `MapGroup("/api")`
 or `axios.create({baseURL: "/api"})`.
 
+**Proxy** (since 1.4) is a helper of API calls: something between the browser and the server that sends requests on under another
+address, such as the development server of a front end. It counts for the calls of the files beside it and below.
+
+| Field | |
+|---|---|
+| `prefix` | a `UrlPath`: the paths it takes begin with this |
+| `target` | `UrlPath?`: what it puts in the place of the prefix; `None` when that is not known |
+| `host` | where it sends them, when that is written |
+| `open` | why the target is not known |
+
 ### UrlPath
 
 Both ends of a request are compared by `template`, whatever the framework calls its variables.
@@ -273,7 +294,8 @@ Both ends of a request are compared by `template`, whatever the framework calls 
 | `/files/{path:path}` · `{**path}` · `{*path}` | `/files/{**}` | `path` |
 | `items/` | `/items` | |
 
-`raw` keeps the text as written. The template starts with `/` and has no `/` at the end.
+`raw` keeps the text as written. The template starts with `/` and has no `/` at the end. When the last variable may be missing (`/users/{id?}`,
+`{page=1}`), `shorter` (since 1.4) is the template without it: both addresses are served.
 
 ## Ids
 
@@ -282,7 +304,7 @@ Ids do not hold line numbers, so code that only moves keeps them.
 | Record | Id | Same name or text again |
 |---|---|---|
 | Symbol | `app/users.py::UserService.create` | `#2`, `#3`, in source order |
-| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
+| Fact | `endpoint:3f9a0c1d2b4e5f60`: the concept (`endpoint`, `api_call`, `binding`, `data_access`, `mount`, `ui_unit`, `ui_route`, `proxy`), then a hash of path, owner, framework and what the fact says | `-2`, `-3` |
 | Chunk | a hash of path, name, kind and text (since S03) | `-2`, `-3` |
 
 An id is unique within a repository. Repositories are kept apart by the store.
@@ -302,6 +324,30 @@ FastAPI's facts are `medium`: `@app.get("/x")` is read without checking what `ap
 **Resolution** is about where a name leads. `symbol`, `builtin`, `stdlib` and `external` are answers.
 The others say why there is none: `instance`, `local`, `variable`, `chained`, `other`, `unknown`, `self`,
 `super`, `import`, `expression`, `none` and, since 1.3, `mediator` and `type_parameter` (each explained in `coderag.adapters.records`).
+
+## From a call to its endpoint
+
+`coderag.linking.link_calls` ties the API calls of a repository to its endpoints (S30). It reads ApiCall, Endpoint and Proxy and knows no language,
+framework or client, so **an adapter that gives these records is linked without a change there**. A test does that with a language that does not exist.
+
+| Status | When |
+|---|---|
+| `matched` | the address the browser asks for leads to one endpoint, and every other address of the call to one or to none |
+| `ambiguous` | several endpoints fit equally well, or one fits only with a beginning of the path that no other call supports; they stay as candidates |
+| `unmatched` | with a reason: `no_endpoints` (no adapter gives endpoints here), `external` (another server), `open` (the path is not known), `method` (the path is there for other methods) or `missing` |
+
+1. The path of a call is sent through the proxies of the nearest folder above its file, the one with the longest prefix.
+2. It is compared part by part with those that are served: a fixed part goes before a variable one, `{**}` comes last, upper and lower case are the same. An
+   endpoint that takes every path (`/{**}`) shows the page of the front end and answers nothing.
+3. When nothing fits, or when the beginning is not known on one side (`prefix_complete` false), up to three parts are taken off the beginning or put before it. That
+   counts only when it explains at least two different addresses.
+4. A host that is the name of another machine is `external`, unless most of what is asked of it is served here.
+5. Endpoints in tests answer only calls of tests.
+
+What an adapter should therefore say honestly: `prefix_complete`, on both sides; `None` for a method or a path it cannot read; `host` when it is written.
+
+The [graph](#what-is-defined-and-not-used-yet) keeps the result, and `rag repo coverage` and `GET /repos/{repo}/coverage` [show it](reference.md#calls-to-an-api). The linker has a
+version of its own; a graph made with another one is built again by the next `rag index`, which costs no tokens. Contexts do not follow these links yet.
 
 ## Versions
 
@@ -356,6 +402,87 @@ small sample project of its own:
   are not changed; nothing is dropped; every `Ref` has a resolution and every target exists; a derived
   fact names sources that exist, also when the end of the chain is not resolved;
 - **change**: linking after one file changed equals linking everything from nothing.
+
+## The Python adapter
+
+`python-ast`, in `src/coderag/adapters/python/`, with the extractors `fastapi` and `sql` ([SQL as text](#sql-as-text)). Three things are found only when a project is linked: where
+absolute imports start, the whole paths of routes and the tables that SQL uses.
+
+**Where absolute imports start (S30).** The code of `backend/` imports `app.main` and means `backend/app/main.py`. For each file the folder above it is
+taken that explains most absolute imports of the code below that folder; the root of the repository is one of them and wins a tie. A second folder counts when at least
+three files need it. An import that leads nowhere stays an external name.
+
+**The whole path of a route (S30).** Its file shows only the end of it, so a route has two records: as it is written, and derived from that with each whole path it has.
+
+| Followed | |
+|---|---|
+| Prefixes | `APIRouter(prefix=...)`, `include_router(router, prefix=...)` on any number of levels, `mount("/admin", app)` |
+| Values | constants of any file, `+` and f-strings, settings with a default (`api_prefix: str = "/api"`, `Field(default=...)`, `os.getenv("PREFIX", "/api")`), nested settings, properties |
+| Ways to write it | loops over routers, a function that makes a router or is handed the application, `self.router` of a class, `add_api_route`, a path in a constant |
+
+- A router that is included twice serves its routes at both places: two endpoints. One that is included nowhere, or under a prefix that cannot be read, has `prefix_complete` false and the
+  part of the path that is known.
+- What a test puts together counts for the routes of the test only.
+- **Not followed:** a setting without a default, a value that depends on a condition, routers found with `importlib`. `root_path` and what a server in front of the application changes are no part of
+  the path.
+
+## SQL as text
+
+`src/coderag/adapters/sql.py` (S30) says which tables a text of SQL uses. It knows neither the language of the code nor a database driver: SQL is recognised by its shape, so it does not matter
+which function gets the text. An extractor of a language cuts its texts into pieces and gaps (what the code fills in) and gets the tables with their lines; it makes a DataAccess of each, with the
+framework and `via` `sql`, the `collection` without schema and quotes, no entity, and the function around the text as owner.
+
+| Operation | Tables |
+|---|---|
+| `read` | after `FROM` and `JOIN`, also in subqueries, WITH parts, the `SELECT` of an `INSERT`, the `FROM` of an `UPDATE` and the `USING` of a `DELETE` |
+| `write` | `INSERT INTO`, `UPDATE`, `MERGE INTO`, `REPLACE INTO`; an `INSERT` with `ON CONFLICT DO UPDATE` is one write |
+| `delete` | `DELETE FROM`, `TRUNCATE` |
+
+- **One record for each table and operation of a statement**, on the line of the name.
+- **Parts of a statement count too:** `query += " JOIN orders o ON o.id = i.order_id"`. The names of WITH parts are no tables, also when they are defined in another text of the same function.
+- **A name in a variable is looked up:** a constant of any file, an attribute, each item of a loop, what callers in the same file hand to a function. A name that only the running program knows
+  leaves the record open: `open` is `computed`.
+- **Python** (`sql`): strings beside each other, f-strings, `+`, `%`, `.format()`, `" ".join([...])`, `sql.SQL(...)` with `sql.Identifier(...)`. Docstrings are not read.
+- **TypeScript** (`sql`): strings, templates, tagged templates (``sql`...` ``), `+`, `[...].join(" ")`; loops are `for (const table of tables)` and `tables.map((table) => ...)`.
+- **Left out:** statements that make or change tables (`CREATE TABLE ... AS SELECT` too), functions that give rows (`unnest(...)`), the body of a function
+  (that of a `DO $$` is read: it runs at once), and queries that an ORM or a query builder makes. A record has no entity: which model stands for a table is not looked up.
+
+## The TypeScript adapter
+
+`typescript` (S28), in `src/coderag/adapters/typescript/`, reads TypeScript, JavaScript, TSX and JSX with eight extractors. How well it finds things is in
+[eval/README.md](../eval/README.md#the-universal-linker-calls-whole-paths-sql-and-links-sprint-30).
+
+| Extractor | Concept | What it reads |
+|---|---|---|
+| `react` | UiUnit | components and hooks |
+| `react-router`, `next` | UiRoute | routes written as elements, objects or files; `next` also gives the `rewrites` of `next.config` as Proxy |
+| `vite` | Proxy | `server.proxy` of `vite.config` |
+| `fetch`, `axios`, `http-client` | ApiCall | requests, also through functions, hooks and classes of the project; `http-client` is every other client |
+| `sql` | DataAccess | [SQL as text](#sql-as-text) |
+
+**How a call gets its address.** Reading a file turns its expressions into small records: what a name holds, what a function returns, what is called with what. Linking follows them
+through the project. Nothing is run.
+
+| Followed | |
+|---|---|
+| Functions | wrappers on up to 8 levels, hooks, factories, objects of functions, classes with what their constructor gets, a component that is told a path by a property |
+| Values | constants of any file, templates, `+=`, what a variable held before it is given a value again, `env.API \|\| "/api"` |
+| Conditions | each way they can turn out, at most 12; in a browser `typeof window` and the like are known |
+| Clients | `fetch`, also one that is handed in as `fetcher: typeof fetch`; axios with its instances and `defaults`, `openapi-fetch`, `XMLHttpRequest`, ky, jQuery; `api.get("/users")` also where the code does not show what `api` is |
+| Placeholders | `build("/users/:id", { id })` and `api.GET("/users/{id}")` ask for `/users/{id}` |
+| Packages | those of a workspace, and those of the repository that a `package.json` names as a dependency |
+| Fields with a written type | `this.repo.save()` leads to the class, through an interface or an abstract class to all classes that implement it. Those of tests count for tests only |
+
+- **What is not known stays open.** The first value of a state (`const [id, setId] = useState("")`) says nothing of the later ones, and `id ?? ""` is the id. Only an address or the default of a
+  setting stands in for something unknown.
+- **A wrapper has no path:** the call in it is `open` with the reason `parameter`, and each call of the wrapper is a record of its own.
+- **A function out of a React context** leads to what the Provider gives: `createContext`, `<X.Provider value={...}>` (or `<X value={...}>`), `useContext(X)` or `use(X)`, in any file and through hooks around them, of React or Preact.
+  A function that is written inside the component of the Provider has no symbol of its own, so the call leads to that component. With several Providers all are `candidates` (`through` is `provider`), also when what one of them gives is not
+  known. Providers of tests and mocks are none for other code; without a Provider the value of `createContext(...)` counts. Only names are tied this way: the calls to an API are read as if the rule did not exist, so the base address of a client that comes out of a context stays unknown.
+  Not followed: a context that a function makes, `Consumer`, `contextType`, and contexts of other libraries.
+- **Not followed:** functions that ask and are handed in as a property or a parameter (`onSave`; ``(ask, id) => ask(`/users/${id}`)``), RTK Query,
+  `EventSource` and `WebSocket`, addresses that a library puts together. A variable has the value it is given last, wherever it is used.
+- **Not read:** files the scan leaves out, so the calls of a generated client (`sdk.gen.ts`) are missing.
 
 ## The C# adapter
 
@@ -480,9 +607,10 @@ Where it strains:
 | Several project units in a repository | S28 |
 | ApiCall, Mount, UiUnit and UiRoute; tables for them in the graph; `held_in` | S28 |
 | DataAccess; Binding with `provide`, `key` and `lifetime` | S29 |
-| `request_type` and `response_type`; following prefixes; ties between units | S28 to S31 |
+| Proxy; `candidates` of an ApiCall; endpoints derived from a route and its prefixes | S30 |
+| `request_type` and `response_type` | not yet |
 
-The graph has schema version 4. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
+The graph has schema version 5. Version 2 added the table of readers: endpoints fill `routes` and FastAPI's
 bindings fill `depends`. Version 3 added:
 
 | Table | |
@@ -497,10 +625,17 @@ Version 4 added what a back end says:
 | Table | |
 |---|---|
 | `call_candidates` | what can run behind a call, in order, with `through` |
-| `endpoints` | endpoints with candidates, prefix, handler and `open`; those of ASP.NET are in `routes` too |
+| `endpoints` | endpoints with candidates, prefix, handler and `open`; those of ASP.NET are in `routes` too, and since S30 the whole paths of FastAPI are here, its routes as they are written in `routes` |
 | `bindings`, `data_access` | the registrations of a container and the uses of a store |
 | `fact_candidates` | the symbols a fact can mean when there are several |
 
-The tables of version 3 are empty for a repository without TypeScript, JavaScript or C#, those of version 4 for one without C#; FastAPI's
-endpoints and dependencies stay in `routes` and `depends`. A graph of version 1, 2 or 3 can still be read:
-one of version 1 is built again with the next index run, a later one when a file or its reader has changed.
+Version 5 added what answers the calls to an API ([the linker](#from-a-call-to-its-endpoint)):
+
+| Table | |
+|---|---|
+| `proxies`, `api_call_candidates` | the proxies of a front end; the other addresses a call can ask for |
+| `api_links` | one row for every final call: `matched`, `ambiguous` or `unmatched`, with the reason, and what brought the two paths together |
+| `api_link_endpoints` | the endpoints of a call, in order |
+
+Python alone fills only `mounts`, `endpoints` and, where it holds SQL, `data_access` of the tables since version 3; the dependencies of FastAPI stay in `depends`. A graph
+of an older version can still be read, with less in it. The next index run builds it again, because the version of the linker is not in it.

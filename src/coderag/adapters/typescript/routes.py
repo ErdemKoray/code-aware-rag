@@ -28,6 +28,7 @@ from coderag.adapters.records import (
 )
 from coderag.adapters.typescript.expressions import From, Text
 from coderag.adapters.typescript.link import ScriptLinker
+from coderag.adapters.typescript.proxies import lines_of, next_rules, proxies
 from coderag.adapters.typescript.syntax import FUNCTIONS, ScriptFile, bare, key_of
 from coderag.parsing.python import line_range
 
@@ -234,16 +235,17 @@ def next_path(path: str) -> str | None:
 
 class NextExtractor:
     """The name of a file is a route only in a project that uses Next.js, which its `package.json`
-    says: so these facts are made when the project is linked."""
+    says: so these facts are made when the project is linked. Those of its `rewrites` too."""
 
     name = "next"
-    version = 1
-    capabilities = frozenset({Concept.UI_ROUTE})
+    version = 2  # 2: the `rewrites` of `next.config` (S30)
+    capabilities = frozenset({Concept.UI_ROUTE, Concept.PROXY})
 
     def extract(self, file: ScriptFile) -> Extraction:
-        return Extraction()
+        return Extraction(notes=lines_of(file, self.name))
 
     def link(self, linker: ScriptLinker) -> Iterable[Fact]:
+        yield from proxies(linker, self.name, next_rules)
         for path, notes in linker.evaluator.notes.items():
             address = next_path(path)
             shown = notes.exports.get("default")

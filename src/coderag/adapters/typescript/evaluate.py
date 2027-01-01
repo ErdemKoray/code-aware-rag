@@ -7,7 +7,9 @@ nobody gave. What it does not know becomes a `Var` with the name it has in the c
 
 A condition it cannot decide is not guessed: `each_way` runs an evaluation once for every way the
 conditions can turn out. The same condition turns out the same way within one run, so
-`url = id ? A : B; method = id ? "PUT" : "POST"` has two outcomes, not four.
+`url = id ? A : B; method = id ? "PUT" : "POST"` has two outcomes, not four. The first outcome is
+the one that is written first, except where the code asks whether it runs in a browser
+(`typeof window`): there it does.
 """
 
 import re
@@ -24,6 +26,7 @@ from coderag.adapters.typescript.expressions import (
     ClassNote,
     Either,
     Expr,
+    First,
     Flag,
     From,
     Function,
@@ -42,6 +45,7 @@ from coderag.adapters.typescript.expressions import (
     ScriptNotes,
     Text,
     Within,
+    dotted,
 )
 from coderag.adapters.typescript.modules import Modules
 
@@ -57,6 +61,31 @@ Place = tuple[str, int]  # a function: (path, its scope)
 
 
 @dataclass(frozen=True, slots=True)
+class OfType:
+    """What a type says of something unknown: it is a `Repository`, or the `save` of one."""
+
+    path: str  # of the file the type is written in
+    type: str
+    member: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Shared:
+    """A context of React, by the name it is made under at the top of a file. What a component
+    reads out of it is not followed here: who provides it, the linker knows."""
+
+    path: str = ""  # both empty until the name is known
+    name: str = ""
+    provides: bool = False  # its `Provider`, and not the context itself
+    read: tuple[str, ...] | None = None  # by `useContext`: all of it (), or `login` of it
+
+    def member(self, name: str) -> "Shared | None":
+        if self.read is not None:
+            return replace(self, read=(*self.read, name))
+        return replace(self, provides=True) if name == "Provider" and not self.provides else None
+
+
+@dataclass(frozen=True, slots=True)
 class Var:
     """Something unknown. `why` is one of the words of `Ref.resolution`, or "environment"."""
 
@@ -64,6 +93,8 @@ class Var:
     why: str = "variable"
     given_to: Place | None = None  # the function that gets it as a parameter
     package: str | None = None  # where it comes from, when that is another package
+    of_type: OfType | None = None
+    shared: Shared | None = None  # a context of React, or what is read out of one
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +182,7 @@ class Cls:
 class Instance:
     of: Cls
     arguments: tuple["Value", ...] | None = None  # None: made elsewhere
+    by_type: bool = False  # only its type is known: it can be one of a class below that
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,9 +204,10 @@ class Global:
 
 @dataclass(frozen=True, slots=True)
 class Client:
-    """axios, or an instance of it."""
+    """axios or an instance of it, or a client of `openapi-fetch`."""
 
     base: "Value | None" = None
+    package: str = "axios"
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,18 +238,30 @@ NULL = Null()
 # The name of a parameter that is an address itself, not a part of one.
 SAYS_PATH = re.compile(r"(?i)(?:path|pathname|url|uri|endpoint|route|resource|href)$")
 
+SPREAD = "..."  # before the name of what an object may have from one that is spread into it
+
 VERBS = frozenset({"get", "delete", "head", "options", "post", "put", "patch"})
 _CLIENT_METHODS = VERBS | {"request", "postForm", "putForm", "patchForm", "create", "getUri"}
+OPENAPI = "openapi-fetch"  # client.GET("/users/{id}", { params }), by the description of an API
+_METHODS = {
+    "axios": _CLIENT_METHODS,
+    OPENAPI: frozenset({verb.upper() for verb in VERBS} | {"TRACE", "request"}),
+}
 _WINDOW = frozenset({"window", "globalThis", "self", "global"})
+_ONLY_IN_A_BROWSER = frozenset({"typeof window", "typeof document", "typeof navigator"})
 _SAME_TEXT = frozenset(  # methods of a text whose result is as good as the text
     "toString valueOf trim trimEnd trimStart replace replaceAll normalize slice substring".split()
 )
 _HTTP_PATTERN = re.compile(r"/\^\(?(?:\?:)?http")
 _AS_TEXT = frozenset({"encodeURIComponent", "encodeURI", "decodeURIComponent", "String"})
 _GIVES_FIRST = frozenset(  # what these make of a function or an object is that function or object
-    "useCallback memo forwardRef observer cache useRef useState Object.freeze withRouter".split()
+    # `await (await client()).get()`: the grammar takes this `await` for the name of a function
+    "useCallback memo forwardRef observer cache useRef useState Object.freeze withRouter "
+    "await".split()
 )
 _GIVES_RESULT = frozenset({"useMemo", "lazy", "dynamic"})  # and what these make, what it returns
+_REACT = frozenset({"react", "preact", "preact/compat", "preact/hooks"})
+_READS_CONTEXT = frozenset({"useContext", "use"})
 GLOBALS = frozenset(
     "fetch console window document globalThis self global process navigator location history "
     "localStorage sessionStorage setTimeout clearTimeout setInterval clearInterval queueMicrotask "
@@ -232,6 +277,50 @@ GLOBALS = frozenset(
 )
 
 
+def _begins_part(made: Sequence[str | Var | Edge]) -> bool:
+    """Whether a part of a path is still to come: nobody means `/users/${id}` without the id."""
+    return bool(made) and isinstance(made[-1], str) and made[-1].endswith("/")
+
+
+def _by_name(made: Value, path: str, name: str) -> Value:
+    """A context of React is known by the name it gets where it is made."""
+    if isinstance(made, Var) and made.shared == Shared():
+        return replace(made, shared=Shared(path, name))
+    return made
+
+
+def _is_state(expr: Expr) -> bool:
+    """`useState(...)`, `React.useState(...)`"""
+    if not isinstance(expr, Call):
+        return False
+    function = expr.function
+    return isinstance(function, Name | Member) and function.name == "useState"
+
+
+def _says_where(value: Value) -> bool:
+    """Whether a text is an address, or a path: `https://...`, `/api`, `localhost:8000`."""
+    first = value.parts[0] if isinstance(value, Str) and value.parts else None
+    return isinstance(first, str) and re.search(r"[/:.]", first) is not None
+
+
+def _stands_in(other: Value, unknown: Value) -> bool:
+    """Whether `other` can be taken for what is not known, in `unknown ?? other`. An address can,
+    and so can the default of a setting. But `id ?? ""` is an id: the text says nothing of it."""
+    if not isinstance(other, Str) or _says_where(other):
+        return True
+    first = unknown.parts[0] if isinstance(unknown, Str) and unknown.parts else unknown
+    if isinstance(first, Var) and first.why == "environment":
+        return True
+    # `options.method ?? "GET"`: the object need not have one. A method that is handed on is there.
+    may_be_missing = isinstance(first, Global) or (isinstance(first, Var) and not first.given_to)
+    return (
+        may_be_missing
+        and isinstance(first, Var | Global)
+        and "." in first.name
+        and (other.literal or "").lower() in VERBS
+    )
+
+
 class Evaluator:
     def __init__(self, notes: Mapping[str, ScriptNotes], modules: Modules) -> None:
         self.notes = notes
@@ -241,7 +330,9 @@ class Evaluator:
         self._axios_base: tuple[Value | None] | None = None
         self._depth = self._steps = 0
         self._given: Mapping[object, bool] = {}
-        self._asked: list[object] = []
+        self._asked: dict[object, bool] = {}  # open conditions -> how they turn out first
+        self._decided = 0  # how often an open condition was looked at
+        self._in_browser = False  # while a condition is asked how it turns out there
 
     # --- running ---------------------------------------------------------------------------------
 
@@ -252,22 +343,34 @@ class Evaluator:
         results = []
         while waiting and len(results) < MAX_WAYS:
             given = waiting.pop(0)
-            self._given, self._asked, self._depth, self._steps = given, [], 0, 0
+            self._given, self._asked, self._depth, self._steps = given, {}, 0, 0
             self.seen = set()
             results.append(run())
-            for position, test in enumerate(self._asked):
-                before = dict.fromkeys(self._asked[:position], True)
-                waiting.append({**given, **before, test: False})
+            before: dict[object, bool] = {}
+            for test, first in self._asked.items():
+                waiting.append({**given, **before, test: not first})
+                before[test] = first
         self._given, self._asked, self._depth, self._steps, self.seen = state
         return results
 
     def _decide(self, test: Expr, context: Context) -> bool:
+        if self._in_browser:
+            return True
+        self._decided += 1
         key = (context.path, context.scope, test)
         if key in self._given:
             return self._given[key]
         if key not in self._asked:
-            self._asked.append(key)
-        return True
+            self._asked[key] = self._first(test, context)
+        return self._asked[key]
+
+    def _first(self, test: Expr, context: Context) -> bool:
+        """How a condition turns out in a browser; true when that says nothing."""
+        self._in_browser = True
+        try:
+            return self.truth(test, context) is not False
+        finally:
+            self._in_browser = False
 
     @contextmanager
     def _deeper(self):
@@ -305,16 +408,19 @@ class Evaluator:
 
     def _of_module(self, name: str, path: str) -> Value:
         """A name at the top of a file: the same wherever it is used, so it is kept."""
+        written = self.notes[path].scopes[0].values[name]
+        if self._in_browser:  # what is kept was found without knowing that
+            return _by_name(self.value(written, Context(path)), path, name)
         key = (path, name)
         if key not in self._known:
-            asked, seen = len(self._asked), self.seen
+            decided, seen = self._decided, self.seen
             self.seen = set()
             depth, steps = self._depth, self._steps
-            made = self.value(self.notes[path].scopes[0].values[name], Context(path))
+            made = _by_name(self.value(written, Context(path)), path, name)
             whole = depth < _MAX_DEPTH // 2 and self._steps < _MAX_STEPS
             found = frozenset(self.seen)
             self.seen = seen | found
-            if len(self._asked) > asked or not whole or self._given:
+            if self._decided > decided or not whole or self._given:
                 return made
             self._steps = steps
             self._known[key] = (made, found)
@@ -344,7 +450,7 @@ class Evaluator:
             if isinstance(value, Name) and name == "default":
                 made = self.name(value.name, Context(path))
             else:
-                made = self.value(value, Context(path))
+                made = _by_name(self.value(value, Context(path)), path, name)
             return made
         for module in notes.stars if name != "default" else ():
             target = self.modules.of(path, module).path
@@ -424,6 +530,12 @@ class Evaluator:
                 return Cls(context.path, index, context.frame)
             case Within(scope, of):
                 return self.value(of, Context(context.path, scope))
+            case First(of, name):
+                first = self.value(of, context)
+                changes = isinstance(first, Str | Bool | Null) and not _says_where(first)
+                return Var(name, "other") if changes else first
+            case Item(of, Text("0"), state) if _is_state(of):
+                return self._state(of, state, context)
             case Item(of, index):
                 return self._item(self.value(of, context), self.value(index, context))
             case Flag(value):
@@ -434,6 +546,8 @@ class Evaluator:
                 holds = self.truth(expr, context)
                 return Var("condition", "other") if holds is None else Bool(holds)
             case Other(text):
+                if self._in_browser and text in _ONLY_IN_A_BROWSER:
+                    return Str(("object",))
                 return Var(text, "environment" if text.startswith("import.meta") else "other")
 
     def _parameter(self, expr: Param, context: Context) -> Value:
@@ -463,7 +577,7 @@ class Evaluator:
                     made.append(Edge())
             elif isinstance(value, Var):
                 made.append(value)
-            elif not isinstance(value, Null | Bool):
+            elif not isinstance(value, Null | Bool) or _begins_part(made):
                 made.append(Var(_shown(part), "other"))
         return _text(made)
 
@@ -478,9 +592,25 @@ class Evaluator:
             right = self.value(expr.right, context)
             if isinstance(left, Str) and not left.parts:
                 return left  # "" ?? x
+            if isinstance(left, Var) and left.given_to and isinstance(right, Str | Bool):
+                # A parameter with a default: whoever calls the function can say something else.
+                # One that another function hands on (`{ method }`) is there, only not known.
+                if self._is_own(left.given_to, context) or _says_where(right):
+                    return right if self._decide(expr, context) else left
             if not isinstance(right, Var | Null):
-                return right
+                return right if _stands_in(right, left) else left
+        if isinstance(left, Global):  # `window.config.API || "/api"`: a text, so no function
+            right = self.value(expr.right, context)
+            return right if isinstance(right, Str) and _stands_in(right, left) else left
         return left
+
+    def _is_own(self, place: Place, context: Context) -> bool:
+        """Whether code stands in the function that has this parameter."""
+        path, function = place
+        scope: int | None = context.scope if path == context.path else None
+        while scope is not None and scope != function:
+            scope = self.notes[path].scopes[scope].parent
+        return scope is not None
 
     def truth(self, test: Expr, context: Context) -> bool | None:
         match test:
@@ -503,7 +633,13 @@ class Evaluator:
                 if operator == "&&":
                     return False if False in (one, other) else (True if one and other else None)
                 return True if True in (one, other) else (False if one is other is False else None)
-        return self._holds(self.value(test, context))
+        value = self.value(test, context)
+        if self._in_browser:
+            if isinstance(value, Global) and value.name in ("window", "document", "navigator"):
+                return True
+            if isinstance(value, Var) and value.name.endswith("env.SSR"):
+                return False
+        return self._holds(value)
 
     @staticmethod
     def _holds(value: Value) -> bool | None:
@@ -531,27 +667,36 @@ class Evaluator:
             if key is None:
                 spread = self.value(written, value.context)
                 if isinstance(spread, Obj):
-                    found = self._entry(spread, name)
+                    with self._deeper() as may:  # an object can lead back to itself
+                        found = self._entry(spread, name) if may else Var(name, "other")
                     if not isinstance(found, Null):
                         return found
                 elif isinstance(spread, Var) and open_ is None:
-                    open_ = replace(spread, name=f"{spread.name}.{name}")
+                    shared = spread.shared.member(name) if spread.shared else None
+                    open_ = replace(spread, name=f"{SPREAD}{spread.name}.{name}", shared=shared)
         return open_ if open_ is not None else NULL
 
     def member(self, of: Value, name: str) -> Value:  # noqa: PLR0911
         match of:
+            case Null() | Obj() if name == "current":  # useRef(null): something sets it later
+                found = self._entry(of, name) if isinstance(of, Obj) else NULL
+                return Var(name, "other") if isinstance(found, Null) else found
             case Obj():
                 return self._entry(of, name)
             case Module(path):
                 found = self.exported(path, name)
                 return found if found is not None else Var(name, "import")
-            case Client():
-                if name in _CLIENT_METHODS:
+            case Client(_, package):
+                if name in _METHODS[package]:
                     return Verb(of, name)
                 return of if name in ("default", "axios") else Var(name, "instance")
             case Instance(cls):
                 found = self._in_class(cls, name, of)
-                return found if found is not None else Var(f"this.{name}", "self")
+                if found is not None:
+                    return found
+                known = (self.class_note(cls).symbol or "").partition("::")[2]
+                promised = OfType(cls.path, known, name) if of.by_type and known else None
+                return Var(f"this.{name}", "self", of_type=promised)
             case Cls():
                 found = self._in_class(of, name, of)
                 return found if found is not None else Var(name, "self")
@@ -566,9 +711,14 @@ class Evaluator:
             case Var():
                 package = of.package
                 why = of.why if of.why in ("environment", "local", "import") else "instance"
-                return Var(f"{of.name}.{name}", why, of.given_to, package)
+                typed = of.of_type if of.of_type and of.of_type.member is None else None
+                asked = replace(typed, member=name) if typed is not None else None
+                shared = of.shared.member(name) if of.shared else None
+                return Var(f"{of.name}.{name}", why, of.given_to, package, asked, shared)
             case Fn() if name in ("bind", "call", "apply"):
                 return of
+            case Null():
+                return NULL  # options?.method
             case Str() if name in ("href", "pathname"):
                 return of
         return Var(name, "instance")
@@ -576,26 +726,55 @@ class Evaluator:
     def _in_class(self, cls: Cls, name: str, this: Value, depth: int = 0) -> Value | None:
         note = self.class_note(cls)
         around = Context(cls.path, note.scope, cls.frame)
-        if name in note.members:
-            written = note.members[name]
-            if isinstance(written, Function):
-                return Fn(cls.path, written.scope, cls.frame, this)
-            made = Frame((cls.path, -1 - cls.index), (), this, cls.frame)
-            value = self.value(written, replace(around, frame=made))
-            return replace(value, this=this) if isinstance(value, Fn) else value
-        if name in note.assigned and note.constructor is not None:
+        value: Value | None = None
+        written = note.members.get(name)
+        if isinstance(written, Function):
+            return Fn(cls.path, written.scope, cls.frame, this)
+        if name in note.assigned and note.constructor is not None:  # it runs after the fields
             frame = cls.frame
             if isinstance(this, Instance) and this.arguments is not None:
                 frame = Frame((cls.path, note.constructor), this.arguments, this, cls.frame)
-            return self.value(note.assigned[name], Context(cls.path, note.constructor, frame))
+            value = self.value(note.assigned[name], Context(cls.path, note.constructor, frame))
+        elif written is not None:
+            made = Frame((cls.path, -1 - cls.index), (), this, cls.frame)
+            value = self.value(written, replace(around, frame=made))
+            value = replace(value, this=this) if isinstance(value, Fn) else value
+        if name in note.types and (value is None or isinstance(value, Var | Null)):
+            unknown = value if isinstance(value, Var) else Var(f"this.{name}", "self")
+            return self._typed(unknown, note.types[name], around)
+        if value is not None:
+            return value
         if note.base is not None and depth < 8:
             base = self.value(note.base, around)
             if isinstance(base, Cls):
                 return self._in_class(base, name, this, depth + 1)
         return None
 
+    def _typed(self, unknown: Var, written: str, context: Context) -> Value:
+        """What the type of a value says of it: an instance, when that is a class of the project."""
+        if unknown.of_type is not None:
+            return unknown
+        of = self.value(dotted(written), context)
+        if isinstance(of, Cls):
+            return Instance(of, by_type=True)
+        if of == Global("fetch"):  # `typeof fetch`
+            return of
+        package = of.package if isinstance(of, External) else unknown.package
+        return replace(unknown, package=package, of_type=OfType(context.path, written))
+
     def class_note(self, cls: Cls) -> ClassNote:
         return self.notes[cls.path].classes[cls.index]
+
+    def _state(self, of: Expr, name: str | None, context: Context) -> Value:
+        """What `const [x, setX] = useState(first)` holds: not `first` for long, when something can
+        set it. Only an address of the server, or something that sends requests, is taken for it."""
+        first = self.value(of, context)
+        if isinstance(first, Fn):  # useState(() => new Api())
+            first = self.result(first, (), context)
+        if name is None or _says_where(first):
+            return first
+        changes = isinstance(first, Str | Bool | Null | Obj | Arr)
+        return Var(name, "other") if changes else first
 
     def _item(self, of: Value, index: Value) -> Value:
         key = index.literal if isinstance(index, Str) else None
@@ -606,13 +785,16 @@ class Evaluator:
                 return NULL
             if not key.isdigit():
                 return self.member(of, key)
-            if isinstance(of, Obj | Str | Bool) and key == "0":  # const [x] = useState("...")
-                return of
         if isinstance(of, Client):  # api[method]("/users")
             return Verb(of, "")
-        if isinstance(of, Var):
-            return replace(of, name=f"{of.name}[]")
+        if isinstance(of, Var):  # `const [state, dispatch] = useContext(Store)`
+            shared = of.shared.member(key) if of.shared and key else None
+            return replace(of, name=f"{of.name}[]", shared=shared)
         return Var("item", "other")
+
+    def part(self, of: Value, name: str) -> Value:
+        """`login` of an object, `1` of a list."""
+        return self._item(of, Str((name,)))
 
     # --- calls -----------------------------------------------------------------------------------
 
@@ -643,13 +825,9 @@ class Evaluator:
             case Fn():
                 return self.returned(called, self.given(arguments, context))
             case Verb(client, "create"):
-                config = self.value(first, context)
-                base = self.member(config, "baseURL") if isinstance(config, Obj) else NULL
-                if isinstance(base, Null):
-                    base = client.base if client.base is not None else NULL
-                if isinstance(config, Var):
-                    base = Var(f"{config.name}.baseURL", config.why, config.given_to)
-                return Client(None if isinstance(base, Null) else base)
+                return Client(self._base(self.value(first, context), "baseURL", client.base))
+            case External("openapi-fetch", ""):
+                return Client(self._base(self.value(first, context), "baseUrl", None), OPENAPI)
             case Verb() | Client():
                 return Var("response", "chained")
             case External() | Global():
@@ -666,10 +844,35 @@ class Evaluator:
                         return value if value.says_something else Str((Var(_shown(first)),))
                     shown = value.name if isinstance(value, Var) else _shown(first)
                     return Str((Var(shown),))
-                return Var(f"{last}()", "chained", None, package or None)
+                if name == "caches.open":
+                    return Var("cache", "chained")
+                shared = self._context(last, first, context) if package in _REACT else None
+                return Var(f"{last}()", "chained", None, package or None, shared=shared)
             case Var():
                 return Var(f"{called.name}()", "chained", None, called.package)
         return Var("call", "chained")
+
+    def _context(self, function: str, given: Expr, context: Context) -> Shared | None:
+        """What `createContext()` makes, and what `useContext(X)` reads."""
+        if function == "createContext":
+            return Shared()
+        if function not in _READS_CONTEXT:
+            return None
+        state = (self.seen, self._asked, self._decided)  # only its name matters: nothing is taken
+        self.seen, self._asked = set(), dict(self._asked)
+        of = self.value(given, context)
+        self.seen, self._asked, self._decided = state
+        shared = of.shared if isinstance(of, Var) else None
+        if shared is None or not shared.path or shared.provides or shared.read is not None:
+            return None
+        return replace(shared, read=())
+
+    def _base(self, config: Value, key: str, other: Value | None) -> Value | None:
+        """The address the options of a client say."""
+        if isinstance(config, Var):
+            return Var(f"{config.name}.{key}", config.why, config.given_to)
+        base = self.member(config, key) if isinstance(config, Obj) else NULL
+        return other if isinstance(base, Null) else base
 
     def returned(self, function: Fn, arguments: tuple[Value, ...]) -> Value:
         """What a function of the project returns for these arguments."""

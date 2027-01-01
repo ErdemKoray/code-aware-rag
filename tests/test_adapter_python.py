@@ -74,7 +74,7 @@ OpenDep = Annotated[Session, Depends(nowhere)]
 
 STEPS = "\n".join(f"    total = total + len(str(limit * {n}))" for n in range(20))
 MAIN = f"""\
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, FastAPI
 
 from .deps import OpenDep, SessionDep, get_session
 
@@ -99,6 +99,14 @@ try:
 except ImportError:
 
     def dumps(value): ...
+
+
+app = FastAPI()
+app.include_router(router, prefix="/api")
+
+
+def count_items(session):
+    return session.execute("SELECT count(*) FROM items")
 """
 
 

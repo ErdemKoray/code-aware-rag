@@ -44,7 +44,7 @@ def rows(path, sql):
     ],
 )
 def test_a_new_version_is_said_and_the_next_run_reads_again(embedder, monkeypatch, part, said):
-    monkeypatch.setattr(part, "version", 2)
+    monkeypatch.setattr(part, "version", part.version + 1)
     calls = embedder.stats.calls
 
     for command in (["search", QUESTION], ["context", QUESTION], ["ask", QUESTION]):
@@ -68,7 +68,10 @@ def test_a_new_version_is_said_and_the_next_run_reads_again(embedder, monkeypatc
 def test_the_versions_are_kept_with_every_file(embedder):
     settings = open_repo(Settings(_env_file=None))
     python = reader_of(PythonAdapter(), settings.max_chunk_bytes)
-    assert "fastapi=1" in python.version and "tree-sitter-python=" in python.version
+    assert (
+        f"fastapi={FastApiExtractor.version}" in python.version
+        and "tree-sitter-python=" in python.version
+    )
 
     kept = rows(settings.manifest_path, "SELECT path, reader, version FROM readers")
     in_graph = rows(
@@ -109,7 +112,7 @@ def test_the_api_says_it_too(embedder, monkeypatch):
     from coderag.api.app import create_app
     from coderag.service.engine import Engine
 
-    monkeypatch.setattr(PythonAdapter, "version", 2)
+    monkeypatch.setattr(PythonAdapter, "version", PythonAdapter.version + 1)
     with TestClient(
         create_app(
             Engine(Settings(_env_file=None), lambda _: embedder, lambda _s, _m: FakeGenerator())

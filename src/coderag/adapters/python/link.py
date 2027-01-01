@@ -11,7 +11,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from coderag.adapters.contract import Extractor, FileReading, Links, Project
-from coderag.adapters.python.modules import ModuleMap
+from coderag.adapters.python.evaluate import Evaluator
+from coderag.adapters.python.expressions import FileValues, Scope, Site
+from coderag.adapters.python.modules import ModuleMap, from_their_roots
 from coderag.adapters.python.resolve import Resolver, Target
 from coderag.adapters.records import (
     MODULE,
@@ -39,6 +41,7 @@ class PythonNotes:
     # The id of a function that owns a fact -> the names it declares: its parameters, the functions
     # and classes defined in it (which are no symbols) and the names it assigns.
     local: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    scopes: tuple[Scope, ...] = ()  # what its names are set to
 
 
 class PythonLinker:
@@ -59,7 +62,8 @@ class PythonLinker:
                 by_name.setdefault(symbol.qualname, []).append(symbol)
                 self._by_id[symbol.id] = symbol
         self.modules = ModuleMap(reading.path for reading in self.readings)
-        rows = [row for reading in self.readings for row in reading.imports]
+        written = (row for reading in self.readings for row in reading.imports)
+        rows = from_their_roots(self.modules, written)
         self.imports = tuple(replace(row, target_path=self._file_of(row)) for row in rows)
         self.resolver = Resolver(self.modules, self._symbols, self.imports)
         self.bases = tuple(self._link_bases())  # before anything that looks up a member
@@ -71,6 +75,28 @@ class PythonLinker:
 
     def symbol(self, symbol_id: str) -> Symbol:
         return self._by_id[symbol_id]
+
+    def symbol_at(self, path: str, line: int, end_line: int) -> Symbol:
+        """The innermost definition that holds some lines, else the file."""
+        found = self._symbols[path][MODULE][0]
+        for symbols in self._symbols[path].values():
+            for symbol in symbols:
+                if symbol.start_line <= line <= end_line <= symbol.end_line and (
+                    found.qualname == MODULE
+                    or symbol.end_line - symbol.start_line < found.end_line - found.start_line
+                ):
+                    found = symbol
+        return found
+
+    def evaluator(self, sites: Mapping[str, tuple[Site, ...]]) -> Evaluator:
+        """What the expressions of the project are worth. `sites` are the calls an extractor kept,
+        by file: only through them it is known what a function is given."""
+        files = {
+            path: FileValues(note.scopes, sites.get(path, ()))
+            for path, note in self._notes.items()
+            if note.scopes
+        }
+        return Evaluator(files, self.modules, self.imports)
 
     def resolve(self, path: str, scope: str | None, name: str) -> Ref:
         return self.resolver.resolve(path, scope, name).ref(name)

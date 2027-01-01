@@ -460,9 +460,11 @@ class ChunkStore:
         limit: int = 10,
         kinds: Sequence[str] = (),
         include_tests: bool = True,
+        paths: Sequence[str] = (),
     ) -> list[Hit]:
-        """The chunks nearest to a vector, best first; optionally only some kinds, no tests."""
-        return self._query(list(vector), VECTOR_NAME, limit, kinds, include_tests)
+        """The chunks nearest to a vector, best first; optionally only some kinds, no tests, or
+        only those of some files."""
+        return self._query(list(vector), VECTOR_NAME, limit, kinds, include_tests, paths)
 
     def search_sparse(
         self,
@@ -470,12 +472,13 @@ class ChunkStore:
         limit: int = 10,
         kinds: Sequence[str] = (),
         include_tests: bool = True,
+        paths: Sequence[str] = (),
     ) -> list[Hit]:
         """The chunks whose words fit a query best (BM25), best first; no embedding is made."""
         vector = self.encoder.query(query)
         if not len(vector):
             return []
-        return self._query(_qdrant_sparse(vector), SPARSE_NAME, limit, kinds, include_tests)
+        return self._query(_qdrant_sparse(vector), SPARSE_NAME, limit, kinds, include_tests, paths)
 
     def _query(
         self,
@@ -484,8 +487,12 @@ class ChunkStore:
         limit: int,
         kinds: Sequence[str],
         include_tests: bool,
+        paths: Sequence[str] = (),
     ) -> list[Hit]:
         must: list[models.Condition] = []
+        if paths:
+            files = models.MatchAny(any=list(paths))
+            must.append(models.FieldCondition(key="file_path", match=files))
         if kinds:
             must.append(models.FieldCondition(key="kind", match=models.MatchAny(any=list(kinds))))
         if not include_tests:

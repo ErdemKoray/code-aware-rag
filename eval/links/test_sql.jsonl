@@ -1,0 +1,466 @@
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 72, "quote": "select enabled from collection_schedule", "kind": "sql", "operation": "read", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 205, "quote": "select 1 from observations o", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 205, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 210, "quote": "from keywords k", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 222, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 222, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 224, "quote": "from keywords k", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 225, "quote": "join categories cat", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 251, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 251, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/collector_api.py", "line": 253, "quote": "from products p", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 125, "quote": "SELECT status FROM shop_funds_snapshots", "kind": "sql", "operation": "read", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 143, "quote": "INSERT INTO shop_funds_snapshots(", "kind": "sql", "operation": "write", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 207, "quote": "INSERT INTO shop_withdrawals(", "kind": "sql", "operation": "write", "table": "shop_withdrawals"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 258, "quote": "SELECT DISTINCT day FROM shop_funds_snapshots", "kind": "sql", "operation": "read", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 267, "quote": "FROM shop_registry ORDER BY idx ASC", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 281, "quote": "shop_name FROM shop_funds_snapshots", "kind": "sql", "operation": "read", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 303, "quote": "SELECT * FROM shop_funds_snapshots", "kind": "sql", "operation": "read", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 317, "quote": "FROM shop_withdrawals", "kind": "sql", "operation": "read", "table": "shop_withdrawals"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 430, "quote": "status FROM shop_funds_snapshots WHERE day=?", "kind": "sql", "operation": "read", "table": "shop_funds_snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/funds_store.py", "line": 502, "quote": "FROM shop_withdrawals", "kind": "sql", "operation": "read", "table": "shop_withdrawals"}
+{"repo": "shop-pulse", "file": "backend/app/industry_collection.py", "line": 158, "quote": "from jobs group by task", "kind": "sql", "operation": "read", "table": "jobs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_collection.py", "line": 264, "quote": "update config set data=?", "kind": "sql", "operation": "write", "table": "config"}
+{"repo": "shop-pulse", "file": "backend/app/industry_collection.py", "line": 266, "quote": "insert into audit values", "kind": "sql", "operation": "write", "table": "audit"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 48, "quote": "join categories a on a.id=k.category", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 48, "quote": "select k.* from keywords k", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 51, "quote": "select 1 from runs r where r.keyword=k.id", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 97, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 103, "quote": "select 1 from runs where day=%s", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 106, "quote": "insert into runs(day,platform,status", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 118, "quote": "select 1 from runs where platform='抖音'", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 123, "quote": "select 1 from runs where day=%s", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 126, "quote": "insert into runs(day,platform,status", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 135, "quote": "select 1 from keywords where id=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 141, "quote": "insert into runs(day,platform,keyword", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 153, "quote": "update runs set status='ok'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_daily.py", "line": 173, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 74, "quote": "insert into categories(name)", "kind": "sql", "operation": "write", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 75, "quote": "select id from categories where name=%s", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 82, "quote": "insert into keywords(category,platform", "kind": "sql", "operation": "write", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 89, "quote": "select id from keywords where category=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 115, "quote": "insert into products(category,platform", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 134, "quote": "select * from products where platform=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 144, "quote": "insert into snapshots(source_key", "kind": "sql", "operation": "write", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 165, "quote": "insert into observations(snapshot", "kind": "sql", "operation": "write", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 306, "quote": "select 1 from snapshots where source_key", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 482, "quote": "select id from products where platform=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/industry_db.py", "line": 510, "quote": "insert into runs(day,platform,status", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 29, "quote": "select * from collection_schedule", "kind": "sql", "operation": "read", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 42, "quote": "update daily_work set state='queued'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 47, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 60, "quote": "select 1 from daily_work where day=%s", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 66, "quote": "update daily_work set state='queued'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 72, "quote": "select 1 from daily_work where day=%s", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 79, "quote": "update daily_work set state='gap'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 81, "quote": "select count(*) from daily_work", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 86, "quote": "select distinct on (kind='watch') * from daily_work", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 101, "quote": "select * from products where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 107, "quote": "select * from keywords where id=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 115, "quote": "update daily_work set state='skipped'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 125, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 125, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 140, "quote": "update daily_work set state='ok'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 144, "quote": "insert into runs(day, platform, keyword", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 152, "quote": "update daily_work set state='gap'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 159, "quote": "update daily_work set state='running'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 168, "quote": "insert into runs(day, platform, keyword", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 180, "quote": "update collection_schedule set checked_at=now()", "kind": "sql", "operation": "write", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 222, "quote": "select * from daily_work where id=%s for update", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 238, "quote": "select * from products where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 244, "quote": "select * from keywords where id=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 252, "quote": "update daily_work set state='skipped'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 274, "quote": "update daily_work set state='error'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 279, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 285, "quote": "update daily_work set state=%s", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 290, "quote": "update runs set status=%s", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 293, "quote": "update collection_schedule set finished_at=now()", "kind": "sql", "operation": "write", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 304, "quote": "select * from daily_work where id=%s for update", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 312, "quote": "update daily_work set state=%s", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 317, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/industry_sync.py", "line": 320, "quote": "update collection_schedule set finished_at=now()", "kind": "sql", "operation": "write", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/intel/collection_categories.py", "line": 106, "quote": "SELECT shop, title FROM products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 89, "quote": "insert into config values (1,?)", "kind": "sql", "operation": "write", "table": "config"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 94, "quote": "select data from config where id=1", "kind": "sql", "operation": "read", "table": "config"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 100, "quote": "select task,data from jobs where day=?", "kind": "sql", "operation": "read", "table": "jobs"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 105, "quote": "update jobs set data=? where id=?", "kind": "sql", "operation": "write", "table": "jobs"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 143, "quote": "insert into jobs values (?,?,?,?)", "kind": "sql", "operation": "write", "table": "jobs"}
+{"repo": "shop-pulse", "file": "backend/app/intel/engine.py", "line": 156, "quote": "select data from jobs order by day desc", "kind": "sql", "operation": "read", "table": "jobs"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 162, "quote": "INSERT OR IGNORE INTO provider_limits", "kind": "sql", "operation": "write", "table": "provider_limits"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 186, "quote": "FROM provider_limits WHERE provider=?", "kind": "sql", "operation": "read", "table": "provider_limits"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 194, "quote": "SELECT calls FROM provider_usage", "kind": "sql", "operation": "read", "table": "provider_usage"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 226, "quote": "INSERT INTO provider_usage(day, provider", "kind": "sql", "operation": "write", "table": "provider_usage"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 266, "quote": "revision FROM provider_limits WHERE provider=?", "kind": "sql", "operation": "read", "table": "provider_limits"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 274, "quote": "UPDATE provider_limits", "kind": "sql", "operation": "write", "table": "provider_limits"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 300, "quote": "enabled, revision FROM provider_limits", "kind": "sql", "operation": "read", "table": "provider_limits"}
+{"repo": "shop-pulse", "file": "backend/app/intel/providers.py", "line": 306, "quote": "FROM provider_usage WHERE day=?", "kind": "sql", "operation": "read", "table": "provider_usage"}
+{"repo": "shop-pulse", "file": "backend/app/jd.py", "line": 98, "quote": "select shop from products where platform='京东'", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/jd.py", "line": 209, "quote": "select 1 from runs where keyword=%s", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/jd.py", "line": 215, "quote": "insert into runs(day,platform,status", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 85, "quote": "select 1 from categories where id=%s", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 91, "quote": "select * from \" + table + \" where id=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 91, "quote": "select * from \" + table + \" where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 101, "quote": "insert into categories(name)", "kind": "sql", "operation": "write", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 113, "quote": "insert into keywords(category,platform", "kind": "sql", "operation": "write", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 130, "quote": "update keywords set tier=coalesce", "kind": "sql", "operation": "write", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 205, "quote": "select * from products where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 211, "quote": "update products set shop_id=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 216, "quote": "update products set resolved_id=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 229, "quote": "update products set following=coalesce", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 250, "quote": "update collection_schedule set enabled=%s", "kind": "sql", "operation": "write", "table": "collection_schedule"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 268, "quote": "select * from categories order by id", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 269, "quote": "select * from runs order by day desc", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 274, "quote": "join observations o on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 274, "quote": "left join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 274, "quote": "from snapshots s join observations o", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 283, "quote": "from image_queue q join products p", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 283, "quote": "join products p on p.id=q.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 288, "quote": "from image_queue q join products p", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 288, "quote": "join products p on p.id=q.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 295, "quote": "select 1 from runs r where r.keyword=k.id", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 296, "quote": "select count(*) from daily_work dw", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 297, "quote": "select count(*) from products p", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 299, "quote": "from keywords k left join word_plan w", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 299, "quote": "left join word_plan w on w.keyword=k.id", "kind": "sql", "operation": "read", "table": "word_plan"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 333, "quote": "from observations o join products p", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 333, "quote": "join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 333, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 343, "quote": "select id kwid,term from keywords", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 345, "quote": "from picture_log i join products p2", "kind": "sql", "operation": "read", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 348, "quote": "from image_queue q join products p2", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 366, "quote": "select 1 from observations op", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 366, "quote": "join snapshots sp on sp.id=op.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 369, "quote": "from keywords k", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 387, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 387, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 388, "quote": "left join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 388, "quote": "left join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 398, "quote": "from picture_log i join products p", "kind": "sql", "operation": "read", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 398, "quote": "join products p on p.id=i.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 413, "quote": "from image_queue q join products p", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 413, "quote": "join products p on p.id=q.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 431, "quote": "from product_state i join products p", "kind": "sql", "operation": "read", "table": "product_state"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 431, "quote": "join products p on p.id=i.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 437, "quote": "select day,message,state from daily_work", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 443, "quote": "from changes where entity=%s", "kind": "sql", "operation": "read", "table": "changes"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 457, "quote": "join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 457, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 457, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 478, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 478, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 516, "quote": "from picture_log i join products p2", "kind": "sql", "operation": "read", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 516, "quote": "join products p2 on p2.id=i.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 519, "quote": "from image_queue q join products p2", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 522, "quote": "join observations o on o.product=p.id", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 522, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 557, "quote": "left join observations o on o.product=p.id", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 557, "quote": "from products p left join observations o", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 558, "quote": "left join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 558, "quote": "left join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 571, "quote": "select mime,content from images", "kind": "sql", "operation": "read", "table": "images"}
+{"repo": "shop-pulse", "file": "backend/app/library.py", "line": 607, "quote": "select * from products where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 13, "quote": "select id from categories where name=%s", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 21, "quote": "amount from observations o", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 22, "quote": "join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 22, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 32, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 32, "quote": "join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 32, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 33, "quote": "left join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 40, "quote": "select count(*) from picture_log i", "kind": "sql", "operation": "read", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 41, "quote": "join observations o on o.id=i.observation", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 41, "quote": "select count(*) from review_keys i", "kind": "sql", "operation": "read", "table": "review_keys"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 41, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 43, "quote": "left join daily_work w on w.target=p.id", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 43, "quote": "from products p left join daily_work w", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 57, "quote": "join observations o on o.id=v.observation", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 57, "quote": "from review_keys v join observations o", "kind": "sql", "operation": "read", "table": "review_keys"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 57, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 58, "quote": "join products p on p.id=v.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 65, "quote": "join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 65, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 65, "quote": "join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 65, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 75, "quote": "join keywords k on k.id=o.keyword", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 75, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 75, "quote": "join products p on p.id=o.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 75, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 99, "quote": "from daily_work j left join keywords k", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 99, "quote": "left join keywords k on j.kind='keyword'", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 99, "quote": "left join products p on j.kind='watch'", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 106, "quote": "from image_queue q join products p", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 106, "quote": "join products p on p.id=q.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 112, "quote": "from image_queue q join products p", "kind": "sql", "operation": "read", "table": "image_queue"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 112, "quote": "join products p on p.id=q.product", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 119, "quote": "select 1 from runs r where r.keyword=k.id", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 121, "quote": "from keywords k left join word_plan w", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 121, "quote": "left join word_plan w on w.keyword=k.id", "kind": "sql", "operation": "read", "table": "word_plan"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 128, "quote": "observed_at::date-1) d from snapshots", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 133, "quote": "join observations o on o.snapshot=s.id", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 133, "quote": "from snapshots s join observations o", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 139, "quote": "select id,name from categories", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/live.py", "line": 159, "quote": "select count(distinct term) n from keywords", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 72, "quote": "insert into images(sha,mime,content)", "kind": "sql", "operation": "write", "table": "images"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 76, "quote": "insert into picture_log(product", "kind": "sql", "operation": "write", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 102, "quote": "select id, goods_id, shop, platform from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 109, "quote": "update products set shop=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 111, "quote": "update products set specs=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 114, "quote": "update products set url=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 123, "quote": "select id, goods_id, shop from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 132, "quote": "update products set goods_id=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 136, "quote": "update products set shop=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 164, "quote": "select id, category from keywords", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/mobile_ingest.py", "line": 302, "quote": "select id, shop, title from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 53, "quote": "insert into images(sha,mime,content)", "kind": "sql", "operation": "write", "table": "images"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 57, "quote": "insert into picture_log(product", "kind": "sql", "operation": "write", "table": "picture_log"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 79, "quote": "select id, goods_id, shop from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 86, "quote": "update products set shop=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 88, "quote": "update products set specs=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 91, "quote": "update products set url=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 100, "quote": "select id, goods_id, shop from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 109, "quote": "update products set goods_id=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 113, "quote": "update products set shop=%s", "kind": "sql", "operation": "write", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pdd_mobile.py", "line": 256, "quote": "select id, shop, title from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 34, "quote": "update daily_work set state='gap'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 39, "quote": "insert into daily_work(day,platform", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 44, "quote": "insert into daily_work(day,platform", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 45, "quote": "join categories a on a.id=k.category", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 45, "quote": "from keywords k join categories a", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 46, "quote": "left join word_plan w on w.keyword=k.id", "kind": "sql", "operation": "read", "table": "word_plan"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 53, "quote": "insert into daily_work(day,platform", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 55, "quote": "join categories a on a.id=p.category", "kind": "sql", "operation": "read", "table": "categories"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 55, "quote": "from products p join categories a", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 62, "quote": "update daily_work j set state='ok'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 64, "quote": "select 1 from runs r where r.platform", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 177, "quote": "select * from products where id=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 183, "quote": "select * from keywords where id=%s", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 190, "quote": "update daily_work set state='skipped'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 198, "quote": "update daily_work set ended_at=now()", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 202, "quote": "update runs set finished_at=now()", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 210, "quote": "update daily_work set state='running'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 216, "quote": "insert into runs(day,platform,keyword", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 228, "quote": "from observations o join snapshots s", "kind": "sql", "operation": "read", "table": "observations"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 228, "quote": "join snapshots s on s.id=o.snapshot", "kind": "sql", "operation": "read", "table": "snapshots"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 282, "quote": "update daily_work set state='queued'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 285, "quote": "update runs set status='error'", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 294, "quote": "select 1 from daily_work where day=%s", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 300, "quote": "update daily_work set state='queued'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 305, "quote": "select 1 from daily_work where day=%s", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 311, "quote": "update daily_work set state='gap'", "kind": "sql", "operation": "write", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 313, "quote": "select count(*) from daily_work", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 317, "quote": "* from daily_work where day=%s", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 361, "quote": "insert into runs(day,platform,status", "kind": "sql", "operation": "write", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 364, "quote": "select 1 from daily_work where day=d::date+1", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 365, "quote": "select 1 from runs where day=d::date+%s", "kind": "sql", "operation": "read", "table": "runs"}
+{"repo": "shop-pulse", "file": "backend/app/pipeline.py", "line": 373, "quote": "select count(*) n from daily_work j", "kind": "sql", "operation": "read", "table": "daily_work"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 225, "quote": "FROM shop_anomalies", "kind": "sql", "operation": "read", "table": "shop_anomalies"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 233, "quote": "UPDATE shop_anomalies SET last_day=?", "kind": "sql", "operation": "write", "table": "shop_anomalies"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 238, "quote": "AS n FROM shop_anomalies", "kind": "sql", "operation": "read", "table": "shop_anomalies"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 242, "quote": "INSERT INTO shop_anomalies(", "kind": "sql", "operation": "write", "table": "shop_anomalies"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 260, "quote": "SELECT 1 FROM shop_registry WHERE shop_key=?", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 264, "quote": "SELECT 1 FROM shop_registry WHERE idx=?", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 266, "quote": "AS next_idx FROM shop_registry", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 269, "quote": "INSERT INTO shop_registry(shop_key", "kind": "sql", "operation": "write", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 286, "quote": "SELECT idx FROM shop_registry WHERE shop_key=?", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 289, "quote": "UPDATE shop_registry SET platform=?", "kind": "sql", "operation": "write", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 295, "quote": "SELECT shop_key, idx FROM shop_registry", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 300, "quote": "AS next_idx FROM shop_registry", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 303, "quote": "INSERT INTO shop_registry(shop_key", "kind": "sql", "operation": "write", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 432, "quote": "FROM shop_daily_reports r", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 433, "quote": "JOIN shop_registry reg", "kind": "sql", "operation": "read", "table": "shop_registry"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 442, "quote": "SELECT * FROM sku_catalog", "kind": "sql", "operation": "read", "table": "sku_catalog"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 451, "quote": "FROM shop_daily_reports", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 765, "quote": "SELECT task, version, payload FROM workflow", "kind": "sql", "operation": "read", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 782, "quote": "UPDATE workflow SET task=?,payload=?", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 800, "quote": "INSERT INTO workflow(mode, day, task", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 822, "quote": "UPDATE workflow SET payload=?", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/shop_ingest.py", "line": 852, "quote": "UPDATE workflow SET version=version+1", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/shop_insights.py", "line": 247, "quote": "FROM chat_conversations c", "kind": "sql", "operation": "read", "table": "chat_conversations"}
+{"repo": "shop-pulse", "file": "backend/app/shop_insights.py", "line": 248, "quote": "LEFT JOIN chat_analyses a", "kind": "sql", "operation": "read", "table": "chat_analyses"}
+{"repo": "shop-pulse", "file": "backend/app/shop_insights.py", "line": 265, "quote": "FROM chat_messages", "kind": "sql", "operation": "read", "table": "chat_messages"}
+{"repo": "shop-pulse", "file": "backend/app/shop_insights.py", "line": 1717, "quote": "SELECT * FROM shop_insight_cache", "kind": "sql", "operation": "read", "table": "shop_insight_cache"}
+{"repo": "shop-pulse", "file": "backend/app/shop_insights.py", "line": 1742, "quote": "INSERT INTO shop_insight_cache(", "kind": "sql", "operation": "write", "table": "shop_insight_cache"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 91, "quote": "INSERT OR IGNORE INTO workflow", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 99, "quote": "SELECT DISTINCT day FROM shop_daily_reports", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 125, "quote": "SELECT version,payload FROM shop_daily_reports", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 150, "quote": "INSERT INTO shop_daily_reports(day", "kind": "sql", "operation": "write", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 181, "quote": "SELECT DISTINCT day FROM shop_daily_reports", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 207, "quote": "INSERT INTO collector_nodes(node_id", "kind": "sql", "operation": "write", "table": "collector_nodes"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 218, "quote": "FROM sku_catalog ORDER BY platform", "kind": "sql", "operation": "read", "table": "sku_catalog"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 228, "quote": "INSERT INTO sku_catalog(platform", "kind": "sql", "operation": "write", "table": "sku_catalog"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 256, "quote": "SELECT DISTINCT day FROM shop_daily_reports", "kind": "sql", "operation": "read", "table": "shop_daily_reports"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 268, "quote": "last_seen_at FROM collector_nodes", "kind": "sql", "operation": "read", "table": "collector_nodes"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 289, "quote": "SELECT * FROM workflow WHERE mode=?", "kind": "sql", "operation": "read", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 313, "quote": "SELECT * FROM workflow WHERE mode=?", "kind": "sql", "operation": "read", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/storage.py", "line": 347, "quote": "UPDATE workflow SET version=version+1", "kind": "sql", "operation": "write", "table": "workflow"}
+{"repo": "shop-pulse", "file": "backend/app/taobao_list.py", "line": 95, "quote": "select shop from products where platform=%s", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "collector/industry/mobile/pdd.py", "line": 1115, "quote": "select goods_id from products", "kind": "sql", "operation": "read", "table": "products"}
+{"repo": "shop-pulse", "file": "collector/industry/mobile/pdd.py", "line": 1120, "quote": "select term from keywords", "kind": "sql", "operation": "read", "table": "keywords"}
+{"repo": "netshield", "file": "backend/app/dependencies.py", "line": 142, "quote": "FROM security_resource_classifications", "kind": "sql", "operation": "read", "table": "security_resource_classifications"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 21, "quote": "FROM incidents i", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 22, "quote": "JOIN prediction_alerts a", "kind": "sql", "operation": "read", "table": "prediction_alerts"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 23, "quote": "LEFT JOIN users creator", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 34, "quote": "FROM module5_operational_gates", "kind": "sql", "operation": "read", "table": "module5_operational_gates"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 44, "quote": "SELECT COUNT(*) AS total FROM incidents", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 66, "quote": "FROM incidents", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 86, "quote": "FROM incident_status_history h", "kind": "sql", "operation": "read", "table": "incident_status_history"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 87, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 98, "quote": "FROM incident_investigation_notes n", "kind": "sql", "operation": "read", "table": "incident_investigation_notes"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 99, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 115, "quote": "FROM prediction_alerts", "kind": "sql", "operation": "read", "table": "prediction_alerts"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 131, "quote": "SELECT id FROM incidents WHERE alert_id", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 140, "quote": "INSERT INTO incidents (", "kind": "sql", "operation": "write", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 151, "quote": "INSERT INTO incident_status_history (", "kind": "sql", "operation": "write", "table": "incident_status_history"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 165, "quote": "SELECT status FROM incidents", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 177, "quote": "UPDATE incidents", "kind": "sql", "operation": "write", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 187, "quote": "INSERT INTO incident_status_history (", "kind": "sql", "operation": "write", "table": "incident_status_history"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 200, "quote": "SELECT id FROM incidents WHERE id", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/incident_management_repo.py", "line": 207, "quote": "INSERT INTO incident_investigation_notes (", "kind": "sql", "operation": "write", "table": "incident_investigation_notes"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 7, "quote": "FROM notification_preferences", "kind": "sql", "operation": "read", "table": "notification_preferences"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 20, "quote": "FROM notification_preferences", "kind": "sql", "operation": "read", "table": "notification_preferences"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 36, "quote": "INSERT INTO notification_preferences (", "kind": "sql", "operation": "write", "table": "notification_preferences"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 57, "quote": "FROM notification_outbox", "kind": "sql", "operation": "read", "table": "notification_outbox"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 80, "quote": "FROM notification_outbox o", "kind": "sql", "operation": "read", "table": "notification_outbox"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 81, "quote": "JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 82, "quote": "LEFT JOIN prediction_alerts a", "kind": "sql", "operation": "read", "table": "prediction_alerts"}
+{"repo": "netshield", "file": "backend/app/repositories/notification_repo.py", "line": 83, "quote": "LEFT JOIN incidents i", "kind": "sql", "operation": "read", "table": "incidents"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 5, "quote": "INSERT INTO teams (team_name", "kind": "sql", "operation": "write", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 20, "quote": "FROM teams t", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 21, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 34, "quote": "FROM teams", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 50, "quote": "FROM team_members tm", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 51, "quote": "FROM teams t", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 52, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 66, "quote": "FROM team_members tm", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 67, "quote": "FROM teams t", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 68, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 77, "quote": "FROM team_members tm", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 78, "quote": "FROM teams t", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 79, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 91, "quote": "FROM team_members tm2", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 92, "quote": "FROM teams t", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 93, "quote": "LEFT JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 109, "quote": "UPDATE teams SET {sets}", "kind": "sql", "operation": "write", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 118, "quote": "UPDATE teams", "kind": "sql", "operation": "write", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 129, "quote": "DELETE FROM teams WHERE id", "kind": "sql", "operation": "delete", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 138, "quote": "FROM team_members tm", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 139, "quote": "JOIN users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 140, "quote": "LEFT JOIN user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 141, "quote": "LEFT JOIN roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 154, "quote": "SELECT 1 FROM team_members", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 165, "quote": "INSERT INTO team_members", "kind": "sql", "operation": "write", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 178, "quote": "DELETE FROM team_members", "kind": "sql", "operation": "delete", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 186, "quote": "SELECT team_id FROM team_members", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 192, "quote": "SELECT id FROM teams WHERE", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/repositories/team_repo.py", "line": 201, "quote": "SELECT DISTINCT user_id FROM team_members", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/repositories/token_repo.py", "line": 10, "quote": "INSERT INTO refresh_tokens", "kind": "sql", "operation": "write", "table": "refresh_tokens"}
+{"repo": "netshield", "file": "backend/app/repositories/token_repo.py", "line": 24, "quote": "FROM refresh_tokens", "kind": "sql", "operation": "read", "table": "refresh_tokens"}
+{"repo": "netshield", "file": "backend/app/repositories/token_repo.py", "line": 34, "quote": "UPDATE refresh_tokens SET revoked", "kind": "sql", "operation": "write", "table": "refresh_tokens"}
+{"repo": "netshield", "file": "backend/app/repositories/token_repo.py", "line": 40, "quote": "UPDATE refresh_tokens SET revoked", "kind": "sql", "operation": "write", "table": "refresh_tokens"}
+{"repo": "netshield", "file": "backend/app/repositories/token_repo.py", "line": 48, "quote": "DELETE FROM refresh_tokens", "kind": "sql", "operation": "delete", "table": "refresh_tokens"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 7, "quote": "FROM users", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 25, "quote": "FROM users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 26, "quote": "LEFT JOIN user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 27, "quote": "LEFT JOIN roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 28, "quote": "LEFT JOIN role_permissions rp", "kind": "sql", "operation": "read", "table": "role_permissions"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 29, "quote": "LEFT JOIN permissions p", "kind": "sql", "operation": "read", "table": "permissions"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 43, "quote": "FROM users WHERE id = %s", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 65, "quote": "SELECT COUNT(*) AS total FROM users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 76, "quote": "FROM users u", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 77, "quote": "LEFT JOIN user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 78, "quote": "LEFT JOIN roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 101, "quote": "INSERT INTO users (username", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 117, "quote": "UPDATE users SET {sets}", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 125, "quote": "UPDATE users SET status", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 133, "quote": "UPDATE users SET password_hash", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 140, "quote": "DELETE FROM user_roles", "kind": "sql", "operation": "delete", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 143, "quote": "INSERT INTO user_roles", "kind": "sql", "operation": "write", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 153, "quote": "JOIN roles r ON r.id = ur.role_id", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 153, "quote": "FROM user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 167, "quote": "FROM users", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/repositories/user_repo.py", "line": 178, "quote": "SELECT 1 FROM users", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/routers/analytics.py", "line": 28, "quote": "FROM security_resource_classifications", "kind": "sql", "operation": "read", "table": "security_resource_classifications"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 129, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 143, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 205, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 255, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 275, "quote": "FROM public.network_packets p", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 359, "quote": "FROM audit_logs", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 421, "quote": "FROM audit_logs", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 484, "quote": "FROM network_alerts", "kind": "sql", "operation": "read", "table": "network_alerts"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 832, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 861, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 898, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 928, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 961, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 1009, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 1119, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 1132, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/anomaly_service.py", "line": 1153, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/auth_service.py", "line": 215, "quote": "SELECT id FROM roles WHERE role_name", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/services/auth_service.py", "line": 227, "quote": "INSERT INTO user_roles", "kind": "sql", "operation": "write", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/services/capture_service.py", "line": 147, "quote": "INSERT INTO network_capture_sessions", "kind": "sql", "operation": "write", "table": "network_capture_sessions"}
+{"repo": "netshield", "file": "backend/app/services/capture_service.py", "line": 305, "quote": "INSERT INTO public.network_packets", "kind": "sql", "operation": "write", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/capture_service.py", "line": 398, "quote": "UPDATE network_capture_sessions", "kind": "sql", "operation": "write", "table": "network_capture_sessions"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 10, "quote": "SELECT COUNT(*) AS c FROM users", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 12, "quote": "FROM users WHERE status = 'active'", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 14, "quote": "SELECT COUNT(*) AS c FROM teams", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 17, "quote": "FROM audit_logs WHERE timestamp", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 21, "quote": "FROM audit_logs WHERE status = 'failure'", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 29, "quote": "FROM users WHERE id = ANY(%s)", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 31, "quote": "FROM users WHERE id = ANY(%s) AND status", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 33, "quote": "FROM teams WHERE id = ANY(%s)", "kind": "sql", "operation": "read", "table": "teams"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 36, "quote": "FROM audit_logs WHERE actor_user_id", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 41, "quote": "FROM audit_logs WHERE actor_user_id", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 48, "quote": "FROM team_members WHERE team_id", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 51, "quote": "FROM audit_logs WHERE actor_user_id", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 89, "quote": "FROM roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 90, "quote": "LEFT JOIN user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 98, "quote": "FROM roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 99, "quote": "LEFT JOIN user_roles ur", "kind": "sql", "operation": "read", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 110, "quote": "SELECT action, COUNT(*) AS c FROM audit_logs", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/dashboard_service.py", "line": 118, "quote": "SELECT action, COUNT(*) AS c FROM audit_logs", "kind": "sql", "operation": "read", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 83, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 88, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 99, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 109, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 119, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 151, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 262, "quote": "FROM public.network_packets {where_sql}", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 271, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 345, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 372, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 381, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 397, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 436, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 504, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 515, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 537, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 569, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/network_service.py", "line": 585, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/app/services/team_service.py", "line": 157, "quote": "SELECT user_id FROM team_members", "kind": "sql", "operation": "read", "table": "team_members"}
+{"repo": "netshield", "file": "backend/scripts/import_packets.py", "line": 122, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/import_packets.py", "line": 132, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/import_packets.py", "line": 148, "quote": "INSERT INTO public.network_packets (", "kind": "sql", "operation": "write", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/import_packets.py", "line": 170, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 50, "quote": "FROM roles r", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 51, "quote": "JOIN role_permissions rp", "kind": "sql", "operation": "read", "table": "role_permissions"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 52, "quote": "JOIN permissions p", "kind": "sql", "operation": "read", "table": "permissions"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 130, "quote": "INSERT INTO users", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 141, "quote": "INSERT INTO teams (team_name", "kind": "sql", "operation": "write", "table": "teams"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage1_authorization.py", "line": 151, "quote": "INSERT INTO team_members", "kind": "sql", "operation": "write", "table": "team_members"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 53, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 58, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 64, "quote": "DELETE FROM audit_logs", "kind": "sql", "operation": "delete", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 65, "quote": "SELECT id FROM users WHERE username", "kind": "sql", "operation": "read", "table": "users"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 68, "quote": "DELETE FROM users WHERE username", "kind": "sql", "operation": "delete", "table": "users"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 74, "quote": "INSERT INTO users", "kind": "sql", "operation": "write", "table": "users"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 86, "quote": "SELECT id, role_name FROM roles", "kind": "sql", "operation": "read", "table": "roles"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 91, "quote": "INSERT INTO user_roles", "kind": "sql", "operation": "write", "table": "user_roles"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 227, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 232, "quote": "FROM public.network_packets", "kind": "sql", "operation": "read", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 239, "quote": "FROM network_capture_sessions WHERE id", "kind": "sql", "operation": "read", "table": "network_capture_sessions"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 273, "quote": "DELETE FROM public.network_packets", "kind": "sql", "operation": "delete", "table": "network_packets"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 279, "quote": "DELETE FROM network_capture_sessions", "kind": "sql", "operation": "delete", "table": "network_capture_sessions"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 283, "quote": "DELETE FROM audit_logs", "kind": "sql", "operation": "delete", "table": "audit_logs"}
+{"repo": "netshield", "file": "backend/scripts/verify_stage3_capture.py", "line": 287, "quote": "DELETE FROM users WHERE username", "kind": "sql", "operation": "delete", "table": "users"}

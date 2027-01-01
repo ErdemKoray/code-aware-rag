@@ -60,6 +60,8 @@ class Member:
 class Item:
     of: "Expr"
     index: "Expr"
+    # `const [page, setPage] = ...`: its name, when something stands beside it that can set it
+    state: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +137,14 @@ class Within:
 
 
 @dataclass(frozen=True, slots=True)
+class First:
+    """What a name holds until code that runs at another time gives it something else."""
+
+    of: "Expr"
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class Other:
     text: str
 
@@ -160,9 +170,74 @@ Expr = (
     | Function
     | Class
     | Within
+    | First
     | Other
 )
 NOTHING = Nothing()
+
+
+MOST_PARTS = 300  # of what a value is made of again and again: `text += "..."`
+
+
+def in_place_of(expr: Expr, name: Expr, held: Expr) -> Expr:
+    """An expression with what a name held until then where it says the name: `url = url + "/all"`.
+
+    A function in it is left as it is; it runs later."""
+
+    def put(one: Expr) -> Expr:
+        return in_place_of(one, name, held)
+
+    if expr == name:
+        return held
+    match expr:
+        case Member(of, member):
+            return Member(put(of), member)
+        case Item(of, index, state):
+            return Item(put(of), put(index), state)
+        case Join(parts):
+            return Join(tuple(put(part) for part in parts))
+        case Either(left, right, operator):
+            return Either(put(left), put(right), operator)
+        case If(test, then, other):
+            return If(put(test), put(then), put(other))
+        case Same(left, right):
+            return Same(put(left), put(right))
+        case Not(of):
+            return Not(put(of))
+        case Call(function, arguments):
+            return Call(put(function), tuple(put(argument) for argument in arguments))
+        case New(function, arguments):
+            return New(put(function), tuple(put(argument) for argument in arguments))
+        case Object(entries):
+            return Object(tuple((key, put(value)) for key, value in entries))
+        case Array(items):
+            return Array(tuple(put(item) for item in items))
+    return expr
+
+
+def is_small(expr: Expr) -> bool:
+    """Whether an expression has at most `MOST_PARTS` parts."""
+    left, seen = [expr], 0
+    while left:
+        seen += 1
+        if seen > MOST_PARTS:
+            return False
+        one = left.pop()
+        for held in (getattr(one, slot) for slot in one.__slots__):
+            for part in held if isinstance(held, tuple) else (held,):
+                inner = part[1] if isinstance(part, tuple) else part  # an entry of an object
+                if isinstance(inner, Expr):
+                    left.append(inner)
+    return True
+
+
+def dotted(text: str) -> Expr:
+    """`users.save` as an expression."""
+    first, *others = text.split(".")
+    made: Expr = Name(first)
+    for name in others:
+        made = Member(made, name)
+    return made
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -184,11 +259,13 @@ class ClassNote:
     constructor: int | None = None  # its scope
     members: Mapping[str, Expr] = field(default_factory=dict)  # fields and methods
     assigned: Mapping[str, Expr] = field(default_factory=dict)  # this.x = ... in the constructor
+    types: Mapping[str, str] = field(default_factory=dict)  # of its fields, where one is written
 
 
 @dataclass(frozen=True, slots=True)
 class Site:
-    """A call as it stands in the file."""
+    """A call as it stands in the file. A tag, `<Form path="/users" />`, is one too: a call of the
+    component with an object."""
 
     scope: int
     call: Call | New
@@ -197,6 +274,7 @@ class Site:
     start: int  # byte
     owner: str  # the id of the symbol it is written in
     text: str  # what is called, as written
+    is_tag: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

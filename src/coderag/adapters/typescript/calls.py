@@ -1,18 +1,25 @@
 """The extractors of API calls: `fetch`, `axios`, and `http-client` for everything else, which is
 other clients and functions of the project that send a request (S28).
 
+One call is one record. Where it can ask for several addresses (a condition, a base for the server
+and one for the browser), its own is the one of the browser, else the one that is written first; the
+others are its candidates.
+
 A file alone shows the calls of `fetch` and axios written in it. What it cannot show, the base of a
 client made in another file or the address a caller gives, is found when the project is linked, and
 given as a fact derived from what is written. A call that is seen to be a request and whose address
-cannot be told stays, without a path and with the reason.
+cannot be told stays, without a path and with the reason. A component that is told the path,
+`<Form path="/users" />`, is a function like any other.
 """
 
+import re
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
 
 from coderag.adapters.contract import Extraction
 from coderag.adapters.records import (
+    Address,
     ApiCall,
     Concept,
     Confidence,
@@ -32,6 +39,7 @@ from coderag.adapters.typescript.requests import Request, Requests, base_of
 from coderag.adapters.typescript.syntax import ScriptFile
 
 FETCH, AXIOS, CLIENT = "fetch", "axios", "http-client"
+_NAMED = re.compile(r"(?<=/):([A-Za-z_]\w*)")
 
 
 def _framework(request: Request) -> str:
@@ -49,7 +57,14 @@ def _receiver(site: Site, notes: ScriptNotes) -> str | None:
     return receiver or None
 
 
-def _fact(path: str, site: Site, request: Request, notes: ScriptNotes) -> ApiCall:
+def _path(written: str) -> UrlPath:
+    """A path with its variables in braces: `/users/:id` of `build("/users/:id", { id })` too."""
+    return UrlPath.of(_NAMED.sub(r"{\1}", written))
+
+
+def _fact(path: str, site: Site, requests: Sequence[Request], notes: ScriptNotes) -> ApiCall:
+    """The record of a call out of the requests it can send."""
+    request = requests[0]
     address = request.address
     base = site.text if request.through else _receiver(site, notes)
     if request.client in (FETCH, "beacon", "xhr") and not request.through:
@@ -61,12 +76,33 @@ def _fact(path: str, site: Site, request: Request, notes: ScriptNotes) -> ApiCal
         confidence=Confidence.MEDIUM if sure else Confidence.LOW,
         client=request.client,
         method=request.method,
-        path=UrlPath.of(address.path) if address.path is not None else None,
+        path=_path(address.path) if address.path is not None else None,
         host=address.host,
         base=Ref(base) if base else None,
         prefix_complete=address.prefix_complete if address.path is not None else None,
         open=address.open,
+        candidates=_others(requests),
     )
+
+
+def _others(requests: Sequence[Request]) -> tuple[Address, ...]:
+    """The addresses after the first; one that says the same or less is none."""
+    made: dict[tuple[str, str | None], dict[str | None, Address]] = defaultdict(dict)
+    for request in requests:
+        address = request.address
+        if address.path is not None:
+            path = _path(address.path)
+            one = Address(request.method, path, address.host, address.prefix_complete)
+            made[path.template, address.host].setdefault(request.method, one)
+    found = [
+        one
+        for methods in made.values()
+        for method, one in methods.items()
+        if method is not None or len(methods) == 1
+    ]
+    first, path = requests[0], requests[0].address.path
+    said = (first.method, _path(path) if path is not None else None, first.address.host)
+    return tuple(one for one in found if (one.method, one.path, one.host) != said)
 
 
 def _in_file(file: ScriptFile) -> list[tuple[str, Extracted]]:
@@ -74,13 +110,12 @@ def _in_file(file: ScriptFile) -> list[tuple[str, Extracted]]:
     if file.found_calls is None:
         evaluator = Evaluator({file.path: file.notes}, Modules((file.path,), {}))
         requests = Requests(evaluator)
-        file.found_calls = [
-            (fact.framework, Extracted(fact, site.start))
-            for index, site in enumerate(file.notes.sites)
-            for request, _ in requests.of_site(file.path, index)
-            if not request.through
-            for fact in (_fact(file.path, site, request, file.notes),)
-        ]
+        file.found_calls = []
+        for index, site in enumerate(file.notes.sites):
+            found = [one for one, _ in requests.of_site(file.path, index) if not one.through]
+            if found:
+                fact = _fact(file.path, site, found, file.notes)
+                file.found_calls.append((fact.framework, Extracted(fact, site.start)))
     return file.found_calls
 
 
@@ -88,7 +123,7 @@ class _Calls:
     """The part of `extract` and `link` the three share: each gives the facts of its own name."""
 
     name: str
-    version = 1
+    version = 2  # 2: one record for a call, its other addresses are candidates (S30)
     capabilities = frozenset({Concept.API_CALL})
 
     def extract(self, file: ScriptFile) -> Extraction:
@@ -167,38 +202,35 @@ def _derived(linker: ScriptLinker) -> Iterator[ApiCall]:
         if isinstance(fact, ApiCall):
             written[fact.location].append(fact)
     for path, notes in linker.evaluator.notes.items():
+        alone = Requests(Evaluator({path: notes}, Modules((path,), {})))
         for index, site in enumerate(notes.sites):
             found = requests.of_site(path, index)
             if not found:
                 continue
+            fact = _fact(path, site, [request for request, _ in found], notes)
+            own = [request for request, _ in alone.of_site(path, index) if not request.through]
+            shown = _said(_fact(path, site, own, notes)) if own else None
+            if _said(fact) == shown:
+                continue
             place = Location(path, site.first_line, site.last_line)
-            here = [
-                fact
-                for fact in written.get(place, ())
-                if fact.base is None or site.text.startswith(fact.base.name)
-            ]
-            made = [(_fact(path, site, request, notes), request, seen) for request, seen in found]
-            said = [_said(fact) for fact, _, _ in made]
-            replaced = [fact.id for fact in here if _said(fact) not in said]
-            for fact, request, seen in made:
-                if any(_said(fact) == _said(other) for other in here):
-                    continue
-                sources = [*replaced]
-                for inner_path, inner in request.through[-1:]:
-                    inner_site = linker.evaluator.notes[inner_path].sites[inner]
-                    spot = Location(inner_path, inner_site.first_line, inner_site.last_line)
-                    sources += [f.id for f in written.get(spot, ()) if f.path is None]
-                sources += [request.function] if request.function is not None else []
-                sources += sorted(seen - {request.function, symbol_id(path, "<module>")})
-                base = linker.dotted(path, site.scope, fact.base.name) if fact.base else None
-                yield replace(
-                    fact,
-                    owner=site.owner,
-                    base=base,
-                    derived_from=tuple(dict.fromkeys(sources)) or (site.owner,),
-                )
+            here = [other for other in written.get(place, ()) if _said(other) == shown]
+            request, seen = found[0]
+            sources = [other.id for other in here]
+            for inner_path, inner in request.through[-1:]:
+                inner_site = linker.evaluator.notes[inner_path].sites[inner]
+                spot = Location(inner_path, inner_site.first_line, inner_site.last_line)
+                sources += [f.id for f in written.get(spot, ()) if f.path is None]
+            sources += [request.function] if request.function is not None else []
+            sources += sorted(seen - {request.function, symbol_id(path, "<module>")})
+            base = linker.dotted(path, site.scope, fact.base.name) if fact.base else None
+            yield replace(
+                fact,
+                owner=site.owner,
+                base=base,
+                derived_from=tuple(dict.fromkeys(sources)) or (site.owner,),
+            )
 
 
 def _said(call: ApiCall) -> tuple:
     path = call.path.raw if call.path is not None else None
-    return (call.client, call.method, path, call.host, call.open)
+    return (call.client, call.method, path, call.host, call.open, call.candidates)

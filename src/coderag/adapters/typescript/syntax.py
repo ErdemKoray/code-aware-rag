@@ -7,6 +7,7 @@ by block: two variables of one name in two blocks of a function are read as one.
 
 import re
 from collections import defaultdict
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
 from itertools import count
@@ -33,6 +34,7 @@ from coderag.adapters.typescript.expressions import (
     ClassNote,
     Either,
     Expr,
+    First,
     Flag,
     From,
     Function,
@@ -52,6 +54,9 @@ from coderag.adapters.typescript.expressions import (
     Site,
     Text,
     Within,
+    dotted,
+    in_place_of,
+    is_small,
 )
 from coderag.parsing.python import capture, line_range
 
@@ -62,7 +67,7 @@ FUNCTIONS = frozenset(
 _CLASSES = frozenset({"class_declaration", "abstract_class_declaration", "class"})
 _ELEMENTS = frozenset({"jsx_opening_element", "jsx_self_closing_element"})
 _FIELDS = frozenset({"public_field_definition", "field_definition"})
-_WRAPPED = frozenset(  # an expression with something around it that does not change its value
+WRAPPED = frozenset(  # an expression with something around it that does not change its value
     "parenthesized_expression as_expression satisfies_expression non_null_expression "
     "await_expression type_assertion instantiation_expression".split()
 )
@@ -73,12 +78,15 @@ _WANTED = (
     | _FIELDS
     | frozenset(
         "variable_declarator assignment_expression augmented_assignment_expression "
+        "update_expression "
         "return_statement if_statement for_in_statement catch_clause call_expression "
         "new_expression "
         "import_statement export_statement pair object shorthand_property_identifier "
         "jsx_expression".split()
     )
 )
+FETCH = "globalThis.fetch"
+_TYPE_OF_FETCH = re.compile(r":\s*typeof\s+(?:(?:globalThis|window)\.)?fetch(?:\s*\|\s*undefined)?")
 _MAX_DEPTH = 40  # of an expression
 _MAX_TEXT = 500
 _MAX_CALLEE = 120
@@ -99,6 +107,7 @@ class _Scope:
     within: int | None = None
     values: dict[str, Expr] = field(default_factory=dict)
     late: dict[str, Expr] = field(default_factory=dict)  # given a value by an inner function
+    changed: set[str] = field(default_factory=set)  # given another one there
     returns: list[tuple[tuple[Expr, ...], Expr]] = field(default_factory=list)
 
 
@@ -111,6 +120,8 @@ class _Class:
     constructor: int | None = None
     members: dict[str, Expr] = field(default_factory=dict)
     assigned: dict[str, Expr] = field(default_factory=dict)
+    changed: set[str] = field(default_factory=set)  # by other methods than the constructor
+    types: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +139,7 @@ class ScriptFile:
     def __init__(self, source: bytes, path: str, language: Language, basic: BasicFile) -> None:
         self.source = source
         self.path = path
+        self.language = language
         self.root = basic.root
         self._basic = basic
         self._scopes = [_Scope(None, basic.root)]
@@ -159,8 +171,9 @@ class ScriptFile:
                     scope=c.scope,
                     base=c.base,
                     constructor=c.constructor,
-                    members=c.members,
-                    assigned=c.assigned,
+                    members=_lasting(c.members, c.changed),
+                    assigned=_lasting(c.assigned, c.changed),
+                    types=c.types,
                 )
                 for c in self._classes
             ),
@@ -294,6 +307,13 @@ class ScriptFile:
                 found = symbol
         return found
 
+    def scope_at(self, node: Node) -> int:
+        """The number of the function a node stands in, 0 for the module."""
+        around = node.parent
+        while around is not None and around.id not in self._scope_of:
+            around = around.parent
+        return self._scope_of[around.id] if around is not None else 0
+
     # --- the functions and classes of the file ------------------------------------------------
 
     def _number(self) -> None:
@@ -347,6 +367,8 @@ class ScriptFile:
                 self._declare(node, scope)
             elif kind in ("assignment_expression", "augmented_assignment_expression"):
                 self._assign(node, scope, here)
+            elif kind == "update_expression":
+                self._count(node.child_by_field_name("argument"), scope)
             elif kind == "return_statement":
                 value = next((c for c in node.named_children if c.type != "comment"), None)
                 self._scopes[scope].returns.append((here, self.expr(value) if value else NOTHING))
@@ -391,7 +413,7 @@ class ScriptFile:
             parent=scope.parent,
             symbol=scope.symbol,
             within=scope.within,
-            values=values,
+            values=_lasting(values, scope.changed),
             returns=self._returned(scope),
         )
 
@@ -444,11 +466,15 @@ class ScriptFile:
                     self._bind(child, value, into, depth + 1)
         elif kind == "array_pattern":
             position = 0
+            named = [child for child in pattern.named_children if child.type != "comment"]
             for child in pattern.children:
                 if child.type == ",":
                     position += 1
                 elif child.is_named:
-                    self._bind(child, Item(value, Text(str(position))), into, depth + 1)
+                    state = None
+                    if position == 0 and len(named) > 1:
+                        state = text_of(child) if child.type == "identifier" else "state"
+                    self._bind(child, Item(value, Text(str(position)), state), into, depth + 1)
 
     def _parameters(self, index: int, scope: _Scope) -> None:
         single = scope.node.child_by_field_name("parameter")
@@ -478,12 +504,17 @@ class ScriptFile:
                 pattern = pattern.named_children[0]
             name = text_of(pattern) if pattern.type == "identifier" else ""
             value: Expr = Param(index, position, name, rest)
-            if default is not None:
+            if _is_fetch(child) and (default is None or text_of(default).startswith("(...")):
+                value = Either(value, dotted(FETCH), "??")
+            elif default is not None:
                 value = Either(value, self.expr(default), "??")
             self._bind(pattern, value, scope.values, 0)
             if scope.node.type == "method_definition" and scope.within is not None:
                 if any(c.type in ("accessibility_modifier", "readonly") for c in child.children):
-                    self._classes[scope.within].assigned.setdefault(name, value)
+                    held_by = self._classes[scope.within]
+                    held_by.assigned.setdefault(name, value)
+                    if (of := type_name(child.child_by_field_name("type"))) is not None:
+                        held_by.types.setdefault(name, of)
 
     def _declare(self, node: Node, scope: int) -> None:
         value = node.child_by_field_name("value")
@@ -499,31 +530,30 @@ class ScriptFile:
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
         if left is None or right is None:
             return
-        value = self.expr(right)
+        target, value = text_of(left), self.expr(right)
+        if node.type == "augmented_assignment_expression":
+            is_text = "+=" in _operator(node) and right.type != "number"
+            value = Join((dotted(target), value)) if is_text else Other(target)
         if left.type == "identifier":
-            name = text_of(left)
-            found: int | None = scope
-            while found is not None and name not in self._scopes[found].values:
-                found = self._scopes[found].parent
-            if found is None:
-                return
-            holder = self._scopes[found]
-            if found != scope:  # by an inner function: only when nothing else gives it a value
-                if holder.values[name] == NOTHING:
-                    holder.late.setdefault(name, Within(scope, value))
-                return
-            before = holder.values[name]
-            if node.type == "augmented_assignment_expression":
-                value = Join((before, value)) if "+=" in _operator(node) else Other(name)
-            for guard in reversed(guards):
-                value = If(guard, value, before)
-            holder.values[name] = value
+            holder = self._holder(target, scope)
+            if holder is self._scopes[scope]:
+                holder.values[target] = _given(left, value, guards, holder.values[target])
+            elif holder is not None:  # by an inner function
+                holder.changed.add(target)
+                if holder.values[target] == NOTHING:  # nothing else gives it a value
+                    value = in_place_of(value, Name(target), NOTHING)
+                    holder.late.setdefault(target, Within(scope, value))
             return
-        target = text_of(left)
         if target.startswith("this.") and target.count(".") == 1:
             within = self._scopes[scope].within
-            if within is not None and self._classes[within].constructor == scope:
-                self._classes[within].assigned[target[5:]] = value
+            if within is None:
+                return
+            of, name = self._classes[within], target[5:]
+            if of.constructor != scope:
+                of.changed.add(name)
+                return
+            before = of.assigned.get(name, of.members.get(name, NOTHING))
+            of.assigned[name] = _given(left, value, guards, before)
         elif target.endswith(".defaults.baseURL"):
             holder = self.expr(left.child_by_field_name("object"))
             if isinstance(holder, Member):
@@ -532,6 +562,26 @@ class ScriptFile:
             self.exports["default"] = value
         elif scope == 0 and re.fullmatch(r"(?:module\.)?exports\.[\w$]+", target):
             self.exports[target.rsplit(".", 1)[-1]] = value
+
+    def _holder(self, name: str, scope: int) -> _Scope | None:
+        """The scope a name belongs to, seen from another one."""
+        found: int | None = scope
+        while found is not None and name not in self._scopes[found].values:
+            found = self._scopes[found].parent
+        return self._scopes[found] if found is not None else None
+
+    def _count(self, counted: Node | None, scope: int) -> None:
+        """`page++`: from then on nobody knows it."""
+        if counted is None:
+            return
+        name = text_of(counted)
+        within = self._scopes[scope].within
+        if name.startswith("this.") and within is not None:
+            self._classes[within].changed.add(name[5:])
+        elif counted.type == "identifier":
+            holder = self._holder(name, scope)
+            if holder is not None:
+                holder.values[name] = Other(name)
 
     def _function(self, node: Node, scope: int) -> None:
         name = node.child_by_field_name("name")
@@ -563,13 +613,16 @@ class ScriptFile:
 
     def _field(self, node: Node) -> None:
         name = node.child_by_field_name("name") or node.child_by_field_name("property")
-        value = node.child_by_field_name("value")
         body = node.parent
-        if name is None or value is None or body is None or body.parent is None:
+        index = self._class_of.get(body.parent.id) if body and body.parent else None
+        if name is None or index is None:
             return
-        index = self._class_of.get(body.parent.id)
-        if index is not None:
+        value, of = node.child_by_field_name("value"), type_name(node.child_by_field_name("type"))
+        of = FETCH if _is_fetch(node) else of
+        if value is not None:
             self._classes[index].members[key_of(name) or ""] = self.expr(value)
+        if of is not None:
+            self._classes[index].types[key_of(name) or ""] = of
 
     # --- modules ---------------------------------------------------------------------------------
 
@@ -646,7 +699,7 @@ class ScriptFile:
 
     def _call(self, node: Node, scope: int) -> None:
         is_new = node.type == "new_expression"
-        called = node.child_by_field_name("constructor" if is_new else "function")
+        called = node.child_by_field_name("constructor") if is_new else _function_of(node)
         if called is None or called.type == "import":
             return
         value = self.expr(node)
@@ -670,7 +723,27 @@ class ScriptFile:
         text = written(name)
         self.elements.append(Element(node, scope, text))
         if text[:1].isupper() or "." in text:
-            self._use(scope, ReferenceKind.CALL, text, name, _dotted(text))
+            self._use(scope, ReferenceKind.CALL, text, name, dotted(text))
+            given = Call(dotted(text), (Object(tuple(self._attributes(node))),))
+            owner = self.owner_at(node.start_byte).id
+            first, last = line_range(node)
+            self.sites.append(
+                Site(scope, given, first, last, node.start_byte, owner, text[:_MAX_CALLEE], True)
+            )
+
+    def _attributes(self, node: Node) -> Iterator[tuple[str | None, Expr]]:
+        """The properties a tag gives to its component: `path="/users"`, `{...rest}`."""
+        for child in node.named_children:
+            if child.type == "jsx_attribute" and child.named_children:
+                key, *values = child.named_children
+                value = values[0] if values else None
+                if value is not None and value.type == "jsx_expression":
+                    value = next((c for c in value.named_children if c.type != "comment"), None)
+                yield text_of(key), Flag(True) if not values else self.expr(value)
+            elif child.type == "jsx_expression" and child.named_children:
+                spread = child.named_children[0]
+                if spread.type == "spread_element" and spread.named_children:
+                    yield None, self.expr(spread.named_children[0])
 
     def _passed(self, node: Node | None, scope: int) -> None:
         """A name of the module that is handed on, not called: perhaps a function."""
@@ -682,7 +755,7 @@ class ScriptFile:
         text = written(node)
         if re.fullmatch(r"[\w$]+(?:\.[\w$]+)*", text) is None:
             return
-        self._use(scope, ReferenceKind.PASSED, text, node, _dotted(text))
+        self._use(scope, ReferenceKind.PASSED, text, node, dotted(text))
 
     def _references(self) -> tuple[tuple[Reference, ...], tuple[tuple[int, Expr], ...]]:
         """What each symbol calls, passes on and is based on; a name it uses twice is listed once.
@@ -697,7 +770,7 @@ class ScriptFile:
                 made[key] = (reference, (scope, value))
         found = list(made.values())
         found += [
-            (replace(reference, ref=Ref(reference.ref.name)), (0, _dotted(reference.ref.name)))
+            (replace(reference, ref=Ref(reference.ref.name)), (0, dotted(reference.ref.name)))
             for reference in self._basic.reading.references
             if reference.kind is ReferenceKind.BASE
         ]
@@ -783,7 +856,7 @@ class ScriptFile:
         return tuple(self.expr(c, depth) for c in held.named_children if c.type != "comment")
 
     def _called(self, node: Node, depth: int) -> Expr:
-        function = node.child_by_field_name("function")
+        function = _function_of(node)
         arguments = self._arguments(node, depth)
         if function is not None and arguments and isinstance(arguments[0], Text):
             if function.type == "import":
@@ -795,16 +868,11 @@ class ScriptFile:
     def _binary(self, node: Node, depth: int) -> Expr:
         operator = _operator(node)
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
-        if operator == "+":  # a long sum is a tree that leans to the left
-            parts: list[Node | None] = []
-            current: Node | None = node
-            while current is not None and current.type == "binary_expression":
-                if _operator(current) != "+":
-                    break
-                parts.append(current.child_by_field_name("right"))
-                current = bare(current.child_by_field_name("left"))
-            parts.append(current)
-            return Join(tuple(self.expr(part, depth) for part in reversed(parts)))
+        if operator == "+":
+            parts = summands(node)
+            kinds = {part.type for part in parts if part is not None}
+            if "number" not in kinds or kinds & {"string", "template_string"}:
+                return Join(tuple(self.expr(part, depth) for part in parts))
         if operator in ("||", "??", "&&"):
             return Either(self.expr(left, depth), self.expr(right, depth), operator)
         if operator in ("==", "==="):
@@ -835,14 +903,93 @@ class ScriptFile:
 # --- small things about nodes ---------------------------------------------------------------------
 
 
+def _given(left: Node, value: Expr, guards: Sequence[Expr], before: Expr) -> Expr:
+    """What a name or a field holds after an assignment that stands under conditions. What the right
+    side and the conditions call by its name is what it held until then."""
+    name = dotted(text_of(left))
+    held = before if is_small(before) else Other(text_of(left))
+    value = in_place_of(value, name, held)
+    for guard in reversed(guards):
+        value = If(in_place_of(guard, name, held), value, before)
+    return value
+
+
+def _lasting(values: Mapping[str, Expr], changed: Collection[str]) -> Mapping[str, Expr]:
+    """The values with those marked that are given another one at another time."""
+    marked = {
+        name: First(value, name)
+        for name, value in values.items()
+        if name in changed and not isinstance(value, Function | Class | Within)
+    }
+    return {**values, **marked}
+
+
 def bare(node: Node | None) -> Node | None:
     """An expression without brackets, `await` and what only the types need."""
-    while node is not None and node.type in _WRAPPED:
+    while node is not None and node.type in WRAPPED:
         inner = [child for child in node.named_children if child.type != "comment"]
         if not inner:
             return None
         node = inner[-1] if node.type == "type_assertion" else inner[0]
     return node
+
+
+def _function_of(call: Node) -> Node | None:
+    """What a call calls. In `void api<User>("/me")` the grammar takes `void api` for it."""
+    function = call.child_by_field_name("function")
+    if (
+        function is not None
+        and function.type == "unary_expression"
+        and _operator(function) == "void"
+    ):
+        return function.child_by_field_name("argument")
+    return function
+
+
+def _is_fetch(declared: Node) -> bool:
+    """Whether a parameter or a field is `fetch` by its type: `fetcher: typeof fetch`."""
+    kind = declared.child_by_field_name("type")
+    return kind is not None and _TYPE_OF_FETCH.fullmatch(text_of(kind)) is not None
+
+
+def is_sum(node: Node) -> bool:
+    return node.type == "binary_expression" and _operator(node) == "+"
+
+
+def summands(node: Node) -> list[Node | None]:
+    """The parts of `a + b + c`, which is a tree that leans to the left."""
+    parts: list[Node | None] = []
+    current: Node | None = node
+    while current is not None and is_sum(current):
+        parts.append(current.child_by_field_name("right"))
+        current = bare(current.child_by_field_name("left"))
+    return [current, *reversed(parts)]
+
+
+def type_name(node: Node | None) -> str | None:
+    """The name of the type of something: `Repository` of `: Repository<User> | null`; None for a
+    type without one name."""
+    while node is not None and node.type in ("type_annotation", "parenthesized_type"):
+        node = next(iter(node.named_children), None)
+    if node is None:
+        return None
+    if node.type == "generic_type":
+        node = node.child_by_field_name("name")
+    elif node.type == "union_type":
+        cases = [c for c in _cases(node) if text_of(c) not in ("null", "undefined")]
+        return type_name(cases[0]) if len(cases) == 1 else None
+    if node is not None and node.type in ("type_identifier", "nested_type_identifier"):
+        return "".join(text_of(node).split())
+    return None
+
+
+def _cases(node: Node) -> Iterator[Node]:
+    """The types of `A | B | C`, which is a tree."""
+    for child in node.named_children:
+        if child.type == "union_type":
+            yield from _cases(child)
+        else:
+            yield child
 
 
 def _operator(node: Node) -> str:
@@ -869,14 +1016,6 @@ def key_of(node: Node | None) -> str | None:
     if node is None or node.type == "computed_property_name":
         return None
     return _string(node) if node.type == "string" else text_of(node)
-
-
-def _dotted(text: str) -> Expr:
-    first, *others = text.split(".")
-    made: Expr = Name(first)
-    for name in others:
-        made = Member(made, name)
-    return made
 
 
 def _required(node: Node) -> str | None:

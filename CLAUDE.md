@@ -1,7 +1,7 @@
 # Code-Aware RAG
 
 AST-based RAG over Python repositories. Target repo: pinned FastAPI under `data/repos/fastapi`.
-Current sprint: **S29 — ASP.NET/C# adapter**. Sprint notes live in `notes/`.
+Current sprint: **S30 — Universal linker**. Sprint notes live in `notes/`.
 Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Phase 3 principles
@@ -32,6 +32,9 @@ Phase 3 (S22–S53) is planned in [docs/roadmap.md](docs/roadmap.md).
 - Commit each step after tests and ruff pass, and push it to the branch of the current sprint
   without asking (`git push -u origin sprint/sNN-name`), so the work survives a crash. Only that
   branch: never push to `main` and never force a push. Never merge and never tag unless asked.
+- CI: after every push look at the result of **every** job, the Docker smoke test (`compose`) included:
+  `uv run python scripts/ci_status.py --wait`. While a job is red, do not start a new step: find the cause and
+  fix it first. An unknown result (the API limit of GitHub) is not a green one: wait and ask again.
 - Permissions (`.claude/settings.json`): pushing a sprint branch, `docker compose` and
   `uv run python -m coderag` run without asking; removing a repository (`repo remove`), tags and
   merges ask; pushing to `main`, forced pushes and commands that delete Docker data (`down -v`,

@@ -18,8 +18,10 @@ from coderag.adapters.records import Extracted, Fact, number_facts
 from coderag.adapters.typescript import modules
 from coderag.adapters.typescript.calls import AxiosExtractor, ClientExtractor, FetchExtractor
 from coderag.adapters.typescript.link import NAME, link_project
+from coderag.adapters.typescript.proxies import ViteExtractor
 from coderag.adapters.typescript.react import ReactExtractor
 from coderag.adapters.typescript.routes import NextExtractor, RouterExtractor
+from coderag.adapters.typescript.sql import SqlExtractor
 from coderag.adapters.typescript.syntax import ScriptFile
 from coderag.chunking.model import Chunk
 
@@ -31,8 +33,11 @@ _READERS: tuple[BasicAdapter, ...] = tuple(
 
 class TypeScriptAdapter:
     name = NAME
-    version = 1  # goes up with that of the basic reader, which makes the chunks
-    contract = "1.2"
+    # Goes up with that of the basic reader, which makes the chunks. 2: typed fields, tags;
+    # 3: states, and what a name held before it is given a value again; 4: what changes at
+    # another time, `openapi-fetch`, `typeof fetch`, placeholders, packages by name (S30)
+    version = 5
+    contract = "1.4"
     language = "typescript"
     grammars = ("tree-sitter-typescript", "tree-sitter-javascript")
 
@@ -42,9 +47,11 @@ class TypeScriptAdapter:
                 ReactExtractor(),
                 RouterExtractor(),
                 NextExtractor(),
+                ViteExtractor(),
                 FetchExtractor(),
                 AxiosExtractor(),
                 ClientExtractor(),
+                SqlExtractor(),
             )
             if extractors is None
             else tuple(extractors)

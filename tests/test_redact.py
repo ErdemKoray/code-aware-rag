@@ -107,6 +107,11 @@ def test_a_value_does_not_reach_the_next_line() -> None:
     assert three == f'password = """{MASK}\n{MASK}"""\nname = "x"\n'
 
 
+def test_a_secret_name_with_nothing_behind_it_in_a_text() -> None:
+    for text in ('print("password = ", x)\n', 'say("the token =  ")\n'):
+        assert masked(text, "a.py") == text
+
+
 def test_a_private_key_in_one_string() -> None:
     line = '"key": "' + private_key().replace("\n", "\\n") + '"'
     after = masked("{" + line + "}", "key.json")

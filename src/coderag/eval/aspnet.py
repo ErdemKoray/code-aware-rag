@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -69,15 +69,22 @@ def code_files(clone: Path) -> list[str]:
     )
 
 
-def draw(repo: str, texts: Mapping[str, str], count: int = DRAWN) -> dict[str, Any]:
+def draw(
+    repo: str,
+    texts: Mapping[str, str],
+    count: int = DRAWN,
+    *,
+    likely: re.Pattern[str] = LIKELY,
+    salt: str = "29",
+) -> dict[str, Any]:
     """The files of a repository in which data access is labelled: of the files that look like it
     and of the others, those with the smallest hash."""
     strata: dict[str, list[str]] = {"likely": [], "rest": []}
     for path, text in texts.items():
-        strata["likely" if LIKELY.search(text) else "rest"].append(path)
+        strata["likely" if likely.search(text) else "rest"].append(path)
 
     def order(path: str) -> str:
-        return hashlib.sha256(f"29:{repo}:{path}".encode()).hexdigest()
+        return hashlib.sha256(f"{salt}:{repo}:{path}".encode()).hexdigest()
 
     return {
         name: {"files": len(paths), "drawn": sorted(sorted(paths, key=order)[:count])}
@@ -269,6 +276,10 @@ def answers(concept: str, kind: str, says: Sequence[str | None]) -> bool:
     return says[0] is not None or (kind == "declare" and says[1] is not None)
 
 
+KeyOf = Callable[[str, Sequence[str | None]], tuple[str | None, ...]]
+Answers = Callable[[str, str, Sequence[str | None]], bool]
+
+
 @dataclass(slots=True)
 class Score:
     """The counts of one kind in one repository."""
@@ -309,21 +320,18 @@ def _once(found: Iterable[Found]) -> list[Found]:
     return list(seen.values())
 
 
-def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
-    """Compare the records of one kind in one repository. Each label and each record is used once;
-    among several on the same lines those that say the same go together first."""
-    result = Score()
-    free: dict[str, list[Found]] = defaultdict(list)
-    for item in sorted(_once(found), key=lambda f: (f.file, f.start, f.end)):
+def pair[L: Label, F: Found](
+    labels: Sequence[L], found: Iterable[F], key_of: KeyOf = key_of
+) -> tuple[dict[int, F], list[F]]:
+    """The record that belongs to each label, by the place of the label in `labels`, and the records
+    that are left. Each is used once; among several on the same lines those that say the same go
+    together first."""
+    free: dict[str, list[F]] = defaultdict(list)
+    for item in sorted(found, key=lambda f: (f.file, f.start, f.end)):
         free[item.file].append(item)
-        named = answers(item.concept, item.kind, item.says)
-        result.named += named
-        result.files[item.file][1] += named
-        if item.open is not None:
-            result.reasons[item.open] += 1
-    pairs: dict[int, Found] = {}
+    pairs: dict[int, F] = {}
 
-    def same(label: Label, item: Found) -> bool:
+    def same(label: L, item: F) -> bool:
         return key_of(label.concept, label.says) == key_of(item.concept, item.says)
 
     for exact in (True, False):
@@ -337,6 +345,25 @@ def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
                 chosen = min(here, key=lambda f: (f.end - f.start, -f.start))
                 free[label.file].remove(chosen)
                 pairs[index] = chosen
+    return pairs, [item for items in free.values() for item in items]
+
+
+def score(
+    labels: Sequence[Label],
+    found: Sequence[Found],
+    key_of: KeyOf = key_of,
+    answers: Answers = answers,
+) -> Score:
+    """Compare the records of one kind in one repository."""
+    result = Score()
+    kept = _once(found)
+    for item in sorted(kept, key=lambda f: (f.file, f.start, f.end)):
+        named = answers(item.concept, item.kind, item.says)
+        result.named += named
+        result.files[item.file][1] += named
+        if item.open is not None:
+            result.reasons[item.open] += 1
+    pairs, left = pair(labels, kept, key_of)
     for index, label in enumerate(labels):
         item = pairs.get(index)
         if not answers(label.concept, label.kind, label.says):
@@ -367,10 +394,9 @@ def score(labels: Sequence[Label], found: Sequence[Found]) -> Score:
             among = any(key_of(label.concept, other) == wanted for other in item.others)
             result.among += among
             result.errors.append(("among the candidates" if among else "wrong", label, item))
-    for items in free.values():
-        for item in items:
-            if answers(item.concept, item.kind, item.says):
-                result.errors.append(("not labelled", None, item))
+    for item in left:
+        if answers(item.concept, item.kind, item.says):
+            result.errors.append(("not labelled", None, item))
     return result
 
 
@@ -425,29 +451,28 @@ GROUPS = {
 }
 
 
-def _rate(part: int, whole: int) -> str:
+def rate(part: int, whole: int) -> str:
     return f"{part}/{whole} ({100 * part / whole:.0f}%)" if whole else "–"
 
 
-def _said(concept: str, says: Sequence[str | None] | None) -> str:
+def _said(says: Sequence[str | None] | None) -> str:
     if says is None:
         return "–"
     return "`" + " · ".join("–" if value is None else value for value in says) + "`"
 
 
-def _table(group: str, scores: Mapping[str, Score]) -> str:
-    concept = concept_of(GROUPS[group][0])
-    names = SAYS[concept]
+def score_table(names: Sequence[str], scores: Mapping[str, Score]) -> str:
+    """The counts by repository; `names` are the parts of an answer, in their order."""
     rows = []
     for repo, one in [*scores.items(), ("**All**", added(scores.values()))]:
         rows.append(
             [
                 repo,
-                _rate(one.right, one.named),
-                _rate(one.right, one.wanted),
+                rate(one.right, one.named),
+                rate(one.right, one.wanted),
                 *(
-                    _rate(part, one.paired)
-                    for part in (one.first_right, one.second_right, one.apart_right)
+                    rate(part, one.paired)
+                    for part in (one.first_right, one.second_right, one.apart_right)[: len(names)]
                 ),
                 str(one.among),
                 str(one.left_open),
@@ -471,7 +496,7 @@ def render(name: str, scores: Mapping[str, Mapping[str, Score]], sample: Mapping
         if group in GOALS:
             precision, recall = GOALS[group]
             parts.append(f"Goal: precision {precision}%, recall {recall}%.")
-        parts.append(_table(group, by_repo))
+        parts.append(score_table(SAYS[concept_of(GROUPS[group][0])], by_repo))
         if group == "access" and (both := weighted(by_repo, sample)) is not None:
             shown = f"precision {100 * both[0]:.0f}%, recall {100 * both[1]:.0f}%"
             parts.append(f"Weighted by the size of the strata: {shown}.")
@@ -485,7 +510,7 @@ def render(name: str, scores: Mapping[str, Mapping[str, Score]], sample: Mapping
             kinds = Counter(kind for kind, _, _ in total.errors)
             told = ", ".join(f"{kind} {n}" for kind, n in sorted(kinds.items()))
             parts.append(f"Errors: {told}.")
-            parts.append(_errors(by_repo))
+            parts.append(error_table(by_repo))
     apart = []
     for group in ("save", "sql"):
         total = added(scores[group].values())
@@ -497,7 +522,7 @@ def render(name: str, scores: Mapping[str, Mapping[str, Score]], sample: Mapping
     return "\n\n".join(parts) + "\n"
 
 
-def _errors(scores: Mapping[str, Score]) -> str:
+def error_table(scores: Mapping[str, Score]) -> str:
     rows = []
     for repo, one in scores.items():
         for kind, label, item in one.errors:
@@ -505,45 +530,46 @@ def _errors(scores: Mapping[str, Score]) -> str:
             if item is not None and label is None:
                 place = f"{item.file}:{item.end}"
             why = item.open if item is not None and item.open else ""
-            concept = label.concept if label else item.concept if item else ACCESS
             rows.append(
                 [
                     repo,
                     f"`{place}`",
                     kind,
-                    _said(concept, label.says if label else None),
-                    _said(concept, item.says if item else None),
+                    _said(label.says if label else None),
+                    _said(item.says if item else None),
                     why,
                 ]
             )
     return table(["Repository", "Place", "Error", "Label", "Record", "Reason"], rows)
 
 
-def record(scores: Mapping[str, Mapping[str, Score]]) -> dict[str, object]:
-    """The numbers and the errors as JSON keeps them."""
-    made: dict[str, object] = {}
-    for group, by_repo in scores.items():
-        made[group] = {
-            repo: {
-                **{
-                    entry.name: getattr(one, entry.name)
-                    for entry in fields(Score)
-                    if isinstance(getattr(one, entry.name), int)
-                },
-                "unanswered": dict(sorted(one.unanswered.items())),
-                "reasons": dict(sorted(one.reasons.items())),
-                "errors": [
-                    {
-                        "kind": kind,
-                        "label": label.row() if label else None,
-                        "record": asdict(item) if item else None,
-                    }
-                    for kind, label, item in one.errors
-                ],
-            }
-            for repo, one in by_repo.items()
+def error_rows(errors: Iterable[tuple[str, Label | None, Found | None]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "kind": kind,
+            "label": label.row() if label else None,
+            "record": asdict(item) if item else None,
         }
-    return made
+        for kind, label, item in errors
+    ]
+
+
+def score_record(one: Score) -> dict[str, Any]:
+    """The numbers and the errors of one score as JSON keeps them."""
+    numbers = {entry.name: getattr(one, entry.name) for entry in fields(Score)}
+    return {
+        **{name: value for name, value in numbers.items() if isinstance(value, int)},
+        "unanswered": dict(sorted(one.unanswered.items())),
+        "reasons": dict(sorted(one.reasons.items())),
+        "errors": error_rows(one.errors),
+    }
+
+
+def record(scores: Mapping[str, Mapping[str, Score]]) -> dict[str, object]:
+    return {
+        group: {repo: score_record(one) for repo, one in by_repo.items()}
+        for group, by_repo in scores.items()
+    }
 
 
 def compare(
@@ -640,11 +666,11 @@ def extracted(repo: str) -> list[Found]:
     return [one for one in made if one is not None]
 
 
-def check_revision(repo: str) -> None:
+def check_revision(repo: str, revisions: Mapping[str, str] = REVISIONS) -> None:
     git = ["git", "-C", str(CLONES / repo), "rev-parse", "HEAD"]
     head = subprocess.run(git, capture_output=True, text=True, check=True).stdout.strip()
-    if head != REVISIONS[repo]:
-        raise SystemExit(f"{repo} is at {head}, the labels are for {REVISIONS[repo]}")
+    if head != revisions[repo]:
+        raise SystemExit(f"{repo} is at {head}, the labels are for {revisions[repo]}")
 
 
 def measure(name: str) -> tuple[dict[str, dict[str, Score]], dict[str, Any]]:

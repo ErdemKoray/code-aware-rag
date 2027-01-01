@@ -13,8 +13,11 @@ from dataclasses import dataclass, replace
 
 from coderag.adapters.typescript.evaluate import (
     NULL,
+    OPENAPI,
     SAYS_PATH,
+    SPREAD,
     VERBS,
+    Bool,
     Client,
     Context,
     Edge,
@@ -44,6 +47,11 @@ _SERVERS = frozenset(  # app.get("/users", ...) registers a route there
 )
 _IS_QUERY = re.compile(r"(?i)(?:query|search|param|params|qs|suffix|filter|filters)(?:\W|$)")
 _HOST = re.compile(r"([a-z][a-z0-9+.-]*:)?//", re.IGNORECASE)
+# What needs nothing more to be a host: `localhost`, `api.example.com`, `10.0.0.1`, `backend:8000`
+_WHOLE_HOST = re.compile(r"(?:^localhost|\.[a-z]{2,}|\.\d+|:\d+)$", re.IGNORECASE)
+# `/users/{id}`: braces around a name are of a variable that something fills in
+_BRACES = re.compile(r"(\{\w+\})|[{}]")
+_KEEPS = re.compile(r"caches?(?:\.|$)", re.IGNORECASE)  # `cache.put("/", copy)` asks nobody
 _MAX_THROUGH = 8
 
 
@@ -96,6 +104,10 @@ def read_url(value: Value, base: Value | None = None) -> Address:
         leading.append(parts.pop(0))
     if any(isinstance(part, Var) for part in leading):
         complete = False
+    said = [part for part in leading if isinstance(part, Var) and part.given_to is not None]
+    if said and SAYS_PATH.search(said[0].name) and not _has_words(parts):  # `${path}/${id}`
+        assert said[0].given_to is not None
+        return Address(None, None, complete, PARAMETER, frozenset({said[0].given_to}))
     first = parts[0]
     assert isinstance(first, str)
     match = _HOST.match(first)
@@ -112,6 +124,11 @@ def read_url(value: Value, base: Value | None = None) -> Address:
                     parts.insert(0, f"/{rest}")
                     break
             elif isinstance(part, Var):
+                if _WHOLE_HOST.search("".join(name)) and not _goes_on(parts):
+                    if not _has_words(parts):
+                        parts[:0] = [Edge(), part]  # `http://localhost:8000${path}`
+                        break
+                    complete = False  # `http://localhost${x}/users`: a port, or a part of the path
                 known = False
             else:  # the end of `${BASE}`, and of the host in it
                 parts.insert(0, part)
@@ -120,6 +137,10 @@ def read_url(value: Value, base: Value | None = None) -> Address:
     deciding = _says_the_path(parts)
     if deciding is not None:
         return Address(None, host, complete, PARAMETER, frozenset({deciding}))
+    left = [part for part in parts if isinstance(part, Var)]
+    if left and not any(isinstance(part, str) and part for part in parts):  # only the host is known
+        given = frozenset(var.given_to for var in left if var.given_to is not None)
+        return Address(None, host, complete, PARAMETER if given else COMPUTED, given)
     return Address(_template(parts), host, complete)
 
 
@@ -139,7 +160,7 @@ def _before_query(parts: Sequence[str | Var | Edge]) -> list[str | Var | Edge]:
     kept: list[str | Var | Edge] = []
     for part in parts:
         if isinstance(part, str):
-            before = re.split(r"[?#]", part, maxsplit=1)[0]
+            before = re.split(r"[?#&]", part, maxsplit=1)[0]
             kept.append(before)
             if before != part:
                 break
@@ -148,9 +169,20 @@ def _before_query(parts: Sequence[str | Var | Edge]) -> list[str | Var | Edge]:
     return kept
 
 
+def _goes_on(parts: Sequence[str | Var | Edge]) -> bool:
+    """Whether the name of a host goes on after an unknown part: `https://api${n}.example.com`."""
+    behind = next((part for part in parts if part != ""), None)
+    return isinstance(behind, str) and not behind.startswith("/")
+
+
+def _has_words(parts: Sequence[str | Var | Edge]) -> bool:
+    return any(isinstance(part, str) and part.strip("/") for part in parts)
+
+
 def _says_the_path(parts: Sequence[str | Var | Edge]) -> Place | None:
     """The function whose parameter is the path itself, not a part of one: `${BASE}${path}`, and
-    `/api${path}` or `${BASE}/${endpoint}` when its name says so."""
+    `/api${path}` or `${BASE}/${endpoint}` when its name says so. `${BASE}${path}/${id}` is the
+    path of whoever calls too, with something behind it."""
     written = ""  # since the base
     for position, part in enumerate(parts):
         if isinstance(part, Edge):
@@ -158,9 +190,12 @@ def _says_the_path(parts: Sequence[str | Var | Edge]) -> Place | None:
         elif isinstance(part, str):
             written += part
         else:
-            is_last = all(isinstance(p, Edge) or p in ("", "/") for p in parts[position + 1 :])
-            if part.given_to is None or not is_last or _IS_QUERY.search(part.name):
+            if part.given_to is None or _IS_QUERY.search(part.name):
                 return None
+            behind = parts[position + 1 :]
+            if not all(isinstance(p, Edge) or p in ("", "/") for p in behind):
+                begins = position > 0 and not written.strip("/") and not _has_words(behind)
+                return part.given_to if begins and SAYS_PATH.search(part.name) else None
             if not written and position:
                 return part.given_to
             return part.given_to if SAYS_PATH.search(part.name) else None
@@ -172,7 +207,7 @@ def _template(parts: Sequence[str | Var | Edge]) -> str:
     made = ""
     for position, part in enumerate(plain):
         if isinstance(part, str):
-            made += part.replace("{", "").replace("}", "")
+            made += _BRACES.sub(r"\1", part)
             continue
         is_last = position == len(plain) - 1
         # `/users${query}`: what follows a word directly is the query, not a part of the path
@@ -190,17 +225,26 @@ class Requests:
 
     def __init__(self, evaluator: Evaluator) -> None:
         self._eval = evaluator
-        self._inside: dict[Place, tuple[int, ...]] = {}  # function -> the sites its callers decide
+        # function -> the sites its callers decide, each with what it asks for when they say nothing
+        self._inside: dict[Place, dict[int, frozenset[str]]] = {}
         self._looking: set[Place] = set()
+        self._cut: set[Place] = set()  # those that were asked for again while looking
 
     def of_site(self, path: str, index: int) -> list[tuple[Request, frozenset[str]]]:
         """The different requests a call can send, each with the symbols that say so."""
         site = self._eval.notes[path].sites[index]
         context = Context(path, site.scope)
         found: dict[tuple, tuple[Request, frozenset[str]]] = {}
-        for requests, seen in self._eval.each_way(
-            lambda: (self._sent(site.call, context, 0), frozenset(self._eval.seen))
-        ):
+
+        def once() -> tuple[list[Request], frozenset[str], bool]:
+            sent = self._sent(site.call, context, 0)
+            seen = frozenset(self._eval.seen)
+            return sent, seen, bool(sent) and self._asks_nothing(site.call, context)
+
+        ways = self._eval.each_way(once)
+        # `useApi(ready ? "/users" : "")`: beside another address an empty one means no request.
+        some = [way for way in ways if not way[2]]
+        for requests, seen, _ in some or ways:
             for request in requests:
                 address = request.address
                 key = (request.client, request.method, address.path, address.open)
@@ -208,6 +252,12 @@ class Requests:
         said = [request for request, _ in found.values() if request.address.path is not None]
         # One outcome names the path and another does not: the second adds nothing.
         return [entry for entry in found.values() if entry[0].address.path is not None or not said]
+
+    def _asks_nothing(self, call: Call | New, context: Context) -> bool:
+        if not call.arguments:
+            return False
+        first = self._eval.value(call.arguments[0], context)
+        return isinstance(first, Null | Bool) or (isinstance(first, Str) and not first.parts)
 
     def _sent(self, call: Call | New, context: Context, depth: int) -> list[Request]:
         if isinstance(call, New):
@@ -217,6 +267,8 @@ class Requests:
         if direct is not None:
             return [direct]
         if isinstance(called, Fn):
+            if not self._decided_by_callers((called.path, called.scope)):
+                return []  # nearly every call: what it is given need not be looked at
             return self._through(called, self._eval.given(call.arguments, context), depth)
         if (
             isinstance(called, External)
@@ -238,10 +290,12 @@ class Requests:
         inside = self._eval.inside(function, given)
         notes = self._eval.notes[function.path]
         found: dict[tuple, Request] = {}
-        for index in self._decided_by_callers(place):
+        for index, unasked in self._decided_by_callers(place).items():
             site = notes.sites[index]
             within = Context(function.path, site.scope, inside.frame)
             for request in self._sent(site.call, within, depth + 1):
+                if request.address.path in unasked:
+                    continue  # the default of the function, which stands there
                 made = replace(
                     request,
                     through=((function.path, index), *request.through),
@@ -251,27 +305,32 @@ class Requests:
                 found.setdefault(key, made)
         return list(found.values())
 
-    def _decided_by_callers(self, place: Place) -> tuple[int, ...]:
+    def _decided_by_callers(self, place: Place) -> dict[int, frozenset[str]]:
         """The calls inside a function that send a request to an address the function is given."""
         if place in self._inside:
             return self._inside[place]
         if place in self._looking:
-            return ()
+            self._cut.add(place)
+            return {}
         self._looking.add(place)
+        cut, self._cut = self._cut, set()
         path, scope = place
         notes = self._eval.notes[path]
-        found = []
+        found = {}
         for index, site in enumerate(notes.sites):
             if not self._is_in(path, site.scope, scope):
                 continue
             context = Context(path, site.scope)
             ways = self._eval.each_way(lambda s=site, c=context: self._sent(s.call, c, 1))
-            if any(place in request.address.given_to for way in ways for request in way):
-                found.append(index)
+            addresses = [request.address for way in ways for request in way]
+            if any(place in address.given_to for address in addresses):
+                found[index] = frozenset(a.path for a in addresses if a.path is not None)
         self._looking.discard(place)
-        if not self._looking:  # inside a circle the answer is not whole yet
-            self._inside[place] = tuple(found)
-        return tuple(found)
+        self._cut.discard(place)
+        if not self._cut:  # inside a circle the answer is not whole yet
+            self._inside[place] = found
+        self._cut |= cut
+        return found
 
     def _is_in(self, path: str, scope: int | None, function: int) -> bool:
         scopes = self._eval.notes[path].scopes
@@ -308,6 +367,10 @@ class Requests:
                 if isinstance(first, Obj):
                     return self._configured(called, first)
                 return self._axios(called, first, argument(1), None)
+            case Verb(Client(base, package), name) if package == OPENAPI:
+                url = argument(1 if name == "request" else 0)
+                verb = _method(argument(0)) if name == "request" else name or None
+                return Request(OPENAPI, verb, read_url(url, base))
             case Verb(client, "request"):
                 config = argument(0)
                 if isinstance(config, Obj):
@@ -362,8 +425,8 @@ class Requests:
         """`something.get("/users")`, where the code does not show what `something` is."""
         if not isinstance(called, Var | External) or not written:
             return None
-        name = called.name.rpartition(".")[2]
-        if name not in VERBS or "." not in called.name:
+        receiver, _, name = called.name.rpartition(".")
+        if name not in VERBS or not receiver or _KEEPS.search(receiver):
             return None
         package = called.package or ""
         if package in _SERVERS or any(isinstance(one, Function) for one in written):
@@ -386,7 +449,7 @@ def _method(value: Value) -> str | None:
     if literal is not None and re.fullmatch(r"[A-Za-z]+", literal):
         return literal.upper()
     # `...options` of the caller: whoever writes a method there writes it in the open
-    return "GET" if isinstance(value, Var) and value.name.endswith(".method") else None
+    return "GET" if isinstance(value, Var) and value.name.startswith(SPREAD) else None
 
 
 def base_of(client: Client) -> Address | None:

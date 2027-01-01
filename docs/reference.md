@@ -86,7 +86,7 @@ A repository has a **scope**, chosen when it is registered:
 
 In the scope `all` a file is read by the first layer that takes it:
 
-- **adapter**: Python and Markdown, as always, and TypeScript and JavaScript (with TSX and JSX). For these two, imports (with the aliases of `tsconfig.json` and the packages of a workspace), objects and hooks are followed, and the graph holds the API calls (`fetch`, `axios`, clients of the project's own), React components and hooks, and the routes of React Router and Next.js. Contexts do not follow these links by default ([`CONTEXT_LINKS`](#context-graph-expansion-and-packing)). C# too: calls are followed by type, through interfaces and the dependency injection container, and the graph holds the endpoints of ASP.NET Core, the registered services and the uses of Entity Framework ([how](adapters.md#the-c-adapter));
+- **adapter**: Python and Markdown, as always, and TypeScript and JavaScript (with TSX and JSX). For these two, imports (with the aliases of `tsconfig.json` and the packages of a workspace), objects and hooks are followed, and the graph holds the API calls (`fetch`, `axios`, clients of the project's own), React components and hooks, and the routes of React Router and Next.js. Contexts do not follow these links by default ([`CONTEXT_LINKS`](#context-graph-expansion-and-packing)). C# too: calls are followed by type, through interfaces and the dependency injection container, and the graph holds the endpoints of ASP.NET Core, the registered services and the uses of Entity Framework ([how](adapters.md#the-c-adapter)). Calls to an API are tied to the endpoints that answer them ([how](adapters.md#from-a-call-to-its-endpoint)), and SQL written as text in Python and TypeScript to its tables ([how](adapters.md#sql-as-text));
 - **basic**: Java, Go, Rust, PHP and Ruby are cut at their functions, classes and methods, and their calls and base classes are tied by name. No imports or types are followed, and a method called on an object stays open ([why](adapters.md#the-three-layers));
 - **sections**: YAML and JSON by their top keys (a Kubernetes document by kind and name), SQL by statement, Dockerfiles by stage, all other text (Kotlin, Elixir, shell, TOML, ...) in blocks of lines.
 
@@ -141,6 +141,31 @@ Every index run records what became of every file: how it was read (`code`, `doc
 | `tests_left_out`, `not_indexed` | skipped by `--no-tests` or `--no-docs` (which leaves the sections alone too) |
 
 In the scope `all` every `.gitignore` of the repository counts, and an ignored folder is one record; `target`, `bin`, `obj` and `vendor` are tool folders when the project file that makes them (`Cargo.toml`, `*.csproj`, `go.mod`, ...) stands beside them.
+
+#### Calls to an API
+
+Where the code of a front end calls an API, the report also says how many of these calls have their endpoint in the same repository, and why the others have none ([how they are tied](adapters.md#from-a-call-to-its-endpoint)):
+
+```
+calls to an API                 63
+matched                         60
+ambiguous                       0
+unmatched:open                  2
+unmatched:external              1
+(not counted above: 7 whose path is a parameter of the function around them, 0 in tests)
+```
+
+`--calls` lists every call with its place, the endpoints that answer it or the reason, and what brought the two paths together (a proxy, a prefix); `--calls --reason ambiguous` shows only the calls with that status or reason, `--json` gives the list as JSON.
+
+| Reason | Nothing answers the call because |
+|---|---|
+| `no_endpoints` | no adapter finds endpoints in this repository (an Express back end, for example) |
+| `external` | it goes to another server |
+| `open` | its path is not known; the reason stands beside it (`computed`, `parameter`, ...) |
+| `method` | the path is there, for other methods |
+| `missing` | no endpoint has the path |
+
+In the API the numbers are in `calls` of `GET /repos/{repo}/coverage` (`null` while an index job runs, and without a graph that links calls), the list is `GET /repos/{repo}/coverage/calls` with `?status=` and `?reason=`. Calls are read in the scope `all` only, since the scope `adapters` leaves the front end out. Python code that sends requests (`httpx`, `requests`) is not read for them.
 
 ## Index jobs
 
@@ -278,7 +303,7 @@ uv run rag phase1-report --output reports/phase1.md
 
 ### The symbol graph
 
-`rag graph-build` builds a SQLite graph (`graph.sqlite` in the repository's data folder; for the first repository `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed.
+`rag graph-build` builds a SQLite graph (`graph.sqlite` in the repository's data folder; for the first repository `data/index/graph.sqlite`, setting `GRAPH_DB_PATH`) from the chunks: files, symbols, imports, calls, inheritance, routes and dependencies. It is rebuilt from scratch each time (about 4 seconds for the FastAPI clone); `rag index` rebuilds it only when the files changed, or when a reader or the linker of calls has another version.
 
 ```bash
 uv run rag graph-build
@@ -348,7 +373,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 `rag context "<question>" [--repo ID] [--sources auto|code|docs|all] [--budget N] [--seeds N] [--per-result N] [--fill N] [--no-expand] [--no-tests]` prints the context a language model would be given for a question, exactly as it would go: the stdout is the pack and nothing else (a line with the blocks, tokens and chunks left out goes to stderr). It needs a graph (`rag index` builds it) and an embedding key (the query vector is cached).
 
 1. **Search:** the first `--seeds` hybrid results. The context is not reranked (`RERANK_ENABLED` changes `rag search` and `rag eval` only).
-2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another.
+2. **Expand** (`coderag.context.expand`): for each result the symbol graph (`coderag.graph.related`) gives related chunks: the *class* a method belongs to, the *dependencies* of an endpoint, the functions it *calls* and the functions that *call* it. At most `--per-result` are added per result, one relation after the other, so a result with many callers does not use all the room; a chunk is added once, and a result is not added again as a relation of another. With `CONTEXT_LINKS=chain` and a front end in the graph, the walk of `coderag.context.chain` takes the place of these relations: it starts from all the first results, follows screen → request → endpoint → service → data and back up the same links, lets the question choose at a fork (stored vectors and words, no new embedding), and adds at most 12 chunks in at most 4 steps; the best 5 results stand before it.
 3. **Pack** (`coderag.context.pack`): duplicates are dropped, blocks that overlap or touch in a file are merged into one range, and the blocks are taken in order of priority (the results first, in their order, then what was added, then the further search results up to place `--fill`) while the **token budget** holds; the rest is left out and counted. The blocks are ordered by the most important block of their file, then by path and line, so the same input always gives the same text. Every block has a header `### path:start-end`, then a line with the names in it and why it is there (`search result 3`, `callee of app/main.py::read_items (result 1)`).
 
 | Setting | Default | Meaning |
@@ -357,7 +382,7 @@ The service counts tokens as the query's tokens times the number of candidates p
 | `CONTEXT_EXPAND_PER_RESULT` | 2 | chunks the graph adds per result (0: none) |
 | `CONTEXT_TOKEN_BUDGET` | 8000 | the most the code of the pack may hold (counted on the text that is printed); [documentation](#documentation) comes on top |
 | `CONTEXT_FILL_RESULTS` | 50 | search results up to this place fill the room that the results and the graph leave (0: off), see [Held-out evaluation](#held-out-evaluation) below |
-| `CONTEXT_LINKS` | `names` | which calls are followed from TypeScript, JavaScript and C#. `names`: tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects, hooks and types, with the classes behind an interface. `requests`: the same, with functions that send a request and hooks first. Other languages do not notice it; the rule that decides it is in [eval/README.md](../eval/README.md) |
+| `CONTEXT_LINKS` | `chain` | which links are followed in a repository with a front end. `chain`: no neighbours of each result but the chain of the question, from the screen to the data, where the graph has calls of a front end; elsewhere (a Python library, for example) it is `names`. The others add neighbours and differ for TypeScript, JavaScript and C# only. `names`: calls tied by name alone, as before these languages had an adapter. `resolved`: what the adapter tied through imports, objects, hooks and types, with the classes behind an interface. `requests`: the same, with functions that send a request and hooks first. `chain` is the default [by the rule of sprint 30](../eval/README.md#stage-2-may-the-chain-enter-the-context), until sprint 32 confirms it on the held-out set |
 
 `rag eval-context [-o FILE] [--seeds N] [--per-result N] [--budget N] [--no-grids]` measures it on the golden questions (the query vectors come from the cache: no request). It does not fill the budget, so what the graph adds can be told apart: **context recall** is the mean share of the expected files that have a block in the context, with and without the graph. On the 30 questions it is 0.778 without and **0.886 with** the graph (target: 0.80), 9 expected files came only from the graph, none was lost; flow questions stay the weakest (0.569). The report also has grids of the settings, the relations one by one, the questions where the graph only made noise (21.5% of the tokens are blocks in files nobody expected) and the files that are still missing: [reports/context-eval.md](../reports/context-eval.md), decisions in [notes/sprint-14.md](../notes/sprint-14.md).
 
@@ -427,7 +452,8 @@ Every route about a repository names it: `/repos/{repo}/...` (`404 not_found` fo
 |---|---|
 | `GET /repos` | The registered repositories and which is the default |
 | `GET /repos/{repo}` | Its state: indexing, whether there is an index and a graph, points of code, documentation and sections, its scope, files per tier and reason |
-| `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons; `?entries=true` lists every file |
+| `GET /repos/{repo}/coverage` | The [coverage](#coverage) report: files by language and layer, reasons, [calls to an API](#calls-to-an-api) in numbers; `?entries=true` lists every file |
+| `GET /repos/{repo}/coverage/calls` | Every call to an API with the endpoints that answer it, or the reason why none does; `?status=`, `?reason=` |
 | `POST /repos/{repo}/query` | The answer of `rag ask`, streamed as server-sent events |
 | `POST /repos/{repo}/search` | Hybrid (or `dense` / `sparse`) search: ranked chunks with their lines, name, kind and score |
 | `POST /repos/{repo}/context` | The context pack of `rag context` (text, tokens, blocks); like `/query` it takes `seeds`, `per_result`, `budget`, `fill` and `expand` |
@@ -542,6 +568,8 @@ uv run python -m coderag.eval.cross_stack_run report
 
 What the links of the front-end adapter would change in these contexts is measured by `python -m coderag.eval.front_links run` and `report` ([reports/front_links.md](../reports/front_links.md)), and the API calls it finds by `python -m coderag.eval.api_calls` ([reports](../reports/eval/api_calls/test.md)); both need no request. The endpoints, registrations and data access found in C# are measured by `python -m coderag.eval.aspnet` ([report](../reports/eval/aspnet/test.md)), and how far the links lead from an endpoint by `python -m coderag.eval.reach` ([report](../reports/eval/aspnet/reach.md)).
 
+The whole chain is measured by `python -m coderag.eval.links development` and `golden`: calls, FastAPI's whole paths, SQL, and the links from a call to its endpoint, against labels ([reports](../reports/eval/links/)). They print; `--write` writes the report. `test` measured the repositories never seen before, once ([report](../reports/eval/links/test.md)), and refuses to run again. `python -m coderag.eval.reach_front` tells how far the links lead from the front end ([report](../reports/eval/links/reach.md)). No request, no key.
+
 `contexts` measures today's context, the first ten search results alone, and today's context with the sections of YAML, JSON and SQL, on top or inside the budget. No default was chosen from it. `scripts/isolated_session.py` runs the `claude -p` sessions that wrote and checked the questions without anything of this project in view.
 
 ### Sparse (word) search
@@ -572,11 +600,13 @@ src/coderag/
   triage.py       # the rules for leaving a file out: generated, minified, lock, data, ...
   redact.py       # takes secrets out of a file before it is read
   languages.py    # the language of a file, by its name
+  linking.py      # ties the calls to an API to the endpoints that answer them
   adapters/       # what understands a language or a framework (docs/adapters.md)
     records.py    # what adapters give: symbols, references, endpoints, bindings, ...; ids
     contract.py   # the interfaces of adapters and extractors, a file's reading, a project's links
     registry.py   # which reader takes a file (adapter, basic, sections); linking a repository
     versions.py   # which reader, in which version, made what is stored of a file
+    sql.py        # the tables that SQL in a text uses, for the extractors of every language
     basic/        # languages without an adapter: a table each, one chunker and linker by name
     sections/     # YAML, JSON, SQL, Dockerfiles and text, cut into sections
     markdown.py   # `markdown-sections`: the documentation adapter
@@ -587,7 +617,17 @@ src/coderag/
       modules.py  # file path <-> module name, standard library check
       syntax.py   # what the adapter and its extractors read off a file
       fastapi.py  # the `fastapi` extractor: routes and Depends / Security dependencies
-    typescript/   # `typescript`: TypeScript and JavaScript, and what a front end is made of
+      routers.py  # the whole paths of the routes, through routers and their prefixes
+      sql.py      # the `sql` extractor: strings that hold SQL
+      expressions.py, evaluate.py  # what a name stands for: constants, settings, loops, callers
+    typescript/
+      adapter.py  # `typescript`: TypeScript and JavaScript, on the chunks of the basic reader
+      syntax.py   # what is read off a file; expressions.py: the values in it
+      modules.py  # imports, with the aliases of tsconfig.json and the packages of a workspace
+      link.py     # ties names and typed fields to definitions; evaluate.py: values to texts
+      calls.py, requests.py  # the extractors of API calls: fetch, axios, clients of the project
+      react.py, routes.py    # components and hooks; the routes of React Router and Next.js
+      proxies.py, sql.py     # proxies of Next.js and Vite; strings that hold SQL
     csharp/
       adapter.py  # `csharp`: chunks of the basic reader, symbols and names of a C# file
       syntax.py   # what is read off a file; model.py: the records of it
@@ -648,7 +688,9 @@ src/coderag/
     report.py     # measures the graph and renders the report
     sync.py       # keeps the graph in step with the repository
     related.py    # the symbols near a symbol: class, dependencies, callees, callers
+    api_links.py  # the calls to an API with their endpoints, for the coverage report
   context/
+    chain.py      # the chain of a question through the graph, from the screen to the data
     expand.py     # the results plus what the graph adds, as prioritised pieces
     pack.py       # merges and orders the pieces within a token budget
     build.py      # search results in, the pack out (settings -> parameters)
@@ -723,9 +765,12 @@ src/coderag/
     cross_stack_run.py # their baseline: contexts, answers, answers from memory
     cross_stack_report.py # the report of the baseline
     front_links.py # the contexts with each setting of CONTEXT_LINKS
+    chain_context.py # the contexts with the chain of the question, by rounds, and its rule
     api_calls.py  # the API calls found against labelled ones
     aspnet.py     # endpoints, registrations and data access in C# against labelled ones
     reach.py      # how far the links of the graph lead from an endpoint
+    links.py      # calls, endpoints, SQL and the links between them against labelled ones
+    reach_front.py # how far the links lead from the front end
 eval/             # golden, held-out, click, documentation and cross-stack question sets (expected files and symbols, key points), identifier queries
 reports/          # generated reports (job_queue.md, phase1.md, graph.md, embedding.md, indexing.md, identifier-queries.md, hybrid-sweep.md, context-eval.md, judge-reliability.md, ablation.md, heldout.md, second-repo.md, docs_context.md, docs_answers.md, cross_stack.md); reports/eval/ holds the evaluation runs
 tests/            # unit tests (those that need the clone are skipped without it)
