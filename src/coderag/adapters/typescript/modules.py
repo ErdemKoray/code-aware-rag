@@ -2,8 +2,9 @@
 workspace, and which files make one project (S28).
 
 A project unit is what one `package.json` describes: every file belongs to the nearest one above it.
-Units are joined when they are packages of one workspace, or when a file of one imports a file of
-the other by a relative path, since such an import has to lead somewhere.
+Units are joined when they are packages of one workspace, when one names the package of the other
+as a dependency, or when a file of one imports a file of the other by a relative path, since such an
+import has to lead somewhere.
 
 A configuration that cannot be read counts as one that says nothing.
 """
@@ -118,7 +119,7 @@ class Modules:
         base = self._base_of(settings) if settings is not None else None
         if base is not None and (found := self._file(_join(base, module))) is not None:
             return Leads(found)
-        for name, folder in self._packages:
+        for name, folder in self.packages:
             if module == name or module.startswith(f"{name}/"):
                 rest = module[len(name) + 1 :]
                 for target in (rest, f"src/{rest}") if rest else ("src", "", "lib"):
@@ -163,7 +164,7 @@ class Modules:
         }
 
     @cached_property
-    def _packages(self) -> list[tuple[str, str]]:
+    def packages(self) -> list[tuple[str, str]]:
         named = [(data.get("name"), folder) for folder, data in self.manifests.items()]
         return [(name, folder) for name, folder in named if isinstance(name, str) and name]
 
@@ -172,9 +173,7 @@ class Modules:
         folder = next((f for f in _above(path) if f in self.manifests), None)
         if folder is None:
             return False
-        data = self.manifests[folder]
-        kinds = (data.get(kind) for kind in ("dependencies", "devDependencies"))
-        return any(isinstance(kind, dict) and package in kind for kind in kinds)
+        return package in _dependencies(self.manifests[folder])
 
     # --- tsconfig.json ---------------------------------------------------------------------------
 
@@ -248,6 +247,12 @@ class Modules:
 # --- project units --------------------------------------------------------------------------------
 
 
+def _dependencies(data: Mapping[str, Any]) -> set[str]:
+    """The packages a `package.json` names."""
+    kinds = (data.get(kind) for kind in ("dependencies", "devDependencies"))
+    return {name for kind in kinds if isinstance(kind, dict) for name in kind}
+
+
 def _workspaces(folder: str, data: Mapping[str, Any]) -> list[str]:
     """The folders a workspace says its packages are in, as patterns."""
     written = data.get("workspaces")
@@ -278,11 +283,14 @@ def units(readings: Sequence[FileReading], configs: Mapping[str, str]) -> list[P
         first, second = sorted((root_of(one), root_of(other)), key=lambda f: (len(f), f))
         joined[second] = first
 
+    named = dict(modules.packages)
     for folder, data in modules.manifests.items():
         for pattern in _workspaces(folder, data):
             for other in folders:
                 if other != folder and fnmatchcase(other, pattern):
                     join(folder, other)
+        for package in _dependencies(data) & named.keys():  # pnpm says its workspace elsewhere
+            join(folder, named[package])
     for reading in readings:
         for module in {row.written for row in reading.imports if row.written.startswith(".")}:
             target = modules.of(reading.path, module).path

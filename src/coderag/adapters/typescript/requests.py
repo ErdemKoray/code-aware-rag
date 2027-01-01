@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 
 from coderag.adapters.typescript.evaluate import (
     NULL,
+    OPENAPI,
     SAYS_PATH,
     SPREAD,
     VERBS,
@@ -48,6 +49,8 @@ _IS_QUERY = re.compile(r"(?i)(?:query|search|param|params|qs|suffix|filter|filte
 _HOST = re.compile(r"([a-z][a-z0-9+.-]*:)?//", re.IGNORECASE)
 # What needs nothing more to be a host: `localhost`, `api.example.com`, `10.0.0.1`, `backend:8000`
 _WHOLE_HOST = re.compile(r"(?:^localhost|\.[a-z]{2,}|\.\d+|:\d+)$", re.IGNORECASE)
+# `/users/{id}`: braces around a name are of a variable that something fills in
+_BRACES = re.compile(r"(\{\w+\})|[{}]")
 _KEEPS = re.compile(r"caches?(?:\.|$)", re.IGNORECASE)  # `cache.put("/", copy)` asks nobody
 _MAX_THROUGH = 8
 
@@ -204,7 +207,7 @@ def _template(parts: Sequence[str | Var | Edge]) -> str:
     made = ""
     for position, part in enumerate(plain):
         if isinstance(part, str):
-            made += part.replace("{", "").replace("}", "")
+            made += _BRACES.sub(r"\1", part)
             continue
         is_last = position == len(plain) - 1
         # `/users${query}`: what follows a word directly is the query, not a part of the path
@@ -364,6 +367,10 @@ class Requests:
                 if isinstance(first, Obj):
                     return self._configured(called, first)
                 return self._axios(called, first, argument(1), None)
+            case Verb(Client(base, package), name) if package == OPENAPI:
+                url = argument(1 if name == "request" else 0)
+                verb = _method(argument(0)) if name == "request" else name or None
+                return Request(OPENAPI, verb, read_url(url, base))
             case Verb(client, "request"):
                 config = argument(0)
                 if isinstance(config, Obj):

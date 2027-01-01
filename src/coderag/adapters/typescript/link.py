@@ -114,10 +114,10 @@ class ScriptLinker:
         match value:
             case External():
                 return Ref(name, "external", external=value.full)
-            case Verb(_, method):
-                return Ref(name, "external", external=f"axios.{method}")
-            case Client():
-                return Ref(name, "external", external="axios")
+            case Verb(client, method):
+                return Ref(name, "external", external=f"{client.package}.{method}")
+            case Client(_, package):
+                return Ref(name, "external", external=package)
             case Global(whole):
                 known = not GLOBALS.isdisjoint((whole.partition(".")[0], name.partition(".")[0]))
                 return Ref(name, "builtin" if known else "unknown")

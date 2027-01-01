@@ -34,8 +34,9 @@ _READERS: tuple[BasicAdapter, ...] = tuple(
 class TypeScriptAdapter:
     name = NAME
     # Goes up with that of the basic reader, which makes the chunks. 2: typed fields, tags;
-    # 3: states, and what a name held before it is given a value again (S30)
-    version = 3
+    # 3: states, and what a name held before it is given a value again; 4: what changes at
+    # another time, `openapi-fetch`, `typeof fetch`, placeholders, packages by name (S30)
+    version = 4
     contract = "1.4"
     language = "typescript"
     grammars = ("tree-sitter-typescript", "tree-sitter-javascript")

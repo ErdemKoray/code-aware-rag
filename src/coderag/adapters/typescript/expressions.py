@@ -137,6 +137,14 @@ class Within:
 
 
 @dataclass(frozen=True, slots=True)
+class First:
+    """What a name holds until code that runs at another time gives it something else."""
+
+    of: "Expr"
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class Other:
     text: str
 
@@ -162,6 +170,7 @@ Expr = (
     | Function
     | Class
     | Within
+    | First
     | Other
 )
 NOTHING = Nothing()

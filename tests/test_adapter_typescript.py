@@ -119,11 +119,11 @@ def linked(files, configs=None):
     return link_all(read(files, configs))
 
 
-def calls(files):
+def calls(files, configs=None):
     """(line, method, path, host) of the calls that count."""
     return [
         (c.location.start_line, c.method, c.path and c.path.template, c.host)
-        for c in final_calls(linked(files).facts)
+        for c in final_calls(linked(files, configs).facts)
     ]
 
 
@@ -302,6 +302,25 @@ def test_packages_of_a_workspace_and_files_that_import_each_other_are_one_unit()
     found = ends(files, configs)
     assert found["a.ts::<module>", "b"] == "index.ts::b"
     assert found["c.ts::<module>", "d"] == "d.ts::d"
+
+
+def test_a_package_of_the_repository_that_another_one_names_is_of_its_unit():
+    files = {
+        "web/a.ts": 'import { go } from "@x/api";\n\ngo("/a");\n',
+        "packages/api/src/index.ts": "export const go = (path) => fetch(`/api${path}`);\n",
+        "other/b.ts": "fetch('/b');\n",
+    }
+    configs = {
+        "web/package.json": '{"name": "web", "dependencies": {"@x/api": "workspace:*"}}',
+        "packages/api/package.json": '{"name": "@x/api"}',
+        "other/package.json": '{"name": "other"}',
+    }
+
+    assert [(root, paths) for root, _, paths in units_of(files, configs)] == [
+        ("other", ["other/b.ts"]),
+        ("web", ["packages/api/src/index.ts", "web/a.ts"]),
+    ]
+    assert (3, "GET", "/api/a", None) in calls(files, configs)
 
 
 def test_a_configuration_may_have_comments_and_commas_and_say_nothing():
@@ -596,6 +615,46 @@ def test_a_state_is_not_its_first_value():
     ]
 
 
+@pytest.mark.parametrize(
+    ("first", "path"),
+    [("''", "/a/{}/b"), ("null", "/a/{}/b"), ("undefined", "/a/{}/b"), ("'/me'", "/a/me/b")],
+)
+@pytest.mark.parametrize(
+    "code",
+    [
+        "let id = {first};\nexport const set = (v) => {{ id = v; }};\nfetch(`/a/${{id}}/b`);\n",
+        "class A {{\n  id = {first};\n  set(v) {{ this.id = v; }}\n"
+        "  go() {{ return fetch(`/a/${{this.id}}/b`); }}\n}}\n",
+    ],
+    ids=["a variable", "a field"],
+)
+def test_what_is_changed_at_another_time_is_not_its_first_value(code, first, path):
+    """Unless that is an address: `let base = "/api"`."""
+    said = [path for _, _, path, _ in calls({"a.js": code.format(first=first)})]
+    assert [one.replace("//", "/") for one in said] == [path]
+
+
+CLIENT = (
+    "class Api {{ {body}\n  go(path) {{ return fetch(this.base + path); }} }}\n"
+    "new Api({given}).go('/a');\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "given", "path"),
+    [
+        ("base = ''; constructor(b) { this.base = b; }", "'/api'", "/api/a"),
+        ("base = '/api'; constructor(b) { if (b) this.base = b; }", "", "/api/a"),
+        ("base = '/api'; constructor(b) { if (b) this.base = b; }", "'/v2'", "/v2/a"),
+        ("constructor(b) { if (b) this.base = b; else this.base = '/api'; }", "", "/api/a"),
+        ("base = '/api'; use(b) { this.base = b; }", "", "/api/a"),
+    ],
+)
+def test_the_constructor_runs_after_the_fields_got_their_values(body, given, path):
+    source = CLIENT.format(body=body, given=given)
+    assert calls({"a.js": source})[-1][1:] == ("GET", path, None)
+
+
 def test_an_empty_address_means_no_request_where_there_is_another_one():
     source = (
         "const useApi = (path) => { if (path) fetch('/api/' + path); };\n"
@@ -712,6 +771,15 @@ def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
         ("let u;\nif (!u) u = '/a';\nfetch(u)", ("GET", "/a", None)),
         ("let o = { method: 'POST' };\no = { ...o, x };\nfetch('/a', o)", ("POST", "/a", None)),
         ("let o = { method: 'PUT' };\nif (x) o = { ...o };\nfetch('/a', o)", ("PUT", "/a", None)),
+        # A count, and a sum with a number, is no text that is known.
+        ("for (let i = 0; i < 3; i++) fetch(`/a/${i}`)", ("GET", "/a/{}", None)),
+        ("let i = 0;\ni += 1;\nfetch(`/a/${i}`)", ("GET", "/a/{}", None)),
+        ("let page = 1;\nfetch(`/a/${page + 1}/b`)", ("GET", "/a/{}/b", None)),
+        ("fetch('/v' + 1 + '/a')", ("GET", "/v1/a", None)),
+        # Nobody means `/a/undefined/b`.
+        ("const s = { id: null };\nfetch(`/a/${s.id}/b`)", ("GET", "/a/{}/b", None)),
+        ("const f = ({ id } = {}) => fetch(`/a/${id}`);\nf()", ("GET", "/a/{}", None)),
+        ("fetch(`/a${undefined}`)", ("GET", "/a", None)),
         # What stands in for something that is not there says nothing of what is there.
         ("fetch(`/a/${id ?? ''}/b`)", ("GET", "/a/{}/b", None)),
         ("fetch(`/a/${user?.id || 'me'}`)", ("GET", "/a/{}", None)),
@@ -727,10 +795,48 @@ def test_a_derived_call_names_the_call_and_the_function_it_goes_through():
         ('$.ajax({ url: "/a", type: "DELETE" })', ("DELETE", "/a", None)),
         ('$.getJSON("/a")', ("GET", "/a", None)),
         ('import ky from "ky";\nky.put("/a")', ("PUT", "/a", None)),
+        # A placeholder that somebody fills in is a variable.
+        ("fetch('/a/{id}/b'.replace('{id}', id))", ("GET", "/a/{}/b", None)),
+        ("const at = (path, o) => path.replace(/:(\\w+)/g, (_, k) => o[k]);\n"
+         "fetch(at('/a/:id/b', { id }))", ("GET", "/a/{}/b", None)),
+        ("fetch('/a/b:run')", ("GET", "/a/b:run", None)),
+        # `fetch` that is handed in, and what the grammar makes of `void` before a call with types
+        ("const f = (get: typeof fetch) => get('/a')", ("GET", "/a", None)),
+        ("const f = (get: typeof fetch = (...a) => fetch(...a)) => get('/a')", ("GET", "/a", None)),
+        ("class A { constructor(private get: typeof fetch) {}\n go() { this.get('/a'); } }",
+         ("GET", "/a", None)),
+        ("class A { #get: typeof window.fetch;\n constructor(o) { this.#get = o.get; }\n"
+         " go() { this.#get('/a'); } }", ("GET", "/a", None)),
+        ("void fetch<User>('/a').then(done)", ("GET", "/a", None)),
     ],
 )  # fmt: skip
 def test_what_a_call_asks_for(source, said):
     assert one_call(f"{source};\n") == said
+
+
+OPENAPI = """import createClient from "openapi-fetch";
+import type { paths } from "./schema";
+
+const base = import.meta.env.VITE_API ?? "http://h:1/v1";
+const api = createClient<paths>({ baseUrl: base });
+export const plain = createClient<paths>(custom ? { fetch: custom } : {});
+api.use(middleware);
+api.GET("/users/{user_id}/roles", { params: { path: { user_id: id } } });
+api.request("put", "/users/{user_id}", { body });
+void api.DELETE("/users");
+api[how]("/users");
+"""
+
+
+def test_a_client_of_openapi_fetch():
+    use = 'import { plain } from "./api";\n\nplain.POST("/login", { body });\n'
+    assert calls({"api.ts": OPENAPI, "use.ts": use}) == [
+        (8, "GET", "/v1/users/{}/roles", "http://h:1"),
+        (9, "PUT", "/v1/users/{}", "http://h:1"),
+        (10, "DELETE", "/v1/users", "http://h:1"),
+        (11, None, "/v1/users", "http://h:1"),
+        (3, "POST", "/login", None),
+    ]
 
 
 WRAPPERS = {

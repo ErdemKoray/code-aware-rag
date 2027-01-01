@@ -26,6 +26,7 @@ from coderag.adapters.typescript.expressions import (
     ClassNote,
     Either,
     Expr,
+    First,
     Flag,
     From,
     Function,
@@ -186,9 +187,10 @@ class Global:
 
 @dataclass(frozen=True, slots=True)
 class Client:
-    """axios, or an instance of it."""
+    """axios or an instance of it, or a client of `openapi-fetch`."""
 
     base: "Value | None" = None
+    package: str = "axios"
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,6 +225,11 @@ SPREAD = "..."  # before the name of what an object may have from one that is sp
 
 VERBS = frozenset({"get", "delete", "head", "options", "post", "put", "patch"})
 _CLIENT_METHODS = VERBS | {"request", "postForm", "putForm", "patchForm", "create", "getUri"}
+OPENAPI = "openapi-fetch"  # client.GET("/users/{id}", { params }), by the description of an API
+_METHODS = {
+    "axios": _CLIENT_METHODS,
+    OPENAPI: frozenset({verb.upper() for verb in VERBS} | {"TRACE", "request"}),
+}
 _WINDOW = frozenset({"window", "globalThis", "self", "global"})
 _ONLY_IN_A_BROWSER = frozenset({"typeof window", "typeof document", "typeof navigator"})
 _SAME_TEXT = frozenset(  # methods of a text whose result is as good as the text
@@ -249,6 +256,11 @@ GLOBALS = frozenset(
     "TextDecoder crypto performance Buffer getComputedStyle matchMedia Uint8Array Float32Array "
     "Float64Array Int32Array ArrayBuffer DataView DOMParser setImmediate".split()
 )
+
+
+def _begins_part(made: Sequence[str | Var | Edge]) -> bool:
+    """Whether a part of a path is still to come: nobody means `/users/${id}` without the id."""
+    return bool(made) and isinstance(made[-1], str) and made[-1].endswith("/")
 
 
 def _is_state(expr: Expr) -> bool:
@@ -491,6 +503,10 @@ class Evaluator:
                 return Cls(context.path, index, context.frame)
             case Within(scope, of):
                 return self.value(of, Context(context.path, scope))
+            case First(of, name):
+                first = self.value(of, context)
+                changes = isinstance(first, Str | Bool | Null) and not _says_where(first)
+                return Var(name, "other") if changes else first
             case Item(of, Text("0"), state) if _is_state(of):
                 return self._state(of, state, context)
             case Item(of, index):
@@ -534,7 +550,7 @@ class Evaluator:
                     made.append(Edge())
             elif isinstance(value, Var):
                 made.append(value)
-            elif not isinstance(value, Null | Bool):
+            elif not isinstance(value, Null | Bool) or _begins_part(made):
                 made.append(Var(_shown(part), "other"))
         return _text(made)
 
@@ -642,8 +658,8 @@ class Evaluator:
             case Module(path):
                 found = self.exported(path, name)
                 return found if found is not None else Var(name, "import")
-            case Client():
-                if name in _CLIENT_METHODS:
+            case Client(_, package):
+                if name in _METHODS[package]:
                     return Verb(of, name)
                 return of if name in ("default", "axios") else Var(name, "instance")
             case Instance(cls):
@@ -682,18 +698,18 @@ class Evaluator:
         note = self.class_note(cls)
         around = Context(cls.path, note.scope, cls.frame)
         value: Value | None = None
-        if name in note.members:
-            written = note.members[name]
-            if isinstance(written, Function):
-                return Fn(cls.path, written.scope, cls.frame, this)
-            made = Frame((cls.path, -1 - cls.index), (), this, cls.frame)
-            value = self.value(written, replace(around, frame=made))
-            value = replace(value, this=this) if isinstance(value, Fn) else value
-        elif name in note.assigned and note.constructor is not None:
+        written = note.members.get(name)
+        if isinstance(written, Function):
+            return Fn(cls.path, written.scope, cls.frame, this)
+        if name in note.assigned and note.constructor is not None:  # it runs after the fields
             frame = cls.frame
             if isinstance(this, Instance) and this.arguments is not None:
                 frame = Frame((cls.path, note.constructor), this.arguments, this, cls.frame)
             value = self.value(note.assigned[name], Context(cls.path, note.constructor, frame))
+        elif written is not None:
+            made = Frame((cls.path, -1 - cls.index), (), this, cls.frame)
+            value = self.value(written, replace(around, frame=made))
+            value = replace(value, this=this) if isinstance(value, Fn) else value
         if name in note.types and (value is None or isinstance(value, Var | Null)):
             unknown = value if isinstance(value, Var) else Var(f"this.{name}", "self")
             return self._typed(unknown, note.types[name], around)
@@ -712,6 +728,8 @@ class Evaluator:
         of = self.value(dotted(written), context)
         if isinstance(of, Cls):
             return Instance(of, by_type=True)
+        if of == Global("fetch"):  # `typeof fetch`
+            return of
         package = of.package if isinstance(of, External) else unknown.package
         return replace(unknown, package=package, of_type=OfType(context.path, written))
 
@@ -773,13 +791,9 @@ class Evaluator:
             case Fn():
                 return self.returned(called, self.given(arguments, context))
             case Verb(client, "create"):
-                config = self.value(first, context)
-                base = self.member(config, "baseURL") if isinstance(config, Obj) else NULL
-                if isinstance(base, Null):
-                    base = client.base if client.base is not None else NULL
-                if isinstance(config, Var):
-                    base = Var(f"{config.name}.baseURL", config.why, config.given_to)
-                return Client(None if isinstance(base, Null) else base)
+                return Client(self._base(self.value(first, context), "baseURL", client.base))
+            case External("openapi-fetch", ""):
+                return Client(self._base(self.value(first, context), "baseUrl", None), OPENAPI)
             case Verb() | Client():
                 return Var("response", "chained")
             case External() | Global():
@@ -802,6 +816,13 @@ class Evaluator:
             case Var():
                 return Var(f"{called.name}()", "chained", None, called.package)
         return Var("call", "chained")
+
+    def _base(self, config: Value, key: str, other: Value | None) -> Value | None:
+        """The address the options of a client say."""
+        if isinstance(config, Var):
+            return Var(f"{config.name}.{key}", config.why, config.given_to)
+        base = self.member(config, key) if isinstance(config, Obj) else NULL
+        return other if isinstance(base, Null) else base
 
     def returned(self, function: Fn, arguments: tuple[Value, ...]) -> Value:
         """What a function of the project returns for these arguments."""

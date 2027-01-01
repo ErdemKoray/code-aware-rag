@@ -12,6 +12,7 @@ cannot be told stays, without a path and with the reason. A component that is to
 `<Form path="/users" />`, is a function like any other.
 """
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
@@ -38,6 +39,7 @@ from coderag.adapters.typescript.requests import Request, Requests, base_of
 from coderag.adapters.typescript.syntax import ScriptFile
 
 FETCH, AXIOS, CLIENT = "fetch", "axios", "http-client"
+_NAMED = re.compile(r"(?<=/):([A-Za-z_]\w*)")
 
 
 def _framework(request: Request) -> str:
@@ -55,6 +57,11 @@ def _receiver(site: Site, notes: ScriptNotes) -> str | None:
     return receiver or None
 
 
+def _path(written: str) -> UrlPath:
+    """A path with its variables in braces: `/users/:id` of `build("/users/:id", { id })` too."""
+    return UrlPath.of(_NAMED.sub(r"{\1}", written))
+
+
 def _fact(path: str, site: Site, requests: Sequence[Request], notes: ScriptNotes) -> ApiCall:
     """The record of a call out of the requests it can send."""
     request = requests[0]
@@ -69,7 +76,7 @@ def _fact(path: str, site: Site, requests: Sequence[Request], notes: ScriptNotes
         confidence=Confidence.MEDIUM if sure else Confidence.LOW,
         client=request.client,
         method=request.method,
-        path=UrlPath.of(address.path) if address.path is not None else None,
+        path=_path(address.path) if address.path is not None else None,
         host=address.host,
         base=Ref(base) if base else None,
         prefix_complete=address.prefix_complete if address.path is not None else None,
@@ -84,7 +91,7 @@ def _others(requests: Sequence[Request]) -> tuple[Address, ...]:
     for request in requests:
         address = request.address
         if address.path is not None:
-            path = UrlPath.of(address.path)
+            path = _path(address.path)
             one = Address(request.method, path, address.host, address.prefix_complete)
             made[path.template, address.host].setdefault(request.method, one)
     found = [
@@ -93,13 +100,9 @@ def _others(requests: Sequence[Request]) -> tuple[Address, ...]:
         for method, one in methods.items()
         if method is not None or len(methods) == 1
     ]
-    first = requests[0]
-    return tuple(
-        one
-        for one in found
-        if (one.method, one.path.raw, one.host)
-        != (first.method, first.address.path, first.address.host)
-    )
+    first, path = requests[0], requests[0].address.path
+    said = (first.method, _path(path) if path is not None else None, first.address.host)
+    return tuple(one for one in found if (one.method, one.path, one.host) != said)
 
 
 def _in_file(file: ScriptFile) -> list[tuple[str, Extracted]]:
