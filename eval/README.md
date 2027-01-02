@@ -1061,7 +1061,7 @@ could be cut off as a whole. That is so for 4 questions (`t01`, `t13`, `o04`, `b
 - *Does not pass:* the code goes back to round 1, which passed, and the difference from the description is written down.
 - No third round follows. The control is not measured again.
 
-**Result: round 2 passed, `CONTEXT_LINKS=chain` is the default**, provisionally until sprint 32 ([report](../reports/chain_context.md), records in `reports/eval/chain/`). Two of the three rounds were used. Every run was computed
+**Result: round 2 passed, `CONTEXT_LINKS=chain` is the default**, provisionally until sprint 32 (there it stayed the default, without being confirmed) ([report](../reports/chain_context.md), records in `reports/eval/chain/`). Two of the three rounds were used. Every run was computed
 twice in separate processes with the same bytes, and the conditions were counted a second time by another script.
 
 | | At least | `names` | Round 1 | **Round 2, used** | Control |
@@ -1278,6 +1278,17 @@ Two rounds of tuning, then the 15 control questions once. The numbers are in [re
 - **Sonnet** told 11 chains for $0.27 (the first cost $0.0355; 11 is the most the rule allows). It informs only: no gain over Haiku.
 - **Sections** go on to the held-out set as a context: `o10` and `o11` gained, none lost.
 - **The held-out set was not read.** The program of stage 2 was tried on one seen golden question (`o10`).
+
+### Stage 2, applied (2027-01-02)
+
+Measured once, with the committed program and the frozen `t3`, after the owner agreed and raised the limit of the stage to $1.00 (the total stays $2.00; the program kept its own $0.87). Paid: $0.65. Numbers: [reports/cross-stack.md](../reports/cross-stack.md).
+
+- **Decision 1a:** `chain` stays the default (+8 −2 full chains, files 88 → 100, correctness +0.38). **1b:** not confirmed, p = 0.0547.
+- **Decision 2:** the tracer is a mode the user chooses. Cited full chains hold (p = 0.0065). Correctness (−0.12, −0.52 to +0.29), the median time (25.9 s) and false `complete` (3 of 21) do not.
+- **Decision 3:** M7 is reached: 16 of 24 cited full chains, correctness 4.19. The deviation of the tracer's scores was 0.75, an error of 0.15: between the two numbers above.
+- **One table of the report was corrected after the measurement:** it divided the files found in a context by places (122) instead of files (111). No decision used that number.
+
+**This held-out set is used up** for decisions about `CONTEXT_LINKS`, the tracer and the sections: its results and single answers have been read. A later change to them needs new questions.
 
 ### Money
 

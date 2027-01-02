@@ -192,6 +192,7 @@ def test_the_decisions_of_stage_2_follow_from_the_records(tmp_path) -> None:
 
     text = "\n".join(stage_2(tmp_path, QUESTIONS, {}))
     assert "`chain` stays the default. It could **not** be confirmed" in text
+    assert "| 0/3 | +0 −0 | 0/3 |" in text and "| 2/3 | +2 −0 | 2/3 |" in text
     assert "a mode the user chooses" in text and "M7 is **not** reached" in text
 
 

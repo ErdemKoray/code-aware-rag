@@ -1,0 +1,144 @@
+{
+ "groundedness": {
+  "tracer": {
+   "unsupported": {
+    "th01/2": "external identities also go by cascade: true, but that configuration was not shown",
+    "th07/1": "the server's file name is sent as Content-Disposition: true of the framework, not in the code",
+    "th07/2": "the same",
+    "th08/2": "the Connect button trims the key: misleading, the server trims it",
+    "oh01/1": "the list shows the row with its new status: an inference from the invalidated queries",
+    "oh01/2": "the same",
+    "oh08/1": "a folder is moved as one directory: misleading, in this flow the route moves file by file"
+   },
+   "judge mistaken": {
+    "th01/1": "",
+    "th03/1": "",
+    "th04/1": "",
+    "th04/2": "",
+    "oh06/1": "",
+    "oh06/2": "",
+    "bh03/1": "",
+    "bh03/2": "",
+    "bh06/2": "",
+    "bh07/2": ""
+   },
+   "no sentence named": {
+    "th02/1": "",
+    "th02/2": "",
+    "th05/1": "",
+    "th05/2": "",
+    "th06/2": "",
+    "th08/1": "",
+    "oh04/1": "",
+    "oh05/2": "",
+    "oh07/1": "",
+    "oh07/2": "",
+    "oh08/2": "",
+    "bh01/1": "",
+    "bh01/2": "",
+    "bh02/2": "",
+    "bh05/1": ""
+   }
+  },
+  "single-chain": {
+   "unsupported": {
+    "th07/2": "the server's file name is not used: the same inference",
+    "oh01/1": "says that update_deliverable is not in the context: false",
+    "oh07/2": "says that the body of _upload_sync is not in the context: false"
+   },
+   "judge mistaken": {
+    "th02/1": "",
+    "th03/1": "",
+    "oh02/1": "",
+    "oh05/2": "",
+    "oh08/2": "",
+    "bh01/1": "",
+    "bh01/2": "",
+    "bh07/1": "",
+    "bh07/2": "",
+    "bh08/2": ""
+   },
+   "no sentence named": {
+    "th05/1": "",
+    "th05/2": "",
+    "th06/1": "",
+    "th06/2": "",
+    "oh04/2": "",
+    "oh07/1": "",
+    "oh08/1": "",
+    "bh02/2": "",
+    "bh04/2": "",
+    "bh05/1": "",
+    "bh05/2": ""
+   }
+  }
+ },
+ "missing places": [
+  {
+   "question": "th02",
+   "place": "ShoesEndpoints.cs, the head of UpdateShoe",
+   "cause": "label",
+   "note": "lines 283-305 of the same function are cited"
+  },
+  {
+   "question": "th05",
+   "place": "api.ts, updateHeartRateZones",
+   "cause": "limit",
+   "note": ""
+  },
+  {
+   "question": "th05",
+   "place": "HeartRateZoneService.cs, the formulas",
+   "cause": "limit",
+   "note": ""
+  },
+  {
+   "question": "th05",
+   "place": "useHeartRateZones.ts",
+   "cause": "limit",
+   "note": ""
+  },
+  {
+   "question": "th05",
+   "place": "ZoneUpdateDialog.tsx",
+   "cause": "limit",
+   "note": ""
+  },
+  {
+   "question": "th07",
+   "place": "ExportService.cs, the queries of the tables",
+   "cause": "label",
+   "note": "the function that calls them and the tables are cited; the answer has a correctness of 5"
+  },
+  {
+   "question": "oh01",
+   "place": "tasks.tsx, onSubmit of the Deadlines tab",
+   "cause": "not followed",
+   "note": "shown to the tracer; it took the twin of this code in course-detail.tsx"
+  },
+  {
+   "question": "oh02",
+   "place": "composite_keys.sql, the foreign keys in force",
+   "cause": "no edge",
+   "note": "it cites the older keys of the first migration; the graph has no edges into SQL files"
+  },
+  {
+   "question": "oh05",
+   "place": "services/courses.py, list_courses",
+   "cause": "not followed",
+   "note": "shown; it stopped at the request for the courses"
+  },
+  {
+   "question": "bh03",
+   "place": "debt.schema.ts, updateDebtSchema",
+   "cause": "not followed",
+   "note": "shown; named in the explanation of another link"
+  },
+  {
+   "question": "bh05",
+   "place": "DebtsView.tsx, refreshPayoffPlan",
+   "cause": "not followed",
+   "note": "a sure edge leads to it from the cited request"
+  }
+ ]
+}

@@ -25,7 +25,7 @@ uçtan uca akışı izleyen, kapalı betada çok kullanıcılı bir ürün olaca
 | Aşama | Sprintler | Kilometre taşı |
 |---|---|---|
 | **3A Temel** | S22 konteynerler ve ölçüm · S23 çok repo ve belgeler · S24 iş kuyruğu · S25 adaptör sözleşmesi ve Python referans adaptörü | M6 (S25) |
-| **3B Evrensel çekirdek ve akış** | S26 evrensel çekirdek · S27 uçtan uca golden set (3 karışık repo) · S28 React/TS adaptörü · S29 ASP.NET/C# adaptörü · S30 bağlayıcı · S31 agentic izleyici · S32 değerlendirme | M7 (S32) |
+| **3B Evrensel çekirdek ve akış** | S26 evrensel çekirdek · S27 uçtan uca golden set (3 karışık repo) · S28 React/TS adaptörü · S29 ASP.NET/C# adaptörü · S30 bağlayıcı · S31 agentic izleyici · S32 değerlendirme | M7 (S32, geçildi) |
 | **3C Arayüz** (S33–S42) | araştırma ve kimlik · tasarım sistemi · maketler (M8) · ön uç iskeleti · Ask v2 ve akış görseli · Code Explorer · Symbol Graph · Search Lab ve Evaluation · repo ve kapsam sayfaları · cila | M8, M9 |
 | **3D Kullanıcılar, admin, güvenlik** (S43–S48) | giriş ve davetler · kullanıcı repoları ve webhook · kotalar · admin I (operasyon) · admin II (kalite ve dil sağlığı) · güvenlik ve gizlilik/KVKK | M10 |
 | **3E Adaptör genişlemesi** | S49–S51 | |
@@ -94,6 +94,12 @@ geçirilir.
   indekslemede iş yeni bir koleksiyona yazsın, hazır olunca Qdrant alias'ı ona çevrilsin; o ana kadar
   okumalar eski koleksiyondan sürsün. S24'te bir repo indekslenirken o repo 503 döner; alias yöntemi
   S24'te uygulanmadı (sahibinin kararı).
+
+- **S32'den sonrakilere (M7 tutma setinde geçildi: 16/24 atıflı tam zincir, doğruluk 4,19):** ayrıntı [rapor](../reports/cross-stack.md). Hiçbirine başlanmadı; her biri kendi sprintinde planlanır.
+  - **S37 (Ask v2 ve akış görseli):** izleyici kullanıcının seçtiği ayrı bir mod ("akışı izle"). Zinciri iyi buluyor ama cevabı tek seferlik cevaptan daha doğru değil; arayüz onu "daha iyi cevap" diye değil "kodun yolu" diye sunsun. "Tam" sözü 21 zincirin 3'ünde yanlıştı.
+  - **İzleyicinin eksikleri:** formül ve değerleri, yanıt geldikten sonra ekranda ne olduğunu ve neyin *gönderilmediğini* atlıyor · gördüğü kodu halka yapmadan geçiyor · maliyet sınırı (0,02 $) 24 izlemenin birini yarıda kesti.
+  - **Tutma seti tükendi:** `cross_stack_heldout.jsonl` izleyici, `CONTEXT_LINKS` ve bölümler için bir daha karar veremez; yeni bir karar yeni soru ister.
+  - **SQL/YAML bölümleri:** golden'da +2, tutma setinde +2 tam zincir, kayıp yok, 1.100 token. Varsayılan olması için önceden yazılmış kural yoktu; kural ve cevap ölçümü gerekir.
 
 ## Faz 3 ilkeleri
 

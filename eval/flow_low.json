@@ -1,0 +1,8 @@
+{
+ "heldout": {
+  "single-names/bh05": {
+   "cause": "not reached",
+   "why": "The context held the use case but not the lines of the calculation (interest, minimums, extra amount, order of the debts); the answer says so itself."
+  }
+ }
+}

@@ -588,7 +588,7 @@ def contexts_table(records: Sequence[ContextRecord]) -> str:
         full = _contexts(records, arm)
         gained, lost = gained_lost(_contexts(records, "names"), full)
         tokens = sum(one.arms[arm].tokens for one in records) / len(records)
-        wanted = sum(len(one.arms[arm].required) for one in records)
+        wanted = sum(files_of(one.arms[arm].required)[1] for one in records)
         lines.append(
             [
                 f"`{arm}`",
