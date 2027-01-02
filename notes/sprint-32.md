@@ -88,3 +88,15 @@ Ayrıntı: [reports/cross-stack.md](../reports/cross-stack.md). İzleyicinin hi�
 - **FastAPI ve click:** parity 126.531 değer, 0 fark (`data/out/s29/parity-after` ile).
 - **Tutma setleri:** FastAPI tutma seti yalnız parity içinde, önbellekten kullanıldı; `cross_stack_heldout.jsonl` kullanılmadı.
 - **Durum:** sistem donduruldu. Aşama 2 sahibinin onayını bekliyor.
+
+## 5. Aşama 2: onay ve okuma yöntemi (ölçümden önce yazıldı)
+
+Sahibi Aşama 2'yi onayladı: dondurulan `t3` (Haiku), commit edilmiş kurallar, tek ölçüm. Aşama 2'nin kesin sınırı **1,00 $**, toplam 2,00 $ aynı. Kod, istem, kural ve eşik değişmiyor; yeniden ölçüm ve ayar yok.
+
+**K13. Koddaki 0,87 $ payı değiştirilmedi.** Ölçümden önce kod değişmesin dendi; tahmin 0,70 $. Komut 0,87 $ ile başlıyor.
+
+**K14. Kodla desteklenme puanı nasıl ayrılacak.** Tutma setinde izleyicinin puanı tek seferlik cevabınkinden (`chain`) düşükse, iki kolda da 5'ten düşük her yargının gerekçesi okunur ve yargıcın desteksiz dediği cümle şu sınıflardan birine konur:
+*yargıç kodu görmedi* (izleyicinin okuduğu satır yargıcın bağlamında yok; programla da sayılır) · *yargıç yanıldı* (satır bağlamında var ve cümleyi destekliyor) · *gerçekten desteksiz* (hiçbir gösterilen kod desteklemiyor ya da yanlış) · *somut cümle yok* (gerekçe desteksiz bir cümle adlandırmıyor).
+
+**K15. Eksik halkalar nasıl sınıflandırılacak.** İzleyicinin satıra göre atıf vermediği her zorunlu yer için tek neden, bu sırayla bakılarak: *sınıra gelindi* (izleme bir sınırla bitti) · *etiket tartışmalı* (akış o yer olmadan anlatılabiliyor ya da aynı işi yapan komşu satırlara atıf var) ·
+*bağ var ama izlenmedi* (grafta kaydedilen bir halkadan o yere bağ var ya da yer izleyiciye gösterildi, halka yapılmadı) · *bağ yok* (ikisi de yok).
